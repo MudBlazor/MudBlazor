@@ -19,6 +19,7 @@ namespace MudBlazor
         private bool _isSwipeOnProgress;
         private bool _preventDefaultChanged;
         private ElementReference _componentRef;
+        private Func<PointerEventArgs, Task>? _pointerMoveHandler;
 
         /// <summary>
         /// The content within this swipe area.
@@ -127,6 +128,24 @@ namespace MudBlazor
             _yDown = arg.ClientY;
             _xDownway = arg.ClientX;
             _yDownway = arg.ClientY;
+        }
+
+        // A pointer moving over the area without a swipe in progress changes nothing, so it should not render the area and its content.
+        // Moves during a swipe still render before and after the move, as a regular handler would.
+        private EventCallback<PointerEventArgs> PointerMoveCallback =>
+            EventCallback.Factory.Create(this, _pointerMoveHandler ??= this.AsNonRenderingEventHandler<PointerEventArgs>(OnPointerMoveRenderingWhileSwipingAsync));
+
+        private async Task OnPointerMoveRenderingWhileSwipingAsync(PointerEventArgs arg)
+        {
+            if (!_isSwipeOnProgress)
+            {
+                return;
+            }
+
+            var task = OnPointerMoveAsync(arg);
+            StateHasChanged();
+            await task;
+            StateHasChanged();
         }
 
         private async Task OnPointerMoveAsync(PointerEventArgs arg)

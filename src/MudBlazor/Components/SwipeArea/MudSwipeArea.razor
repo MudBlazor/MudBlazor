@@ -5,7 +5,7 @@
      @onpointerdown="OnPointerDown" @onpointerdown:stopPropagation="true"
      @onpointerup="OnPointerUpAsync" @onpointerup:stopPropagation="true"
      @onpointercancel="OnPointerCancelAsync" @onpointercancel:stopPropagation="true"
-     @onpointermove="OnPointerMoveAsync" @onpointermove:stopPropagation="true"
+     @onpointermove="PointerMoveCallback" @onpointermove:stopPropagation="true"
      @onpointerleave="OnSwipeLeave" @onpointerleave:stopPropagation="true">
     @ChildContent
 </div>
