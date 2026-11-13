@@ -1647,6 +1647,28 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.ColorValue.Should().Be(new MudColor(74, 70, 112, 255));
         }
 
+        /// <summary>
+        /// Moving the pointer over the spectrum without a pressed button does not render the picker, while a drag still renders it and updates the color.
+        /// </summary>
+        [Test]
+        public async Task PointerMove_WithoutButton_DoesNotRenderPicker()
+        {
+            var comp = Context.Render<SimpleColorPickerTest>(p => p.Add(x => x.DragEffect, true));
+            var picker = comp.FindComponent<MudColorPicker>();
+            var renders = picker.RenderCount;
+            var color = comp.Instance.ColorValue;
+
+            await comp.Find(CssSelector).PointerMoveAsync(new PointerEventArgs { OffsetX = 117.0, OffsetY = 140.0, Buttons = 0 });
+
+            picker.RenderCount.Should().Be(renders);
+            comp.Instance.ColorValue.Should().Be(color);
+
+            await comp.Find(CssSelector).PointerMoveAsync(new PointerEventArgs { OffsetX = 117.0, OffsetY = 140.0, Buttons = 1 });
+
+            picker.RenderCount.Should().BeGreaterThan(renders);
+            comp.Instance.ColorValue.Should().Be(new MudColor(74, 70, 112, 255));
+        }
+
         [Test]
         public async Task PointerLeave_DuringDrag_FlushesPendingThrottledMove()
         {

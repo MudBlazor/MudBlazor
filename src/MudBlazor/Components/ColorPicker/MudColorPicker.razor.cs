@@ -33,6 +33,7 @@ namespace MudBlazor
         private bool _collectionOpen;
         private readonly string _id = Identifier.Create();
         private ThrottleDispatcher? _throttleDispatcher;
+        private Func<PointerEventArgs, Task>? _pointerMoveHandler;
         private readonly ParameterState<bool> _alphaState;
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<MudColor?> _valueState;
@@ -615,6 +616,24 @@ namespace MudBlazor
             SetSelectorBasedOnPointerEvents(e, true);
 
             return HandleColorOverlayClickedAsync();
+        }
+
+        // A pointer moving over the spectrum without a pressed button changes nothing, so it should not render the picker.
+        // Moves during a drag still render before and after the update, as a regular handler would.
+        private EventCallback<PointerEventArgs> PointerMoveCallback =>
+            EventCallback.Factory.Create(this, _pointerMoveHandler ??= this.AsNonRenderingEventHandler<PointerEventArgs>(OnPointerMoveRenderingWhileDraggingAsync));
+
+        private async Task OnPointerMoveRenderingWhileDraggingAsync(PointerEventArgs e)
+        {
+            if (e.Buttons != 1 || !DragEffect)
+            {
+                return;
+            }
+
+            var task = OnPointerMoveAsync(e);
+            StateHasChanged();
+            await task;
+            StateHasChanged();
         }
 
         private async Task OnPointerMoveAsync(PointerEventArgs e)
