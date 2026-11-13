@@ -625,6 +625,12 @@ namespace MudBlazor
             // Wait for rendering to finish so the element with the ID is in the DOM
             await Task.Yield();
 
+            // A close or dispose during the wait has already skipped its unsubscribe, so subscribing now would leave the subscription behind.
+            if (_disposed || !_openState.Value)
+            {
+                return;
+            }
+
             await SubscribeToMenuKeyInterceptorAsync();
         }
 
@@ -862,6 +868,13 @@ namespace MudBlazor
                 _leaveCts?.Dispose();
 
                 ParentMenu?.UnregisterChild(this);
+
+                // A menu removed while open, such as by navigating away, never runs CloseMenuAsync.
+                // Its key subscription would otherwise keep the menu, and the page that renders it, alive for the rest of the session.
+                if (_openState.Value)
+                {
+                    _ = KeyInterceptorService.UnsubscribeAsync(_elementId);
+                }
             }
         }
 

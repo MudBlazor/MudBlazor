@@ -5,6 +5,8 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.JSInterop.Infrastructure;
+using Moq;
 using MudBlazor.UnitTests.TestComponents;
 using MudBlazor.UnitTests.TestComponents.List;
 using NUnit.Framework;
@@ -106,6 +108,22 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.SetParametersAndRenderAsync(parameters => parameters
                 .Add(x => x.KeyboardEnabled, false));
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A list item removed while its key subscribe is still connecting leaves no subscription behind (#13855).
+        /// </summary>
+        [Test]
+        public async Task ListItem_DisposedWhileSubscribing_RemovesKeySubscription()
+        {
+            var connect = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var keyInterceptorService = Context.AddKeyInterceptorService(connect.Task);
+            Context.Render<MudListItem<string>>();
+
+            await Context.DisposeComponentsAsync();
+            connect.SetResult(Mock.Of<IJSVoidResult>());
+
             keyInterceptorService.ObserversCount.Should().Be(0);
         }
 

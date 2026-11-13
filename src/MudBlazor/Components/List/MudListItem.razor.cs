@@ -353,6 +353,8 @@ namespace MudBlazor
                             new("NumpadEnter", preventDown: "key+none")
                         ]);
 
+                    // Set before awaiting so a dispose while the subscribe is in flight still unsubscribes.
+                    _subscribedElementId = effectiveElementId;
                     await KeyInterceptorService.SubscribeAsync(effectiveElementId, options, keys => keys
                         .When(CanHandleKeys, builder => builder
                             .OnKeyDownLiteral("ArrowDown", HandleArrowDownAsync)
@@ -361,8 +363,6 @@ namespace MudBlazor
                             .OnKeyDownLiteral("End", HandleEndAsync)
                             .OnKeyDownLiteral(" ", HandleSpaceAsync)
                             .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], HandleEnterAsync)));
-
-                    _subscribedElementId = effectiveElementId;
                 }
             }
 
