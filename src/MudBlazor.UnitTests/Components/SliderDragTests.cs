@@ -377,36 +377,96 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A drag that starts while the previous drag's ValueChanged is still running ends the previous drag once and is not ended by it.
+        /// Renders a deferred slider whose ValueChanged handler waits for <paramref name="gate"/> before it updates the bound value.
         /// </summary>
-        [Test]
-        [CancelAfter(10000)]
-        public async Task NewDragDuringSlowValueChanged_EndsEachDragOnce()
+        private IRenderedComponent<MudSlider<int>> RenderSlowSlider(TaskCompletionSource gate)
         {
-            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var comp = RenderSlider(immediate: false, async v =>
+            return RenderSlider(immediate: false, async v =>
             {
                 Record($"ValueChanged.Begin({v})");
                 await gate.Task;
                 _value = v;
                 Record($"ValueChanged.End({v})");
             });
+        }
+
+        /// <summary>
+        /// A press during the previous drag's slow ValueChanged starts its drag only after that drag ends with the committed value, keeping its own input and release.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task NewPressDuringSlowValueChanged_StartsAfterPreviousDragEnds()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderSlowSlider(gate);
 
             await PointerDownAsync(comp, PrimaryPress);
             await InputAsync(comp, "75");
             await PointerUpAsync(comp, 0);
-            var change = comp.Find(SliderInput).ChangeAsync(new ChangeEventArgs { Value = "75" });
-            await PointerDownAsync(comp, PrimaryPress);
-            await InputAsync(comp, "40");
-            await PointerUpAsync(comp, 0);
+            var change = ChangeAsync(comp, "75");
+            var press = PointerDownAsync(comp, PrimaryPress);
+            var input = InputAsync(comp, "40");
+            var release = PointerUpAsync(comp, 0);
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)"], "the previous drag must not end before its ValueChanged completes");
 
             gate.SetResult();
-            await change.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
-            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)", "DragEnd(20)", "DragStart(20)", "ValueChanged.End(75)"], "the completed commit must not end the newer drag, which waits for its own change");
+            await Task.WhenAll(change, press, input, release).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)", "DragStart(75)"], "the queued press starts after the previous drag ends and waits for its own change");
 
             await ChangeAsync(comp, "40");
 
-            _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "DragEnd(20)", "DragStart(20)", "ValueChanged.End(75)", "ValueChanged.Begin(40)", "ValueChanged.End(40)", "DragEnd(40)");
+            _callbacks.Should().Equal(
+                "DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)",
+                "DragStart(75)", "ValueChanged.Begin(40)", "ValueChanged.End(40)", "DragEnd(40)");
+        }
+
+        /// <summary>
+        /// A press and release during the previous drag's slow ValueChanged raise their own DragStart and DragEnd after that drag ends.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ReleaseWhilePressQueued_EndsQueuedDrag()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderSlowSlider(gate);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+            var change = ChangeAsync(comp, "75");
+            var press = PointerDownAsync(comp, PrimaryPress);
+            var release = PointerUpAsync(comp, 0);
+
+            gate.SetResult();
+            await Task.WhenAll(change, press, release).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)", "DragStart(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// Disabling a deferred drag and rendering again while its slow ValueChanged runs raises a single DragEnd after ValueChanged completes.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DisableAndRenderDuringSlowValueChanged_RaisesSingleDragEndAfterCommit()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderSlowSlider(gate);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            var disable = comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            var render = comp.SetParametersAndRenderAsync(p => p.Add(x => x.Color, Color.Secondary));
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)"], "DragEnd must wait for the committed value");
+
+            gate.SetResult();
+            await Task.WhenAll(disable, render).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            // The renderer can still be rendering after the disable, so find and dispatch on its dispatcher.
+            await comp.InvokeAsync(() => ChangeAsync(comp, "75"));
+            await comp.InvokeAsync(() => PointerUpAsync(comp, 0));
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)");
         }
 
         /// <summary>

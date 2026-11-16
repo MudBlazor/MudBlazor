@@ -18,8 +18,8 @@ namespace MudBlazor
         private bool _dragging = false;
         private bool _dragReleased = false;
         private long _dragPointerId;
-        private int _dragGesture;
         private T? _pendingValue;
+        private Task _gestureQueue = Task.CompletedTask;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
         private readonly string _labelId = Identifier.Create("slider-label");
@@ -261,7 +261,8 @@ namespace MudBlazor
         /// Occurs when interaction with the slider ends.
         /// </summary>
         /// <remarks>
-        /// When <see cref="Immediate"/> is <c>false</c> and the released value differs from <see cref="Value"/>, occurs after the value is committed.
+        /// When <see cref="Immediate"/> is <c>false</c> and the released value differs from <see cref="Value"/>, occurs after <see cref="ValueChanged"/> completes.
+        /// A new interaction that starts before then begins after this occurs.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Slider.Behavior)]
@@ -284,17 +285,10 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override async Task OnParametersSetAsync()
         {
-            // Disabling the input ends the drag.
-            // The browser can still deliver the pending change afterwards, so commit it first and let the late change find the same value.
+            // Disabling the input ends the drag after any commit already in progress.
             if (Disabled && _dragging)
             {
-                var gesture = _dragGesture;
-                if (_pendingValue is { } pending)
-                {
-                    await CommitValueAsync(pending);
-                }
-
-                await EndDragAsync(gesture);
+                await EnqueueGestureStepAsync(EndDisabledDragAsync);
             }
 
             await base.OnParametersSetAsync();
@@ -337,42 +331,83 @@ namespace MudBlazor
             return false;
         }
 
-        private Task SetValueTextAsync(string? text)
+        // Each step of a pointer gesture runs after the previous one completes, including an awaited ValueChanged.
+        // A press, input or release that arrives during a slow commit then applies to the next drag instead of ending the current one early.
+        private Task EnqueueGestureStepAsync(Func<Task> step)
         {
-            return TryParseValueText(text, out var value) ? CommitValueAsync(value) : Task.CompletedTask;
+            _gestureQueue = RunAfterAsync(_gestureQueue, step);
+            return _gestureQueue;
         }
 
-        private async Task CommitValueAsync(T value)
+        private static async Task RunAfterAsync(Task previous, Func<Task> step)
         {
-            var gesture = _dragGesture;
-            _pendingValue = null;
-            await _valueState.SetValueAsync(value);
-            await _nullableValueState.SetValueAsync(value);
+            // A failed step already reported its exception to its own event, so the steps after it still run.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await step();
+        }
+
+        private Task SetValueTextAsync(string? text)
+        {
+            return TryParseValueText(text, out var value) ? EnqueueGestureStepAsync(() => CommitChangeAsync(value)) : Task.CompletedTask;
+        }
+
+        private async Task CommitChangeAsync(T value)
+        {
+            await CommitValueAsync(value);
 
             // A released deferred drag waits for this commit, so it ends only after ValueChanged completes.
             if (_dragReleased)
             {
-                await EndDragAsync(gesture);
+                await EndDragAsync();
             }
+        }
+
+        private async Task CommitValueAsync(T value)
+        {
+            _pendingValue = null;
+            await _valueState.SetValueAsync(value);
+            await _nullableValueState.SetValueAsync(value);
+        }
+
+        private async Task EndDisabledDragAsync()
+        {
+            if (!_dragging)
+            {
+                return;
+            }
+
+            // The browser can still deliver the pending change after disabling, so commit it first and let the late change find the same value.
+            if (_pendingValue is { } pending)
+            {
+                await CommitValueAsync(pending);
+            }
+
+            await EndDragAsync();
         }
 
         // Immediate input commits and renders like a binding.
         // Deferred input only records the value the browser will commit, without publishing or rendering it.
         private EventCallback<ChangeEventArgs> InputHandler => Immediate
             ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnImmediateInputAsync)
-            : EventCallback.Factory.Create<ChangeEventArgs>(this, this.AsNonRenderingEventHandler<ChangeEventArgs>(OnDeferredInput));
+            : EventCallback.Factory.Create<ChangeEventArgs>(this, this.AsNonRenderingEventHandler<ChangeEventArgs>(OnDeferredInputAsync));
 
         private Task OnImmediateInputAsync(ChangeEventArgs args)
         {
-            return SetValueTextAsync(Convert.ToString(args.Value, CultureInfo.InvariantCulture));
+            return TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value) ? CommitValueAsync(value) : Task.CompletedTask;
         }
 
-        private void OnDeferredInput(ChangeEventArgs args)
+        private Task OnDeferredInputAsync(ChangeEventArgs args)
         {
-            if (TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value))
+            if (!TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value))
+            {
+                return Task.CompletedTask;
+            }
+
+            return EnqueueGestureStepAsync(() =>
             {
                 _pendingValue = value;
-            }
+                return Task.CompletedTask;
+            });
         }
 
         private Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T> arg)
@@ -401,7 +436,13 @@ namespace MudBlazor
             return _valueState.SetValueAsync(arg.Value.GetValueOrDefault(T.Zero));
         }
 
-        private async Task OnPointerDownAsync(PointerEventArgs args)
+        private Task OnPointerDownAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => StartDragAsync(args));
+
+        private Task OnPointerUpAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => ReleaseDragAsync(args));
+
+        private Task OnPointerCancelAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => CancelDragAsync(args));
+
+        private async Task StartDragAsync(PointerEventArgs args)
         {
             // Only the primary button moves the thumb; a right click opens the context menu instead.
             if (Disabled || args.Button != 0)
@@ -417,23 +458,18 @@ namespace MudBlazor
                     return;
                 }
 
-                // The change that would end the released drag hasn't arrived, so end it before the new one starts.
-                await EndDragAsync(_dragGesture);
-                if (_dragging || Disabled)
-                {
-                    return;
-                }
+                // Every earlier step has completed, so the change that would end the released drag never arrived.
+                await EndDragAsync();
             }
 
             _dragging = true;
             _dragReleased = false;
             _dragPointerId = args.PointerId;
             _pendingValue = null;
-            _dragGesture++;
             await OnDragStart.InvokeAsync();
         }
 
-        private Task OnPointerUpAsync(PointerEventArgs args)
+        private Task ReleaseDragAsync(PointerEventArgs args)
         {
             if (!_dragging || _dragReleased || args.PointerId != _dragPointerId)
             {
@@ -448,19 +484,18 @@ namespace MudBlazor
                 return Task.CompletedTask;
             }
 
-            return EndDragAsync(_dragGesture);
+            return EndDragAsync();
         }
 
-        private Task OnPointerCancelAsync(PointerEventArgs args)
+        private Task CancelDragAsync(PointerEventArgs args)
         {
             // A cancelled drag keeps the committed value.
-            return _dragging && args.PointerId == _dragPointerId ? EndDragAsync(_dragGesture) : Task.CompletedTask;
+            return _dragging && args.PointerId == _dragPointerId ? EndDragAsync() : Task.CompletedTask;
         }
 
-        // The gesture check keeps an end that completes after a slow await from ending a newer drag.
-        private async Task EndDragAsync(int gesture)
+        private async Task EndDragAsync()
         {
-            if (!_dragging || gesture != _dragGesture)
+            if (!_dragging)
             {
                 return;
             }
