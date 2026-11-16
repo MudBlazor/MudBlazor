@@ -252,6 +252,7 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Only a primary button press starts an interaction, and other pointers are ignored until it ends.
+        /// Interaction callbacks and value changes run in the order of the browser events that cause them, so a slow handler delays the ones after it.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Slider.Behavior)]
@@ -331,8 +332,8 @@ namespace MudBlazor
             return false;
         }
 
-        // Each step of a pointer gesture runs after the previous one completes, including an awaited ValueChanged.
-        // A press, input or release that arrives during a slow commit then applies to the next drag instead of ending the current one early.
+        // Each pointer, input, change and disable step runs after the previous one completes, including an awaited ValueChanged or drag callback.
+        // An event that arrives during a slow step then applies after it, so a drag can't end before its commit or change value before it starts.
         private Task EnqueueGestureStepAsync(Func<Task> step)
         {
             _gestureQueue = RunAfterAsync(_gestureQueue, step);
@@ -387,13 +388,16 @@ namespace MudBlazor
 
         // Immediate input commits and renders like a binding.
         // Deferred input only records the value the browser will commit, without publishing or rendering it.
+        // Both read the value when the event arrives and apply it in event order.
         private EventCallback<ChangeEventArgs> InputHandler => Immediate
             ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnImmediateInputAsync)
             : EventCallback.Factory.Create<ChangeEventArgs>(this, this.AsNonRenderingEventHandler<ChangeEventArgs>(OnDeferredInputAsync));
 
         private Task OnImmediateInputAsync(ChangeEventArgs args)
         {
-            return TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value) ? CommitValueAsync(value) : Task.CompletedTask;
+            return TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value)
+                ? EnqueueGestureStepAsync(() => CommitValueAsync(value))
+                : Task.CompletedTask;
         }
 
         private Task OnDeferredInputAsync(ChangeEventArgs args)
@@ -458,7 +462,7 @@ namespace MudBlazor
                     return;
                 }
 
-                // Every earlier step has completed, so the change that would end the released drag never arrived.
+                // Every earlier step has completed, so the change that would end the released drag hasn't arrived.
                 await EndDragAsync();
             }
 

@@ -581,5 +581,143 @@ namespace MudBlazor.UnitTests.Components
 
             values.Should().Equal(Max, Min);
         }
+
+        /// <summary>
+        /// Renders an immediate slider whose OnDragStart and OnDragEnd run the supplied handlers instead of recording the callback directly.
+        /// </summary>
+        private IRenderedComponent<MudSlider<int>> RenderImmediateSlider(Func<Task> dragStart, Func<Task> dragEnd)
+        {
+            return Context.Render<MudSlider<int>>(p =>
+            {
+                p.Add(x => x.Value, _value);
+                p.Add(x => x.Min, 0);
+                p.Add(x => x.Max, 100);
+                p.Add(x => x.Immediate, true);
+                p.Add(x => x.ValueChanged, v =>
+                {
+                    _value = v;
+                    Record($"ValueChanged({v})");
+                });
+                p.Add(x => x.OnDragStart, dragStart);
+                p.Add(x => x.OnDragEnd, dragEnd);
+            });
+        }
+
+        /// <summary>
+        /// An immediate drag that starts during the previous drag's slow OnDragEnd raises its DragStart before its own ValueChanged.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ImmediateDragDuringSlowDragEnd_StartsBeforeItsValueChanged()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var ends = 0;
+            var comp = RenderImmediateSlider(
+                () =>
+                {
+                    Record($"DragStart({_value})");
+                    return Task.CompletedTask;
+                },
+                async () =>
+                {
+                    Record($"DragEnd.Begin({_value})");
+                    if (ends++ == 0)
+                    {
+                        await gate.Task;
+                    }
+
+                    Record($"DragEnd.End({_value})");
+                });
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await ChangeAsync(comp, "75");
+            var release = PointerUpAsync(comp, 0);
+            var press = PointerDownAsync(comp, PrimaryPress);
+            var input = InputAsync(comp, "40");
+            var change = ChangeAsync(comp, "40");
+            var secondRelease = PointerUpAsync(comp, 0);
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged(75)", "DragEnd.Begin(75)"], "the next drag's events must wait for the previous drag to end");
+
+            gate.SetResult();
+            await Task.WhenAll(release, press, input, change, secondRelease).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            _callbacks.Should().Equal(
+                "DragStart(20)", "ValueChanged(75)", "DragEnd.Begin(75)", "DragEnd.End(75)",
+                "DragStart(75)", "ValueChanged(40)", "DragEnd.Begin(40)", "DragEnd.End(40)");
+        }
+
+        /// <summary>
+        /// The change event of an immediate drag whose slow OnDragStart is still running doesn't revert the newer value of the next drag.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ImmediateDragDuringSlowDragStart_KeepsNewerValue()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var starts = 0;
+            var comp = RenderImmediateSlider(
+                async () =>
+                {
+                    Record($"DragStart.Begin({_value})");
+                    if (starts++ == 0)
+                    {
+                        await gate.Task;
+                    }
+
+                    Record($"DragStart.End({_value})");
+                },
+                () =>
+                {
+                    Record($"DragEnd({_value})");
+                    return Task.CompletedTask;
+                });
+
+            var press = PointerDownAsync(comp, PrimaryPress);
+            var input = InputAsync(comp, "75");
+            var change = ChangeAsync(comp, "75");
+            var release = PointerUpAsync(comp, 0);
+            var secondPress = PointerDownAsync(comp, PrimaryPress);
+            var secondInput = InputAsync(comp, "40");
+            _callbacks.Should().Equal(["DragStart.Begin(20)"], "the drag's value must not change before its DragStart completes");
+
+            gate.SetResult();
+            await Task.WhenAll(press, input, change, release, secondPress, secondInput).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            using (new AssertionScope())
+            {
+                _callbacks.Should().Equal(
+                    "DragStart.Begin(20)", "DragStart.End(20)", "ValueChanged(75)", "DragEnd(75)",
+                    "DragStart.Begin(75)", "DragStart.End(75)", "ValueChanged(40)");
+                _value.Should().Be(40, "the newer drag holds the thumb at 40");
+            }
+        }
+
+        /// <summary>
+        /// An immediate drag released while its slow ValueChanged runs raises DragEnd after ValueChanged completes.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ImmediateReleaseDuringSlowValueChanged_RaisesDragEndAfterCommit()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderSlider(immediate: true, async v =>
+            {
+                Record($"ValueChanged.Begin({v})");
+                await gate.Task;
+                _value = v;
+                Record($"ValueChanged.End({v})");
+            });
+
+            await PointerDownAsync(comp, PrimaryPress);
+            var input = InputAsync(comp, "75");
+            var release = PointerUpAsync(comp, 0);
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)"], "the drag must not end while its value is still being committed");
+
+            gate.SetResult();
+            await Task.WhenAll(input, release).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)");
+        }
     }
 }
