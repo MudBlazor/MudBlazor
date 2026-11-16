@@ -39,6 +39,11 @@ namespace MudBlazor.UnitTests.Components
         private static PointerEventArgs Release(int button) => new() { PointerId = 1, PointerType = "mouse", IsPrimary = true, Button = button, Buttons = 0 };
 
         /// <summary>
+        /// A touch contact, which is primary only for the first pointer.
+        /// </summary>
+        private static PointerEventArgs Touch(long pointerId, long buttons) => new() { PointerId = pointerId, PointerType = "touch", IsPrimary = pointerId == 1, Button = 0, Buttons = buttons };
+
+        /// <summary>
         /// Records a callback in the order it was raised and writes it to the test output.
         /// </summary>
         private void Record(string callback)
@@ -90,6 +95,12 @@ namespace MudBlazor.UnitTests.Components
 
         private Task PointerUpAsync(IRenderedComponent<MudSlider<int>> comp, int button) =>
             NativeEventAsync(comp, "pointerup", input => input.PointerUpAsync(Release(button)));
+
+        private Task PointerUpAsync(IRenderedComponent<MudSlider<int>> comp, PointerEventArgs release) =>
+            NativeEventAsync(comp, "pointerup", input => input.PointerUpAsync(release));
+
+        private Task PointerCancelAsync(IRenderedComponent<MudSlider<int>> comp, long pointerId) =>
+            NativeEventAsync(comp, "pointercancel", input => input.PointerCancelAsync(new PointerEventArgs { PointerId = pointerId, PointerType = "touch", Button = -1, Buttons = 0 }));
 
         private Task InputAsync(IRenderedComponent<MudSlider<int>> comp, string value) =>
             NativeEventAsync(comp, "input", input => input.InputAsync(new ChangeEventArgs { Value = value }));
@@ -257,6 +268,258 @@ namespace MudBlazor.UnitTests.Components
                 secondaryGesture.Should().BeEmpty("a secondary button press is not a drag");
                 _callbacks.Skip(secondaryGesture.Count).Should().Equal(["DragStart(20)", "ValueChanged(75)", "DragEnd(75)"], "the primary drag must be paired on its own");
             }
+        }
+
+        /// <summary>
+        /// Cancelling a deferred drag ends it and discards the pending value.
+        /// </summary>
+        [Test]
+        public async Task DeferredDragCancel_KeepsCommittedValue()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, Touch(1, 1));
+            await InputAsync(comp, "75");
+            await PointerCancelAsync(comp, 1);
+
+            _callbacks.Should().Equal("DragStart(20)", "DragEnd(20)");
+            comp.Find(SliderInput).GetAttribute("value").Should().Be("20");
+        }
+
+        /// <summary>
+        /// Cancelling an immediate drag ends it and keeps the value already committed.
+        /// </summary>
+        [Test]
+        public async Task ImmediateDragCancel_KeepsCommittedValue()
+        {
+            var comp = RenderSlider(immediate: true);
+
+            await PointerDownAsync(comp, Touch(1, 1));
+            await InputAsync(comp, "75");
+            await PointerCancelAsync(comp, 1);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// A second pointer can neither start, end nor cancel the drag of the first pointer.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task SecondPointer_DoesNotTakeOverDrag(bool immediate)
+        {
+            var comp = RenderSlider(immediate);
+
+            await PointerDownAsync(comp, Touch(1, 1));
+            await PointerDownAsync(comp, Touch(2, 1));
+            await PointerUpAsync(comp, Touch(2, 0));
+            await PointerCancelAsync(comp, 2);
+            _callbacks.Should().Equal(["DragStart(20)"], "only the first pointer owns the drag");
+
+            await PointerUpAsync(comp, Touch(1, 0));
+
+            _callbacks.Should().Equal("DragStart(20)", "DragEnd(20)");
+        }
+
+        /// <summary>
+        /// Consecutive deferred drags each raise their own DragStart and DragEnd.
+        /// </summary>
+        [Test]
+        public async Task RepeatedDeferredDrags_ArePairedEachTime()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+            await ChangeAsync(comp, "75");
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "40");
+            await PointerUpAsync(comp, 0);
+            await ChangeAsync(comp, "40");
+            await PointerDownAsync(comp, PrimaryPress);
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal(
+                "DragStart(20)", "ValueChanged(75)", "DragEnd(75)",
+                "DragStart(75)", "ValueChanged(40)", "DragEnd(40)",
+                "DragStart(40)", "DragEnd(40)");
+        }
+
+        /// <summary>
+        /// Changing the value with the keyboard raises ValueChanged once and no drag callbacks.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task KeyboardChange_RaisesNoDragCallbacks(bool immediate)
+        {
+            var comp = RenderSlider(immediate);
+
+            await InputAsync(comp, "21");
+            await ChangeAsync(comp, "21");
+
+            _callbacks.Should().Equal("ValueChanged(21)");
+        }
+
+        /// <summary>
+        /// A release or cancel without a press raises no drag callbacks.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ReleaseWithoutPress_RaisesNoDragCallbacks(bool immediate)
+        {
+            var comp = RenderSlider(immediate);
+
+            await PointerUpAsync(comp, 0);
+            await PointerCancelAsync(comp, 1);
+
+            _callbacks.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A drag that starts while the previous drag's ValueChanged is still running ends the previous drag once and is not ended by it.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task NewDragDuringSlowValueChanged_EndsEachDragOnce()
+        {
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderSlider(immediate: false, async v =>
+            {
+                Record($"ValueChanged.Begin({v})");
+                await gate.Task;
+                _value = v;
+                Record($"ValueChanged.End({v})");
+            });
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+            var change = comp.Find(SliderInput).ChangeAsync(new ChangeEventArgs { Value = "75" });
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "40");
+            await PointerUpAsync(comp, 0);
+
+            gate.SetResult();
+            await change.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            _callbacks.Should().Equal(["DragStart(20)", "ValueChanged.Begin(75)", "DragEnd(20)", "DragStart(20)", "ValueChanged.End(75)"], "the completed commit must not end the newer drag, which waits for its own change");
+
+            await ChangeAsync(comp, "40");
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "DragEnd(20)", "DragStart(20)", "ValueChanged.End(75)", "ValueChanged.Begin(40)", "ValueChanged.End(40)", "DragEnd(40)");
+        }
+
+        /// <summary>
+        /// A released deferred drag whose change never arrives is ended by the next press.
+        /// </summary>
+        [Test]
+        public async Task ReleasedDragWithoutChange_EndsBeforeNextDrag()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "40");
+            await PointerUpAsync(comp, 0);
+            await ChangeAsync(comp, "40");
+
+            _callbacks.Should().Equal("DragStart(20)", "DragEnd(20)", "DragStart(20)", "ValueChanged(40)", "DragEnd(40)");
+        }
+
+        /// <summary>
+        /// Repeated renders of a disabled slider and the late change event raise DragEnd and ValueChanged only once.
+        /// </summary>
+        [Test]
+        public async Task RepeatedDisabledRender_RaisesSingleDragEnd()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Color, Color.Secondary));
+            await ChangeAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// Disabling a deferred drag without a pending value ends it without changing the value.
+        /// </summary>
+        [Test]
+        public async Task DisableDuringDeferredDragWithoutInput_RaisesDragEnd()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(20)", "DragEnd(20)");
+        }
+
+        /// <summary>
+        /// Switching to immediate updates while a released drag waits for its change still ends it after the commit.
+        /// </summary>
+        [Test]
+        public async Task ImmediateEnabledWhileReleasedDragWaits_EndsAfterCommit()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await PointerUpAsync(comp, 0);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Immediate, true));
+            await ChangeAsync(comp, "75");
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// Switching to deferred updates during an immediate drag ends it on release with the value already committed.
+        /// </summary>
+        [Test]
+        public async Task ImmediateDisabledDuringDrag_EndsOnRelease()
+        {
+            var comp = RenderSlider(immediate: true);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Immediate, false));
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// A deferred long value keeps every digit when it is committed by the change event or by disabling the slider (#14134).
+        /// </summary>
+        [Test]
+        public async Task DeferredDrag_CommitsExactLargeValues()
+        {
+            const long Min = 1000000000000000000L;
+            const long Max = 1000000000000000100L;
+            var values = new List<long>();
+            var comp = Context.Render<MudSlider<long>>(p => p
+                .Add(x => x.Min, Min)
+                .Add(x => x.Max, Max)
+                .Add(x => x.Step, 100L)
+                .Add(x => x.Value, Min)
+                .Add(x => x.Immediate, false)
+                .Add(x => x.ValueChanged, v => values.Add(v)));
+
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "1000000000000000100" });
+            await comp.Find(SliderInput).PointerUpAsync(Release(0));
+            await comp.Find(SliderInput).ChangeAsync(new ChangeEventArgs { Value = "1000000000000000100" });
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "1000000000000000000" });
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+
+            values.Should().Equal(Max, Min);
         }
     }
 }

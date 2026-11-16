@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using System.Numerics;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.State;
 using MudBlazor.Utilities;
 
@@ -15,6 +16,10 @@ namespace MudBlazor
         private int _tickMarkCount = 0;
         private bool _nullableValueResetToDefault = false;
         private bool _dragging = false;
+        private bool _dragReleased = false;
+        private long _dragPointerId;
+        private int _dragGesture;
+        private T? _pendingValue;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
         private readonly string _labelId = Identifier.Create("slider-label");
@@ -245,6 +250,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when interaction with the slider starts.
         /// </summary>
+        /// <remarks>
+        /// Only a primary button press starts an interaction, and other pointers are ignored until it ends.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Slider.Behavior)]
         public EventCallback OnDragStart { get; set; }
@@ -252,6 +260,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when interaction with the slider ends.
         /// </summary>
+        /// <remarks>
+        /// When <see cref="Immediate"/> is <c>false</c> and the released value differs from <see cref="Value"/>, occurs after the value is committed.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Slider.Behavior)]
         public EventCallback OnDragEnd { get; set; }
@@ -270,13 +281,20 @@ namespace MudBlazor
             base.OnParametersSet();
         }
 
+        /// <inheritdoc />
         protected override async Task OnParametersSetAsync()
         {
-            // a drag started but the Input got disabled
+            // Disabling the input ends the drag.
+            // The browser can still deliver the pending change afterwards, so commit it first and let the late change find the same value.
             if (Disabled && _dragging)
             {
-                // execute the drag end handler as the drag is terminated by disabling the input
-                await OnDragEndHandlerCore();
+                var gesture = _dragGesture;
+                if (_pendingValue is { } pending)
+                {
+                    await CommitValueAsync(pending);
+                }
+
+                await EndDragAsync(gesture);
             }
 
             await base.OnParametersSetAsync();
@@ -300,29 +318,60 @@ namespace MudBlazor
         // A range input's value is a JavaScript number, so a double holds anything the browser sends.
         // Other types try a decimal first, which keeps every digit of a long, ulong or decimal where a double keeps about 15.
         // Go back to T.TryParse once Mono fixes this (https://github.com/dotnet/runtime/issues/137120) or every supported .NET runs iOS on CoreCLR, as .NET 11 does.
-        private async Task SetValueTextAsync(string? text)
+        private static bool TryParseValueText(string? text, out T result)
         {
             var isFloatingPoint = typeof(T) == typeof(double) || typeof(T) == typeof(float) || typeof(T) == typeof(Half);
-            T result;
             if (!isFloatingPoint && decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var exact))
             {
                 result = T.CreateSaturating(exact);
+                return true;
             }
-            else if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
+
+            if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
             {
                 result = T.CreateSaturating(number);
-            }
-            else
-            {
-                return;
+                return true;
             }
 
-            await _valueState.SetValueAsync(result);
-            await _nullableValueState.SetValueAsync(result);
+            result = T.Zero;
+            return false;
+        }
 
-            if (!Immediate)
+        private Task SetValueTextAsync(string? text)
+        {
+            return TryParseValueText(text, out var value) ? CommitValueAsync(value) : Task.CompletedTask;
+        }
+
+        private async Task CommitValueAsync(T value)
+        {
+            var gesture = _dragGesture;
+            _pendingValue = null;
+            await _valueState.SetValueAsync(value);
+            await _nullableValueState.SetValueAsync(value);
+
+            // A released deferred drag waits for this commit, so it ends only after ValueChanged completes.
+            if (_dragReleased)
             {
-                await OnDragEndHandlerCore();
+                await EndDragAsync(gesture);
+            }
+        }
+
+        // Immediate input commits and renders like a binding.
+        // Deferred input only records the value the browser will commit, without publishing or rendering it.
+        private EventCallback<ChangeEventArgs> InputHandler => Immediate
+            ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnImmediateInputAsync)
+            : EventCallback.Factory.Create<ChangeEventArgs>(this, this.AsNonRenderingEventHandler<ChangeEventArgs>(OnDeferredInput));
+
+        private Task OnImmediateInputAsync(ChangeEventArgs args)
+        {
+            return SetValueTextAsync(Convert.ToString(args.Value, CultureInfo.InvariantCulture));
+        }
+
+        private void OnDeferredInput(ChangeEventArgs args)
+        {
+            if (TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value))
+            {
+                _pendingValue = value;
             }
         }
 
@@ -352,35 +401,73 @@ namespace MudBlazor
             return _valueState.SetValueAsync(arg.Value.GetValueOrDefault(T.Zero));
         }
 
-        private async Task OnDragStartHandler()
+        private async Task OnPointerDownAsync(PointerEventArgs args)
         {
-            if (Disabled || _dragging)
+            // Only the primary button moves the thumb; a right click opens the context menu instead.
+            if (Disabled || args.Button != 0)
             {
                 return;
             }
 
-            this._dragging = true;
+            if (_dragging)
+            {
+                // Another pointer can't take over a drag that is still pressed.
+                if (!_dragReleased)
+                {
+                    return;
+                }
+
+                // The change that would end the released drag hasn't arrived, so end it before the new one starts.
+                await EndDragAsync(_dragGesture);
+                if (_dragging || Disabled)
+                {
+                    return;
+                }
+            }
+
+            _dragging = true;
+            _dragReleased = false;
+            _dragPointerId = args.PointerId;
+            _pendingValue = null;
+            _dragGesture++;
             await OnDragStart.InvokeAsync();
         }
 
-        private async Task OnDragEndHandler()
+        private Task OnPointerUpAsync(PointerEventArgs args)
         {
-            if (!Immediate)
+            if (!_dragging || _dragReleased || args.PointerId != _dragPointerId)
             {
-                return;
+                return Task.CompletedTask;
             }
 
-            await OnDragEndHandlerCore();
+            // The browser commits a deferred value with a change event after the release.
+            // It fires none when the value ends where it started, so only wait when the pending value differs.
+            if (!Immediate && _pendingValue is { } pending && pending != _valueState.Value)
+            {
+                _dragReleased = true;
+                return Task.CompletedTask;
+            }
+
+            return EndDragAsync(_dragGesture);
         }
 
-        private async Task OnDragEndHandlerCore()
+        private Task OnPointerCancelAsync(PointerEventArgs args)
         {
-            if (!_dragging)
+            // A cancelled drag keeps the committed value.
+            return _dragging && args.PointerId == _dragPointerId ? EndDragAsync(_dragGesture) : Task.CompletedTask;
+        }
+
+        // The gesture check keeps an end that completes after a slow await from ending a newer drag.
+        private async Task EndDragAsync(int gesture)
+        {
+            if (!_dragging || gesture != _dragGesture)
             {
                 return;
             }
 
-            this._dragging = false;
+            _dragging = false;
+            _dragReleased = false;
+            _pendingValue = null;
             await OnDragEnd.InvokeAsync();
         }
 

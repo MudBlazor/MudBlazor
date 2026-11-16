@@ -408,17 +408,10 @@ namespace MudBlazor.UnitTests.Components
             IElement Filling() => comp.Find(".mud-slider-filled");
             var value = "180";
 
-            if (immediate == false)
-            {
-                Assert.ThrowsAsync<MissingEventHandlerException>(() => Input().InputAsync(value));
-                await Input().ChangeAsync(value);
-            }
-            else
-            {
-                Assert.ThrowsAsync<MissingEventHandlerException>(() => Input().ChangeAsync(value));
-                await Input().InputAsync(value);
-            }
+            await Input().InputAsync(value);
+            Filling().GetAttribute("style").Should().Be(immediate ? "width:80%;" : "width:50%;");
 
+            await Input().ChangeAsync(value);
             Filling().GetAttribute("style").Should().Be($"width:80%;");
         }
 
