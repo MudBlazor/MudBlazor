@@ -202,6 +202,14 @@ namespace MudBlazor
         public virtual MudColor LinesInputs { get; set; } = Colors.Gray.Lighten1;
 
         /// <summary>
+        /// The border color for outlined buttons with the default color.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>, which uses <see cref="TextPrimary"/> with <see cref="BorderOpacity"/>.
+        /// </remarks>
+        public virtual MudColor? LinesButtons { get; set; }
+
+        /// <summary>
         /// The color for table lines.
         /// </summary>
         public virtual MudColor TableLines { get; set; } = new MudColor(Colors.Gray.Lighten2).SetAlpha(1.0).ToString(MudColorOutputFormats.RGBA);

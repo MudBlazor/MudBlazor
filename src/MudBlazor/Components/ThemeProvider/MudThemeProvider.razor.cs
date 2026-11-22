@@ -344,6 +344,10 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
 
         themeStringBuilder.AppendLine($"--{Palette}-lines-default: {palette.LinesDefault};");
         themeStringBuilder.AppendLine($"--{Palette}-lines-inputs: {palette.LinesInputs};");
+        if (palette.LinesButtons is not null)
+        {
+            themeStringBuilder.AppendLine($"--{Palette}-lines-buttons: {palette.LinesButtons};");
+        }
 
         themeStringBuilder.AppendLine($"--{Palette}-table-lines: {palette.TableLines};");
         themeStringBuilder.AppendLine($"--{Palette}-table-striped: {palette.TableStriped};");

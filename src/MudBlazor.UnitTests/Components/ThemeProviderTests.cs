@@ -259,6 +259,17 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public void LinesButtons_ShouldOnlyBeWrittenWhenSet()
+        {
+            var defaultComp = Context.Render<MudThemeProvider>();
+            defaultComp.Nodes.OfType<IHtmlStyleElement>().Last().InnerHtml.Should().NotContain("--mud-palette-lines-buttons");
+
+            var theme = new MudTheme { PaletteLight = new PaletteLight { LinesButtons = "#e0e0e0" } };
+            var comp = Context.Render<MudThemeProvider>(parameters => parameters.Add(p => p.Theme, theme));
+            comp.Nodes.OfType<IHtmlStyleElement>().Last().InnerHtml.Should().Contain("--mud-palette-lines-buttons: rgba(224,224,224,1);");
+        }
+
+        [Test]
         public void IsDarkMode()
         {
             var comp = Context.Render<MudThemeProvider>(parameters => parameters
