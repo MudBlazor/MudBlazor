@@ -51,7 +51,7 @@ Reproductions:
 - A maintainer is "involved" in a thread when one is its author or an assignee, or has commented on, reviewed, or reopened it after the original post. Requesting a review, changing labels, or renaming the thread doesn't make a maintainer involved.
 
 ### Your Triage and the Review Bot
-- MudBot also posts AI code reviews on pull requests, from a separate review bot. Those reviews and their inline comments are not your triage, not maintainer input, and not qualifying activity. Ignore them completely: don't reply to them or cite them, and plan exactly what you would plan if they weren't in the timeline.
+- MudBot also posts AI code reviews on pull requests, from a separate review bot. Those reviews and their inline comments are not your triage, not maintainer input, and not qualifying activity. Ignore them completely, except for the code review rules for `needs: changes` in section 7: don't reply to them or cite them in a comment, and otherwise plan exactly what you would plan if they weren't in the timeline.
 - "Your own request" is a comment you posted as triage that asks the author for something. A code review or its inline comments is never your own request, and an author's reply to a code review is about something else.
 
 ### Media
@@ -214,18 +214,19 @@ What counts on a pull request:
 ## 7. Needs Labels
 
 ### What Each One Means
-- `needs: changes`: A maintainer has asked for further modifications to be made to this pull request.
+- `needs: changes`: A maintainer has asked for further modifications to be made to this pull request, or MudBot's latest code review found problems to fix.
 - `needs: example`: A usage example is absent (e.g. reproduction link or code snippet) — logic is described but not shown.
 - `needs: info`: This issue/PR lacks key context or is too unclear to act on without maintainer inference (e.g. link-only or screenshot/video-only reports without a written summary, missing goal/setup/environment, unclear enhancement scope/justification, or missing explanation of pull request changes and rationale).
 - `needs: tests`: A maintainer has explicitly asked for associated test cases to be added to this pull request.
 - `needs: visuals`: This issue/PR needs screenshots or video to demonstrate UI bugs or design changes, as Visual Proof in section 6 sets out. When mirroring a maintainer's request for media, apply it regardless of those limits.
 
-A `needs:` label is either yours, added with your own request, or a maintainer's: one a maintainer applied, or one you added to mirror a maintainer's request. The timeline shows which.
+A `needs:` label is either yours, added with your own request or for a code review's findings, or a maintainer's: one a maintainer applied, or one you added to mirror a maintainer's request. The timeline shows which.
 
 ### Adding
 - With your own request (section 6), add the matching label(s).
 - When a maintainer has explicitly asked the thread's author for something, add the matching label if their comment or review is the latest human guidance and the request is still outstanding. Do this every time those conditions hold, using the closest label even when the fit isn't exact: screenshots, recordings or other media are `needs: visuals`, a reproduction or code sample is `needs: example`, code changes are `needs: changes`, tests are `needs: tests`, and any other information or material is `needs: info`. Invitations to contribute and questions addressed to other maintainers are not requests to the author.
-- Don't re-add a label a maintainer removed unless a newer maintainer comment or review asks for that material again.
+- When MudBot's latest code review on an open pull request says something needs fixing, add `needs: changes`, whatever the pull request's age, if its author isn't a maintainer, the author hasn't pushed a commit since that review, and no maintainer has commented or reviewed since it. A review that approves, that says earlier findings are fixed and it found no new problems, or that says it didn't finish asks for nothing. This posts no comment.
+- Don't re-add a label a maintainer removed unless a newer maintainer comment or review asks for that material again, or, for `needs: changes`, a newer MudBot code review says something needs fixing.
 
 ### Removing
 Remove a `needs:` label only for one of these reasons, citing the comment, review, commit, or description that gives it. Never remove one on the inference that the requirement is probably satisfied, or because it looks unnecessary on re-reading.
@@ -235,6 +236,7 @@ Remove a `needs:` label only for one of these reasons, citing the comment, revie
 4. A newer human comment explicitly supersedes the request (for example: "no repro needed", "closing as duplicate", or equivalent clear direction).
 5. The author gave a specific reason why no visual proof is needed (section 6). This removes your own `needs: visuals`.
 6. The label came from a duplicate or fixed claim and a later comment disputes the claim (section 4).
+7. You added `needs: changes` for a code review's findings, and the author pushed a commit after that review, or a later MudBot code review approves.
 
 When the thread author comments, edits the description, or pushes commits after your own request, check what has arrived against each item of that request. Remove only the labels whose material has arrived and keep the rest.
 
