@@ -125,7 +125,7 @@ jobs:
         if: ${{ !cancelled() && steps.pr.outputs.run }}
         uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ vars.MUDBOT_APP_ID }}
+          client-id: ${{ vars.MUDBOT_CLIENT_ID }}
           private-key: ${{ secrets.MUDBOT_PRIVATE_KEY }}
           permission-pull-requests: write
 
