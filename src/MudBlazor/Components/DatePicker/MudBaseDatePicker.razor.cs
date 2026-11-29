@@ -214,6 +214,7 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Defaults to <c>false</c>.
+        /// The numbers follow the <see cref="DateTimeFormatInfo.CalendarWeekRule"/> of the <see cref="MudFormComponent{T, U}.Culture"/>, with weeks starting on <see cref="FirstDayOfWeek"/> or, when it isn't set, on the culture's first day of the week.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.PickerBehavior)]
