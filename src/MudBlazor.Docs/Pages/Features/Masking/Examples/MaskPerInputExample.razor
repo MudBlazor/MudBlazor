@@ -1,0 +1,17 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudGrid>
+    <MudItem xs="12" sm="6">
+        <MudTextField @bind-Value="_start" Mask="@_startMask" Label="Start date" Placeholder="dd.MM.yyyy" Variant="Variant.Outlined" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudTextField @bind-Value="_end" Mask="@_endMask" Label="End date" Placeholder="dd.MM.yyyy" Variant="Variant.Outlined" />
+    </MudItem>
+</MudGrid>
+
+@code {
+    private string _start;
+    private string _end;
+    private readonly IMask _startMask = new DateMask("dd.MM.yyyy");
+    private readonly IMask _endMask = new DateMask("dd.MM.yyyy");
+}
