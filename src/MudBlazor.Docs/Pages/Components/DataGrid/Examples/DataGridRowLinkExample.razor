@@ -1,31 +1,20 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudDataGrid T="ComponentPage" Items="@_pages" Hover="true" RowClick="@OnRowClick" RowStyle="cursor: pointer;">
+<MudDataGrid T="string" Items="@_components" Hover="true" RowClick="@(args => _clicked = args.Item)">
     <Columns>
-        <PropertyColumn Property="x => x.Name" />
+        <PropertyColumn Property="x => x" Title="Component" />
         <TemplateColumn Title="Documentation">
             <CellTemplate>
                 <span @onclick:stopPropagation="true">
-                    <MudButton Href="@context.Item.Url" Target="_blank" aria-label="@($"Open {context.Item.Name} page")">Open</MudButton>
+                    <MudButton Href="@($"https://mudblazor.com/components/{context.Item}")" Target="_blank">Open @context.Item</MudButton>
                 </span>
             </CellTemplate>
         </TemplateColumn>
     </Columns>
 </MudDataGrid>
-
-<MudText Class="mt-4">@_message</MudText>
+<MudText Class="mt-4">Last clicked row: @_clicked</MudText>
 
 @code {
-    private string _message = "Click a row, or open its page.";
-
-    private readonly List<ComponentPage> _pages =
-    [
-        new("Button", "/components/button"),
-        new("Link", "/components/link"),
-        new("Menu", "/components/menu")
-    ];
-
-    private void OnRowClick(DataGridRowClickEventArgs<ComponentPage> args) => _message = $"Clicked the {args.Item.Name} row.";
-
-    private record ComponentPage(string Name, string Url);
+    private string _clicked;
+    private readonly string[] _components = ["Button", "Link", "Menu"];
 }
