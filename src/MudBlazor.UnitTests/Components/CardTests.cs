@@ -35,5 +35,29 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("div").GetAttribute("title").Should().Be("Cover art");
         }
+
+        /// <summary>
+        /// Card content renders a responsive grid only when requested (#7974).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CardContent_RendersGridWhenEnabled(bool asGrid)
+        {
+            var comp = Context.Render<MudCardContent>(parameters =>
+            {
+                if (asGrid)
+                {
+                    parameters.Add(p => p.AsGrid, true);
+                }
+
+                parameters
+                    .AddChildContent<MudItem>(item => item.Add(p => p.xs, 6).AddChildContent("Orders"))
+                    .AddChildContent<MudItem>(item => item.Add(p => p.xs, 6).AddChildContent("Revenue"));
+            });
+
+            var container = asGrid ? ".mud-card-content > .mud-grid" : ".mud-card-content";
+            comp.FindAll(".mud-grid").Should().HaveCount(asGrid ? 1 : 0);
+            comp.FindAll($"{container} > .mud-grid-item-xs-6").Should().HaveCount(2);
+        }
     }
 }

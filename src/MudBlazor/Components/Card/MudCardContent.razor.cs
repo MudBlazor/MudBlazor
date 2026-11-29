@@ -21,6 +21,16 @@ namespace MudBlazor
         private MudCard? ParentCard { get; set; }
 
         /// <summary>
+        /// Lays out <see cref="MudItem"/> children in a responsive <see cref="MudGrid"/>.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.Card.Behavior)]
+        public bool AsGrid { get; set; }
+
+        /// <summary>
         /// The content within this component.
         /// </summary>
         [Parameter]
