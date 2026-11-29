@@ -180,6 +180,19 @@
 </DocsPageSection>
 
 <DocsPageSection>
+    <SectionHeader Title="HTML Attributes">
+        <Description>
+            Attributes that aren't parameters of <CodeInline>MudTextField</CodeInline> are passed on to its <CodeInline>&lt;input&gt;</CodeInline> element, or to the <CodeInline>&lt;textarea&gt;</CodeInline> of a multiline field.
+            Use this to set browser features such as <CodeInline>autocomplete</CodeInline>, <CodeInline>autocapitalize</CodeInline>, <CodeInline>autocorrect</CodeInline> and <CodeInline>spellcheck</CodeInline>.
+            How each one behaves depends on the browser and the device.
+        </Description>
+    </SectionHeader>
+    <SectionContent Code="@nameof(TextFieldHtmlAttributesExample)">
+        <TextFieldHtmlAttributesExample />
+    </SectionContent>
+</DocsPageSection>
+
+<DocsPageSection>
     <SectionHeader Title="Multiline">
         <Description>
             Text fields can be expanded to accommodate multiple lines of text by setting the <CodeInline>Lines</CodeInline> property.
