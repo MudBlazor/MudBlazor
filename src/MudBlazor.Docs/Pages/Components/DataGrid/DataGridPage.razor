@@ -107,11 +107,29 @@
                     Editable cells use a matching input by default. Use an <CodeInline Tag>EditTemplate</CodeInline> for custom editors. In cell mode, standard columns commit automatically, but controls inside an <CodeInline Tag>EditTemplate</CodeInline> must handle commits in their value-changed callback.
                     <br /><br />
 
+                    Only <CodeInline>string</CodeInline> and number columns have a default input. For other types, see <MudLink Href="/components/datagrid#editors-for-other-types">Editors for Other Types</MudLink>.
+                    <br /><br />
+
                     To add and edit a new row programmatically, call <CodeInline>SetEditingItemAsync</CodeInline> with a new <CodeInline>T</CodeInline> instance in form mode. In cell mode, add the new item directly to <CodeInline>Items</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditingExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridEditingExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Editors for Other Types">
+                <Description>
+                    The default inputs are a text field for <CodeInline>string</CodeInline> columns and a numeric field for number columns.
+                    A column of any other type, such as <CodeInline>DateTime</CodeInline>, <CodeInline>bool</CodeInline> or an enum, can only be edited with an <CodeInline Tag>EditTemplate</CodeInline>.
+                    Without one, its cells stay read-only in cell and inline mode, and the dialog in form mode has no field for it.
+                    <br /><br />
+                    The controls in this example bind to the item directly. To also raise <CodeInline>CommittedItemChanges</CodeInline> in cell mode, handle the commit in their value-changed callback.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditOtherTypesExample)" Block="true" FullWidth="true">
+                <DataGridEditOtherTypesExample />
             </SectionContent>
         </DocsPageSection>
 
