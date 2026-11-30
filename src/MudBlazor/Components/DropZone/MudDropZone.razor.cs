@@ -262,13 +262,19 @@ namespace MudBlazor
             }
         }
 
-        protected string Classname =>
-            new CssBuilder("mud-drop-zone")
+        protected string Classname
+        {
+            get
+            {
+                var dropStatusClass = DropStatusClass;
+                return new CssBuilder("mud-drop-zone")
                 //.AddClass("mud-drop-zone-drag-block", Container?.TransactionInProgress() == true && Container.GetTransactionOrignZoneIdentiifer() != Identifier)
-                .AddClass(DropStatusClass)
+                .AddClass(dropStatusClass, dropStatusClass is not null)
                 .AddClass(GetDraggingClass(), _dragInProgress)
                 .AddClass(Class)
                 .Build();
+            }
+        }
 
         protected string PlaceholderClassname =>
             new CssBuilder("border-2 mud-border-primary border-dashed mud-chip-text mud-chip-color-primary pa-4 mud-dropitem-placeholder")

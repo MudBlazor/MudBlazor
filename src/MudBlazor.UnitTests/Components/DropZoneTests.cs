@@ -458,6 +458,22 @@ namespace MudBlazor.UnitTests.Components
             firstDropZone.ClassList.Should().NotContain("no-drop-class-from-container");
         }
 
+        /// <summary>Leaving and reentering the same drop zone restores its drop status class (#14293).</summary>
+        [Test]
+        public async Task DropZone_ReenterSameZone_RestoresDropClass()
+        {
+            var comp = Context.Render<DropZoneCanDropTest>();
+            comp.Find(".second-drop-zone").GetAttribute("class").Should().NotContain("  ");
+            await comp.Find(".first-drop-zone").Children[1].DragStartAsync(new DragEventArgs());
+
+            await comp.Find(".second-drop-zone").DragEnterAsync(new DragEventArgs());
+            comp.Find(".second-drop-zone").ClassList.Should().Contain("can-drop-from-zone");
+            await comp.Find(".second-drop-zone").DragLeaveAsync(new DragEventArgs());
+            comp.Find(".second-drop-zone").ClassList.Should().NotContain("can-drop-from-zone");
+            await comp.Find(".second-drop-zone").DragEnterAsync(new DragEventArgs());
+            comp.Find(".second-drop-zone").ClassList.Should().Contain("can-drop-from-zone");
+        }
+
         [Test]
         public async Task DropZone_CheckDropClasses_TransactionNotStarted()
         {
