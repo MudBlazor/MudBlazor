@@ -1,0 +1,10 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudSwipeArea OnSwipeEnd="@(e => _result = e.SwipeDirection.ToString())" OnSwipeCancel="@(() => _result = "Scrolled")"
+              Style="width: 100%; height: 300px; touch-action: pan-y; background-color: var(--mud-palette-surface)">
+    <MudText Style="user-select: none;">@_result</MudText>
+</MudSwipeArea>
+
+@code {
+    private string _result = "Swipe left or right, or scroll up or down";
+}
