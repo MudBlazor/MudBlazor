@@ -396,6 +396,20 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Buttons and Links in Rows">
+                <Description>
+                    Clicking a <CodeInline>MudButton</CodeInline> in a row doesn't raise <CodeInline>RowClick</CodeInline>, because the button keeps the click from reaching the row.
+                    With <CodeInline>Href</CodeInline> set, the button renders a link, and clicking it opens the link and also raises <CodeInline>RowClick</CodeInline>, or <CodeInline>CellClick</CodeInline> if that is set.
+                    The same goes for <CodeInline>MudLink</CodeInline>.
+                    To only open the link, wrap it in an element with <CodeInline>@("@onclick:stopPropagation")</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowLinkExample)" Block="true" FullWidth="true">
+                <DataGridRowLinkExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Row Detail View">
                 <Description>
                     The <CodeInline>&lt;MudDataGrid></CodeInline> allows you to create hierarchical layouts. To do that the <CodeInline>HierarchyColumn</CodeInline> has to be added in the <CodeInline>Columns</CodeInline> definitions.
