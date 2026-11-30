@@ -19,6 +19,7 @@ namespace MudBlazor
         private readonly string _listboxId = Identifier.Create("listbox");
 
         private bool _isCleared;
+        private bool _isUserInput;
         private bool _isProcessingValue;
         private bool _skipNextEnterKeyUp;
         private int _selectedListItemIndex;
@@ -665,6 +666,10 @@ namespace MudBlazor
                 await CoerceValueToTextAsync();
 
             if (_elementReference?.IsClearing == true)
+                return;
+
+            // A programmatic change, such as browser autofill, must not open the menu.
+            if (!_isFocused && !_isUserInput)
                 return;
 
             if (DebounceInterval <= 0)
@@ -1437,7 +1442,15 @@ namespace MudBlazor
             if (text == null)
                 return;
 
-            await SetTextAndUpdateValueAsync(text, true);
+            _isUserInput = true;
+            try
+            {
+                await SetTextAndUpdateValueAsync(text, true);
+            }
+            finally
+            {
+                _isUserInput = false;
+            }
         }
 
         private async Task ListItemOnClickAsync(T item)

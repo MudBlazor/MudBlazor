@@ -100,6 +100,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A value changed programmatically, such as by browser autofill, must not open the menu (#12401).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_ProgrammaticValueChange_DoesNotOpenMenu()
+        {
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.Text, "Alabama")
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Alabama", "Alaska"])));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Text, "Alaska"));
+
+            comp.Instance.Open.Should().BeFalse();
+        }
+
+        /// <summary>
         /// With CoerceValue and a custom converter, typed text is converted back into a value.
         /// </summary>
         [Test]
