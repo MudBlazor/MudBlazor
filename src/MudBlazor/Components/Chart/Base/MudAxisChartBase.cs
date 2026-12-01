@@ -173,6 +173,11 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     {
         get
         {
+            if (IsOverlayChart && SharedData?.VerticalStartSpace is { } verticalStartSpace)
+            {
+                return verticalStartSpace;
+            }
+
             var rotation = ChartOptions?.XAxisLabelRotation ?? 0;
             var height = XAxisLabelSize?.Height ?? DefaultXAxisLabelHeight;
             if (Math.Abs(rotation % 360) < Epsilon)
@@ -282,7 +287,11 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         {
             if (SharedData is { } sharedData)
             {
-                SharedData = sharedData with { HorizontalStartSpace = HorizontalStartSpace };
+                SharedData = sharedData with
+                {
+                    HorizontalStartSpace = HorizontalStartSpace,
+                    VerticalStartSpace = VerticalStartSpace
+                };
             }
 
             overlay.SharedData = SharedData;
