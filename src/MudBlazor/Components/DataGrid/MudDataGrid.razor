@@ -283,7 +283,7 @@
                                 <MudDropZone T="Column<T>"
                                              Identifier="@($"{PrePrefix}{context.PropertyName}")"
                                              AllowReorder="@isPreZoneAllowed"
-                                             Class="grid-dropzone dropzone-pre"
+                                             Class="@GetInsertDropZoneClass("dropzone-pre")"
                                              CanDrop="@(item => isPreZoneAllowed)" />
                                 <div style="width: 100%">
                                     @context.HeaderCell.TableHeader()
@@ -293,7 +293,7 @@
                                     <MudDropZone T="Column<T>"
                                                  Identifier="@($"{PostPrefix}{context.PropertyName}")"
                                                  AllowReorder="@(context.DragAndDropEnabled ?? true)"
-                                                 Class="grid-dropzone dropzone-post"
+                                                 Class="@GetInsertDropZoneClass("dropzone-post")"
                                                  CanDrop="@(item => context.DragAndDropEnabled != false)" />
                                 }
                             </div>

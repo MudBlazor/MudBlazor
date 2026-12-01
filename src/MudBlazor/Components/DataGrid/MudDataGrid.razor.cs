@@ -193,6 +193,12 @@ namespace MudBlazor
                 .AddClass("mud-data-grid-columns-panel-dense", when: Dense)
                 .Build();
 
+        private string GetInsertDropZoneClass(string positionClass) =>
+            new CssBuilder("grid-dropzone")
+                .AddClass(positionClass)
+                .AddClass("grid-dropzone-active", when: _dropContainer?.TransactionInProgress() == true)
+                .Build();
+
         protected override void OnParametersSet()
         {
             base.OnParametersSet();
