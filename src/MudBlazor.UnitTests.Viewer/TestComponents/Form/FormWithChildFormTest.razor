@@ -1,4 +1,4 @@
-﻿<MudForm @bind-IsValid="_parentIsValid" IsTouchedChanged="@ParentTouchChanged" ValidationDelay="0" Class="parent-form">
+﻿<MudForm @bind-IsValid="_parentIsValid" IsTouchedChanged="@ParentTouchChanged" AllErrorsChanged="@OnAllErrorsChanged" ValidationDelay="0" Class="parent-form">
     <MudText>Parent Valid: @(_parentIsValid.ToString())</MudText>
     <MudTextField Label="Text in Parent" Required="true" T="string" Class="parent-text-field" />
     @if (_showChildForm)
@@ -17,6 +17,15 @@
     private bool _parentIsValid;
     private bool _childIsValid;
     private bool _showChildForm;
+
+    public string[]? LastAllErrors { get; private set; }
+    public int AllErrorsChangedCount { get; private set; }
+
+    private void OnAllErrorsChanged(string[] allErrors)
+    {
+        LastAllErrors = allErrors;
+        AllErrorsChangedCount++;
+    }
 
     public bool IsParentTouchChanged;
     public bool IsChildTouchChanged;

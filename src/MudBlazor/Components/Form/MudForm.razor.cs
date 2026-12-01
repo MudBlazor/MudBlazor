@@ -20,6 +20,8 @@ namespace MudBlazor
         private bool _shouldRender = true;
         // A non-immediate input commits its value on change, which the browser delivers between keydown and keyup, so Enter is handled on keyup.
         private bool _enterKeyDown;
+        // The last AllErrors value this form reported, so AllErrorsChanged only occurs when it really changes.
+        private string[] _allErrors = [];
 
         [Inject]
         private TimeProvider TimeProvider { get; set; } = null!;
@@ -224,6 +226,44 @@ namespace MudBlazor
         public EventCallback<string[]> ErrorsChanged { get; set; }
 
         /// <summary>
+        /// The validation errors for inputs within this form and all child forms.
+        /// </summary>
+        /// <remarks>
+        /// Unlike <see cref="Errors"/>, which only covers the inputs of this form, this includes the errors of every nested form, recursively.
+        /// Each form contributes its errors in order, so the same message reported by two forms appears twice.
+        /// When this value changes, <see cref="AllErrorsChanged"/> occurs.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.Form.ValidationResult)]
+        public string[] AllErrors
+        {
+            get
+            {
+                if (ChildForms.Count == 0)
+                {
+                    return _errors.ToArray();
+                }
+
+                var all = new List<string>(_errors);
+                foreach (var childForm in ChildForms)
+                {
+                    all.AddRange(childForm.AllErrors);
+                }
+                return all.ToArray();
+            }
+            set { /* readonly */ }
+        }
+
+        /// <summary>
+        /// Occurs when <see cref="AllErrors"/> has changed.
+        /// </summary>
+        /// <remarks>
+        /// This also occurs when a child form changes, since the errors of child forms are part of <see cref="AllErrors"/>.
+        /// </remarks>
+        [Parameter]
+        public EventCallback<string[]> AllErrorsChanged { get; set; }
+
+        /// <summary>
         /// The model populated by this form.
         /// </summary>
         /// <remarks>
@@ -257,6 +297,7 @@ namespace MudBlazor
                 _shouldRender = false;
                 SetIsValid(valid);
                 await ErrorsChanged.InvokeAsync(Errors);
+                await NotifyAllErrorsChangedAsync();
                 if (oldTouched != _touched)
                 {
                     await IsTouchedChanged.InvokeAsync(_touched);
@@ -269,6 +310,24 @@ namespace MudBlazor
             finally
             {
                 _shouldRender = true;
+            }
+        }
+
+        /// <summary>
+        /// Reports a changed <see cref="AllErrors"/> for this form and for every ancestor form.
+        /// </summary>
+        private async Task NotifyAllErrorsChangedAsync()
+        {
+            var allErrors = AllErrors;
+            if (!allErrors.SequenceEqual(_allErrors))
+            {
+                _allErrors = allErrors;
+                await AllErrorsChanged.InvokeAsync(allErrors);
+            }
+
+            if (ParentMudForm is not null)
+            {
+                await ParentMudForm.NotifyAllErrorsChangedAsync();
             }
         }
 

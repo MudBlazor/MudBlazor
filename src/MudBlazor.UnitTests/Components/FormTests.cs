@@ -2607,6 +2607,40 @@ namespace MudBlazor.UnitTests.Components
             parentForm.IsValid.Should().BeTrue();
         }
 
+        /// <summary>
+        /// Ensures AllErrors includes the errors of child forms, while Errors keeps its original meaning.
+        /// </summary>
+        [Test]
+        public async Task FormWithChildForm_AllErrorsIncludeChildErrors()
+        {
+            var comp = Context.Render<FormWithChildFormTest>();
+            var parentForm = comp.FindComponent<MudForm>().Instance;
+            var parentTextField = comp.FindComponent<MudTextField<string>>();
+
+            // The parent's own required input is filled, so any error reported below belongs to the child form.
+            await parentTextField.Find("input").ChangeAsync("Marilyn Manson");
+            await comp.InvokeAsync(() => parentForm.ValidateAsync());
+            parentForm.Errors.Should().BeEmpty();
+            parentForm.AllErrors.Should().BeEmpty();
+
+            // Display the child form and validate: only the child's required input is empty.
+            await comp.Find(".mud-switch-input").ChangeAsync(true);
+            await comp.InvokeAsync(() => parentForm.ValidateAsync());
+
+            parentForm.IsValid.Should().BeFalse();
+            parentForm.Errors.Should().BeEmpty("Errors only covers the inputs of this form");
+            parentForm.AllErrors.Should().Equal("Required");
+            comp.Instance.AllErrorsChangedCount.Should().BePositive();
+            comp.Instance.LastAllErrors.Should().Equal("Required");
+
+            // A child field change validates the child only, yet it must still notify the parent through AllErrorsChanged.
+            var childTextField = comp.FindComponents<MudTextField<string>>()[1];
+            await childTextField.Find("input").ChangeAsync("Brian Warner");
+            await comp.WaitForAssertionAsync(() => comp.Instance.LastAllErrors.Should().BeEmpty(), TimeSpan.FromSeconds(5));
+
+            parentForm.AllErrors.Should().BeEmpty();
+        }
+
         [Test]
         public async Task FormComponent_Should_UpdateValidationMessagesOnEditContextChanged()
         {
