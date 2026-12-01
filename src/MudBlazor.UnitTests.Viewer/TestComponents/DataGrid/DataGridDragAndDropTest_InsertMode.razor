@@ -1,6 +1,6 @@
 ﻿<MudPopoverProvider></MudPopoverProvider>
 <CascadingValue Name="RightToLeft" Value="@RightToLeft" IsFixed="true">
-    <MudDataGrid Items="@_items" DragDropColumnReordering="true" DragIndicatorIcon="@DragIndicatorIcon!" ColumnReorderMode="DataGridDragAndDropColumnReorderMode.Insert" ColumnResizeMode="ResizeMode.Column">
+    <MudDataGrid Items="@_items" DragDropColumnReordering="true" DragIndicatorIcon="@DragIndicatorIcon" ColumnReorderMode="DataGridDragAndDropColumnReorderMode.Insert" ColumnResizeMode="ResizeMode.Column">
         <Columns>
             <PropertyColumn DragAndDropEnabled="false" Property="x => x.Name" />
             <PropertyColumn Property="x => x.Age" />
