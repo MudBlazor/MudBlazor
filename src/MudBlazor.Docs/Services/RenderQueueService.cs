@@ -10,6 +10,14 @@ namespace MudBlazor.Docs.Services
     {
         int Capacity { get; }
 
+        /// <summary>
+        /// Holds back live examples until the reader scrolls near them.
+        /// </summary>
+        /// <remarks>
+        /// Turn it off when a render has to deliver the whole page at once, such as the crawler prerender.
+        /// </remarks>
+        bool DeferOffscreenContent { get; }
+
         void Enqueue(QueuedContent component);
 
         Task WaitUntilEmpty();
@@ -23,6 +31,8 @@ namespace MudBlazor.Docs.Services
         private readonly Queue<QueuedContent> _queue = new();
 
         public int Capacity { get; init; }
+
+        public bool DeferOffscreenContent { get; init; } = true;
 
         public RenderQueueService()
         {

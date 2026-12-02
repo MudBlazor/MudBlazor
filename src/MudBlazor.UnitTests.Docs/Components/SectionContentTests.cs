@@ -33,6 +33,51 @@ public class SectionContentTests : BunitTest
         files["Company.cs"].Should().Contain("namespace MudBlazor.Examples.Data.Models").And.Contain("public class Company");
     }
 
+    /// <summary>
+    /// An example renders only once the browser reports it near the viewport, so offscreen examples cost nothing at page load.
+    /// </summary>
+    [Test]
+    public async Task ChildContent_WaitsUntilNearViewport()
+    {
+        Func<Task> nearViewport = null;
+        var docsJsApi = new Mock<IDocsJsApiService>();
+        docsJsApi.Setup(x => x.ObserveNearViewportAsync(It.IsAny<ElementReference>(), It.IsAny<Func<Task>>()))
+            .Callback<ElementReference, Func<Task>>((_, callback) => nearViewport = callback)
+            .Returns(ValueTask.FromResult(Mock.Of<IAsyncDisposable>()));
+        var comp = RenderExample(docsJsApi.Object, new RenderQueueService());
+
+        comp.Find(".docs-section-content-inner").ClassList.Should().Contain("docs-section-content-deferred");
+        comp.Find(".docs-section-content-inner").TextContent.Should().BeEmpty();
+
+        await comp.InvokeAsync(nearViewport);
+
+        comp.Find(".docs-section-content-inner").ClassList.Should().NotContain("docs-section-content-deferred");
+        comp.Find(".docs-section-content-inner").TextContent.Should().Be("Example");
+    }
+
+    /// <summary>
+    /// A render that has to deliver the whole page, such as the crawler prerender, shows the example straight away.
+    /// </summary>
+    [Test]
+    public void ChildContent_RendersImmediately_WhenDeferralIsOff()
+    {
+        var docsJsApi = new Mock<IDocsJsApiService>();
+        var comp = RenderExample(docsJsApi.Object, new RenderQueueService { DeferOffscreenContent = false });
+
+        comp.Find(".docs-section-content-inner").TextContent.Should().Be("Example");
+        docsJsApi.Verify(x => x.ObserveNearViewportAsync(It.IsAny<ElementReference>(), It.IsAny<Func<Task>>()), Times.Never);
+    }
+
+    private IRenderedComponent<SectionContent> RenderExample(IDocsJsApiService docsJsApi, IRenderQueueService renderQueue)
+    {
+        Context.Services.AddSingleton(Mock.Of<IJsApiService>());
+        Context.Services.AddSingleton(docsJsApi);
+        Context.Services.AddSingleton(renderQueue);
+
+        return Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+    }
+
     private async Task<string> RunOnTryMudBlazorAsync(string code)
     {
         string url = null;
@@ -42,6 +87,7 @@ public class SectionContentTests : BunitTest
             .Returns(ValueTask.CompletedTask);
         Context.Services.AddSingleton(jsApiService.Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.Services.AddSingleton<IRenderQueueService, RenderQueueService>();
 
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Code, code)

@@ -25,8 +25,11 @@
         }
         @if (ChildContent != null)
         {
-            <div class="@InnerClassname">
-                @ChildContent
+            <div @ref="_innerElement" class="@InnerClassname">
+                @if (_childContentRendered)
+                {
+                    @ChildContent
+                }
             </div>
         }
     </div>

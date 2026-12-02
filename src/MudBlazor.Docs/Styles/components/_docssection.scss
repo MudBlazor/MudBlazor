@@ -83,6 +83,12 @@
       & > *:not(.mud-grid) {
         margin: 8px;
       }
+
+      // Holds space for an example that renders when the reader scrolls near it.
+      // Without it, empty sections stack together and many would render at once.
+      &.docs-section-content-deferred {
+        min-height: 200px;
+      }
     }
 
     &.darken {

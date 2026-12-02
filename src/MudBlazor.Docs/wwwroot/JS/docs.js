@@ -5,6 +5,8 @@
 //General functions for Docs page
 class MudBlazorDocs {
 
+    _nearViewport = { observers: new WeakMap(), pending: new Map(), timer: 0, listening: false, lastScroll: -Infinity };
+
     // return the inner text of the element referenced by given element id
     getInnerTextById(id) {
         let element = document.getElementById(id)
@@ -29,6 +31,84 @@ class MudBlazorDocs {
         } catch (e) {
             // Storage is blocked or full; the value just won't persist.
         }
+    }
+
+    // Calls OnNearViewport once when the element comes within a viewport height of the visible area.
+    // Docs pages use it to render a live example only when the reader gets close to it.
+    observeNearViewport(element, dotNetRef) {
+        if (!element) {
+            return;
+        }
+
+        if (!('IntersectionObserver' in window)) {
+            this._notifyNearViewport(dotNetRef);
+            return;
+        }
+
+        const state = this._nearViewport;
+        if (!state.listening) {
+            state.listening = true;
+            // Only the page's own scroll counts, so inner scrollers such as the nav menu don't hold examples back.
+            window.addEventListener('scroll', () => {
+                state.lastScroll = performance.now();
+                if (state.pending.size) {
+                    this._scheduleNearViewportFlush();
+                }
+            }, { passive: true });
+        }
+
+        const observer = new IntersectionObserver(entries => {
+            for (const entry of entries) {
+                if (entry.isIntersecting) {
+                    state.pending.set(element, dotNetRef);
+                } else {
+                    state.pending.delete(element);
+                }
+            }
+
+            if (performance.now() - state.lastScroll >= this._scrollPauseMilliseconds) {
+                this._flushNearViewport();
+            } else {
+                this._scheduleNearViewportFlush();
+            }
+        }, { rootMargin: '100% 0px' });
+        state.observers.set(element, observer);
+        observer.observe(element);
+    }
+
+    unobserveNearViewport(element) {
+        if (!element) {
+            return;
+        }
+
+        const state = this._nearViewport;
+        state.observers.get(element)?.disconnect();
+        state.observers.delete(element);
+        state.pending.delete(element);
+    }
+
+    // While the page scrolls, examples wait until it pauses.
+    // A smooth scroll to an anchor fixes its destination when it starts, so rendering every example it passes would push the target out of view.
+    _scrollPauseMilliseconds = 100;
+
+    _scheduleNearViewportFlush() {
+        const state = this._nearViewport;
+        clearTimeout(state.timer);
+        state.timer = setTimeout(() => this._flushNearViewport(), this._scrollPauseMilliseconds);
+    }
+
+    _flushNearViewport() {
+        const state = this._nearViewport;
+        clearTimeout(state.timer);
+        state.timer = 0;
+        for (const [element, dotNetRef] of [...state.pending]) {
+            this.unobserveNearViewport(element);
+            this._notifyNearViewport(dotNetRef);
+        }
+    }
+
+    _notifyNearViewport(dotNetRef) {
+        dotNetRef.invokeMethodAsync('OnNearViewport').catch(() => { });
     }
 
     //scrolls to the active nav link in the NavMenu

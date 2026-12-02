@@ -4,6 +4,7 @@
 
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
@@ -11,11 +12,12 @@ using MudBlazor.Utilities;
 
 namespace MudBlazor.Docs.Components;
 
-public partial class SectionContent
+public partial class SectionContent : IAsyncDisposable
 {
     [Inject] protected IJsApiService JsApiService { get; set; }
     [Inject] protected IDocsJsApiService DocsJsApiService { get; set; }
     [Inject] protected ISnackbar SnackbarService { get; set; }
+    [Inject] protected IRenderQueueService RenderQueue { get; set; }
 
     protected string Classname =>
         new CssBuilder("docs-section-content")
@@ -38,6 +40,7 @@ public partial class SectionContent
             .AddClass("pa-8", !_hasCode && !IsApiSection)
             .AddClass("px-8 pb-8 pt-2", _hasCode && !IsApiSection)
             .AddClass("pa-2", IsApiSection)
+            .AddClass("docs-section-content-deferred", !_childContentRendered)
             .Build();
 
     protected string SourceClassname =>
@@ -62,6 +65,45 @@ public partial class SectionContent
 
     private bool _hasCode;
     private string _activeCode;
+    private ElementReference _innerElement;
+    private bool _childContentRendered;
+    private IAsyncDisposable _nearViewportObservation;
+
+    protected override void OnInitialized()
+    {
+        // Live examples are most of a docs page's render cost, so each one waits until the reader scrolls near it.
+        // API tables stay eager so the browser's find-in-page sees every member.
+        _childContentRendered = IsApiSection || !RenderQueue.DeferOffscreenContent;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && !_childContentRendered && ChildContent != null)
+        {
+            try
+            {
+                _nearViewportObservation = await DocsJsApiService.ObserveNearViewportAsync(_innerElement, RenderChildContentAsync);
+            }
+            catch (JSException)
+            {
+                await RenderChildContentAsync();
+            }
+        }
+    }
+
+    private Task RenderChildContentAsync()
+    {
+        _childContentRendered = true;
+        return InvokeAsync(StateHasChanged);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_nearViewportObservation != null)
+        {
+            await _nearViewportObservation.DisposeAsync();
+        }
+    }
 
     protected override void OnParametersSet()
     {

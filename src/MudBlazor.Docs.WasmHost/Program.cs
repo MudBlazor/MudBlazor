@@ -27,7 +27,7 @@ builder.Services.AddScoped(sp =>
 });
 builder.Services.TryAddDocsViewServices();
 //set the capacity max so that content is not queue. Again this is for prerending to serve the entire page back to crawler
-builder.Services.AddScoped<IRenderQueueService>(s => new RenderQueueService { Capacity = int.MaxValue });
+builder.Services.AddScoped<IRenderQueueService>(s => new RenderQueueService { Capacity = int.MaxValue, DeferOffscreenContent = false });
 
 builder.Services.AddSingleton<ICrawlerIdentifier>(new FileBasedCrawlerIdentifier("CrawlerInfo.json"));
 
