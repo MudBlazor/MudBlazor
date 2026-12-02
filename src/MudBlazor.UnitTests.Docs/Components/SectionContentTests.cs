@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using MudBlazor.Docs.Components;
 using MudBlazor.Docs.Examples;
+using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
 using MudBlazor.UnitTests.Mocks;
 using NUnit.Framework;
@@ -31,6 +32,45 @@ public class SectionContentTests : BunitTest
 
         files.Keys.Should().BeEquivalentTo("__Main.razor", "Company.cs");
         files["Company.cs"].Should().Contain("namespace MudBlazor.Examples.Data.Models").And.Contain("public class Company");
+    }
+
+    /// <summary>
+    /// The code panel shows the active file's embedded code with its highlights, and switching files shows the other file.
+    /// </summary>
+    [Test]
+    public async Task CodePanel_ShowsEmbeddedCodeOfActiveFile()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Codes, [new CodeFile("Borders", nameof(BorderStyleExample)), new CodeFile("Buttons", nameof(ButtonFilledExample))])
+            .Add(x => x.HighLight, "border-solid,border-dashed")
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source-container").InnerHtml.Should().Be(ReadCodeBySearchingResources(nameof(BorderStyleExample), "border-solid,border-dashed"));
+        comp.Find(".docs-section-source-container").InnerHtml.Should().Contain("<mark>border-dashed</mark>");
+
+        await comp.FindAll("button").First(x => x.TextContent.Trim() == "Buttons").ClickAsync();
+
+        comp.Find(".docs-section-source-container").InnerHtml.Should().Be(ReadCodeBySearchingResources(nameof(ButtonFilledExample), "border-solid,border-dashed"));
+    }
+
+    /// <summary>
+    /// Reads an example's code the way SectionContent did before it cached the lookup, by searching every resource name.
+    /// </summary>
+    private static string ReadCodeBySearchingResources(string code, string highLight)
+    {
+        var assembly = typeof(SectionContent).Assembly;
+        var key = assembly.GetManifestResourceNames().First(x => x.Contains($".{code}Code.html"));
+        using var reader = new StreamReader(assembly.GetManifestResourceStream(key)!);
+        var read = reader.ReadToEnd().Replace("\t", "    ");
+        foreach (var value in highLight.Split(","))
+        {
+            read = System.Text.RegularExpressions.Regex.Replace(read, $"{value}(?=\\s|\")", "<mark>$&</mark>");
+        }
+
+        // Compare with the markup as the DOM parses it, which drops the newline after <pre>.
+        return new AngleSharp.Html.Parser.HtmlParser().ParseDocument($"<div>{read}</div>").Body!.FirstElementChild!.InnerHtml;
     }
 
     private async Task<string> RunOnTryMudBlazorAsync(string code)
