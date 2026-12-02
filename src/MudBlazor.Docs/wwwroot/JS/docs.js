@@ -51,6 +51,8 @@ class MudBlazorDocs {
             // Only the page's own scroll counts, so inner scrollers such as the nav menu don't hold examples back.
             window.addEventListener('scroll', () => {
                 state.lastScroll = performance.now();
+                this._holdPinnedHeading();
+
                 if (state.pending.size) {
                     this._scheduleNearViewportFlush();
                 }
@@ -101,10 +103,72 @@ class MudBlazorDocs {
         const state = this._nearViewport;
         clearTimeout(state.timer);
         state.timer = 0;
-        for (const [element, dotNetRef] of [...state.pending]) {
+        const pending = [...state.pending];
+        if (!pending.length) {
+            return;
+        }
+
+        // Examples grow from their placeholder height when they render, and again when they load their data, which pushes the section the reader is looking at down the page.
+        // The browser's scroll anchoring doesn't hold it in place when the growing example straddles the top of the screen, so keep that section's heading where it is.
+        // The URL's fragment names the section a link scrolled to, or the one the contents list marks as current.
+        // At the top of the page nothing above the reader can grow, and a link to a section has yet to scroll there.
+        const onScreen = x => x && x.getBoundingClientRect().top >= 0 && x.getBoundingClientRect().top < window.innerHeight;
+        const linked = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+        const heading = onScreen(linked) ? linked : [...document.querySelectorAll('.docs-section-anchor')].find(onScreen);
+        if (heading && window.scrollY > 0) {
+            this._pinHeading(heading);
+        }
+
+        for (const [element, dotNetRef] of pending) {
             this.unobserveNearViewport(element);
             this._notifyNearViewport(dotNetRef);
         }
+    }
+
+    // Holds the heading at its place on screen while the page grows, until the reader scrolls, presses a key or clicks, or a few seconds pass.
+    _pinHeading(heading) {
+        const state = this._nearViewport;
+        state.pin = { heading, top: heading.getBoundingClientRect().top, height: document.documentElement.scrollHeight, until: performance.now() + 3000 };
+        if (state.pinObserver) {
+            return;
+        }
+
+        const release = () => state.pin = null;
+        for (const type of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+            window.addEventListener(type, release, { passive: true, capture: true });
+        }
+
+        state.pinObserver = new ResizeObserver(() => this._holdPinnedHeading());
+        state.pinObserver.observe(document.body);
+    }
+
+    _holdPinnedHeading() {
+        const state = this._nearViewport;
+        const pin = state.pin;
+        if (!pin) {
+            return;
+        }
+
+        if (!pin.heading.isConnected || performance.now() > pin.until) {
+            state.pin = null;
+            return;
+        }
+
+        const shift = pin.heading.getBoundingClientRect().top - pin.top;
+        if (Math.abs(shift) <= 1) {
+            return;
+        }
+
+        // The heading moves when content above it grows, which also changes the page's height.
+        // When the height is unchanged, something scrolled the page instead, such as a link to another section, so stop holding the heading.
+        const height = document.documentElement.scrollHeight;
+        if (height === pin.height) {
+            state.pin = null;
+            return;
+        }
+
+        pin.height = height;
+        window.scrollBy(0, shift);
     }
 
     _notifyNearViewport(dotNetRef) {
