@@ -1,8 +1,69 @@
-@property --rotate {
-  syntax: "<angle>";
-  initial-value: 132deg;
-  inherits: false;
+@use "sass:math";
+
+$lp-browser-shadow-width: math.div(2560px, 2) + 24px;
+$lp-browser-shadow-height: math.div(1440px, 2) + 24px;
+$lp-phone-shadow-width: math.div(1170px, 4) + 28px;
+$lp-phone-shadow-height: math.div(2432px, 4) + 28px;
+
+// x and y of the CSS `ease` curve, cubic-bezier(0.25, 0.1, 0.25, 1), at curve parameter $t.
+@function lp-ease-x($t) {
+  @return 3 * (1 - $t) * (1 - $t) * $t * 0.25 + 3 * (1 - $t) * $t * $t * 0.25 + $t * $t * $t;
 }
+
+@function lp-ease-y($t) {
+  @return 3 * (1 - $t) * (1 - $t) * $t * 0.1 + 3 * (1 - $t) * $t * $t + $t * $t * $t;
+}
+
+// The point in time at which an `ease` animation reaches $progress.
+@function lp-ease-time($progress) {
+  $low: 0;
+  $high: 1;
+
+  @for $i from 1 through 30 {
+    $middle: math.div($low + $high, 2);
+
+    @if lp-ease-y($middle) < $progress {
+      $low: $middle;
+    }
+    @else {
+      $high: $middle;
+    }
+  }
+
+  @return lp-ease-x(math.div($low + $high, 2));
+}
+
+// A square layer as wide as the box's diagonal covers the box at every angle.
+@mixin lp-gradient-layer($width, $height) {
+  $diagonal: math.hypot($width, $height);
+  width: $diagonal;
+  height: $diagonal;
+  margin: math.div(-$diagonal, 2) 0 0 math.div(-$diagonal, 2);
+}
+
+// A full turn of a 0deg gradient layer that matches linear-gradient(<angle>) on a $width by $height box.
+// linear-gradient stretches its gradient line to the box's length in that direction, so the layer is scaled along the gradient to the same length.
+// Keyframes every 5 degrees are placed where an `ease` timing would reach that angle when $ease is true.
+@mixin lp-gradient-spin($name, $width, $height, $ease) {
+  $diagonal: math.hypot($width, $height);
+  $steps: 72;
+
+  @keyframes #{$name} {
+    @for $i from 0 through $steps {
+      $angle: $i * math.div(360deg, $steps);
+      $length: math.abs($width * math.sin($angle)) + math.abs($height * math.cos($angle));
+      $time: if($ease and $i > 0 and $i < $steps, lp-ease-time(math.div($i, $steps)), math.div($i, $steps));
+
+      #{math.percentage($time)} {
+        transform: rotate($angle) scaleY(math.div($length, $diagonal));
+      }
+    }
+  }
+}
+
+// The browser glow used `ease` timing, and the phone glow linear.
+@include lp-gradient-spin(lp-browser-shadow-spin, $lp-browser-shadow-width, $lp-browser-shadow-height, true);
+@include lp-gradient-spin(lp-phone-shadow-spin, $lp-phone-shadow-width, $lp-phone-shadow-height, false);
 
 :root {
   --section-diff: calc(calc(calc(100vw - 16px) * 0.106) + calc(128 * 1px) - 0.106 * calc(calc(100vw - 15px)/2 - 1080px / 2));
@@ -243,32 +304,57 @@
   .lp-effect {
     content: "";
     position: absolute;
+    overflow: hidden;
+
+    // The gradient turns on a layer the compositor rotates, so the page doesn't repaint it every frame.
+    &::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 50%;
+    }
 
     &.browser-shadow {
       top: -96px;
       left: 240px;
-      width: calc(calc(2560px / 2) + 24px);
-      height: calc(calc(1440px / 2) + 24px);
+      width: $lp-browser-shadow-width;
+      height: $lp-browser-shadow-height;
       border-radius: 12px;
-      animation: spin 10s reverse infinite;
-      background-image: linear-gradient(var(--rotate), rgba(89, 74, 226, 0.5), rgba(255, 64, 129, 0.5) 43%, rgba(116, 103, 239, 0.5));
+
+      &::before {
+        @include lp-gradient-layer($lp-browser-shadow-width, $lp-browser-shadow-height);
+        animation: lp-browser-shadow-spin 10s linear reverse infinite;
+        background-image: linear-gradient(0deg, rgba(89, 74, 226, 0.5), rgba(255, 64, 129, 0.5) 43%, rgba(116, 103, 239, 0.5));
+      }
       //rotation animation doesn't work in firefox
       @supports (-moz-appearance:none) {
         background-image: linear-gradient(132deg, rgba(89, 74, 226, 0.5), rgba(255, 64, 129, 0.5) 43%, rgba(116, 103, 239, 0.5));
+
+        &::before {
+          display: none;
+        }
       }
     }
 
     &.phone-shadow {
       top: 128px;
       left: 128px;
-      width: calc(calc(1170px / 4) + 28px);
-      height: calc(calc(2432px / 4) + 28px);
+      width: $lp-phone-shadow-width;
+      height: $lp-phone-shadow-height;
       border-radius: 46px;
-      animation: spin 20s linear infinite;
-      background-image: linear-gradient(var(--rotate), rgba(100, 100, 100, 0.5), rgba(255, 255, 255, 0.5) 43%, rgba(100, 100, 100, 0.5));
+
+      &::before {
+        @include lp-gradient-layer($lp-phone-shadow-width, $lp-phone-shadow-height);
+        animation: lp-phone-shadow-spin 20s linear infinite;
+        background-image: linear-gradient(0deg, rgba(100, 100, 100, 0.5), rgba(255, 255, 255, 0.5) 43%, rgba(100, 100, 100, 0.5));
+      }
       //rotation animation doesn't work in firefox
       @supports (-moz-appearance:none) {
         background-image: linear-gradient(rgba(100, 100, 100, 0.5), rgba(255, 255, 255, 0.5) 43%, rgba(100, 100, 100, 0.5));
+
+        &::before {
+          display: none;
+        }
       }
     }
   }
@@ -677,7 +763,8 @@
   }
 
   &.card-typo {
-    animation: typing 2s steps(4, end) forwards, blinking .8s infinite;
+    // Five blinks like the first line, since an endless blink repaints the page every frame long after the demo has played.
+    animation: typing 2s steps(4, end) forwards, blinking .8s 5;
     animation-delay: 4s;
   }
 }
@@ -697,16 +784,6 @@
     animation-timing-function: ease-in-out;
     animation-fill-mode: forwards;
     animation-delay: 6.5s;
-  }
-}
-
-@keyframes spin {
-  0% {
-    --rotate: 0deg;
-  }
-
-  100% {
-    --rotate: 360deg;
   }
 }
 
