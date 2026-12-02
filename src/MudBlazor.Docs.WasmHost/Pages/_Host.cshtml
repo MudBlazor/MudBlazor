@@ -38,6 +38,7 @@
                    object-src 'none';
                    script-src 'self'
                               'sha256-v8v3RKRPmN4odZ1CWM5gw80QKPCCWMcpNeOmimNL2AA='
+                              'sha256-PAcybiIZC+N7vOn+KtcWPt9TquokECkjExxnKYBKBnI='
                               https://www.googletagmanager.com
                               https://*.carbonads.com
                               https://*.carbonads.net
@@ -76,6 +77,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
     <link href="_content/MudBlazor/MudBlazor.min.css?v=#{CACHE_TOKEN}#" rel="stylesheet" />
     <link href="_content/MudBlazor.Docs/MudBlazorDocs.min.css?v=#{CACHE_TOKEN}#" rel="stylesheet" />
+    @* Picks the dark palette before the first paint, because the server can't read the stored theme preference. Keep the CSP hash above in sync. *@
+    <script>try{var p=JSON.parse(localStorage.getItem('userPreferences')||'{}').DarkLightTheme;if(p===2||(p!==1&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.setAttribute('data-docs-theme','dark')}catch(e){}</script>
      @if(Model.PreRender)
     {
         <component type="typeof(HeadOutlet)" render-mode="WebAssemblyPrerendered" />

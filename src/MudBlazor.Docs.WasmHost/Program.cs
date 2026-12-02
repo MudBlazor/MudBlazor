@@ -26,10 +26,8 @@ builder.Services.AddScoped(sp =>
     return client;
 });
 builder.Services.TryAddDocsViewServices();
-//set the capacity max so that content is not queue. Again this is for prerending to serve the entire page back to crawler
+// Prerendering renders every section at once so the served page is complete.
 builder.Services.AddScoped<IRenderQueueService>(s => new RenderQueueService { Capacity = int.MaxValue });
-
-builder.Services.AddSingleton<ICrawlerIdentifier>(new FileBasedCrawlerIdentifier("CrawlerInfo.json"));
 
 var app = builder.Build();
 
@@ -61,9 +59,6 @@ using (var scope = app.Services.CreateScope())
     {
         inMemoryService.Preload();
     }
-
-    var crawlerIdentifier = scope.ServiceProvider.GetRequiredService<ICrawlerIdentifier>();
-    await crawlerIdentifier.Initialize();
 
     // Warm up the documentation
     ApiDocumentation.GetType("MudAlert");

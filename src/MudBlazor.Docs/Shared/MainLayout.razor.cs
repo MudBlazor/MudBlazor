@@ -5,7 +5,11 @@ namespace MudBlazor.Docs.Shared
 {
     public partial class MainLayout : LayoutComponentBase, IDisposable
     {
+        private static readonly MudTheme _defaultTheme = new();
         private MudThemeProvider _mudThemeProvider;
+        private bool _preferencesApplied;
+        private MudTheme _darkPaletteSource;
+        private MudTheme _darkPaletteTheme;
 
         [Inject]
         private LayoutService LayoutService { get; set; }
@@ -28,6 +32,7 @@ namespace MudBlazor.Docs.Shared
 
                 await _mudThemeProvider.WatchSystemDarkModeAsync(LayoutService.OnSystemModeChangedAsync);
 
+                _preferencesApplied = true;
                 StateHasChanged();
             }
 
@@ -40,5 +45,26 @@ namespace MudBlazor.Docs.Shared
         }
 
         private void OnMajorUpdateOccured(object sender, EventArgs e) => StateHasChanged();
+
+        private MudTheme GetDarkPaletteTheme()
+        {
+            var source = LayoutService.CurrentTheme ?? _defaultTheme;
+            if (!ReferenceEquals(source, _darkPaletteSource))
+            {
+                _darkPaletteSource = source;
+                _darkPaletteTheme = new MudTheme
+                {
+                    PaletteLight = source.PaletteLight,
+                    PaletteDark = source.PaletteDark,
+                    Shadows = source.Shadows,
+                    Typography = source.Typography,
+                    LayoutProperties = source.LayoutProperties,
+                    ZIndex = source.ZIndex,
+                    PseudoCss = new PseudoCss { Scope = ":root[data-docs-theme=dark]" },
+                };
+            }
+
+            return _darkPaletteTheme;
+        }
     }
 }

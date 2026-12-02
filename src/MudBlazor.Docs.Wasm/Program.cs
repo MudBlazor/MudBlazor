@@ -1,11 +1,13 @@
 ﻿using System;
 using System.Net.Http;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
+using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Services.Notifications;
 using MudBlazor.Docs.Wasm;
 
@@ -26,7 +28,22 @@ if (preRender != "True")
 builder.Services.AddScoped(_ => new HttpClient { BaseAddress = new Uri(builder.HostEnvironment.BaseAddress) });
 builder.Services.TryAddDocsViewServices();
 
+// Blazor replaces the prerendered markup on its first render, so a section still waiting in the render queue would vanish until its turn.
+// The first page renders in one pass, and later navigations go back to rendering sections progressively.
+RenderQueueService? prerenderedPageQueue = null;
+if (preRender == "True")
+{
+    prerenderedPageQueue = new RenderQueueService { Capacity = int.MaxValue };
+    builder.Services.AddSingleton<IRenderQueueService>(prerenderedPageQueue);
+}
+
 var build = builder.Build();
+
+if (prerenderedPageQueue is not null)
+{
+    var navigationManager = build.Services.GetRequiredService<NavigationManager>();
+    navigationManager.LocationChanged += (_, _) => prerenderedPageQueue.Capacity = RenderQueueService.DefaultCapacity;
+}
 
 var notificationService = build.Services.GetService<INotificationService>();
 if (notificationService is InMemoryNotificationService inMemoryService)

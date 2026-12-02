@@ -129,11 +129,13 @@ const loadingScreenObserver = new MutationObserver((mutationsList, observer) => 
     }
 });
 
-// Start observing the document body for changes in the DOM.
-loadingScreenObserver.observe(document.body, { childList: true, subtree: true });
+// Prerendered pages have no loading screen, so there is nothing to observe.
+if (document.documentElement.dataset.prerender !== 'True') {
+    loadingScreenObserver.observe(document.body, { childList: true, subtree: true });
+}
 
 // Return prerender status
-// For users we serve the wasm app without prerendering for bots we serve a prerendered wasm app
+// The host page prerenders every page; the Docs.Wasm dev server and Docs.Server serve pages without it.
 function getPreRender() {
     return document.documentElement.dataset.prerender;
 }

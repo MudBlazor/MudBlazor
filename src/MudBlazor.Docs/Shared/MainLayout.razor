@@ -2,6 +2,11 @@
 
 <MudRTLProvider RightToLeft="@LayoutService.IsRTL">
     <MudThemeProvider @ref="@_mudThemeProvider" Theme="@LayoutService.CurrentTheme" ObserveSystemDarkModeChange="@LayoutService.ObserveSystemDarkModeChange" IsDarkMode="@LayoutService.IsDarkMode" IsDarkModeChanged="@((dark) => LayoutService.UpdateDarkModeState(dark))" />
+    @if (!_preferencesApplied)
+    {
+        @* The server can't read the stored theme preference, so prerendered pages also carry the dark palette under the attribute the host page's inline script sets. *@
+        <MudThemeProvider Theme="@GetDarkPaletteTheme()" IsDarkMode="true" ObserveSystemDarkModeChange="false" DefaultScrollbar="true" />
+    }
     <MudPopoverProvider />
     <MudSnackbarProvider/>
     <MudDialogProvider FullWidth="true" MaxWidth="MaxWidth.ExtraSmall"/>

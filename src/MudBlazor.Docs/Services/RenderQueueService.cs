@@ -22,12 +22,12 @@ namespace MudBlazor.Docs.Services
         private TaskCompletionSource _tcs;
         private readonly Queue<QueuedContent> _queue = new();
 
-        public int Capacity { get; init; }
+        /// <summary>
+        /// The number of sections a page renders before queueing the rest.
+        /// </summary>
+        public const int DefaultCapacity = 3;
 
-        public RenderQueueService()
-        {
-            Capacity = 3;
-        }
+        public int Capacity { get; set; } = DefaultCapacity;
 
         public void Clear()
         {

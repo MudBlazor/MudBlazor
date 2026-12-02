@@ -18,9 +18,7 @@ public class LimitedConcurrentDictionary<TKey, TValue> where TKey : notnull
         MaxCapacity = maxCapacity;
     }
 
-    public TValue this[TKey key] => _dict[key];
-
-    public bool ContainsKey(TKey value) => _dict.ContainsKey(value);
+    public bool TryGetValue(TKey key, out TValue value) => _dict.TryGetValue(key, out value!);
 
     public void TryAdd(TKey key, TValue value)
     {
