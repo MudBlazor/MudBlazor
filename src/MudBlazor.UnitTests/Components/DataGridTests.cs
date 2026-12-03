@@ -8352,6 +8352,69 @@ namespace MudBlazor.UnitTests.Components
             dragHandles.Should().AllSatisfy(handle => handle.GetAttribute("aria-label").Should().Be("Reorder column"));
         }
 
+        /// <summary>
+        /// Insert drop zones take pointer events only during a column drag, so header buttons stay clickable (#14132).
+        /// </summary>
+        [Test]
+        public async Task DataGridDragAndDrop_InsertMode_DropZonesActiveOnlyDuringDrag()
+        {
+            var comp = Context.Render<DataGridDragAndDropTest_InsertMode>(param => param
+                .Add(p => p.DragIndicatorIcon, null));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridDragAndDropTest_InsertMode.Model>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.DropContainerHasChanged());
+
+            // When no drag is in progress, insert drop zones remain inactive so pointer-events stay disabled
+            var idleZones = dataGrid.FindAll(".grid-dropzone");
+            idleZones.Should().HaveCount(6);
+            idleZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Header column options menu remains reachable with DragIndicatorIcon=null
+            await dataGrid.FindAll("th .mud-menu button")[4].ClickAsync();
+            comp.FindAll(".mud-menu-item").Should().NotBeEmpty();
+
+            // Starting a drag activates all insert drop zones
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var activeZones = dataGrid.FindAll(".grid-dropzone");
+            activeZones.Should().HaveCount(6);
+            activeZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            // Canceling the drag deactivates all insert drop zones again
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragEndAsync(new DragEventArgs());
+
+            var canceledZones = dataGrid.FindAll(".grid-dropzone");
+            canceledZones.Should().HaveCount(6);
+            canceledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Completing a drop onto an insert drop zone reorders columns and deactivates drop zones afterward
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var draggingZones = dataGrid.FindAll(".grid-dropzone");
+            draggingZones.Should().HaveCount(6);
+            draggingZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "__mud_dg_pre__:Status")
+                .Children[0]
+                .DropAsync(new DragEventArgs());
+
+            var reorderedHeaders = dataGrid.FindAll(".sortable-column-header");
+            reorderedHeaders.Select(header => header.InnerHtml).Should().Equal("Name", "Age", "HiredOn", "Status", "Hired");
+
+            var settledZones = dataGrid.FindAll(".grid-dropzone");
+            settledZones.Should().HaveCount(6);
+            settledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+        }
+
         [Test]
         [TestCase(true)]
         [TestCase(false)]

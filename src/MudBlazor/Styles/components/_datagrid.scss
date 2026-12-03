@@ -13,6 +13,11 @@
     width: 2rem;
     z-index: 100;
     background-color: transparent;
+    pointer-events: none;
+
+    &.grid-dropzone-active {
+      pointer-events: auto;
+    }
   }
 
   .dropzone-pre {
