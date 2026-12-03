@@ -19,5 +19,16 @@
                 <TimeSeriesExample1 />
             </SectionContent>
         </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="Daylight Saving Time">
+                <Description>
+                    When all timestamps in the visible series have <CodeInline>DateTimeKind.Local</CodeInline>, points are positioned by elapsed time across clock changes.
+                    Axis labels show local time, so hourly labels repeat an hour when the clocks go back and skip an hour when they go forward.
+                    Timestamps with <CodeInline>DateTimeKind.Unspecified</CodeInline>, or series with mixed kinds, use wall-clock coordinates and can show a gap or a line that folds back.
+                    Since <CodeInline>DateTimeOffset.DateTime</CodeInline> produces an unspecified timestamp, pass <CodeInline>DateTimeOffset.LocalDateTime</CodeInline> for local labels or <CodeInline>DateTimeOffset.UtcDateTime</CodeInline> for UTC.
+                    Local time uses the browser's time zone on Blazor WebAssembly and the server's time zone on Blazor Server.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
