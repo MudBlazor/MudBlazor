@@ -68,6 +68,7 @@ public partial class SectionContent : IAsyncDisposable
     private ElementReference _innerElement;
     private bool _childContentRendered;
     private IAsyncDisposable _nearViewportObservation;
+    private bool _disposed;
 
     protected override void OnInitialized()
     {
@@ -82,7 +83,16 @@ public partial class SectionContent : IAsyncDisposable
         {
             try
             {
-                _nearViewportObservation = await DocsJsApiService.ObserveNearViewportAsync(_innerElement, RenderChildContentAsync);
+                var observation = await DocsJsApiService.ObserveNearViewportAsync(_innerElement, RenderChildContentAsync);
+                if (_disposed)
+                {
+                    // The reader left the page while the observer was being set up.
+                    await observation.DisposeAsync();
+                }
+                else
+                {
+                    _nearViewportObservation = observation;
+                }
             }
             catch (JSException)
             {
@@ -99,6 +109,7 @@ public partial class SectionContent : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         if (_nearViewportObservation != null)
         {
             await _nearViewportObservation.DisposeAsync();

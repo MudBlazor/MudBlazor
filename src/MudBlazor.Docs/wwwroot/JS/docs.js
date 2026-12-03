@@ -113,7 +113,13 @@ class MudBlazorDocs {
         // The URL's fragment names the section a link scrolled to, or the one the contents list marks as current.
         // At the top of the page nothing above the reader can grow, and a link to a section has yet to scroll there.
         const onScreen = x => x && x.getBoundingClientRect().top >= 0 && x.getBoundingClientRect().top < window.innerHeight;
-        const linked = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+        let linked = null;
+        try {
+            linked = location.hash.length > 1 ? document.getElementById(decodeURIComponent(location.hash.slice(1))) : null;
+        } catch {
+            // A fragment that isn't valid percent-encoding names no section.
+        }
+
         const heading = onScreen(linked) ? linked : [...document.querySelectorAll('.docs-section-anchor')].find(onScreen);
         if (heading && window.scrollY > 0) {
             this._pinHeading(heading);
