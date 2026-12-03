@@ -1,0 +1,19 @@
+﻿<MudTabs>
+    <MudTabPanel Text="One"
+                 TabHeaderAttributes="@(new Dictionary<string, object?> { ["data-testid"] = "tab-one", ["tabindex"] = "5" })"
+                 UserAttributes="@(new Dictionary<string, object?> { ["data-testid"] = "panel-one" })">
+        <ChildContent>
+            <MudText>One</MudText>
+        </ChildContent>
+    </MudTabPanel>
+    <MudTabPanel Text="Two">
+        <ChildContent>
+            <MudText>Two</MudText>
+        </ChildContent>
+    </MudTabPanel>
+</MudTabs>
+
+@code
+{
+    public static string __description__ = "TabHeaderAttributes applies to the tab header while UserAttributes stays on the panel content.";
+}

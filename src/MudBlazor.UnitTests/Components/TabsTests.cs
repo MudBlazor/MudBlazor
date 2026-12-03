@@ -72,6 +72,19 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.Tabs.Panels.Should().NotBeNull().And.BeEmpty();
         }
 
+        [Test]
+        public void TabHeaderAttributesAreAppliedToTheTabHeader()
+        {
+            var comp = Context.Render<TabHeaderAttributesTest>();
+
+            var header = comp.Find("div.mud-tab");
+            header.GetAttribute("data-testid").Should().Be("tab-one");
+            header.GetAttribute("tabindex").Should().Be("5");
+
+            var panel = comp.Find("div[role='tabpanel']");
+            panel.GetAttribute("data-testid").Should().Be("panel-one");
+        }
+
         /// <summary>
         /// When KeepPanelsAlive="true" the panels are not destroyed and recreated on tab-switch. We prove that by using a button click counter on every tab and
         /// a callback that is fired only when OnRenderAsync of the tab panel happens the first time (which outputs a message at the bottom).

@@ -208,6 +208,19 @@ public partial class MudTabPanel : MudComponentBase
     public RenderFragment<RenderFragment>? TabWrapperContent { get; set; }
 
     /// <summary>
+    /// The attributes applied to this tab's header element.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to an empty dictionary. Use this for attributes that target the tab header, such as
+    /// <c>tabindex</c> or <c>data-testid</c>. The inherited <see cref="MudComponentBase.UserAttributes"/>
+    /// property applies to the panel content, not the header. Use <see cref="MudComponentBase.Class"/>
+    /// or <see cref="MudComponentBase.Style"/> for header styling.
+    /// </remarks>
+    [Parameter]
+    [Category(CategoryTypes.Tabs.Behavior)]
+    public Dictionary<string, object?> TabHeaderAttributes { get; set; } = new Dictionary<string, object?>();
+
+    /// <summary>
     /// The tooltip displayed for this tab.
     /// </summary>
     /// <remarks>
