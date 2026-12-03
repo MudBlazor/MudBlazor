@@ -13,6 +13,11 @@
     padding: 16px;
   }
 
+  // Let actions use the bottom padding without increasing the height of a single-line header.
+  &.mud-card-header-padding > .mud-card-header-actions {
+    margin-block-end: -16px;
+  }
+
   & .mud-card-header-avatar {
     flex: 0 0 auto;
     margin-right: 16px;
