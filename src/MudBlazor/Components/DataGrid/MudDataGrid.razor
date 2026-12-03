@@ -74,7 +74,7 @@
                                                                 @Filter(f, null, f.Id == _filterDefinitionIdToFocus)
                                                             }
                                                         </MudStack>
-                                                        <MudButton Class="mt-2" StartIcon="@Icons.Material.Filled.Add" OnClick="@AddFilter" Color="@Color.Primary">@Localizer[LanguageResource.MudDataGrid_AddFilter]</MudButton>
+                                                        <MudButton Class="mt-2" StartIcon="@Icons.Material.Filled.Add" OnClick="@AddFilterDefinition" Color="@Color.Primary">@Localizer[LanguageResource.MudDataGrid_AddFilter]</MudButton>
                                                         @if (HasServerData)
                                                         {
                                                             <MudButton Class="mt-2" StartIcon="@Icons.Material.Filled.Add" OnClick="@ApplyFiltersAsync" Color="@Color.Primary">@Localizer[LanguageResource.MudDataGrid_Apply]</MudButton>
@@ -107,7 +107,7 @@
                                                 </MudStack>
 
                                                 <MudDropContainer @ref="_columnsPanelDropContainer" T="Column<T>" Items="@RenderedColumns" ItemsSelector="(item, dropzone) => true"
-                                                ItemDisabled="@((item) => !this.ColumnsPanelReordering)" ItemDropped="ColumnOrderUpdated">
+                                                ItemDisabled="@((item) => !this.ColumnsPanelReordering || IsHierarchyColumn(item))" ItemDropped="ColumnOrderUpdated">
                                                     <ChildContent>
                                                         <MudDropZone T="Column<T>" Class="flex-grow-1" AllowReorder=this.ColumnsPanelReordering />
                                                     </ChildContent>
@@ -120,11 +120,11 @@
                                                                     <MudStack Spacing="0">
                                                                         @if (RenderedColumns.IndexOf(context) != 0)
                                                                         {
-                                                                            <MudIconButton Ripple="false" Icon="@Icons.Material.Filled.ArrowDropUp" Size="@Size.Small" title=@Localizer[LanguageResource.MudDataGrid_MoveUp] Disabled="@(RenderedColumns.IndexOf(context) == 0)" OnClick="@(e => ColumnUp(context))"></MudIconButton>
+                                                                            <MudIconButton Ripple="false" Icon="@Icons.Material.Filled.ArrowDropUp" Size="@Size.Small" title=@Localizer[LanguageResource.MudDataGrid_MoveUp] Disabled="@(!CanMoveColumn(context, RenderedColumns.IndexOf(context) - 1))" OnClick="@(e => ColumnUp(context))"></MudIconButton>
                                                                         }
                                                                         @if (RenderedColumns.IndexOf(context) != RenderedColumns.Count - 1)
                                                                         {
-                                                                            <MudIconButton Ripple="false" Icon="@Icons.Material.Filled.ArrowDropDown" Size="@Size.Small" title=@Localizer[LanguageResource.MudDataGrid_MoveDown] Disabled="@(RenderedColumns.IndexOf(context) == RenderedColumns.Count - 1)" OnClick="@(e => ColumnDown(context))"></MudIconButton>
+                                                                            <MudIconButton Ripple="false" Icon="@Icons.Material.Filled.ArrowDropDown" Size="@Size.Small" title=@Localizer[LanguageResource.MudDataGrid_MoveDown] Disabled="@(!CanMoveColumn(context, RenderedColumns.IndexOf(context) + 1))" OnClick="@(e => ColumnDown(context))"></MudIconButton>
                                                                         }
                                                                     </MudStack>
                                                                 }
@@ -314,7 +314,7 @@
         }
     </div>
     <CascadingValue Value="true" IsFixed Name="IsNested">
-        <MudDialog Options="EditDialogOptions" @bind-Visible="_isEditFormOpen" DefaultFocus="DefaultFocus.FirstChild">
+        <MudDialog Options="EditDialogOptions" Visible="_isEditFormOpen" VisibleChanged="OnEditFormVisibleChangedAsync" DefaultFocus="DefaultFocus.FirstChild">
             <DialogContent>
                 <MudForm @ref="_editForm" FieldChanged="FormFieldChanged">
                     @foreach (var column in RenderedColumns)
@@ -356,7 +356,7 @@
     internal RenderFragment ToolbarMenu(MudDataGrid<T> dataGrid) =>
     @<text>
         <MudMenu Icon="@Icons.Material.Outlined.Settings" Size="Size.Small" Dense="true" AriaLabel="@Localizer[LanguageResource.MudDataGrid_Columns]">
-            <MudMenuItem OnClick="@dataGrid.ShowColumnsPanel">@Localizer[LanguageResource.MudDataGrid_Columns]</MudMenuItem>
+            <MudMenuItem OnClick="@dataGrid.OpenColumnsPanel">@Localizer[LanguageResource.MudDataGrid_Columns]</MudMenuItem>
                 @if (dataGrid.IsGrouped)
                 {
                     <MudMenuItem OnClick="@dataGrid.ExpandAllGroupsAsync">@Localizer[LanguageResource.MudDataGrid_ExpandAllGroups]</MudMenuItem>
@@ -369,7 +369,7 @@
                 }
                 @if (dataGrid.HasServerData)
                 {
-                    <MudMenuItem OnClick="@dataGrid.InvokeServerLoadFunc">@Localizer[LanguageResource.MudDataGrid_RefreshData]</MudMenuItem>
+                    <MudMenuItem OnClick="@dataGrid.ReloadServerData">@Localizer[LanguageResource.MudDataGrid_RefreshData]</MudMenuItem>
                 }
             </MudMenu>
          </text>
@@ -414,12 +414,15 @@
                  var showEditMode = column.Editable && !ReadOnly &&
                                     (EditMode == DataGridEditMode.Cell || isInlineEditing) &&
                                     hasEditableContent;
-                 var cellClickCallback = GetCellClickCallback(item, rowIndex, colIndex, column);
+                 var selectOnFocus = showEditMode && EditMode == DataGridEditMode.Cell && SelectOnCellEditFocus && SelectOnRowClick && !MultiSelection;
+                 var cellClickCallback = GetCellClickCallback(item, rowIndex, colIndex, column, selectOnFocus);
+                 var cellFocusCallback = selectOnFocus ? CreateCellEditFocusCallback(item) : default;
                  var cellContextMenuClickCallback = GetCellContextMenuClickCallback(item, rowIndex, colIndex, column);
              }
              <td data-label="@column.Title" class="@cell.ComputedClass" style="@cell.ComputedStyle"
                  @onclick="cellClickCallback"
-                 @onclick:stopPropagation="@CellClick.HasDelegate"
+                 @onclick:stopPropagation="@(CellClick.HasDelegate || selectOnFocus)"
+                 @onfocusin="cellFocusCallback"
                  @oncontextmenu="cellContextMenuClickCallback"
                  @oncontextmenu:stopPropagation="@CellContextMenuClick.HasDelegate"
                  @oncontextmenu:preventDefault="@CellContextMenuClick.HasDelegate">

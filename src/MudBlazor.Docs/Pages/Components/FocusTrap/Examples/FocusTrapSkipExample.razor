@@ -1,0 +1,14 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudFocusTrap Disabled="@(!_trapFocus)">
+    <MudSwitch @bind-Value="_trapFocus" Color="Color.Primary" Label="Trap focus" />
+    <MudTextField @bind-Value="_name" Label="Name" Variant="Variant.Outlined" />
+    <MudButton OnClick="@(() => _name = string.Empty)" tabindex="-1">Clear name</MudButton>
+    <MudTextField @bind-Value="_email" Label="Email" Variant="Variant.Outlined" />
+</MudFocusTrap>
+
+@code {
+    private bool _trapFocus;
+    private string _name = "Ada Lovelace";
+    private string _email = "ada@example.com";
+}

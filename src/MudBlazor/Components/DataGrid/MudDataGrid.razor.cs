@@ -43,6 +43,9 @@ namespace MudBlazor
         private bool _isFirstRendered = false;
         private bool _filtersMenuVisible = false;
         private bool _columnsPanelVisible = false;
+        private bool _pendingParameterDrivenColumnOrderNormalization;
+        private int _columnOrderParameterGeneration;
+        private readonly HashSet<Column<T>> _columnsWithInitialOrderPlacement = [];
         internal HashSet<T> _openHierarchies;
         private HashSet<T> _initialExpansions;
         private Func<T, bool>? _initialExpandedFunc = null;
@@ -53,6 +56,7 @@ namespace MudBlazor
         private MudDropContainer<Column<T>>? _columnsPanelDropContainer;
         private readonly PropertyInfo[] _properties = typeof(T).GetProperties();
         private CancellationTokenSource? _serverDataCancellationTokenSource;
+        private INotifyCollectionChanged? _trackedCollection;
         private IEnumerable<T>? _currentRenderFilteredItemsCache = null;
         internal GroupDefinition<T>? _groupDefinition;
         internal Dictionary<GroupKey, bool> _groupExpansionsDict = [];
@@ -65,6 +69,7 @@ namespace MudBlazor
         private readonly ParameterState<T?> _selectedItemState;
         private readonly ParameterState<HashSet<T>?> _selectedItemsState;
         private readonly ParameterState<bool> _expandSingleRowState;
+        private int _nextColumnRegistrationIndex;
 
         private const string PrePrefix = "__mud_dg_pre__:";
         private const string PostPrefix = "__mud_dg_post__:";
@@ -291,7 +296,6 @@ namespace MudBlazor
         private Task ItemUpdatedAsync(MudItemDropInfo<Column<T>> dropItem)
         {
             Debug.Assert(dropItem.Item is not null);
-            dropItem.Item.Identifier = dropItem.DropzoneIdentifier;
 
             var dragAndDropSource = RenderedColumns.SingleOrDefault(rc => rc.PropertyName == dropItem.Item?.PropertyName);
             var destinationPropertyName = dropItem.DropzoneIdentifier;
@@ -312,7 +316,12 @@ namespace MudBlazor
             {
                 var dragAndDropSourceIndex = RenderedColumns.IndexOf(dragAndDropSource);
                 var dragAndDropDestinationIndex = RenderedColumns.IndexOf(dragAndDropDestination);
+                if (!CanMoveColumn(dragAndDropSource, dragAndDropDestinationIndex))
+                {
+                    return Task.CompletedTask;
+                }
 
+                dropItem.Item.Identifier = dropItem.DropzoneIdentifier;
                 if (ColumnReorderMode == DataGridDragAndDropColumnReorderMode.Insert)
                 {
                     var position = dropItem.DropzoneIdentifier.StartsWith(PostPrefix, StringComparison.Ordinal) ? 1 : 0;
@@ -326,7 +335,12 @@ namespace MudBlazor
                 Debug.Assert(dragAndDropSource.HeaderCell is not null);
                 Debug.Assert(dragAndDropDestination.HeaderCell is not null);
 
-                StateHasChanged();
+                if (RenderedColumns.IndexOf(dragAndDropSource) == dragAndDropSourceIndex)
+                {
+                    return Task.CompletedTask;
+                }
+
+                return UpdateColumnOrderStateAsync(dragAndDropSource, dragAndDropSourceIndex);
             }
             return Task.CompletedTask;
         }
@@ -371,7 +385,7 @@ namespace MudBlazor
         /// This callback is raised when the grid's sort state is updated.
         /// When <see cref="ServerData"/> or <see cref="VirtualizeServerData"/> is used,
         /// it is invoked before the data reload triggered by the new sort completes.
-        /// </remarks>        
+        /// </remarks>
         [Parameter]
         public EventCallback<Dictionary<string, SortDefinition<T>>> SortChanged { get; set; }
 
@@ -436,6 +450,7 @@ namespace MudBlazor
         /// <remarks>
         /// This event is raised instead of <see cref="CommittedItemChanges"/> and <see cref="CommittedItemChanged"/>
         /// when the edit operation is canceled.
+        /// In <see cref="DataGridEditMode.Form"/> mode, closing the edit dialog by clicking outside it or pressing Escape also cancels the edit.
         /// </remarks>
         [Parameter]
         public EventCallback<T> CanceledEditingItem { get; set; }
@@ -472,6 +487,16 @@ namespace MudBlazor
         /// </remarks>
         [Parameter]
         public EventCallback<FormFieldChangedEventArgs> FormFieldChanged { get; set; }
+
+        /// <summary>
+        /// Occurs when a column is successfully reordered by the user.
+        /// </summary>
+        /// <remarks>
+        /// This event is not raised when column order is restored through the <see cref="Column{T}.Order"/> parameter.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.DataGrid.Behavior)]
+        public EventCallback<DataGridColumnOrderChangedEventArgs<T>> ColumnOrderChanged { get; set; }
 
         /// <summary>
         /// Occurs when hierarchy visibility toggled.
@@ -790,6 +815,8 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// When using a <see cref="FilterMode"/> of <see cref="DataGridFilterMode.Simple"/>, this property is managed automatically.
+        /// Unless <see cref="ServerData"/> or <see cref="VirtualizeServerData"/> is set, an item is shown only when it matches every definition.
+        /// To match any of several values in one column, set a <see cref="FilterDefinition{T}.FilterFunction"/> that checks them all.
         /// </remarks>
         [Parameter]
         public List<IFilterDefinition<T>> FilterDefinitions { get; set; } = new List<IFilterDefinition<T>>();
@@ -890,6 +917,17 @@ namespace MudBlazor
         public bool SelectOnRowClick { get; set; } = true;
 
         /// <summary>
+        /// Selects the row when focus enters an editor in cell edit mode.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>. Applies only to single selection with <see cref="SelectOnRowClick"/> enabled.
+        /// Clicking an editable cell selects its row without toggling it off.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.DataGrid.Selecting)]
+        public bool SelectOnCellEditFocus { get; set; }
+
+        /// <summary>
         /// Allows the selection to be changed by the user.
         /// </summary>
         /// <remarks>
@@ -955,23 +993,38 @@ namespace MudBlazor
 
         private void SetupCollectionChangeTracking()
         {
-            if (Items is INotifyCollectionChanged changed)
+            var collection = Items as INotifyCollectionChanged;
+            if (ReferenceEquals(collection, _trackedCollection))
+                return;
+
+            // Only the current Items is tracked, so a replaced collection can't change this grid's selection or keep it alive.
+            StopCollectionChangeTracking();
+            _trackedCollection = collection;
+            if (collection is not null)
+                collection.CollectionChanged += OnItemsCollectionChanged;
+        }
+
+        private void StopCollectionChangeTracking()
+        {
+            if (_trackedCollection is not null)
+                _trackedCollection.CollectionChanged -= OnItemsCollectionChanged;
+
+            _trackedCollection = null;
+        }
+
+        private void OnItemsCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
+        {
+            InvokeAsync(async () =>
             {
-                changed.CollectionChanged += (s, e) =>
-                {
-                    InvokeAsync(async () =>
-                    {
-                        _currentRenderFilteredItemsCache = null;
+                _currentRenderFilteredItemsCache = null;
 
-                        if (Groupable)
-                            GroupItems();
+                if (Groupable)
+                    GroupItems();
 
-                        ApplyInitialExpansionForNewItems(e);
-                        await CleanupRemovedItemsAsync(e);
-                        StateHasChanged();
-                    });
-                };
-            }
+                ApplyInitialExpansionForNewItems(e);
+                await CleanupRemovedItemsAsync(e);
+                StateHasChanged();
+            });
         }
 
         private async Task CleanupRemovedItemsAsync(NotifyCollectionChangedEventArgs e)
@@ -1319,7 +1372,7 @@ namespace MudBlazor
         /// The number of rows displayed for each page.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>10</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudTablePager"/>.  When this property changes, the <see cref="RowsPerPageChanged"/> event occurs.
+        /// Defaults to <c>10</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudDataGridPager{T}"/>.  When this property changes, the <see cref="RowsPerPageChanged"/> event occurs.
         /// </remarks>
         [Parameter]
         public int RowsPerPage
@@ -1339,10 +1392,12 @@ namespace MudBlazor
         public EventCallback<int> RowsPerPageChanged { get; set; }
 
         /// <summary>
-        /// The current page being displayed.
+        /// The zero-based index of the page being displayed.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>0</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudTablePager"/>.
+        /// Defaults to <c>0</c>, the first page.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudDataGridPager{T}"/>.
+        /// Can be bound (<c>@bind-CurrentPage</c>) to change the page from code.
+        /// With <see cref="ServerData"/>, a change loads the new page.
         /// </remarks>
         [Parameter]
         public int CurrentPage
@@ -1725,6 +1780,13 @@ namespace MudBlazor
                 }
             }
 
+            if (_pendingParameterDrivenColumnOrderNormalization)
+            {
+                _pendingParameterDrivenColumnOrderNormalization = false;
+                await NormalizeColumnOrderStateAsync(null, -1, ColumnOrderChangeOrigin.ParameterUpdate);
+            }
+
+            _columnsWithInitialOrderPlacement.Clear();
             await base.OnAfterRenderAsync(firstRender);
         }
 
@@ -1965,40 +2027,37 @@ namespace MudBlazor
 
         internal void AddColumn(Column<T> column)
         {
-            if (column.Tag?.ToString() == "hierarchy-column")
+            column.RegistrationIndex = _nextColumnRegistrationIndex++;
+
+            if (column.Tag?.ToString() == "hierarchy-column" && column is TemplateColumn<T> templateColumn)
             {
-                if (column is TemplateColumn<T> templateColumn)
+                _initialExpandedFunc = templateColumn.InitiallyExpandedFunc;
+                _buttonDisabledFunc = templateColumn.ButtonDisabledFunc;
+                _hierarchyColumnVisibilityToggled = templateColumn.HierarchyVisibilityToggled;
+                // Apply expansion now if items or _serverData.Items is already set
+                if (Items is not null)
                 {
-                    _initialExpandedFunc = templateColumn.InitiallyExpandedFunc;
-                    _buttonDisabledFunc = templateColumn.ButtonDisabledFunc;
-                    _hierarchyColumnVisibilityToggled = templateColumn.HierarchyVisibilityToggled;
-                    // Apply expansion now if items or _serverData.Items is already set
-                    if (Items is not null)
-                    {
-                        ApplyInitialExpansionForItems(Items);
-                    }
-                    else if (_serverData?.Items?.Any() == true)
-                    {
-                        ApplyInitialExpansionForItems(_serverData.Items);
-                    }
+                    ApplyInitialExpansionForItems(Items);
                 }
-                RenderedColumns.Insert(0, column);
+                else if (_serverData?.Items?.Any() == true)
+                {
+                    ApplyInitialExpansionForItems(_serverData.Items);
+                }
             }
-            else if (column.Tag?.ToString() == "select-column")
+
+            RenderedColumns.Add(column);
+            if (_isFirstRendered)
             {
-                // Position SelectColumn after HierarchyColumn if present
-                if (RenderedColumns.Select(x => x.Tag).Contains("hierarchy-column"))
+                PlaceAddedColumn(column);
+                AnchorRegistrationIndexToPlacement(column);
+                if (column._orderState.Value is not null)
                 {
-                    RenderedColumns.Insert(1, column);
-                }
-                else
-                {
-                    RenderedColumns.Insert(0, column);
+                    _columnsWithInitialOrderPlacement.Add(column);
                 }
             }
             else
             {
-                RenderedColumns.Add(column);
+                ApplyColumnOrdering();
             }
         }
 
@@ -2035,6 +2094,11 @@ namespace MudBlazor
                 _hierarchyColumnVisibilityToggled = default;
                 _initialExpandedFunc = null;
                 _buttonDisabledFunc = null;
+            }
+
+            if (!_isFirstRendered)
+            {
+                ApplyColumnOrdering();
             }
         }
 
@@ -2168,6 +2232,12 @@ namespace MudBlazor
         /// </summary>
         public void AddFilter()
         {
+            AddFilterDefinition();
+            StateHasChanged();
+        }
+
+        private void AddFilterDefinition()
+        {
             var column = RenderedColumns.FirstOrDefault(x => x.filterable);
             var filterDefinition = CreateFilterDefinitionInstance();
             filterDefinition.Id = Guid.NewGuid();
@@ -2176,7 +2246,6 @@ namespace MudBlazor
             FilterDefinitions.Add(filterDefinition);
             _filterDefinitionIdToFocus = filterDefinition.Id;
             _filtersMenuVisible = true;
-            StateHasChanged();
         }
 
         internal Task ApplyFiltersAsync()
@@ -2649,7 +2718,7 @@ namespace MudBlazor
         /// Both <see cref="OnRowClickedAsync"/> and <see cref="OnCellClickedAsync"/> delegate here
         /// so that new row-click behaviors only need to be added in one place.
         /// </summary>
-        private async Task ActivateRowBehaviorsAsync(T item)
+        private async Task ActivateRowBehaviorsAsync(T item, bool selectOnly = false)
         {
             if (EditTrigger == DataGridEditTrigger.OnRowClick)
             {
@@ -2659,7 +2728,10 @@ namespace MudBlazor
                     await SetEditingItemAsync(item);
             }
 
-            await SetSelectedItemAsync(item);
+            if (selectOnly)
+                await SelectCellEditRowAsync(item);
+            else
+                await SetSelectedItemAsync(item);
         }
 
         internal Task OnCellContextMenuClickedAsync(MouseEventArgs args, T item, int rowIndex, int columnIndex, Column<T> column)
@@ -2669,10 +2741,29 @@ namespace MudBlazor
 
         // The lambdas live in their own methods because the compiler allocates a closure on entry to whichever method
         // declares one, even when the branch that needs it is never taken.
-        private EventCallback<MouseEventArgs> GetCellClickCallback(T item, int rowIndex, int colIndex, Column<T> column)
-            => CellClick.HasDelegate
-                ? CreateCellClickCallback(item, rowIndex, colIndex, column)
-                : default;
+        private EventCallback<MouseEventArgs> GetCellClickCallback(T item, int rowIndex, int colIndex, Column<T> column, bool selectOnFocus)
+            => selectOnFocus
+                ? CreateCellEditClickCallback(item, rowIndex, colIndex, column)
+                : CellClick.HasDelegate
+                    ? CreateCellClickCallback(item, rowIndex, colIndex, column)
+                    : default;
+
+        private EventCallback<FocusEventArgs> CreateCellEditFocusCallback(T item)
+            => EventCallback.Factory.Create<FocusEventArgs>(this, this.AsNonRenderingEventHandler<FocusEventArgs>(_ => SelectCellEditRowAsync(item)));
+
+        private Task SelectCellEditRowAsync(T item)
+            => Selection.Contains(item) ? Task.CompletedTask : SetSelectedItemAsync(true, item);
+
+        private EventCallback<MouseEventArgs> CreateCellEditClickCallback(T item, int rowIndex, int colIndex, Column<T> column)
+            => EventCallback.Factory.Create<MouseEventArgs>(this, async args =>
+            {
+                if (CellClick.HasDelegate)
+                    await CellClick.InvokeAsync(new DataGridCellClickEventArgs<T>(args, item, rowIndex, colIndex, column));
+                else
+                    await RowClick.InvokeAsync(new DataGridRowClickEventArgs<T>(args, item, rowIndex));
+
+                await ActivateRowBehaviorsAsync(item, selectOnly: true);
+            });
 
         private EventCallback<MouseEventArgs> CreateCellClickCallback(T item, int rowIndex, int colIndex, Column<T> column)
             => EventCallback.Factory.Create<MouseEventArgs>(this, args => OnCellClickedAsync(args, item, rowIndex, colIndex, column));
@@ -2940,6 +3031,18 @@ namespace MudBlazor
             _isEditFormOpen = false;
         }
 
+        private Task OnEditFormVisibleChangedAsync(bool visible)
+        {
+            // Save and Cancel close the form before the dialog reports it, so a close reported while the form is still open came from the backdrop or Escape.
+            if (!visible && _isEditFormOpen)
+            {
+                return CancelEditingItemAsync();
+            }
+
+            _isEditFormOpen = visible;
+            return Task.CompletedTask;
+        }
+
         /// <summary>
         /// Opens or closes the filter panel.
         /// </summary>
@@ -2993,7 +3096,6 @@ namespace MudBlazor
                     await column.HideAsync();
             }
             DropContainerHasChanged();
-            StateHasChanged();
         }
 
         internal async Task ShowAllColumnsAsync()
@@ -3004,7 +3106,6 @@ namespace MudBlazor
                     await column.ShowAsync();
             }
             DropContainerHasChanged();
-            StateHasChanged();
         }
 
         /// <summary>
@@ -3012,12 +3113,17 @@ namespace MudBlazor
         /// </summary>
         public void ShowColumnsPanel(MouseEventArgs? args = null)
         {
+            OpenColumnsPanel(args);
+            StateHasChanged();
+        }
+
+        private void OpenColumnsPanel(MouseEventArgs? args)
+        {
             if (args != null)
             {
                 _columnsPanelPosition = (args.PageY, args.PageX);
             }
             _columnsPanelVisible = true;
-            StateHasChanged();
         }
 
         /// <summary>
@@ -3043,42 +3149,288 @@ namespace MudBlazor
             }
         }
 
+        /// <summary>
+        /// Updates the order of a column after drag-and-drop in the columns panel.
+        /// </summary>
+        /// <param name="dropItem">The dropped column information.</param>
         private Task ColumnOrderUpdated(MudItemDropInfo<Column<T>> dropItem)
         {
             Debug.Assert(dropItem.Item is not null);
+            var previousIndex = RenderedColumns.IndexOf(dropItem.Item);
+            if (!CanMoveColumn(dropItem.Item, dropItem.IndexInZone))
+            {
+                // The drop zone has already reordered its cached indices before invoking this callback.
+                _columnsPanelDropContainer?.Refresh();
+                return Task.CompletedTask;
+            }
+
             RenderedColumns.Remove(dropItem.Item);
             RenderedColumns.Insert(dropItem.IndexInZone, dropItem.Item);
-            DropContainerHasChanged();
+            if (RenderedColumns.IndexOf(dropItem.Item) == previousIndex)
+            {
+                return Task.CompletedTask;
+            }
+
+            return UpdateColumnOrderStateAsync(dropItem.Item, previousIndex);
+        }
+
+        /// <summary>
+        /// Moves the specified column one position up in the rendered columns order.
+        /// </summary>
+        /// <param name="column">The column to move.</param>
+        private Task ColumnUp(Column<T> column)
+        {
+            var index = RenderedColumns.IndexOf(column);
+            if (CanMoveColumn(column, index - 1))
+            {
+                RenderedColumns.RemoveAt(index);
+                RenderedColumns.Insert(index - 1, column);
+                return UpdateColumnOrderStateAsync(column, index);
+            }
 
             return Task.CompletedTask;
         }
 
-        private void ColumnUp(Column<T> column)
+        /// <summary>
+        /// Moves the specified column one position down in the rendered columns order.
+        /// </summary>
+        /// <param name="column">The column to move.</param>
+        private Task ColumnDown(Column<T> column)
         {
             var index = RenderedColumns.IndexOf(column);
-            if (index > 0)
-            {
-                RenderedColumns.RemoveAt(index);
-                RenderedColumns.Insert(index - 1, column);
-            }
-            DropContainerHasChanged();
-        }
-
-        private void ColumnDown(Column<T> column)
-        {
-            var index = RenderedColumns.IndexOf(column);
-            if (index < RenderedColumns.Count - 1)
+            if (CanMoveColumn(column, index + 1))
             {
                 RenderedColumns.RemoveAt(index);
                 RenderedColumns.Insert(index + 1, column);
+                return UpdateColumnOrderStateAsync(column, index);
             }
-            DropContainerHasChanged();
+
+            return Task.CompletedTask;
+        }
+
+        // Hierarchy columns are pinned; reject their movement or a pinned destination before normalizing bound values.
+        private bool CanMoveColumn(Column<T> column, int destinationIndex)
+        {
+            var sourceIndex = RenderedColumns.IndexOf(column);
+            return sourceIndex >= 0 && destinationIndex >= 0 && destinationIndex < RenderedColumns.Count
+                && sourceIndex != destinationIndex
+                && !IsHierarchyColumn(column) && !IsHierarchyColumn(RenderedColumns[destinationIndex]);
+        }
+
+        internal Task OnColumnOrderParameterChangedAsync(Column<T> column, ParameterChangedEventArgs<int?> args)
+        {
+            if (!RenderedColumns.Contains(column) || args.IsChildOriginatedChange)
+            {
+                return Task.CompletedTask;
+            }
+
+            // Ignore only the initial assignment already used to place a new column, not later parent updates in this render.
+            if (_columnsWithInitialOrderPlacement.Remove(column) && args.Value == column._orderState.InitialValue)
+            {
+                return Task.CompletedTask;
+            }
+
+            // Advancing the generation lets an in-flight user write-back detect that this parent update supersedes it.
+            _columnOrderParameterGeneration++;
+            _pendingParameterDrivenColumnOrderNormalization = true;
+            return Task.CompletedTask;
         }
 
         internal void DropContainerHasChanged()
         {
             _dropContainer?.Refresh();
             _columnsPanelDropContainer?.Refresh();
+        }
+
+        private bool ApplyColumnOrdering()
+        {
+            if (RenderedColumns.Count <= 1)
+            {
+                return false;
+            }
+
+            var hierarchyColumns = RenderedColumns
+                .Where(IsHierarchyColumn)
+                .OrderBy(x => x.RegistrationIndex);
+            var defaultSelectColumns = RenderedColumns
+                .Where(IsDefaultSelectColumn)
+                .OrderBy(x => x.RegistrationIndex);
+            var reorderableColumns = RenderedColumns
+                .Where(x => !IsHierarchyColumn(x) && !IsDefaultSelectColumn(x))
+                .ToList();
+            var orderedColumns = hierarchyColumns
+                .Concat(defaultSelectColumns)
+                .Concat(OrderByExplicitState(reorderableColumns))
+                .ToList();
+
+            if (RenderedColumns.SequenceEqual(orderedColumns))
+            {
+                return false;
+            }
+
+            RenderedColumns.Clear();
+            RenderedColumns.AddRange(orderedColumns);
+            return true;
+
+            static IEnumerable<Column<T>> OrderByExplicitState(List<Column<T>> columns)
+            {
+                if (columns.All(x => x._orderState.Value is not null)
+                    && columns.Select(x => x._orderState.Value!.Value).Order().SequenceEqual(Enumerable.Range(0, columns.Count)))
+                {
+                    return columns
+                        .OrderBy(x => x._orderState.Value)
+                        .ThenBy(x => x.RegistrationIndex);
+                }
+
+                var normalized = new Column<T>?[columns.Count];
+                var unresolvedExplicitColumns = new List<Column<T>>();
+                var overflowExplicitColumns = new List<Column<T>>();
+                foreach (var column in columns
+                             .Where(x => x._orderState.Value is not null)
+                             .OrderBy(x => x._orderState.Value)
+                             .ThenBy(x => x.RegistrationIndex))
+                {
+                    var desiredIndex = column._orderState.Value!.Value;
+                    if (desiredIndex >= normalized.Length)
+                    {
+                        // Past-the-end values rank behind every in-range value, so a tail keeps sparse survivors of a conditional removal in relative order instead of jumping into earlier gaps.
+                        overflowExplicitColumns.Add(column);
+                        continue;
+                    }
+
+                    if (desiredIndex < 0 || normalized[desiredIndex] is not null)
+                    {
+                        unresolvedExplicitColumns.Add(column);
+                        continue;
+                    }
+
+                    normalized[desiredIndex] = column;
+                }
+
+                using var fillOrder = columns
+                    .Where(x => x._orderState.Value is null)
+                    .OrderBy(x => x.RegistrationIndex)
+                    .Concat(unresolvedExplicitColumns)
+                    .GetEnumerator();
+                for (var i = 0; i < normalized.Length; i++)
+                {
+                    if (normalized[i] is null && fillOrder.MoveNext())
+                    {
+                        normalized[i] = fillOrder.Current;
+                    }
+                }
+
+                return normalized.OfType<Column<T>>().Concat(overflowExplicitColumns);
+            }
+        }
+
+        private void PlaceAddedColumn(Column<T> column)
+        {
+            RenderedColumns.Remove(column);
+
+            var hierarchyCount = RenderedColumns.Count(IsHierarchyColumn);
+            if (IsHierarchyColumn(column))
+            {
+                RenderedColumns.Insert(hierarchyCount, column);
+                return;
+            }
+
+            if (IsDefaultSelectColumn(column))
+            {
+                RenderedColumns.Insert(hierarchyCount, column);
+                return;
+            }
+
+            var defaultSelectCount = RenderedColumns.Count(IsDefaultSelectColumn);
+            var reorderableCount = RenderedColumns.Count - hierarchyCount - defaultSelectCount;
+            var insertIndex = column._orderState.Value is { } order && order >= 0 && order <= reorderableCount
+                ? order
+                : reorderableCount;
+            RenderedColumns.Insert(hierarchyCount + defaultSelectCount + insertIndex, column);
+        }
+
+        private void AnchorRegistrationIndexToPlacement(Column<T> column)
+        {
+            // A column re-added after the first render carries the highest lifetime counter value, which would rank it behind columns declared after it in markup and break the declaration-order fallback on an all-null reset.
+            // Anchoring its rank at the placed slot keeps the fallback aligned with the position the column re-entered.
+            var placedIndex = RenderedColumns.IndexOf(column);
+            var anchor = placedIndex > 0 ? RenderedColumns[placedIndex - 1].RegistrationIndex + 1 : 0;
+            foreach (var existing in RenderedColumns)
+            {
+                if (!ReferenceEquals(existing, column) && existing.RegistrationIndex >= anchor)
+                {
+                    existing.RegistrationIndex++;
+                }
+            }
+
+            column.RegistrationIndex = anchor;
+        }
+
+        private async Task UpdateColumnOrderStateAsync(Column<T> changedColumn, int previousIndex)
+        {
+            await NormalizeColumnOrderStateAsync(changedColumn, previousIndex, ColumnOrderChangeOrigin.UserInteraction);
+        }
+
+        private async Task NormalizeColumnOrderStateAsync(Column<T>? changedColumn, int previousIndex, ColumnOrderChangeOrigin origin)
+        {
+            if (origin != ColumnOrderChangeOrigin.ParameterUpdate)
+            {
+                var orderedColumns = GetColumnsToNormalize();
+                // A parent-driven update observed during an awaited write supersedes this user reorder, so stop writing stale indices.
+                var generation = _columnOrderParameterGeneration;
+                for (var i = 0; i < orderedColumns.Count; i++)
+                {
+                    if (orderedColumns[i]._orderState.Value != i)
+                    {
+                        await orderedColumns[i]._orderState.SetValueAsync(i);
+                        if (generation != _columnOrderParameterGeneration)
+                        {
+                            break;
+                        }
+                    }
+                }
+            }
+
+            ApplyColumnOrdering();
+            DropContainerHasChanged();
+
+            if (origin == ColumnOrderChangeOrigin.UserInteraction && changedColumn is not null)
+            {
+                await NotifyColumnOrderChangedAsync(changedColumn, previousIndex, RenderedColumns.IndexOf(changedColumn));
+            }
+
+            // User interactions re-render through their own EventCallback, so only the parameter-driven path needs an explicit render.
+            if (origin == ColumnOrderChangeOrigin.ParameterUpdate)
+            {
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+
+        private List<Column<T>> GetColumnsToNormalize()
+        {
+            var orderedColumns = RenderedColumns.Where(x => !IsHierarchyColumn(x)).ToList();
+            if (orderedColumns.Count > 0 && IsDefaultSelectColumn(orderedColumns[0]))
+            {
+                orderedColumns.RemoveAt(0);
+            }
+
+            return orderedColumns;
+        }
+
+        private static bool IsHierarchyColumn(Column<T> column) => column.Tag?.ToString() == "hierarchy-column";
+
+        private static bool IsDefaultSelectColumn(Column<T> column) => column.Tag?.ToString() == "select-column" && column._orderState.Value is null;
+
+        private Task NotifyColumnOrderChangedAsync(Column<T> column, int previousIndex, int currentIndex)
+        {
+            var orderedColumns = RenderedColumns.ToList().AsReadOnly();
+            return ColumnOrderChanged.InvokeAsync(new DataGridColumnOrderChangedEventArgs<T>(column, previousIndex, currentIndex, orderedColumns));
+        }
+
+        private enum ColumnOrderChangeOrigin
+        {
+            ParameterUpdate,
+            UserInteraction
         }
         /// <summary>
         /// Performs grouping of the current items.
@@ -3252,11 +3604,19 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Toggles the expanded or collapsed state of the specified group by column name and key.
+        /// Expands or collapses a single group.
         /// </summary>
-        /// <param name="columnName">The name of the grouped column.</param>
-        /// <param name="key">The group key identifying the specific group to expand or collapse.</param>
+        /// <param name="columnName">The <see cref="Column{T}.Title"/> of the grouped column, which for a <see cref="PropertyColumn{T, TProperty}"/> defaults to the property name.</param>
+        /// <param name="key">
+        /// A <see cref="GroupKeyPath"/> with the group's key at each grouping level, from the top level down to this group, matching <see cref="GroupDefinition{T}.KeyPath"/>.
+        /// For example, <c>new GroupKeyPath(["Engineering", "Platform"])</c> identifies the Platform group within the Engineering group.
+        /// A group key passed on its own, such as <c>"Platform"</c>, matches no group.
+        /// </param>
         /// <param name="expanded">Whether the group should be expanded (true) or collapsed (false).</param>
+        /// <remarks>
+        /// A nested group is only visible while its parent groups are expanded.
+        /// <see cref="ExpandAllGroupsAsync"/> and <see cref="CollapseAllGroupsAsync"/> replace the state set by this method.
+        /// </remarks>
         public void ToggleGroupExpand(string? columnName, object? key, bool expanded)
         {
             SetGroupExpanded(columnName, key, expanded);
@@ -3419,6 +3779,9 @@ namespace MudBlazor
 
         protected virtual void Dispose(bool disposing)
         {
+            // A collection that outlives the grid, such as one held by a service, would otherwise keep the grid alive.
+            StopCollectionChangeTracking();
+
             // Cancel a load still in flight so its data source can stop and its result is discarded.
             var source = _serverDataCancellationTokenSource;
             try

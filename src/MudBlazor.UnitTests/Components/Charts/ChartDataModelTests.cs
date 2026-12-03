@@ -70,6 +70,29 @@ public class ChartDataModelTests : BunitTest
         data[1].Y.Should().Be(4.0);
     }
 
+    /// <summary>
+    /// The chart point list constructor retains the supplied list and includes points flagged as missing.
+    /// </summary>
+    [Test]
+    public void ChartData_ChartPointListCtor_PreservesPoints()
+    {
+        IReadOnlyList<ChartPoint<double>> points = new List<ChartPoint<double>>
+        {
+            new(1.0, 10.0),
+            new(2.0, 20.0) { HasValue = false }
+        };
+
+        var data = new ChartData<double>(points);
+
+        data.Points.Should().BeSameAs(points);
+        data.Count.Should().Be(2);
+        data.Values.Should().Equal(10.0, 20.0);
+        data[0].X.Should().Be(1.0);
+        data[0].HasValue.Should().BeTrue();
+        data[1].X.Should().Be(2.0);
+        data[1].HasValue.Should().BeFalse();
+    }
+
     [Test]
     public void ChartData_DateTimeValueCtor_SetsXAndY()
     {
@@ -428,4 +451,22 @@ public class ChartDataModelTests : BunitTest
     }
 
     #endregion
+
+    /// <summary>
+    /// The position a circle writes into the chart follows its center when the center is moved after being written once.
+    /// </summary>
+    [Test]
+    public void SvgCircleTextFollowsItsCenter()
+    {
+        var circle = new SvgCircle { CX = 1.23456, CY = 2 };
+
+        circle.CXText.Should().Be("1.2346");
+        circle.CYText.Should().Be("2");
+
+        circle.CX = 10.5;
+        circle.CY = -3;
+
+        circle.CXText.Should().Be("10.5");
+        circle.CYText.Should().Be("-3");
+    }
 }
