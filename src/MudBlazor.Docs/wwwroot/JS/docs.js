@@ -134,7 +134,7 @@ class MudBlazorDocs {
     // Holds the heading at its place on screen while the page grows, until the reader scrolls, presses a key or clicks, or a few seconds pass.
     _pinHeading(heading) {
         const state = this._nearViewport;
-        state.pin = { heading, top: heading.getBoundingClientRect().top, height: document.documentElement.scrollHeight, until: performance.now() + 3000 };
+        state.pin = { heading, top: heading.getBoundingClientRect().top, scrollY: window.scrollY, until: performance.now() + 3000 };
         if (state.pinObserver) {
             return;
         }
@@ -161,20 +161,21 @@ class MudBlazorDocs {
         }
 
         const shift = pin.heading.getBoundingClientRect().top - pin.top;
+        const scrolled = window.scrollY - pin.scrollY;
+        pin.scrollY = window.scrollY;
         if (Math.abs(shift) <= 1) {
             return;
         }
 
-        // The heading moves when content above it grows, which also changes the page's height.
-        // When the height is unchanged, something scrolled the page instead, such as a link to another section, so stop holding the heading.
-        const height = document.documentElement.scrollHeight;
-        if (height === pin.height) {
+        // Content growing above the heading moves it without scrolling the page.
+        // When the heading moved exactly as far as the page scrolled, something scrolled the page instead, such as a link to another section, so stop holding the heading.
+        if (Math.abs(shift + scrolled) <= 1) {
             state.pin = null;
             return;
         }
 
-        pin.height = height;
         window.scrollBy(0, shift);
+        pin.scrollY = window.scrollY;
     }
 
     _notifyNearViewport(dotNetRef) {
