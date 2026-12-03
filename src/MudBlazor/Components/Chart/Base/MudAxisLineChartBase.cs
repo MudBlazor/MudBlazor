@@ -139,7 +139,7 @@ public abstract class MudAxisLineChartBase<T, TOptions> : MudAxisChartBase<T, TO
     /// </summary>
     /// <param name="numVerticalLines">The number of vertical lines.</param>
     /// <param name="getPosition">Returns the horizontal coordinate for each line.</param>
-    protected void GenerateVerticalGridLines(int numVerticalLines, Func<int, double> getPosition)
+    private protected void GenerateVerticalGridLines(int numVerticalLines, Func<int, double> getPosition)
     {
         VerticalLines.Clear();
         VerticalValues.Clear();

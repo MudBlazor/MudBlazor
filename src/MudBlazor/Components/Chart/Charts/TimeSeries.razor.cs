@@ -162,8 +162,8 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         DateTime? min = null, max = null;
 
         var visibleSeries = Series.Where(s => s.Visible && s.Data.Points != null);
-        // Plot local timestamps by elapsed time across clock changes. Preserve the wall-clock
-        // coordinates of unspecified or mixed-kind series.
+        // Plot local timestamps by elapsed time across clock changes.
+        // Preserve the wall-clock coordinates of unspecified or mixed-kind series.
         _useLocalTimeline = visibleSeries.All(series => series.Data.Points.All(p => p.X is DateTime { Kind: DateTimeKind.Local }));
 
         foreach (var series in visibleSeries)

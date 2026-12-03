@@ -115,6 +115,9 @@ namespace MudBlazor.UnitTests.Charts
                 .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format }));
         }
 
+        /// <summary>
+        /// Runs <paramref name="test"/> with London as the local time zone, or skips it on Windows unless the machine is already on London time.
+        /// </summary>
         private static void InLondonTimeZone(Action test)
         {
             if (OperatingSystem.IsWindows())
