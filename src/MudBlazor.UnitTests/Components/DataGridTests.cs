@@ -1393,7 +1393,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Without Items or ServerData the grid renders no container, so a page change doesn't scroll, which would scroll the document instead.
+        /// Without Items or ServerData the grid renders no container, so a page change makes no scroll call.
         /// </summary>
         [Test]
         public async Task DataGridScrollToTopOnPageChangeWithoutContainer()
