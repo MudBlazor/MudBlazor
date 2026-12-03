@@ -8221,6 +8221,9 @@ namespace MudBlazor.UnitTests.Components
             dragHandles.Should().AllSatisfy(handle => handle.GetAttribute("aria-label").Should().Be("Reorder column"));
         }
 
+        /// <summary>
+        /// Insert drop zones take pointer events only during a column drag, so header buttons stay clickable (#14132).
+        /// </summary>
         [Test]
         public async Task DataGridDragAndDrop_InsertMode_DropZonesActiveOnlyDuringDrag()
         {
