@@ -213,8 +213,9 @@
       }
     }
 
-    // Scaling a rounded bar would squash its rounded ends, so rounded bars still move their edges.
-    &.mud-progress-linear-rounded {
+    // Scaling a bar would squash its rounded ends or stretch its stripes, so rounded and striped bars still move their edges.
+    &.mud-progress-linear-rounded,
+    &.mud-progress-linear-striped {
       &.horizontal {
         .mud-progress-linear-bar:first-child {
           width: auto;
