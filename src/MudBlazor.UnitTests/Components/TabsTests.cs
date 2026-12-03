@@ -79,10 +79,24 @@ namespace MudBlazor.UnitTests.Components
 
             var header = comp.Find("div.mud-tab");
             header.GetAttribute("data-testid").Should().Be("tab-one");
-            header.GetAttribute("tabindex").Should().Be("5");
 
             var panel = comp.Find("div[role='tabpanel']");
             panel.GetAttribute("data-testid").Should().Be("panel-one");
+        }
+
+        [Test]
+        public void TabHeaderAttributesCannotOverrideGeneratedTabAttributes()
+        {
+            var comp = Context.Render<TabHeaderAttributesTest>();
+
+            var header = comp.Find("div.mud-tab");
+            header.Id.Should().StartWith("tablist-").And.NotBe("caller-id");
+            header.GetAttribute("role").Should().Be("tab");
+            header.GetAttribute("aria-selected").Should().Be("true");
+            header.GetAttribute("aria-controls").Should().StartWith("tablist-").And.NotBe("caller-controls");
+            header.GetAttribute("tabindex").Should().Be("0");
+            header.ClassList.Should().Contain("mud-tab").And.Contain("mud-tab-active").And.NotContain("caller-class");
+            (header.GetAttribute("style") ?? string.Empty).Should().NotContain("color: red");
         }
 
         /// <summary>
