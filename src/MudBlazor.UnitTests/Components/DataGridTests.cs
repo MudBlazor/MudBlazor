@@ -9196,9 +9196,9 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task DataGrid_TwoWayBind_SelectedItem_SelectedItems()
         {
-            var selectedItem = 3;
+            int selectedItem = 3;
             var items = new List<int> { 1, 2, 3, 4, 5 };
-            var selectedItems = new HashSet<int> { selectedItem };
+            HashSet<int> selectedItems = new HashSet<int> { selectedItem };
             var comp = Context.Render<MudDataGrid<int>>(parameters =>
             {
                 parameters.Add(x => x.Items, items);

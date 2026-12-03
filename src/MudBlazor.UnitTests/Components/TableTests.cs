@@ -191,7 +191,7 @@ namespace MudBlazor.UnitTests.Components
         public void TableRowHref_DisabledRow_RendersNoLink()
         {
             var comp = Context.Render<TableRowHrefTest>(parameters => parameters
-                .Add(p => p.RowDisabledFunc, person => person.Id == 1));
+                .Add(p => p.RowDisabledFunc, (Func<TableRowHrefTest.Person, bool>)(person => person.Id == 1)));
             var rows = comp.FindAll("tbody tr");
 
             rows[0].QuerySelector("a.mud-table-row-link-anchor").Should().BeNull();
@@ -3897,7 +3897,7 @@ namespace MudBlazor.UnitTests.Components
         private List<TestItem> GetTestItems(int count)
         {
             var items = new List<TestItem>();
-            for (var i = 1; i <= count; i++)
+            for (int i = 1; i <= count; i++)
             {
                 items.Add(new TestItem { Id = i, Name = $"Item {i}" });
             }
