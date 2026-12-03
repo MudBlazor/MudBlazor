@@ -52,7 +52,11 @@ $lp-phone-shadow-height: math.div(2432px, 4) + 28px;
     @for $i from 0 through $steps {
       $angle: $i * math.div(360deg, $steps);
       $length: math.abs($width * math.sin($angle)) + math.abs($height * math.cos($angle));
-      $time: if($ease and $i > 0 and $i < $steps, lp-ease-time(math.div($i, $steps)), math.div($i, $steps));
+      $time: math.div($i, $steps);
+
+      @if $ease and $i > 0 and $i < $steps {
+        $time: lp-ease-time(math.div($i, $steps));
+      }
 
       #{math.percentage($time)} {
         transform: rotate($angle) scaleY(math.div($length, $diagonal));
