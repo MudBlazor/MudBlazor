@@ -465,6 +465,10 @@
                          {
                              @(((IFormattable?)cell.ComputedValue)?.ToString(column.ContentFormat, column.Culture))
                          }
+                         else if (column.Culture is not null && cell.ComputedValue is IFormattable formattable)
+                         {
+                             @formattable.ToString(null, column.Culture)
+                         }
                          else
                          {
                              @cell.ComputedValue
