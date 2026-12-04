@@ -125,5 +125,20 @@
             </SectionContent>
         </DocsPageSection>
 
+        <DocsPageSection>
+            <SectionHeader Title="Playground">
+                <Description>
+                    Try how the value type, nullability, and boundaries change the field's behavior.
+                    Without <CodeInline>Min</CodeInline> and <CodeInline>Max</CodeInline>, the field is limited to the range of its type, such as <CodeInline>0</CodeInline> to <CodeInline>255</CodeInline> for <CodeInline>byte</CodeInline>.
+                    The spin buttons and arrow keys never overflow: at the maximum, incrementing keeps the maximum, and at the minimum, decrementing keeps the minimum.
+                    A typed value outside <CodeInline>Min</CodeInline> and <CodeInline>Max</CodeInline> is replaced by the nearest boundary.
+                    A nullable type starts empty and becomes <CodeInline>null</CodeInline> when cleared, while a value type starts at <CodeInline>0</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(NumericFieldPlaygroundExample)" ShowCode="false">
+                <NumericFieldPlaygroundExample/>
+            </SectionContent>
+        </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>
