@@ -182,6 +182,20 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Header Attributes">
+                <Description>
+                    Use <CodeInline>TabHeaderAttributes</CodeInline> to add HTML attributes to a tab header, such as <CodeInline>data-testid</CodeInline> for test automation.
+                    An icon-only tab has no text for screen readers to announce, so give it an <CodeInline>aria-label</CodeInline>.
+                    Attributes that <CodeInline>MudTabs</CodeInline> generates for the header, such as <CodeInline>id</CodeInline>, <CodeInline>role</CodeInline> and <CodeInline>tabindex</CodeInline>, take precedence.
+                    <CodeInline>UserAttributes</CodeInline> applies to the panel content.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(TabsHeaderAttributesExample)" ShowCode="true">
+                <TabsHeaderAttributesExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Visibility">
                 <Description>
                     The <CodeInline>Visible</CodeInline> property defines whether the tab is visible or hidden.
