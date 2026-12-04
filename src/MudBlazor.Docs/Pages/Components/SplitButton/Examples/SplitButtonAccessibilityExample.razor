@@ -1,0 +1,14 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+@* The arrow is named "More options for Reply" from the label. *@
+<MudSplitButton Label="Reply" Variant="Variant.Outlined" Color="Color.Primary">
+    <MudMenuItem Label="Reply all" />
+    <MudMenuItem Label="Forward" />
+</MudSplitButton>
+
+@* "More options for Export" wouldn't say what the menu chooses, so name it explicitly. *@
+<MudSplitButton Label="Export" ToggleAriaLabel="Choose export format" Variant="Variant.Outlined" Color="Color.Primary">
+    <MudMenuItem Label="PDF" />
+    <MudMenuItem Label="Word document" />
+    <MudMenuItem Label="Plain text" />
+</MudSplitButton>
