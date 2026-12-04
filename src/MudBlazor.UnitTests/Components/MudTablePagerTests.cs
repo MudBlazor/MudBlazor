@@ -66,4 +66,19 @@ public class MudTablePagerTests : BunitTest
         pager.FindAll("[role='combobox']").Should().BeEmpty();
         pager.FindAll("[id^='tablepager-rows-per-page']").Should().BeEmpty();
     }
+
+    /// <summary>
+    /// A custom class is applied to the pager root only, not repeated on the rows-per-page block.
+    /// </summary>
+    [Test]
+    public void Class_IsAppliedToRootOnly()
+    {
+        Context.AddFakeTimeProvider();
+        var pager = Context.Render<MudTablePager>(parameters => parameters
+            .Add(p => p.Class, "my-pager"));
+
+        pager.FindAll(".my-pager").Should().ContainSingle();
+        pager.Find(".mud-table-pagination-toolbar").ClassList.Should().Contain("my-pager");
+        pager.Find(".mud-table-pagination-display").ClassList.Should().NotContain("my-pager");
+    }
 }
