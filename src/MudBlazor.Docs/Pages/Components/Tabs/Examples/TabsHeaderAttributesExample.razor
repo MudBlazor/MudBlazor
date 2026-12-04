@@ -1,16 +1,12 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
 <MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-6">
-    <MudTabPanel Text="Tab One"
-                 TabHeaderAttributes="@(new Dictionary<string, object> { ["data-testid"] = "tab-one" })">
-        <ChildContent>
-            <MudText>Tab One content</MudText>
-        </ChildContent>
+    <MudTabPanel Icon="@Icons.Material.Filled.Inbox"
+                 TabHeaderAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Inbox" })">
+        <MudText>You have no new messages.</MudText>
     </MudTabPanel>
-    <MudTabPanel Text="Tab Two"
-                 TabHeaderAttributes="@(new Dictionary<string, object> { ["data-testid"] = "tab-two" })">
-        <ChildContent>
-            <MudText>Tab Two content</MudText>
-        </ChildContent>
+    <MudTabPanel Icon="@Icons.Material.Filled.Settings"
+                 TabHeaderAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Settings" })">
+        <MudText>Notification and privacy settings.</MudText>
     </MudTabPanel>
 </MudTabs>
