@@ -7047,6 +7047,40 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td input")[4].GetAttribute("value").Trim().Should().Be("2#1");
         }
 
+        /// <summary>
+        /// The date and time filter pickers show the filter value in the column's culture in every filter mode (#13955).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        [TestCase(DataGridFilterMode.ColumnFilterRow)]
+        public async Task DataGridDateFilterPickers_UseColumnCulture(DataGridFilterMode mode)
+        {
+            // Danish differs from the invariant test culture in both the date pattern and the time separator.
+            var danish = CultureInfo.GetCultureInfo("da-DK");
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, DatePropertyColumns(danish)));
+            var hiredOnFilter = comp.Instance.RenderedColumns[0].FilterContext.FilterDefinition!;
+            hiredOnFilter.Value = new DateTime(2011, 1, 2, 14, 30, 0);
+            var startDateFilter = comp.Instance.RenderedColumns[1].FilterContext.FilterDefinition!;
+            startDateFilter.Value = new DateOnly(2011, 1, 2);
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(hiredOnFilter));
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(startDateFilter));
+            // The filter row has no header filter buttons; the other modes open each column's filters from its header.
+            for (var i = 0; i < comp.FindAll(".filter-button.filtered").Count; i++)
+            {
+                await comp.FindAll(".filter-button.filtered")[i].ClickAsync();
+            }
+
+            IRenderedComponent<IComponent> pickerHost = mode == DataGridFilterMode.ColumnFilterRow ? comp : popoverProvider;
+            pickerHost.FindComponents<MudDatePicker>().Select(x => x.Find("input").GetAttribute("value")).Should().Equal("02.01.2011", "02.01.2011");
+            pickerHost.FindComponent<MudTimePicker>().Find("input").GetAttribute("value").Should().Be("14.30");
+        }
+
         [Test]
         public async Task DataGridSortIndicator()
         {
@@ -9672,6 +9706,18 @@ namespace MudBlazor.UnitTests.Components
         {
             builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, Severity?>>(0);
             builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, Severity?>.Property), (Expression<Func<DataGridFiltersTest.Model, Severity?>>)(x => x.Status));
+            builder.CloseComponent();
+        };
+
+        private static RenderFragment DatePropertyColumns(CultureInfo culture) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateTime?>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateTime?>>)(x => x.HiredOn));
+            builder.AddAttribute(2, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Culture), culture);
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateOnly?>>(3);
+            builder.AddAttribute(4, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateOnly?>>)(x => x.StartDate));
+            builder.AddAttribute(5, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Culture), culture);
             builder.CloseComponent();
         };
 
