@@ -89,6 +89,9 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
                              && !GetReadOnly()
                              && (ChipSet is not null || OnClick.HasDelegate);
 
+    // A disabled or read-only chip is still a button semantically; it only renders as a plain element.
+    private bool HasButtonRole => !IsAnchor && (ChipSet is not null || OnClick.HasDelegate);
+
     private bool IsClosable => (OnClose.HasDelegate || ChipSet?.AllClosable == true) && !IsAnchor;
 
     protected string GetHtmlTag()
@@ -135,9 +138,8 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         {
             attributes.Add("tabindex", -1);
 
-            if (ChipSet is not null || OnClick.HasDelegate)
+            if (HasButtonRole)
             {
-                // A disabled or read-only chip is still a button semantically; it only renders as a plain element.
                 attributes.Add("role", "button");
 
                 if (GetDisabled())

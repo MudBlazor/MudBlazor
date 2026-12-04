@@ -43,7 +43,18 @@
             {
                 @ChildContent
             }
-            @if (IsClosable)
+            @if (IsClosable && HasButtonRole)
+            {
+                @* A button inside the chip's button would be a nested interactive control (WCAG 4.1.2), which screen readers can't reach on its own.
+                   The icon is a mouse target only; Delete and Backspace close the focused chip from the keyboard. *@
+                <span class="mud-chip-close-button mud-ripple"
+                      aria-hidden="true"
+                      @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(OnCloseAsync)"
+                      @onclick:stopPropagation="true">
+                    <MudIcon Icon="@GetCloseIcon()" Size="MudBlazor.Size.Small" />
+                </span>
+            }
+            else if (IsClosable)
             {
                 <MudIconButton Class="mud-chip-close-button"
                                Icon="@GetCloseIcon()"
