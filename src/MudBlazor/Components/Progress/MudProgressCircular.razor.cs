@@ -131,26 +131,15 @@ namespace MudBlazor
             using var registerScope = CreateRegisterScope();
             _valueState = registerScope.RegisterParameter<double>(nameof(Value))
                 .WithParameter(() => Value)
-                .WithChangeHandler(OnValueParameterChanged)
                 .WithComparer(DoubleEpsilonEqualityComparer.Default);
-        }
-
-        private void OnValueParameterChanged(ParameterChangedEventArgs<double> args)
-        {
-            _svgValue = ToSvgValue(args.Value);
-            StateHasChanged();
-        }
-
-        /// <inheritdoc />
-        protected override void OnInitialized()
-        {
-            base.OnInitialized();
-            _svgValue = ToSvgValue(_valueState.Value);
         }
 
         protected override void OnParametersSet()
         {
             base.OnParametersSet();
+
+            // Min and Max are plain parameters, so the offset is recomputed on every parameter set, not only when Value changes.
+            _svgValue = ToSvgValue(_valueState.Value);
 
             var strokeWidth = Math.Max(0, StrokeWidth);
             var viewBoxSize = (2 * CircleRadius) + strokeWidth;

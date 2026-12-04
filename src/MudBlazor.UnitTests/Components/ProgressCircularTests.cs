@@ -214,6 +214,36 @@ namespace MudBlazor.UnitTests.Components
             container.GetAttribute("aria-busy").Should().Be("true");
         }
 
+        /// <summary>
+        /// Verifies that the circle offset follows changes to <see cref="MudProgressCircular.Min"/> and <see cref="MudProgressCircular.Max"/> while <see cref="MudProgressCircular.Value"/> stays the same.
+        /// </summary>
+        [Test]
+        public async Task StrokeDashOffset_ShouldFollowMinAndMaxChanges()
+        {
+            var comp = Context.Render<MudProgressCircular>(x =>
+            {
+                x.Add(y => y.Value, 50);
+                x.Add(y => y.Min, 0);
+                x.Add(y => y.Max, 100);
+            });
+
+            comp.Find("circle").GetAttribute("style").Should().Be("stroke-dasharray: 126; stroke-dashoffset: 63;");
+
+            await comp.SetParametersAndRenderAsync(x => x.Add(y => y.Max, 50));
+
+            comp.Find(".mud-progress-circular").GetAttribute("aria-valuemax").Should().Be("50");
+            comp.Find("circle").GetAttribute("style").Should().Be("stroke-dasharray: 126; stroke-dashoffset: 0;");
+
+            await comp.SetParametersAndRenderAsync(x => x.Add(y => y.Min, 25));
+
+            comp.Find(".mud-progress-circular").GetAttribute("aria-valuemin").Should().Be("25");
+            comp.Find("circle").GetAttribute("style").Should().Be("stroke-dasharray: 126; stroke-dashoffset: 0;");
+
+            await comp.SetParametersAndRenderAsync(x => x.Add(y => y.Max, 75));
+
+            comp.Find("circle").GetAttribute("style").Should().Be("stroke-dasharray: 126; stroke-dashoffset: 63;");
+        }
+
         [Test]
         public void AriaBusy_ShouldBeTrue_WhenIndeterminate()
         {
