@@ -53,7 +53,6 @@
                 }
                 else if (fieldType.IsDateOnly && !(@operator ?? "").EndsWith("empty"))
                 {
-                    @* Culture comes first in these pickers because a picker formats a value with the culture it holds when the value is assigned. *@
                     <MudDatePicker Culture="@DatePickerCulture" Date="@valueDateOnlyForPicker" DateChanged="@DateOnlyValueChangedAsync" Margin="@Margin.Dense" />
                 }
                 else if (fieldType.IsDateTime && !(@operator ?? "").EndsWith("empty"))

@@ -83,7 +83,6 @@ namespace MudBlazor
         private DateTime? valueDateOnlyForPicker => fieldType.IsDateOnly && Column.FilterContext.FilterDefinition?.Value != null ? ((DateOnly)Column.FilterContext.FilterDefinition.Value).ToDateTime(TimeOnly.MinValue) : null;
         private TimeSpan? valueTime => fieldType.IsDateTime && Column.FilterContext.FilterDefinition?.Value is not null ? ((DateTime?)Column.FilterContext.FilterDefinition.Value).Value.TimeOfDay : null;
 
-        // A null culture changes how the pickers convert values, so without a column culture each picker gets the default it sets for itself.
         private CultureInfo DatePickerCulture => Column.Culture ?? CultureInfo.CurrentCulture;
         private CultureInfo TimePickerCulture => Column.Culture ?? CultureInfo.CurrentUICulture;
 

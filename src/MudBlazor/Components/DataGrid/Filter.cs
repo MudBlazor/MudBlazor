@@ -30,7 +30,6 @@ namespace MudBlazor
         internal Column<T>? FilterColumn =>
             _column ?? (_dataGrid.RenderedColumns?.FirstOrDefault(c => c.PropertyName == _filterDefinition.Column?.PropertyName));
 
-        // A null culture changes how the pickers convert values, so without a column culture each picker gets the default it sets for itself.
         internal CultureInfo DatePickerCulture => FilterColumn?.Culture ?? CultureInfo.CurrentCulture;
         internal CultureInfo TimePickerCulture => FilterColumn?.Culture ?? CultureInfo.CurrentUICulture;
 
