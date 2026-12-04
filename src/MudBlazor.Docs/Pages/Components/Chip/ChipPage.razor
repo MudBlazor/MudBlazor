@@ -33,7 +33,10 @@
 
         <DocsPageSection>
             <SectionHeader Title="Closable">
-                <Description>You can change the close icon with the <CodeInline>CloseIcon</CodeInline> prop.</Description>
+                <Description>
+                    You can change the close icon with the <CodeInline>CloseIcon</CodeInline> prop.
+                    When the chip is clickable or in a <MudLink Href="/components/chipset">Chip Set</MudLink>, the close icon is a mouse target only, so keyboard and screen reader users close the focused chip with <CodeInline>Delete</CodeInline> or <CodeInline>Backspace</CodeInline>.
+                </Description>
             </SectionHeader>
             <SectionContent ShowCode="false" Code="@nameof(ChipClosableExample)">
                 <ChipClosableExample />

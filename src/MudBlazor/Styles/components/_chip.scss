@@ -112,7 +112,15 @@
     color: inherit;
   }
 
+  // A chip that is a button closes through a plain span rather than a nested MudIconButton, so the icon button look is stated here for both.
   .mud-chip-close-button {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    cursor: pointer;
+    user-select: none;
     padding: 1px;
     margin-right: -4px;
     margin-left: 6px;
@@ -130,12 +138,19 @@
     @media(hover: hover) and (pointer: fine) {
       &:hover:not(.mud-disabled) {
         opacity: .70;
+        background-color: var(--mud-palette-action-default-hover);
       }
     }
 
     &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
       opacity: .70;
+      background-color: var(--mud-palette-action-default-hover);
     }
+  }
+
+  &.mud-disabled .mud-chip-close-button {
+    color: var(--mud-palette-action-disabled);
+    cursor: default;
   }
 
   & > .mud-chip-content {
