@@ -236,6 +236,7 @@ namespace MudBlazor
         // keeps track of validation. if the input was validated at least once the value will be true
         protected HashSet<IFormComponent> _formControls = [];
         protected HashSet<string> _errors = [];
+        private bool _disposed;
 
         protected bool GetDisabledState() => Disabled || ParentDisabled;
 
@@ -456,7 +457,16 @@ namespace MudBlazor
 
         void IForm.Remove(IFormComponent formControl)
         {
-            _formControls.Remove(formControl);
+            if (!_formControls.Remove(formControl) || _disposed)
+            {
+                return;
+            }
+
+            // A removed field can hold the only error or the only empty required value, so validity must be recomputed without it.
+            if (formControl.HasErrors || formControl.Required)
+            {
+                EvaluateForm();
+            }
         }
 
         /// <summary>
@@ -526,6 +536,7 @@ namespace MudBlazor
         {
             if (disposing)
             {
+                _disposed = true;
                 _timer?.Dispose();
                 if (ParentMudForm != null)
                 {

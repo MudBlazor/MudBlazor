@@ -914,6 +914,87 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Removing a required field that failed validation makes the form valid again and clears its error, without revalidating.
+        /// </summary>
+        [TestCase(300)]
+        [TestCase(0)]
+        public async Task Form_RemoveInvalidRequiredField_RefreshesValidity(int validationDelay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, validationDelay)
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+            await comp.InvokeAsync(form.ValidateAsync);
+            form.IsValid.Should().BeFalse();
+            form.Errors.Should().Equal("Reason is required");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            timeProvider.Advance(TimeSpan.FromMilliseconds(validationDelay));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.Errors.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Removing an optional field without errors does not trigger a form evaluation.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveOptionalValidField_DoesNotRaiseErrorsChanged()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var errorsChangedCount = 0;
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ErrorsChanged, (string[] _) => errorsChangedCount++)
+                .Add(x => x.ChildContent, (RenderFragment)(builder =>
+                {
+                    builder.OpenComponent<MudTextField<string>>(0);
+                    builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), "Note");
+                    builder.CloseComponent();
+                })));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.ValidationDelay));
+
+            errorsChangedCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Disposing a whole form with an invalid required field does not evaluate the form after it is gone.
+        /// </summary>
+        [Test]
+        public async Task Form_Dispose_DoesNotEvaluateRemovedFields()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid))
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+            await comp.InvokeAsync(form.ValidateAsync);
+            isValidChanges.Clear();
+
+            await Context.DisposeComponentsAsync();
+            timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay));
+
+            isValidChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Builds a required text field with the given label and required error.
+        /// </summary>
+        private static RenderFragment RequiredField(string label, string requiredError) => builder =>
+        {
+            builder.OpenComponent<MudTextField<string>>(0);
+            builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), label);
+            builder.AddComponentParameter(2, nameof(MudTextField<string>.Required), true);
+            builder.AddComponentParameter(3, nameof(MudTextField<string>.RequiredError), requiredError);
+            builder.CloseComponent();
+        };
+
+        /// <summary>
         /// Based on error report. Clicking the checkbox should not influence the other form fields.
         /// </summary>
         [Test]
