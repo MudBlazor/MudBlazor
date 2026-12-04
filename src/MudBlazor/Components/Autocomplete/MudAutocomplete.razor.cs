@@ -467,14 +467,15 @@ namespace MudBlazor
         public bool SelectValueOnTab { get; set; }
 
         /// <summary>
-        /// Additionally, opens the list when focus is received on the input element; otherwise only opens on click.
+        /// Opens the list when the input receives focus, such as when tabbing into it.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>true</c>.
+        /// Defaults to <c>false</c>.
+        /// Clicking, typing, or pressing the arrow keys opens the list either way.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.ListBehavior)]
-        public bool OpenOnFocus { get; set; } = true;
+        public bool OpenOnFocus { get; set; }
 
         /// <summary>
         /// Displays the Clear icon button.
@@ -1264,7 +1265,7 @@ namespace MudBlazor
             // Arm the suppression before the first await so the keyup can't slip in while an asynchronous clear callback is still pending.
             _skipNextEnterKeyUp = true;
 
-            // These lines prevent the menu from opening when OpenOnFocus is true, which is the default.
+            // These lines prevent the menu from opening when OpenOnFocus is true.
             CancelDebounce();
             if (!Open)
             {
