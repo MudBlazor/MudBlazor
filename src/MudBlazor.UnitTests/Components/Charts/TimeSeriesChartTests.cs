@@ -112,7 +112,7 @@ namespace MudBlazor.UnitTests.Charts
             return Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Timeseries)
                 .Add(p => p.ChartSeries, [new() { Name = "Readings", Data = dates.Select(date => new TimeValue<double>(date, 1000)).ToList() }])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format, YAxisTicks = 20 }));
         }
 
         /// <summary>
@@ -163,7 +163,7 @@ namespace MudBlazor.UnitTests.Charts
                         Visible = true,
                     }
                 ])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1) }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1), YAxisTicks = 20 }));
 
             // check the line path
             comp.Markup.Should().ContainEquivalentOf("<path class=\"mud-chart-serie mud-chart-line\" blazor:onclick=\"1\" fill=\"none\" stroke=\"#2979FF\" stroke-opacity=\"1\" stroke-width=\"3\" d=\"M 38 320 L 248.6667 320 L 459.3333 320 L 670 320\"></path>");
@@ -191,7 +191,7 @@ namespace MudBlazor.UnitTests.Charts
                         Visible = true,
                     }
                 ])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1) }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1), YAxisTicks = 20 }));
 
             // check the line path
             comp.Markup.Should().ContainEquivalentOf("<path class=\"mud-chart-serie mud-chart-line\" blazor:onclick=\"1\" fill=\"none\" stroke=\"#2979FF\" stroke-opacity=\"1\" stroke-width=\"3\" d=\"M 38 320 L 248.6667 320 L 459.3333 320 L 670 320\"></path>");
@@ -247,7 +247,8 @@ namespace MudBlazor.UnitTests.Charts
                 {
                     TimeLabelSpacing = TimeSpan.FromHours(1),
                     LineDisplayType = LineDisplayType.Line,
-                    TimeLabelSpacingRounding = true
+                    TimeLabelSpacingRounding = true,
+                    YAxisTicks = 20
                 }));
 
             // check the axis
@@ -275,7 +276,8 @@ namespace MudBlazor.UnitTests.Charts
                     TimeLabelSpacingRoundingPadSeries = true,
                     TimeLabelSpacing = TimeSpan.FromHours(1),
                     LineDisplayType = LineDisplayType.Line,
-                    TimeLabelSpacingRounding = true
+                    TimeLabelSpacingRounding = true,
+                    YAxisTicks = 20
                 }));
 
             // check the axis
