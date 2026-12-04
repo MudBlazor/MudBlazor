@@ -27,27 +27,40 @@
 
 // Reserve space for a fixed bottom app bar.
 // The app bar may be declared before or after MudMainContent, so use :has() on the layout as well as the sibling selector.
-// The sibling selector is the fallback for older browsers.
-.mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content,
+// The sibling selector is the fallback for older browsers, so it must stay in its own rule.
+// A browser without :has() drops the whole rule when :has() is in the same selector list.
+.mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content {
+  padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 8);
+}
+
 .mud-appbar-fixed-bottom ~ .mud-main-content {
   padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 8);
 }
 
 @media (min-width:$breakpoint-xs) and (orientation: landscape) {
-  .mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content,
+  .mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+
   .mud-appbar-fixed-bottom ~ .mud-main-content {
     padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
   }
 }
 
 @media (min-width:$breakpoint-sm) {
-  .mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content,
+  .mud-layout:has(> .mud-appbar-fixed-bottom) > .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
   .mud-appbar-fixed-bottom ~ .mud-main-content {
     padding-bottom: var(--mud-appbar-height);
   }
 }
 
-.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense) > .mud-main-content,
+.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense) > .mud-main-content {
+  padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+}
+
 .mud-appbar-fixed-bottom.mud-appbar-dense ~ .mud-main-content {
   padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
 }
