@@ -112,7 +112,7 @@ namespace MudBlazor.UnitTests.Charts
             return Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Timeseries)
                 .Add(p => p.ChartSeries, [new() { Name = "Readings", Data = dates.Select(date => new TimeValue<double>(date, 1000)).ToList() }])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format, YAxisTicks = 20 }));
         }
 
         /// <summary>
