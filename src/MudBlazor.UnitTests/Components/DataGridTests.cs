@@ -7081,6 +7081,19 @@ namespace MudBlazor.UnitTests.Components
             pickerHost.FindComponent<MudTimePicker>().Find("input").GetAttribute("value").Should().Be("14.30");
         }
 
+        /// <summary>
+        /// Date cells without a <see cref="Column{T}.ContentFormat"/> show their value in the column's culture.
+        /// </summary>
+        [Test]
+        public void DataGridDateCells_UseColumnCulture()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Columns, DatePropertyColumns(CultureInfo.GetCultureInfo("da-DK"))));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("02.01.2011 14.30.00", "02.01.2011");
+        }
+
         [Test]
         public async Task DataGridSortIndicator()
         {
