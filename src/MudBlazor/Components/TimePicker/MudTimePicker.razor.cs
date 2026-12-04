@@ -829,6 +829,8 @@ namespace MudBlazor
             return SetTextAsync(ConvertSet(_value), false);
         }
 
+        internal override Task FormatTextForCultureAsync() => SetTextAsync(ConvertSet(_value), false);
+
         /// <inheritdoc />
         protected override async ValueTask DisposeAsyncCore()
         {

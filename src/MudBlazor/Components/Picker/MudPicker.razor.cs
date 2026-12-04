@@ -600,6 +600,28 @@ namespace MudBlazor
         /// </summary>
         protected virtual Task StringValueChangedAsync(string? value) => Task.CompletedTask;
 
+        private string? _textCultureName;
+
+        /// <inheritdoc />
+        protected override async Task OnCultureAndFormatChangedAsync()
+        {
+            await base.OnCultureAndFormatChangedAsync();
+
+            // A parent that writes Culture="@(new CultureInfo(...))" passes a new instance on every render.
+            // Comparing names keeps those re-renders from wiping text the user is still typing (#13887).
+            var cultureName = GetCulture().Name;
+            if (_textCultureName != cultureName)
+            {
+                _textCultureName = cultureName;
+                await FormatTextForCultureAsync();
+            }
+        }
+
+        /// <summary>
+        /// Re-formats the text after <see cref="MudFormComponent{T, U}.Culture"/> changes to a different culture.
+        /// </summary>
+        internal virtual Task FormatTextForCultureAsync() => Task.CompletedTask;
+
         protected bool Open { get; set; }
 
         /// <summary>

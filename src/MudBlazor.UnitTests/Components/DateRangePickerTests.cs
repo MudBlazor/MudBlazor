@@ -2188,6 +2188,23 @@ namespace MudBlazor.UnitTests.Components
             inputs.Should().OnlyContain(input => input.GetAttribute("aria-describedby") == "range-error");
             comp.Find("#range-error").TextContent.Trim().Should().Be("Invalid range");
         }
+
+        /// <summary>
+        /// A culture assigned after the range, or changed later, re-formats both inputs.
+        /// </summary>
+        [Test]
+        public async Task Culture_AfterDateRange_FormatsText()
+        {
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.DateRange, new DateRange(new DateTime(2026, 12, 15), new DateTime(2026, 12, 20)))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("15.12.2026", "20.12.2026");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("12/15/2026", "12/20/2026");
+        }
     }
     public static class DatePickerRenderedFragmentExtensions
     {

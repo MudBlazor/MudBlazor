@@ -804,6 +804,24 @@ namespace MudBlazor.UnitTests.Components
             return options.Keys.Single(x => x.Key == " ");
         }
 
+        /// <summary>
+        /// A culture assigned after the time, or changed later, re-formats the text.
+        /// </summary>
+        [Test]
+        public async Task Culture_AfterTime_FormatsText()
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.AmPm, true)
+                .Add(x => x.Time, new TimeSpan(15, 30, 0))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("ja-JP")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("03:30 午後");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("03:30 PM");
+        }
+
         private IEnumerable<KeyOptions> GetUpdatedSpaceKeyOptions(string elementId)
         {
             return Context.JSInterop.Invocations["mudKeyInterceptor.updatekey"]
