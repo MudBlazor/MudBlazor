@@ -349,12 +349,14 @@ namespace MudBlazor
         public bool SelectAll { get; set; }
 
         /// <summary>
-        /// If <c>true</c>, navigating with arrow keys will only highlight items without updating the selected value.
-        /// The selection must be confirmed by pressing Enter or clicking the item.
+        /// Keyboard navigation in the open list only highlights items, and Enter, Tab or a click selects the highlighted one.
         /// </summary>
+        /// <remarks>
+        /// Defaults to <c>true</c>.  When <c>false</c>, each arrow key press selects the item it moves to.  Has no effect when <see cref="MultiSelection"/> is <c>true</c>.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.ListBehavior)]
-        public bool SelectionOnEnter { get; set; }
+        public bool SelectionOnEnter { get; set; } = true;
 
         /// <summary>
         /// Prevents scrolling while the dropdown is open.
@@ -1071,6 +1073,12 @@ namespace MudBlazor
             }
         }
 
+        /// <summary>
+        /// Whether moving to an item with the keyboard also selects it.
+        /// A closed select has no highlight to confirm, so typing a character there always selects.
+        /// </summary>
+        private bool NavigationSelects => !MultiSelection && !(SelectionOnEnter && _openState.Value);
+
         private Task SelectNextItem() => SelectAdjacentItem(+1);
 
         private Task SelectPreviousItem() => SelectAdjacentItem(-1);
@@ -1109,23 +1117,13 @@ namespace MudBlazor
                 }
 
                 item = Items[index];
-                if (!MultiSelection)
+                if (NavigationSelects)
                 {
-                    // When SelectionOnEnter is true, we only update the visual highlight during navigation.
-                    // When false (default), the value is immediately updated as the user moves through the list.
-                    if (!SelectionOnEnter)
-                    {
-                        _selectedValues.Clear();
-                        _selectedValues.Add(item.Value);
-                        await SetValueAndUpdateTextAsync(item.Value, updateText: true);
-                    }
-
-                    await HighlightItemAsync(item);
-                    break;
+                    _selectedValues.Clear();
+                    _selectedValues.Add(item.Value);
+                    await SetValueAndUpdateTextAsync(item.Value, updateText: true);
                 }
 
-                // in multiselect mode don't select anything, just highlight.
-                // selecting is done by Enter
                 await HighlightItemAsync(item);
                 break;
             }
@@ -1268,7 +1266,7 @@ namespace MudBlazor
 
         private async Task SelectAndHighlightItemAsync(MudSelectItem<T> item)
         {
-            if (!MultiSelection)
+            if (NavigationSelects)
             {
                 _selectedValues.Clear();
                 _selectedValues.Add(item.Value);
@@ -1294,7 +1292,7 @@ namespace MudBlazor
                 return;
             }
 
-            if (!MultiSelection)
+            if (NavigationSelects)
             {
                 _selectedValues.Clear();
                 _selectedValues.Add(item.Value);
@@ -1360,6 +1358,22 @@ namespace MudBlazor
             }
 
             await SelectNextItem();
+        }
+
+        private async Task HandleTabAsync()
+        {
+            // Focus is already leaving, so the highlighted item is selected instead of dropped, and the select does not take focus back.
+            if (_openState.Value && SelectionOnEnter && !MultiSelection)
+            {
+                var item = Items.FirstOrDefault(x => x.ItemId == _activeItemId);
+                if (item is { Disabled: false })
+                {
+                    await SelectOption(item.Value);
+                    return;
+                }
+            }
+
+            await CloseMenu(false);
         }
 
         private async Task HandleEnterAsync()
@@ -1479,7 +1493,7 @@ namespace MudBlazor
                     .HookKeyUp(args => OnKeyUp.InvokeAsync(args))
                     .HookKeyDown(args => OnKeyDown.InvokeAsync(args))
                     .When(CanHandleKeys, builder => builder
-                        .OnKeyDownLiteral("Tab", () => CloseMenu(false))
+                        .OnKeyDownLiteral("Tab", HandleTabAsync)
                         .OnKeyDownLiteral("ArrowUp", HandleArrowUpAsync)
                         .OnKeyDownLiteral("ArrowDown", HandleArrowDownAsync)
                         .OnKeyDownLiteral(" ", ToggleMenu)

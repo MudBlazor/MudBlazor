@@ -1346,35 +1346,36 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Arrow, Home and End keys select the adjacent, first and last enabled option without wrapping around.
+        /// Arrow, Home and End keys highlight the adjacent, first and last enabled option without wrapping around or selecting it.
         /// </summary>
         [Test]
-        public async Task Select_NavigationKeys_SelectEnabledOptionsWithoutWrapping()
+        public async Task Select_NavigationKeys_HighlightEnabledOptionsWithoutWrapping()
         {
             var keys = Context.AddKeyInterceptorService();
             var comp = Context.Render<SelectTest1>();
             var select = comp.FindComponent<MudSelect<string>>();
             await comp.InvokeAsync(() => select.Instance.OpenMenu());
 
-            async Task<string> PressAndReadAsync(string key)
+            async Task<string> PressAndReadHighlightAsync(string key)
             {
                 await PressAsync(select, keys, key);
-                return select.Instance.ReadValue;
+                return comp.FindAll("div.mud-selected-item").Single().TextContent.Trim();
             }
 
-            (await PressAndReadAsync("ArrowDown")).Should().Be("1");
-            (await PressAndReadAsync("End")).Should().Be("3", "End skips the disabled last option");
-            (await PressAndReadAsync("ArrowDown")).Should().Be("3", "ArrowDown does not wrap or land on the disabled option");
-            (await PressAndReadAsync("ArrowUp")).Should().Be("2");
-            (await PressAndReadAsync("Home")).Should().Be("1");
-            (await PressAndReadAsync("ArrowUp")).Should().Be("1", "ArrowUp does not wrap");
+            (await PressAndReadHighlightAsync("ArrowDown")).Should().Be("1");
+            (await PressAndReadHighlightAsync("End")).Should().Be("3", "End skips the disabled last option");
+            (await PressAndReadHighlightAsync("ArrowDown")).Should().Be("3", "ArrowDown does not wrap or land on the disabled option");
+            (await PressAndReadHighlightAsync("ArrowUp")).Should().Be("2");
+            (await PressAndReadHighlightAsync("Home")).Should().Be("1");
+            (await PressAndReadHighlightAsync("ArrowUp")).Should().Be("1", "ArrowUp does not wrap");
+            select.Instance.ReadValue.Should().BeNull();
         }
 
         /// <summary>
-        /// Typing a character while the menu is open selects the matching option, and typing it again keeps a single selection.
+        /// Typing a character while the menu is open highlights the matching option, and Enter then selects it.
         /// </summary>
         [Test]
-        public async Task Select_TypingWhileOpen_SelectsMatchingOption()
+        public async Task Select_TypingWhileOpen_HighlightsMatchingOption()
         {
             var keys = Context.AddKeyInterceptorService();
             var comp = Context.Render<SelectTest1>();
@@ -1382,21 +1383,23 @@ namespace MudBlazor.UnitTests.Components
             await comp.InvokeAsync(() => select.Instance.OpenMenu());
 
             await PressAsync(select, keys, "2");
-            await comp.WaitForAssertionAsync(() => select.Instance.ReadValue.Should().Be("2"));
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-selected-item").Single().TextContent.Trim().Should().Be("2"));
+            select.Instance.ReadValue.Should().BeNull();
 
-            await PressAsync(select, keys, "2");
+            await PressAsync(select, keys, "Enter");
             select.Instance.ReadValue.Should().Be("2");
             select.Instance.GetState(x => x.SelectedValues).Should().Equal("2");
         }
 
         /// <summary>
-        /// With SelectionOnEnter, arrow keys only move the highlight and Enter commits the highlighted option.
+        /// By default, arrow keys only move the highlight and Enter or Tab selects the highlighted option and closes the list (#13582).
         /// </summary>
-        [Test]
-        public async Task Select_SelectionOnEnter_ArrowKeysMoveHighlightOnly()
+        [TestCase("Enter")]
+        [TestCase("Tab")]
+        public async Task Select_ArrowKeys_MoveHighlightUntilKeyCommits(string commitKey)
         {
             var keys = Context.AddKeyInterceptorService();
-            var comp = Context.Render<SelectTest3>();
+            var comp = Context.Render<SelectTest1>();
             var select = comp.FindComponent<MudSelect<string>>();
 
             await PressAsync(select, keys, "ArrowDown", altKey: true);
@@ -1408,14 +1411,32 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-selected-item").Single().TextContent.Trim().Should().Be("1"));
             select.Instance.Value.Should().BeNull();
 
-            await PressAsync(select, keys, "Enter");
+            await PressAsync(select, keys, commitKey);
 
             await comp.WaitForAssertionAsync(() => select.Instance.Value.Should().Be("1"));
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().NotContain("mud-popover-open"));
         }
 
         /// <summary>
-        /// Enter closes the open list when arrow navigation has already committed the highlighted option, without a parent re-render (#14079).
+        /// Escape closes the list and keeps the previous value, dropping the highlighted option (#13582).
+        /// </summary>
+        [Test]
+        public async Task Select_Escape_DropsHighlightedOption()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<SelectTest1>();
+            var select = comp.FindComponent<MudSelect<string>>();
+            await comp.InvokeAsync(() => select.Instance.OpenMenu());
+
+            await PressAsync(select, keys, "ArrowDown");
+            await PressAsync(select, keys, "Escape");
+
+            select.Instance.GetState(x => x.Open).Should().BeFalse();
+            select.Instance.ReadValue.Should().BeNull();
+        }
+
+        /// <summary>
+        /// With SelectionOnEnter off, each arrow key selects, and Enter closes the open list without a parent re-render (#14079).
         /// </summary>
         [Test]
         public async Task Select_Enter_ClosesWhenHighlightedOptionIsAlreadyValue()
@@ -1424,6 +1445,7 @@ namespace MudBlazor.UnitTests.Components
             var provider = Context.Render<MudPopoverProvider>();
             var select = Context.Render<MudSelect<string>>(parameters => parameters
                 .Add(x => x.Value, "Urgent")
+                .Add(x => x.SelectionOnEnter, false)
                 .Add(x => x.ChildContent, builder =>
                 {
                     foreach (var value in new[] { "Low", "Normal", "Urgent" })

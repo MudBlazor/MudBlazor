@@ -187,18 +187,19 @@
                     <MudText>MudSelect supports keyboard navigation.</MudText>
                     <br />
                     <MudText><CodeInline>Space</CodeInline> key to toggle dropdown open/close</MudText>
-                    <MudText><CodeInline>Escape</CodeInline> or <CodeInline>Alt+ArrowUp</CodeInline> keys to close dropdown</MudText>
                     <MudText><CodeInline>Enter</CodeInline> or <CodeInline>NumpadEnter</CodeInline> or <CodeInline>Alt+ArrowDown</CodeInline> keys to open dropdown</MudText>
-                    <MudText><CodeInline>ArrowUp</CodeInline> key to select/navigate previous item</MudText>
-                    <MudText><CodeInline>ArrowDown</CodeInline> key to select/navigate next item</MudText>
-                    <MudText><CodeInline>Home</CodeInline> key to select/navigate first item</MudText>
-                    <MudText><CodeInline>End</CodeInline> key to select/navigate last item</MudText>
-                    <MudText><CodeInline>Enter</CodeInline> or <CodeInline>NumpadEnter</CodeInline> keys to select item (MultiSelect only)</MudText>
+                    <MudText><CodeInline>ArrowUp</CodeInline> key to highlight previous item</MudText>
+                    <MudText><CodeInline>ArrowDown</CodeInline> key to highlight next item</MudText>
+                    <MudText><CodeInline>Home</CodeInline> key to highlight first item</MudText>
+                    <MudText><CodeInline>End</CodeInline> key to highlight last item</MudText>
+                    <MudText><CodeInline>Enter</CodeInline> or <CodeInline>NumpadEnter</CodeInline> keys to select highlighted item</MudText>
+                    <MudText><CodeInline>Tab</CodeInline> key to select highlighted item and move to the next field</MudText>
+                    <MudText><CodeInline>Escape</CodeInline> or <CodeInline>Alt+ArrowUp</CodeInline> keys to close dropdown without selecting highlighted item</MudText>
                     <MudText><CodeInline>Ctrl+A</CodeInline> key to toggle select all/clear all items (MultiSelect only)</MudText>
-                    <MudText><CodeInline>Printable Characters</CodeInline> to highlight the first item in the list whose text starts with that character. Press again to move to the next item with the same starting character.</MudText>
+                    <MudText><CodeInline>Printable Characters</CodeInline> to highlight the first item in the list whose text starts with that character. Press again to move to the next item with the same starting character. On a closed select, the matching item is selected directly.</MudText>
                     <MudText>
-                        Set <CodeInline>SelectionOnEnter="true"</CodeInline> to move the visual highlight with arrow keys, requiring an
-                        <CodeInline>Enter</CodeInline> press to confirm the selection.
+                        Set <CodeInline>SelectionOnEnter="false"</CodeInline> to select each item as soon as the arrow keys, <CodeInline>Home</CodeInline>, <CodeInline>End</CodeInline> or a typed character move to it.
+                        <CodeInline>Escape</CodeInline> then keeps the last item moved to.
                     </MudText>
                     <br />
                     <MudText>*Disabled items cannot be selected by keys.</MudText>
