@@ -1441,6 +1441,54 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Escape on the activator of a closed menu is ignored, so a later mouse open leaves focus on the activator.
+        /// </summary>
+        [Test]
+        public async Task Menu_EscapeOnClosedActivator_IsIgnored()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+            GetFocusedIndex(menu).Should().Be(-1);
+        }
+
+        /// <summary>
+        /// Escape on a submenu's activator leaves the submenu closed instead of treating it as a top-level menu.
+        /// </summary>
+        [Test]
+        public async Task Menu_EscapeOnSubmenuActivator_LeavesSubmenuClosed()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+
+            var submenu = comp.FindComponents<MudMenu>()[1];
+            await submenu.Find(".mud-menu").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+            submenu.Instance.GetState(x => x.Open).Should().BeFalse();
+            GetFocusedIndex(submenu.Instance).Should().Be(-1);
+        }
+
+        /// <summary>
+        /// A submenu arrow on an item outside any menu falls back to the item's own RightToLeft cascade.
+        /// </summary>
+        [Test]
+        public void MenuItem_SubMenuArrowWithoutMenu_UsesOwnRightToLeft()
+        {
+            var comp = Context.Render<MudMenuItem>(p => p
+                .AddCascadingValue("RightToLeft", true)
+                .Add(x => x.Label, "More")
+                .Add(x => x.Class, "mud-menu-sub-menu-activator"));
+
+            comp.Find(".mud-menu-submenu-icon").InnerHtml.Should().Contain("M14 7l-5 5 5 5V7z"); // ArrowLeft path
+        }
+
+        /// <summary>
         /// Renders a root menu holding a leaf item and a submenu inside a RightToLeft cascade that does not reach a separately rendered popover provider.
         /// </summary>
         private IRenderedComponent<MudMenu> RenderNestedMenu(bool rightToLeft) =>
