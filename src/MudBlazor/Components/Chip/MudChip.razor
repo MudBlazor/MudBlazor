@@ -43,7 +43,7 @@
             {
                 @ChildContent
             }
-            @if (IsClosable && HasButtonRole)
+            @if (IsClosable && IsClickable)
             {
                 @* A button inside the chip's button would be a nested interactive control (WCAG 4.1.2), which screen readers can't reach on its own.
                    The icon is a mouse target only; Delete and Backspace close the focused chip from the keyboard. *@
