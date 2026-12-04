@@ -273,6 +273,13 @@ namespace MudBlazor
         protected override Task DateFormatChangedAsync(string? newFormat)
         {
             Touched = true;
+            return UpdateRangeTextAsync();
+        }
+
+        internal override Task FormatTextForCultureAsync() => UpdateRangeTextAsync();
+
+        private Task UpdateRangeTextAsync()
+        {
             _rangeText = null;
             if (_dateRange?.Start != null || _dateRange?.End != null)
             {

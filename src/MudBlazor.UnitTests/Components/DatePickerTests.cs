@@ -2828,5 +2828,22 @@ namespace MudBlazor.UnitTests.Components
 
             options.Keys.Single(x => x.Key == " ").PreventDown.Should().Be("none");
         }
+
+        /// <summary>
+        /// A culture assigned after the date, or changed later, re-formats the text.
+        /// </summary>
+        [Test]
+        public async Task Culture_AfterDate_FormatsText()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2026, 12, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("15.12.2026");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("12/15/2026");
+        }
     }
 }

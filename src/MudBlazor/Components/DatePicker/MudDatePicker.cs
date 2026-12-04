@@ -120,6 +120,8 @@ namespace MudBlazor
             return SetTextAsync(ConvertSet(_value), false);
         }
 
+        internal override Task FormatTextForCultureAsync() => SetTextAsync(ConvertSet(_value), false);
+
         protected override Task StringValueChangedAsync(string? value)
         {
             Touched = true;
