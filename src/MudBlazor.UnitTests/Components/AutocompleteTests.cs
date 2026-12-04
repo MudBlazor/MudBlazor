@@ -668,7 +668,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<AutocompleteTest6>();
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
             comp.FindAll("div.mud-list-item").Should().HaveCount(10);
@@ -683,7 +683,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<AutocompleteTest7>();
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
             comp.FindAll("div.mud-list-item").Should().BeEmpty();
@@ -987,7 +987,7 @@ namespace MudBlazor.UnitTests.Components
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>();
             await autocomplete.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ValueChanged, () => autocomplete.Instance.ClearAsync()));
 
-            await autocomplete.Find("div.mud-input-control").FocusAsync();
+            await autocomplete.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => autocomplete.Instance.Open.Should().BeTrue());
 
             await ListItem(comp, "Alaska").ClickAsync();
@@ -1111,7 +1111,7 @@ namespace MudBlazor.UnitTests.Components
             // States containing an 'o', such as American Samoa and Arizona, are disabled.
             var comp = Context.Render<AutocompleteDisabledItemsTest>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>();
-            await autocomplete.Find("div.mud-input-control").FocusAsync();
+            await autocomplete.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => autocomplete.Instance.Open.Should().BeTrue());
 
             await ListItem(comp, "American Samoa").ClickAsync();
@@ -1246,7 +1246,7 @@ namespace MudBlazor.UnitTests.Components
             var popover = autocomplete.FindComponent<MudPopover>();
             popover.Instance.Open.Should().BeFalse();
 
-            await autocomplete.Find("div.mud-input-control").FocusAsync();
+            await autocomplete.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
 
             await popoverProvider.WaitForAssertionAsync(() =>
             {
@@ -1802,6 +1802,7 @@ namespace MudBlazor.UnitTests.Components
                     builder.CloseComponent();
                 }));
 
+            await comp.Find("input").MouseDownAsync(new MouseEventArgs());
             await comp.Find("input").FocusAsync();
             comp.Instance.Open.Should().BeTrue();
 
@@ -2239,7 +2240,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteResetTest>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
 
             await ListItem(comp, "Test").ClickAsync();
@@ -2255,7 +2256,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<AutocompleteListPartsTest>();
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
             comp.Find("div.mud-popover .mud-autocomplete-before-items").TextContent.Should().Contain("StartList_Content");
@@ -2273,7 +2274,7 @@ namespace MudBlazor.UnitTests.Components
             var returnedItemsCount = -1;
             await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(a => a.ReturnedItemsCountChanged, count => returnedItemsCount = count));
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => returnedItemsCount.Should().Be(0));
 
             autocompleteComponent.Instance.Open.Should().BeFalse();
@@ -2291,7 +2292,7 @@ namespace MudBlazor.UnitTests.Components
             var returnedItemsCount = -1;
             await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(a => a.ReturnedItemsCountChanged, count => returnedItemsCount = count));
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => returnedItemsCount.Should().Be(0));
 
             autocompleteComponent.Instance.Open.Should().BeFalse();
@@ -2534,7 +2535,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<AutocompleteTest1>();
 
-            await comp.Find("div.mud-input-control").FocusAsync();
+            await comp.Find("div.mud-input-control").MouseDownAsync(new MouseEventArgs());
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
             await comp.Find("div.mud-list-item").ClickAsync();
@@ -2820,6 +2821,22 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").FocusAsync();
 
             await comp.WaitForAssertionAsync(() => comp.Instance.Open.Should().Be(openOnFocus));
+        }
+
+        /// <summary>
+        /// By default, focusing the input leaves the menu closed and a click opens it (#13087).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Default_OpensOnClickNotFocus()
+        {
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(p => p.SearchFunc, SearchStatesAsync));
+
+            await comp.Find("input").FocusAsync();
+            comp.Instance.Open.Should().BeFalse();
+
+            await comp.Find("input").MouseDownAsync(new MouseEventArgs());
+            await comp.WaitForAssertionAsync(() => comp.Instance.Open.Should().BeTrue());
         }
 
         /// <summary>
