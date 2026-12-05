@@ -1571,6 +1571,72 @@ namespace MudBlazor.UnitTests.Components
             blurCount.Should().Be(1);
         }
 
+        /// <summary>
+        /// A keystroke does not change what the text field shows, so it does not render the text field; typing still does.
+        /// </summary>
+        /// <remarks>
+        /// A handler on OnKeyDown or OnKeyUp renders its own component, which renders the text field as before.
+        /// </remarks>
+        [Test]
+        public async Task TextField_KeyStrokes_DoNotRenderTheTextField()
+        {
+            // RenderCount of bUnit also counts the renders of the inner input, which handles the keystroke itself
+            var comp = Context.Render<RenderCountingTextField>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            comp.Instance.OwnRenders.Should().Be(renders);
+
+            await comp.Find("input").ChangeAsync("a");
+            comp.Instance.ReadText.Should().Be("a");
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        private sealed class RenderCountingTextField : MudTextField<string>
+        {
+            public int OwnRenders { get; private set; }
+
+            protected override void OnAfterRender(bool firstRender)
+            {
+                OwnRenders++;
+                base.OnAfterRender(firstRender);
+            }
+        }
+
+        /// <summary>
+        /// OnKeyDown and OnKeyUp still receive every keystroke.
+        /// </summary>
+        [Test]
+        public async Task TextField_KeyStrokes_ReachOnKeyDownAndOnKeyUp()
+        {
+            var keys = new List<string>();
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.OnKeyDown, (KeyboardEventArgs e) => keys.Add("down " + e.Key))
+                .Add(p => p.OnKeyUp, (KeyboardEventArgs e) => keys.Add("up " + e.Key)));
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            keys.Should().Equal("down a", "up a");
+        }
+
+        /// <summary>
+        /// A parent that changes its state in OnKeyDown renders, and with it the text field: the keystroke itself no longer renders the
+        /// text field, the handler's component still does.
+        /// </summary>
+        [Test]
+        public async Task TextField_OnKeyDownHandler_StillRendersTheTextFieldThroughItsComponent()
+        {
+            var comp = Context.Render<TextFieldKeyDownStateTest>();
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 0");
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 1");
+        }
+
         [Test]
         public async Task OnKeyDownErrorContentCaughtException()
         {
