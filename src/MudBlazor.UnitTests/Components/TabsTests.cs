@@ -86,6 +86,24 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A panel inside a wrapper component receives its parameters after the tabs rendered the headers (the panel content is rendered
+        /// by its own child component): its header must still follow the parent.
+        /// </summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirHeadersFollowTheParent()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("1"));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().BeEmpty();
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("2"));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().HaveCount(1);
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 2");
+        }
+
+        /// <summary>
         /// OnPreviewInteraction is a Func: it can change state without its owner rendering. Clicking the panel that is already active
         /// must still show that state (the stale content that closed #13858).
         /// </summary>

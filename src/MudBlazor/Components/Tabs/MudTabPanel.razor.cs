@@ -249,15 +249,40 @@ public partial class MudTabPanel : MudComponentBase
     [Category(CategoryTypes.Tabs.Appearance)]
     public string? PanelClass { get; set; }
 
+    /// <summary>
+    /// What the tab header showed when the tabs last rendered it (set by <see cref="MudTabs"/> while rendering the header).
+    /// </summary>
+    internal TabHeaderState? RenderedHeader { get; set; }
+
+    /// <summary>
+    /// The parameters of this panel that the tabs show in its header.
+    /// </summary>
+    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style);
+
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (firstRender && Parent != null)
+        if (Parent == null)
+            return;
+
+        if (firstRender)
         {
             await Parent.SetPanelRefAsync(PanelRef);
         }
+        else if (RenderedHeader is { } rendered && !rendered.Equals(HeaderState))
+        {
+            // The tabs render the headers before the panel content. A panel inside another component (a wrapper around MudTabPanel)
+            // receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
+            await Parent.RenderHeadersAsync();
+        }
     }
+
+    /// <summary>
+    /// The values of a panel shown in its tab header.
+    /// </summary>
+    internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, object? BadgeData,
+        string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style);
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()

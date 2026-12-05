@@ -1,0 +1,19 @@
+<MudPopoverProvider />
+<MudTabs @ref="Tabs" KeepPanelsAlive="true">
+    @for (var i = 0; i < 3; i++)
+    {
+        var index = i;
+        <TabsWrappedPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)">
+            <p class="panel-content">Panel @index, version @Version</p>
+        </TabsWrappedPanel>
+    }
+</MudTabs>
+
+@code {
+    public static string __description__ = "Tab panels inside a wrapper component: the headers follow the badges the parent passes.";
+
+    [Parameter]
+    public int Version { get; set; }
+
+    public MudTabs Tabs = null!;
+}

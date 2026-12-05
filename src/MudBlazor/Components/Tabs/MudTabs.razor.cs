@@ -677,6 +677,12 @@ namespace MudBlazor
             await InvokeAsync(StateHasChanged);
         }
 
+        /// <summary>
+        /// Renders the headers again for a panel whose header values changed after the tabs rendered them. This render does not rebuild
+        /// the panel content, and panels of the same batch share it (a render that is already queued is not queued again).
+        /// </summary>
+        internal Task RenderHeadersAsync() => _isDisposed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
+
         internal async Task RemovePanel(MudTabPanel tabPanel)
         {
             if (_isDisposed)

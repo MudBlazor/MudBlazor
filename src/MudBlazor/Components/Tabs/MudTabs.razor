@@ -104,7 +104,14 @@
             }
         </text>;
 
-    private RenderFragment RenderTab(MudTabPanel panel) =>
+    private RenderFragment RenderTab(MudTabPanel panel) => builder =>
+    {
+        // Remember what the header shows: a panel that receives its parameters after this render asks for the headers again
+        panel.RenderedHeader = panel.HeaderState;
+        RenderTabHeader(panel)(builder);
+    };
+
+    private RenderFragment RenderTabHeader(MudTabPanel panel) =>
         @<div @attributes="panel.TabHeaderAttributes" @ref="panel.PanelRef" class="@GetTabClass(panel)" style="@GetTabStyle(panel)" @onclick="@(e => ActivatePanelClickAsync(panel, e, false))" @onmousedown="panel.OnMouseDown" @oncontextmenu="panel.OnContextMenu" @oncontextmenu:preventDefault="@(panel.OnContextMenu.HasDelegate)"
               aria-controls="@GetTabPanelId(panel)" role="tab" id="@GetTabId(panel)" aria-selected="@(panel == ActivePanel ? "true" : "false")"
               tabindex="@(panel == ActivePanel ? "0" : "-1")" @onkeydown="@(e => HandleTabKeyDownAsync(e, panel))">

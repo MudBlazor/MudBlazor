@@ -1,0 +1,19 @@
+<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot">
+    @ChildContent
+</MudTabPanel>
+
+@code {
+    public static string __description__ = "A component around MudTabPanel, as apps use to give their tabs a common behavior.";
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public object? BadgeData { get; set; }
+
+    [Parameter]
+    public bool BadgeDot { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}
