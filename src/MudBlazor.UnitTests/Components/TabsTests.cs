@@ -23,6 +23,84 @@ namespace MudBlazor.UnitTests.Components
             Context.Services.Add(new ServiceDescriptor(typeof(IResizeObserverFactory), new MockResizeObserverFactory()));
         }
 
+        /// <summary>
+        /// The tabs render themselves when a panel registers, after measuring the layout and when a panel is activated. Those renders must
+        /// not rebuild the panel content: with KeepPanelsAlive every panel's content would otherwise be rebuilt on each of them.
+        /// </summary>
+        [Test]
+        public async Task KeepPanelsAlive_TheTabsOwnRenders_DoNotRebuildThePanelContent()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            var tabs = comp.Instance.Tabs;
+            tabs.Panels.Should().HaveCount(10);
+
+            // Mounting: each panel is built once on its first render and at most once more when the first active panel is determined
+            for (var i = 0; i < 10; i++)
+                comp.Instance.Builds[i].Should().BeLessThanOrEqualTo(2, $"panel {i} should not be rebuilt for every panel that registers");
+
+            // Activating another panel: only the panels whose active state changed are rebuilt (the content itself did not change)
+            var before = comp.Instance.Builds.Take(10).ToArray();
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.FindAll("div.mud-tabs-panels > div")[3].ClassList.Should().Contain("mud-tab-panel-active");
+            comp.Instance.Builds.Take(10).Zip(before, (after, b) => after - b).Sum().Should().BeLessThanOrEqualTo(10);
+
+            // A render of the tabs that changes nothing (activating the panel that is already active) rebuilds no content
+            before = comp.Instance.Builds.Take(10).ToArray();
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.Instance.Builds.Take(10).Should().Equal(before);
+        }
+
+        /// <summary>When the parent renders the tabs, the panel content follows the parent's new state.</summary>
+        [Test]
+        public void KeepPanelsAlive_WhenTheParentRenders_ThePanelContentIsRebuilt()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 1");
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 2");
+            comp.FindAll("p.panel-content")[9].TextContent.Should().Contain("version 2");
+        }
+
+        /// <summary>
+        /// What the tab headers show follows the parent as before: a badge dot that appears, a badge count that changes, and a panel that
+        /// is added later. The headers are outside the panel content that no longer re-renders on the tabs' own renders.
+        /// </summary>
+        [Test]
+        public async Task KeepPanelsAlive_BadgesAndPanelsAddedLater_FollowTheParent()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.PanelCount, 3).Add(p => p.Version, 1));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().BeEmpty();
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("1"));
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().HaveCount(1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("2"));
+
+            comp.Render(parameters => parameters.Add(p => p.PanelCount, 4));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(4));
+            await comp.InvokeAsync(() => comp.Instance.Tabs.ActivatePanelAsync(3));
+            comp.FindAll("div.mud-tabs-panels > div")[3].ClassList.Should().Contain("mud-tab-panel-active");
+            comp.FindAll("p.panel-content")[3].TextContent.Should().Contain("Panel 3, version 2");
+        }
+
+        /// <summary>
+        /// OnPreviewInteraction is a Func: it can change state without its owner rendering. Clicking the panel that is already active
+        /// must still show that state (the stale content that closed #13858).
+        /// </summary>
+        [Test]
+        public async Task KeepPanelsAlive_OnPreviewInteraction_ChangesAreShown_AlsoForTheActivePanel()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.CountPreviews, true));
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("previews 0");
+
+            await comp.FindAll("div.mud-tab")[0].ClickAsync();
+
+            comp.Instance.PreviewCount.Should().Be(1);
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("previews 1");
+        }
+
         [Test]
         public async Task AddingAndRemovingTabPanels()
         {
