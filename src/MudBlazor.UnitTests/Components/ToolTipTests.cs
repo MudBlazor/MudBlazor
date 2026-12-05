@@ -357,7 +357,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Focus skips the focus-visible check when the tooltip is disabled or has nothing to show.
+        /// Focus skips the focus-visible check when the tooltip is disabled or has nothing to show: the tooltip does not listen to focus then.
         /// </summary>
         [Test]
         [TestCase(true, "tooltip text")]
@@ -369,9 +369,52 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.Disabled, disabled)
                 .AddChildContent("<button>Button</button>"));
 
-            await comp.Find(".mud-tooltip-root").FocusInAsync(new FocusEventArgs());
+            var focus = () => comp.Find(".mud-tooltip-root").FocusInAsync(new FocusEventArgs());
 
+            await focus.Should().ThrowAsync<MissingEventHandlerException>();
             Context.JSInterop.VerifyNotInvoke("mudElementRef.isFocusVisible");
+        }
+
+        /// <summary>
+        /// A tooltip with nothing to show does not listen to pointer and focus events, each of which would be a round trip on Blazor Server.
+        /// It listens once it has a text, and keeps listening while it is visible, so a tooltip that loses its text while open still closes.
+        /// </summary>
+        [Test]
+        public async Task Tooltip_ListensToPointerAndFocus_OnlyWithSomethingToShowOrWhileVisible()
+        {
+            var comp = Context.Render<MudTooltip>(p => p.AddChildContent("<button>Button</button>"));
+            string[] events = ["blazor:onpointerenter", "blazor:onpointerleave", "blazor:onpointerup", "blazor:onfocusin", "blazor:onfocusout"];
+            bool[] Listening() => [.. events.Select(name => comp.Find(".mud-tooltip-root").HasAttribute(name))];
+
+            Listening().Should().AllBeEquivalentTo(false);
+
+            comp.Render(p => p.Add(x => x.Text, "tooltip text"));
+            Listening().Should().AllBeEquivalentTo(true);
+            await comp.Find(".mud-tooltip-root").PointerEnterAsync(new PointerEventArgs());
+            comp.Instance.GetState(x => x.Visible).Should().BeTrue();
+
+            // The text goes while the tooltip is open: it still hears the pointer leave, and stops listening after that
+            comp.Render(p => p.Add(x => x.Text, ""));
+            Listening().Should().AllBeEquivalentTo(true);
+            await comp.Find(".mud-tooltip-root").PointerLeaveAsync(new PointerEventArgs());
+            comp.Instance.GetState(x => x.Visible).Should().BeFalse();
+            Listening().Should().AllBeEquivalentTo(false);
+        }
+
+        /// <summary>
+        /// A tooltip without a text still listens while VisibleChanged has a handler, which may load the text when the tooltip becomes visible.
+        /// </summary>
+        [Test]
+        public async Task Tooltip_WithoutText_StillListens_WhenVisibleChangedHasAHandler()
+        {
+            var changes = new List<bool>();
+            var comp = Context.Render<MudTooltip>(p => p
+                .Add(x => x.VisibleChanged, (bool visible) => changes.Add(visible))
+                .AddChildContent("<button>Button</button>"));
+
+            await comp.Find(".mud-tooltip-root").PointerEnterAsync(new PointerEventArgs());
+
+            changes.Should().Equal(true);
         }
 
         /// <summary>
@@ -396,7 +439,8 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Tooltip_On_Click()
         {
-            var comp = Context.Render<TooltipClickTest>();
+            // With something to show: a tooltip without text or content does not listen to the pointer
+            var comp = Context.Render<TooltipClickTest>(parameters => parameters.Add(p => p.TooltipTextContent, "Tooltip text"));
             var tooltipComp = comp.FindComponent<MudTooltip>().Instance;
             tooltipComp.Visible.Should().BeFalse();
             var button = comp.Find("button");
@@ -464,8 +508,10 @@ namespace MudBlazor.UnitTests.Components
                 p.Add(x => x.TooltipDisabled, true);
             });
 
+            // A disabled tooltip does not listen to focus at all
             var button = comp.Find("button");
-            await button.ParentElement.FocusInAsync(new FocusEventArgs());
+            var focus = () => button.ParentElement.FocusInAsync(new FocusEventArgs());
+            await focus.Should().ThrowAsync<MissingEventHandlerException>();
             comp.FindAll("div.mud-popover-open").Count.Should().Be(0);
         }
 
@@ -477,8 +523,10 @@ namespace MudBlazor.UnitTests.Components
                 p.Add(x => x.TooltipDisabled, true);
             });
 
+            // A disabled tooltip does not listen to the pointer at all
             var button = comp.Find("button");
-            await button.ParentElement.PointerEnterAsync(new PointerEventArgs());
+            var pointerEnter = () => button.ParentElement.PointerEnterAsync(new PointerEventArgs());
+            await pointerEnter.Should().ThrowAsync<MissingEventHandlerException>();
             comp.FindAll("div.mud-popover-open").Count.Should().Be(0);
         }
 
