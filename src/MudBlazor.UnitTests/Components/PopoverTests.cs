@@ -412,6 +412,59 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Restoring a provider connects a popover created while the provider was gone (#14273).
+        /// </summary>
+        [Test]
+        public async Task MudPopoverProvider_ConnectsPopoverCreatedWithoutProvider()
+        {
+            var providerShown = true;
+            Context.JSInterop.Setup<bool>("mudPopover.connect", _ => providerShown).SetResult(true);
+            Context.JSInterop.Setup<bool>("mudPopover.connect", _ => !providerShown).SetResult(false);
+            var comp = Context.Render<PopoverProviderTest>();
+
+            providerShown = false;
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ShowProvider, false));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ShowSecondPopover, true));
+            var holders = Context.Services.GetRequiredService<IPopoverService>().ActivePopovers.ToArray();
+            holders.Should().HaveCount(2);
+            holders.Should().ContainSingle(x => !x.IsConnected);
+
+            providerShown = true;
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ShowProvider, true));
+
+            holders.Should().OnlyContain(x => x.IsConnected);
+        }
+
+        /// <summary>
+        /// A provider does not reconnect popovers that mount with it, even when its duplicate check yields first (#14273).
+        /// </summary>
+        [Test]
+        public async Task MudPopoverProvider_DoesNotReconnectPopoversMountedWithIt()
+        {
+            var providerCount = Context.JSInterop.Setup<int>("mudpopoverHelper.countProviders", _ => true);
+            Context.JSInterop.Setup<bool>("mudPopover.connect", _ => true).SetResult(true);
+
+            // Layout order: the provider renders before the popovers of the same batch.
+            var comp = Context.Render(builder =>
+            {
+                builder.OpenComponent<MudPopoverProvider>(0);
+                builder.CloseComponent();
+                builder.OpenComponent<MudPopover>(1);
+                builder.AddAttribute(2, nameof(MudPopover.Open), true);
+                builder.CloseComponent();
+                builder.OpenComponent<MudPopover>(3);
+                builder.CloseComponent();
+            });
+            Context.JSInterop.Invocations["mudPopover.connect"].Should().HaveCount(2);
+
+            await comp.InvokeAsync(() => providerCount.SetResult(1));
+            // The provider resumes on the dispatcher, so this second call runs after its reconnect pass.
+            await comp.InvokeAsync(() => { });
+
+            Context.JSInterop.Invocations["mudPopover.connect"].Should().HaveCount(2);
+        }
+
+        /// <summary>
         /// A provider identifies the scoped popover service in both its markup and duplicate-provider check.
         /// </summary>
         [Test]

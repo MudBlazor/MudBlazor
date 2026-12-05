@@ -329,6 +329,7 @@ internal class PopoverService : IPopoverService, IBatchTimerHandler<MudPopoverHo
             return;
         }
 
+        holder.ConnectAttempted = true;
         var connected = await _popoverJsInterop.Connect(holder.Id, _cancellationToken);
         // A holder can be destroyed while the browser is responding to the connect call.
         if (holder.IsDetached)

@@ -86,6 +86,10 @@ namespace MudBlazor
         {
             var providerAppeared = Enabled && !_providerRendered;
             _providerRendered = Enabled;
+            // Snapshot before the duplicate check yields so new popovers can connect through their own first render.
+            var staleHolders = providerAppeared
+                ? PopoverService.ActivePopovers.OfType<MudPopoverHolder>().Where(holder => holder.ConnectAttempted).ToArray()
+                : [];
 
             if (firstRender && Enabled && PopoverService.PopoverOptions.ThrowOnDuplicateProvider)
             {
@@ -99,7 +103,7 @@ namespace MudBlazor
             {
                 // A replacement container renders new content nodes even when the popover components survived.
                 // Use the holders' owning services so decorators that forward ActivePopovers work too.
-                foreach (var holder in PopoverService.ActivePopovers.OfType<MudPopoverHolder>().ToArray())
+                foreach (var holder in staleHolders)
                 {
                     if (!_providerRendered)
                     {

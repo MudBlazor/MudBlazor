@@ -30,6 +30,8 @@ internal class MudPopoverHolder : IMudPopoverHolder
 
     internal PopoverService? Owner { get; init; }
 
+    internal bool ConnectAttempted { get; set; }
+
     /// <inheritdoc />
     public string? Class { get; private set; }
 
