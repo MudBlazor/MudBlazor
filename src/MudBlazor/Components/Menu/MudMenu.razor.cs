@@ -20,6 +20,7 @@ namespace MudBlazor
     public partial class MudMenu : MudComponentBase, IDisposable
     {
         private readonly ParameterState<bool> _openState;
+        private Action<MouseEventArgs>? _suppressContextMenuHandler;
         private readonly List<MudMenu> _subMenus = [];
         private (double Top, double Left) _openPosition;
         private bool _isPointerOver;
@@ -28,12 +29,15 @@ namespace MudBlazor
         private CancellationTokenSource? _hoverCts;
         private CancellationTokenSource? _leaveCts;
         private int _focusedIndex = -1;
+        private bool _disposed;
         private MudButton? _buttonActivator;
         private MudMenuItem? _menuItemActivator;
         private MudIconButton? _iconButtonActivator;
         private ElementReference _menuWrapperRef;
         private readonly List<object> _menuItems = [];
+        private readonly HashSet<object> _registeredItems = [];
         private readonly string _elementId = Identifier.Create("menu");
+        private readonly string _listId = Identifier.Create("menu-list");
         private DateTimeOffset _lastKeyboardActivation = DateTimeOffset.MinValue;
         private readonly MenuContext _menuContext;
 
@@ -254,6 +258,8 @@ namespace MudBlazor
         /// <para>The context provides methods to control the menu: <see cref="MenuContext.OpenAsync"/>,
         /// <see cref="MenuContext.CloseAsync"/>, <see cref="MenuContext.ToggleAsync"/>, and
         /// <see cref="MenuContext.CloseAllAsync"/>.</para>
+        /// <para>For hover activation, set <see cref="ActivationEvent"/> to <see cref="MouseEvent.MouseOver"/>
+        /// and allow the menu to handle pointer enter and leave events.</para>
         /// <para>Example usage:</para>
         /// <code>
         /// &lt;MudMenu&gt;
@@ -271,10 +277,13 @@ namespace MudBlazor
         public RenderFragment<MenuContext>? ActivatorContent { get; set; }
 
         /// <summary>
-        /// The action which opens the menu, when <see cref="ActivatorContent"/> is set.
+        /// The mouse event which opens the menu.
         /// </summary>
         /// <remarks>
-        /// Defaults to <see cref="MouseEvent.LeftClick"/>.
+        /// <para>Defaults to <see cref="MouseEvent.LeftClick"/>.</para>
+        /// <para>Default activators are wired automatically. When using <see cref="ActivatorContent"/>,
+        /// click and context menu activators should call the provided <see cref="MenuContext"/>.
+        /// Hover activation is handled by the menu's built-in pointer handlers.</para>
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Menu.Behavior)]
@@ -381,6 +390,11 @@ namespace MudBlazor
         protected bool GetModal() => Modal ?? PopoverService.PopoverOptions.ModalOverlay;
 
         /// <summary>
+        /// The id of the popup list while it is rendered, so the activator only references an element that exists.
+        /// </summary>
+        private string? GetAriaControls() => _openState.Value ? _listId : null;
+
+        /// <summary>
         /// Gets the transition duration for the popover, using dense menus to disable animations.
         /// </summary>
         protected double GetTransitionDuration() => GetDense() ? 0 : PopoverService.PopoverOptions.Duration.TotalMilliseconds;
@@ -411,12 +425,26 @@ namespace MudBlazor
         [CascadingParameter]
         protected MudMenu? ParentMenu { get; set; }
 
+        /// <summary>
+        /// Enables right-to-left layout, which mirrors the arrow keys that open and close submenus.
+        /// </summary>
+        [CascadingParameter(Name = "RightToLeft")]
+        public bool RightToLeft { get; set; }
+
         protected bool GetActivatorHidden() => ActivatorContent is null && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Icon);
 
         /// <summary>
         /// Walk recursively up the menu hierarchy to determine if any parent menu is dense.
         /// </summary>
         internal bool GetDense() => Dense || ParentMenu?.GetDense() == true;
+
+        /// <summary>
+        /// Walk up to the root menu, whose place in the page decides the layout direction.
+        /// </summary>
+        /// <remarks>
+        /// Nested menus render through the popover provider, which can sit outside the RightToLeft cascade.
+        /// </remarks>
+        internal bool GetRightToLeft() => ParentMenu?.GetRightToLeft() ?? RightToLeft;
 
         /// <summary>
         /// Determines the positioning origin for the menu popover.
@@ -498,7 +526,8 @@ namespace MudBlazor
             CancelPendingActions();
 
             // Recursively close all child menus.
-            foreach (var child in _subMenus.Where(m => m._openState.Value))
+            var openChildren = _subMenus.Where(m => m._openState.Value).ToArray();
+            foreach (var child in openChildren)
             {
                 await child.CloseMenuAsync();
             }
@@ -507,6 +536,7 @@ namespace MudBlazor
             _focusedIndex = -1;
             _lastInteractionWasKeyboard = false;
             _menuItems.Clear();
+            _registeredItems.Clear();
             await Task.Yield();
 
             if (_openState.Value)
@@ -603,7 +633,8 @@ namespace MudBlazor
             // Close siblings (and self) first.
             if (ParentMenu is not null)
             {
-                foreach (var sibling in ParentMenu._subMenus.Where(m => m._openState.Value))
+                var openSiblings = ParentMenu._subMenus.Where(m => m._openState.Value).ToArray();
+                foreach (var sibling in openSiblings)
                 {
                     await sibling.CloseMenuAsync();
                 }
@@ -612,6 +643,16 @@ namespace MudBlazor
             // Open transiently so it will close when the pointer leaves its bounds.
             await OpenMenuAsync(args, true);
         }
+
+        // Only wire oncontextmenu when right-click actually activates this menu.
+        // The no-op lambda this replaces was still a live delegate, so every menu registered a real DOM listener that did nothing, which on Blazor Server turns every right-click inside a menu into a wasted network round-trip.
+        // With ActivatorContent the activator opens the menu, but the root still prevents the browser context menu, and before .NET 10 Blazor only honors that while a contextmenu listener is registered on the page.
+        private EventCallback<MouseEventArgs> ContextMenuCallback => ActivationEvent switch
+        {
+            MouseEvent.RightClick when ActivatorContent is null => EventCallback.Factory.Create<MouseEventArgs>(this, ToggleMenuAsync),
+            MouseEvent.RightClick => EventCallback.Factory.Create<MouseEventArgs>(this, _suppressContextMenuHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(static _ => { })),
+            _ => default
+        };
 
         /// <summary>
         /// Toggles the menu's open or closed state.
@@ -794,6 +835,17 @@ namespace MudBlazor
         /// <param name="disposing">Indicates if managed resources should be disposed.</param>
         protected virtual void Dispose(bool disposing)
         {
+            // Idempotent: a second Dispose() (e.g. user code disposing a @ref before the
+            // renderer tears the component down) must not re-run cleanup such as Cancel() on
+            // an already-disposed CancellationTokenSource.
+            if (_disposed)
+                return;
+
+            // Set before cleanup so any in-flight async callback (e.g. the fire-and-forget
+            // focus calls in TrackKeyboardInteraction, or a queued OnAfterRenderAsync)
+            // short-circuits instead of running JS interop against the detached DOM. See #12184.
+            _disposed = true;
+
             if (disposing)
             {
                 _hoverCts?.Cancel();
@@ -854,12 +906,10 @@ namespace MudBlazor
                     await MoveFocusAsync(-1, items.Count);
                     break;
 
-                case "ArrowRight":
-                    await HandleArrowRightAsync();
-                    break;
-
-                case "ArrowLeft":
-                    await HandleArrowLeftAsync();
+                case "ArrowRight" or "ArrowLeft":
+                    // Submenus open toward the inline end, which is the left side in right-to-left layouts.
+                    var towardSubmenu = GetRightToLeft() ? "ArrowLeft" : "ArrowRight";
+                    await (e.Key == towardSubmenu ? HandleArrowRightAsync() : HandleArrowLeftAsync());
                     break;
             }
         }
@@ -875,7 +925,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Handles the ArrowRight key - opens submenu or invokes click.
+        /// Handles the ArrowRight key (ArrowLeft in right-to-left layouts) - opens submenu or invokes click.
         /// </summary>
         private async Task HandleArrowRightAsync()
         {
@@ -905,7 +955,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Handles the ArrowLeft key - closes current submenu or all menus.
+        /// Handles the ArrowLeft key (ArrowRight in right-to-left layouts) - closes current submenu or all menus.
         /// </summary>
         private async Task HandleArrowLeftAsync()
         {
@@ -1011,17 +1061,35 @@ namespace MudBlazor
         {
             await base.OnAfterRenderAsync(firstRender);
 
+            // The component may have been torn down (e.g. navigation) before this async
+            // callback runs; don't touch the DOM if so. See issue #12184.
+            if (_disposed)
+                return;
+
             if (_openState.Value && _focusedIndex == -1)
             {
                 // Focus the container first. This makes the menu "listen" for keys.
+                // The element can be detached between this render and the focus interop call
+                // (rapid open/close, navigation), which throws "Unable to focus an invalid
+                // element" on WebView hosts. Guard it like FocusActivatorAsync does. See #12184.
                 if (_menuWrapperRef.Context is not null)
-                    await _menuWrapperRef.FocusAsync(preventScroll: true);
+                {
+                    try
+                    {
+                        await _menuWrapperRef.FocusAsync(preventScroll: true);
+                    }
+                    catch (JSException)
+                    {
+                        // Element already gone from the DOM, safe to ignore.
+                    }
+                }
 
-                // Check if opened with keyboard and focus the first item
+                // Check if opened with keyboard and focus the first item.
+                // The popover has not been placed yet, so letting the browser scroll to the item would jump the page.
                 if (_lastInteractionWasKeyboard && _menuItems.Count > 0)
                 {
                     _focusedIndex = 0;
-                    await FocusItemAsync(_focusedIndex);
+                    await FocusItemAsync(_focusedIndex, preventScroll: true);
                 }
             }
         }
@@ -1032,7 +1100,7 @@ namespace MudBlazor
         /// </summary>
         internal void RegisterItem(object item)
         {
-            if (!_menuItems.Contains(item))
+            if (_registeredItems.Add(item))
             {
                 _menuItems.Add(item);
             }
@@ -1041,8 +1109,15 @@ namespace MudBlazor
         /// <summary>
         /// Sets focus to the menu item at the specified index, if the index is valid.
         /// </summary>
-        internal async Task FocusItemAsync(int index)
+        /// <param name="index">The index of the item to focus.</param>
+        /// <param name="preventScroll">Keeps the browser from scrolling the item into view.</param>
+        internal async Task FocusItemAsync(int index, bool preventScroll = false)
         {
+            // Reached from every keyboard navigation path, including the fire-and-forget calls
+            // in TrackKeyboardInteraction. Don't touch the DOM after disposal. See issue #12184.
+            if (_disposed)
+                return;
+
             if (index >= 0 && index < _menuItems.Count)
             {
                 var item = _menuItems[index];
@@ -1057,7 +1132,14 @@ namespace MudBlazor
 
                 if (elementRef.Context is not null)
                 {
-                    await elementRef.FocusAsync();
+                    try
+                    {
+                        await elementRef.FocusAsync(preventScroll);
+                    }
+                    catch (JSException)
+                    {
+                        // Element already gone from the DOM (closed/navigated mid-focus), safe to ignore.
+                    }
                 }
             }
         }
@@ -1124,8 +1206,24 @@ namespace MudBlazor
         /// Track whether the menu is selected or not and move to the correct position on Arrow Up/Down
         /// </summary>
         /// <param name="e"></param>
-        private void TrackKeyboardInteraction(KeyboardEventArgs e)
+        private Task TrackKeyboardInteraction(KeyboardEventArgs e)
         {
+            switch (e.Key)
+            {
+                // The activator sits outside the popover, so its keys never reach HandleKeyDownAsync.
+                // Without this, Escape after opening with the mouse would leave the menu open.
+                case "Escape" when ParentMenu is null && _openState.Value:
+                    return CloseMenuAsync();
+
+                case "Enter" or " " or "ArrowDown" or "ArrowUp" or "ArrowRight" or "ArrowLeft":
+                    break;
+
+                // Other keys, such as modifiers or Tab, aren't a request to move into the menu.
+                // Counting them would make the next render pull focus off the activator.
+                default:
+                    return Task.CompletedTask;
+            }
+
             _lastInteractionWasKeyboard = true;
 
             if (_openState.Value && _focusedIndex == -1 && _menuItems.Count > 0)
@@ -1141,6 +1239,8 @@ namespace MudBlazor
                     _ = InvokeAsync(() => FocusItemAsync(_focusedIndex));
                 }
             }
+
+            return Task.CompletedTask;
         }
 
         /// <summary>

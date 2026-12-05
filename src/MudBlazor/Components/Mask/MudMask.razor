@@ -13,6 +13,7 @@
                            Size="@IconSize"
                            Text="@AdornmentText"
                            Placement="@Adornment.Start"
+                           Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
                            AriaLabel="@AdornmentAriaLabel" />
     }
@@ -21,6 +22,9 @@
     {
         <textarea class="@InputClassname"
                   @ref="_elementReference"
+                  aria-describedby="@GetAriaDescribedByString()"
+                  aria-invalid="@HasErrors.ToString().ToLowerInvariant()"
+                  aria-required="@Required.ToString().ToLowerInvariant()"
                   @attributes="UserAttributes"
                   id="@InputElementId"
                   type="@InputType.ToStringFast(true)"
@@ -29,16 +33,14 @@
                   readonly="@GetReadOnlyState()"
                   @onblur="@OnBlurredAsync"
                   @onfocus="OnFocused"
+                  @onkeyup="@OnKeyUpAsync"
                   @oncut="OnCutAsync"
                   @oncopy="OnCopyAsync"
                   @bind:get="@ReadText"
                   @bind:set="@OnInputAsync"
                   @bind:event="oninput"
                   inputmode="@InputMode.ToStringFast(true)"
-                  aria-describedby="@GetAriaDescribedByString()"
-                  aria-invalid="@ErrorState.Value.ToString().ToLowerInvariant()"
-                  required="@Required"
-                  aria-required="@Required.ToString().ToLowerInvariant()">
+                  required="@Required">
             @ReadText
         </textarea>
     }
@@ -46,6 +48,9 @@
     {
         <input class="@InputClassname"
                @ref="_elementReference"
+               aria-describedby="@GetAriaDescribedByString()"
+               aria-invalid="@HasErrors.ToString().ToLowerInvariant()"
+               aria-required="@Required.ToString().ToLowerInvariant()"
                @attributes="UserAttributes"
                id="@InputElementId"
                type="@InputType.ToStringFast(true)"
@@ -54,16 +59,14 @@
                readonly="@GetReadOnlyState()"
                @onblur="@OnBlurredAsync"
                @onfocus="OnFocused"
+               @onkeyup="@OnKeyUpAsync"
                @oncut="OnCutAsync"
                @oncopy="OnCopyAsync"
                @bind:get="@ReadText"
                @bind:set="@OnInputAsync"
                @bind:event="oninput"
                inputmode="@InputMode.ToStringFast(true)"
-               aria-describedby="@GetAriaDescribedByString()"
-               aria-invalid="@ErrorState.Value.ToString().ToLowerInvariant()"
-               required="@Required"
-               aria-required="@Required.ToString().ToLowerInvariant()">
+               required="@Required">
     }
 
     @if (GetDisabledState())
@@ -109,6 +112,7 @@
                            Size="@IconSize"
                            Text="@AdornmentText"
                            Placement="@Adornment.End"
+                           Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
                            AriaLabel="@AdornmentAriaLabel" />
     }

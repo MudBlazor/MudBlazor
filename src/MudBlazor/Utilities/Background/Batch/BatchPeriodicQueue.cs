@@ -2,11 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Threading;
-using System.Threading.Tasks;
 
 namespace MudBlazor.Utilities.Background.Batch;
 
@@ -26,10 +22,21 @@ internal class BatchPeriodicQueue<T> : BackgroundWorkerBase
     /// <param name="handler">The batch timer handler.</param>
     /// <param name="period">The time period for triggering batch execution.</param>
     public BatchPeriodicQueue(IBatchTimerHandler<T> handler, TimeSpan period)
+        : this(handler, period, TimeProvider.System)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BatchPeriodicQueue{T}"/> class with the specified batch timer handler, period, and time provider.
+    /// </summary>
+    /// <param name="handler">The batch timer handler.</param>
+    /// <param name="period">The time period for triggering batch execution.</param>
+    /// <param name="timeProvider">The time provider used by the periodic timer.</param>
+    public BatchPeriodicQueue(IBatchTimerHandler<T> handler, TimeSpan period, TimeProvider timeProvider)
     {
         _handler = handler;
         _items = new ConcurrentQueue<T>();
-        _periodicTimer = new PeriodicTimer(period);
+        _periodicTimer = new PeriodicTimer(period, timeProvider);
     }
 
     /// <summary>

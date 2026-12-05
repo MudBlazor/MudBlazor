@@ -69,7 +69,9 @@ namespace MudBlazor
         /// Prevents the default behavior of the browser when swiping.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>false</c>. Typically <c>true</c> when swiping up or down, which will prevent the whole page from scrolling.
+        /// Defaults to <c>false</c>.
+        /// Does not affect whether a touch scrolls the page, which the CSS property <c>touch-action</c> controls.
+        /// This component sets it to <c>none</c>, which prevents scrolling; override it with <see cref="MudComponentBase.Style"/>, for example <c>touch-action: pan-y</c> to scroll vertically and swipe horizontally.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.SwipeArea.Behavior)]
@@ -170,9 +172,15 @@ namespace MudBlazor
                 return;
             }
 
-            var swipeDirection = Math.Abs(xDiff) > Math.Abs(yDiff) ?
-                xDiff > 0 ? SwipeDirection.RightToLeft : SwipeDirection.LeftToRight :
-                yDiff > 0 ? SwipeDirection.BottomToTop : SwipeDirection.TopToBottom;
+            SwipeDirection swipeDirection;
+            if (Math.Abs(xDiff) > Math.Abs(yDiff))
+            {
+                swipeDirection = xDiff > 0 ? SwipeDirection.RightToLeft : SwipeDirection.LeftToRight;
+            }
+            else
+            {
+                swipeDirection = yDiff > 0 ? SwipeDirection.BottomToTop : SwipeDirection.TopToBottom;
+            }
 
             if (Math.Abs(xDiff) > Math.Abs(yDiff))
             {

@@ -15,12 +15,7 @@ namespace MudBlazor;
 public partial class MudTabPanel : MudComponentBase
 {
     private bool _disposed;
-
-    protected string Stylename =>
-        new StyleBuilder()
-            .AddStyle("display", Parent?.ActivePanel == this ? "contents" : "none", Parent?.KeepPanelsAlive == true)
-            .AddStyle(Style)
-            .Build();
+    private bool _alreadyRendered;
 
     internal string Classname =>
         new CssBuilder("mud-tab-panel")
@@ -30,6 +25,7 @@ public partial class MudTabPanel : MudComponentBase
 
     internal string PanelClassname =>
         new CssBuilder("mud-tab-panel")
+            .AddClass("mud-tab-panel-active", Parent?.ActivePanel == this)
             .AddClass("mud-tab-panel-hidden", !Visible)
             .AddClass(PanelClass)
             .Build();
@@ -111,6 +107,16 @@ public partial class MudTabPanel : MudComponentBase
     [Parameter]
     [Category(CategoryTypes.Tabs.Behavior)]
     public object? BadgeData { get; set; }
+
+    /// <summary>
+    /// The maximum number allowed in the badge.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to <c>99</c>. Applies when <see cref="BadgeData"/> is an <c>int</c>.
+    /// </remarks>
+    [Parameter]
+    [Category(CategoryTypes.Tabs.Behavior)]
+    public int BadgeMax { get; set; } = 99;
 
     /// <summary>
     /// Optional icon to be shown in the badge instead of text.
@@ -200,6 +206,18 @@ public partial class MudTabPanel : MudComponentBase
     [Parameter]
     [Category(CategoryTypes.Tabs.Behavior)]
     public RenderFragment<RenderFragment>? TabWrapperContent { get; set; }
+
+    /// <summary>
+    /// The HTML attributes applied to this tab's header, such as <c>data-testid</c> or <c>aria-label</c>.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to an empty dictionary.
+    /// Attributes that <see cref="MudTabs"/> generates for the header, such as <c>id</c>, <c>role</c> and <c>tabindex</c>, take precedence.
+    /// <see cref="MudComponentBase.UserAttributes"/> applies to the panel content instead.
+    /// </remarks>
+    [Parameter]
+    [Category(CategoryTypes.Tabs.Behavior)]
+    public Dictionary<string, object?> TabHeaderAttributes { get; set; } = new Dictionary<string, object?>();
 
     /// <summary>
     /// The tooltip displayed for this tab.

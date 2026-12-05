@@ -221,6 +221,48 @@
   }
 }
 
+// The same motion as the left/right and top/bottom keyframes above, as a translate and scale of a full-size bar.
+// A transform animation runs on the compositor, so an indeterminate bar no longer costs a layout every frame.
+@keyframes mud-progress-linear-horizontal-keyframes-indeterminate1-transform {
+  0% {
+    transform: translateX(-35%) scaleX(0.35);
+  }
+
+  60%, 100% {
+    transform: translateX(100%) scaleX(0.9);
+  }
+}
+
+@keyframes mud-progress-linear-horizontal-keyframes-indeterminate2-transform {
+  0% {
+    transform: translateX(-200%) scaleX(2);
+  }
+
+  60%, 100% {
+    transform: translateX(107%) scaleX(0.01);
+  }
+}
+
+@keyframes mud-progress-linear-vertical-keyframes-indeterminate1-transform {
+  0% {
+    transform: translateY(100%) scaleY(0.35);
+  }
+
+  60%, 100% {
+    transform: translateY(-90%) scaleY(0.9);
+  }
+}
+
+@keyframes mud-progress-linear-vertical-keyframes-indeterminate2-transform {
+  0% {
+    transform: translateY(100%) scaleY(2);
+  }
+
+  60%, 100% {
+    transform: translateY(-8%) scaleY(0.01);
+  }
+}
+
 @-webkit-keyframes mud-progress-linear-vertical-keyframes-buffer {
   0% {
     opacity: 1;
@@ -244,6 +286,6 @@
   }
 
   100% {
-    background-position: 300px 0;
+    background-position: 320px 0;
   }
 }

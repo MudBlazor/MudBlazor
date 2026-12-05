@@ -2,12 +2,10 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
-
 namespace MudBlazor.Utilities.Clone;
 
 /// <summary>
-/// Provides a deep copy implementation for objects of type <typeparamref name="T"/> that implement the <see cref="ICloneable"/> interface.
+/// Deep-copies objects that implement <see cref="ICloneable"/> by delegating to their own <c>Clone</c> method.
 /// </summary>
 /// <typeparam name="T">The type of the object to be deep-copied, which must implement the <see cref="ICloneable"/> interface.</typeparam>
 public sealed class CloneableCloneStrategy<T> : ICloneStrategy<T> where T : ICloneable

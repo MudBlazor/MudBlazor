@@ -16,12 +16,13 @@ namespace MudBlazor
         /// We need a random id for the year items in the year list so we can scroll to the item safely in every DatePicker.
         /// </summary>
         private readonly string _componentId = Identifier.Create();
+        private readonly string _listboxId = Identifier.Create("listbox");
 
         private bool _isCleared;
-        private bool _isClearing;
         private bool _isProcessingValue;
+        private bool _skipNextEnterKeyUp;
         private int _selectedListItemIndex;
-        private int _elementKey = 0;
+        private readonly int _elementKey = 0;
         private int _returnedItemsCount;
         private bool _open;
         private bool _opening;
@@ -29,8 +30,11 @@ namespace MudBlazor
         private MudInput<string> _elementReference = null!;
         private CancellationTokenSource? _cancellationTokenSrc;
         private Task? _currentSearchTask;
+        private int _searchVersion;
         private ITimer? _debounceTimer;
+        private int _debounceVersion;
         private T[]? _items;
+        private bool[] _itemDisabled = [];
         private List<int> _enabledItemIndices = [];
         private bool _handleNextFocus;
 
@@ -50,6 +54,7 @@ namespace MudBlazor
 
         protected string InputClassname =>
             new CssBuilder("mud-select-input")
+                .AddClass("mud-readonly", GetReadOnlyState())
                 .AddClass(InputClass)
                 .Build();
 
@@ -58,6 +63,7 @@ namespace MudBlazor
                 .AddClass("mud-autocomplete")
                 .AddClass("mud-width-full", FullWidth)
                 .AddClass("mud-autocomplete--with-progress", ShowProgressIndicator && IsLoading)
+                .AddClass(OuterClass)
                 .Build();
 
         protected string CircularProgressClassname =>
@@ -71,6 +77,15 @@ namespace MudBlazor
                 .AddClass(ListItemClass)
                 .Build();
 
+        /// <summary>
+        /// The CSS classes applied to the outer <c>div</c>.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>.  Multiple classes must be separated by spaces.
+        /// </remarks>
+        [Category(CategoryTypes.FormComponent.Appearance)]
+        [Parameter]
+        public string? OuterClass { get; set; }
         /// <summary>
         /// Input's classnames, separated by space.
         /// </summary>
@@ -152,7 +167,7 @@ namespace MudBlazor
         /// The "close" Autocomplete icon.
         /// </summary>
         /// <remarks>
-        /// Defaults to <see cref="Icons.Material.Filled.ArrowDropDown"/>.
+        /// Defaults to <see cref="Icons.Material.Filled.ArrowDropUp"/>.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Appearance)]
@@ -268,6 +283,15 @@ namespace MudBlazor
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
         public int DebounceInterval { get; set; } = 100;
+
+        /// <summary>
+        /// Occurs when the <see cref="DebounceInterval"/> has elapsed.
+        /// </summary>
+        /// <remarks>
+        /// The current value of <see cref="MudBaseInput{T}.Text"/> is included in this event.
+        /// </remarks>
+        [Parameter]
+        public EventCallback<string> OnDebounceIntervalElapsed { get; set; }
 
         /// <summary>
         /// The custom template used to display unselected items.
@@ -443,14 +467,15 @@ namespace MudBlazor
         public bool SelectValueOnTab { get; set; }
 
         /// <summary>
-        /// Additionally, opens the list when focus is received on the input element; otherwise only opens on click.
+        /// Opens the list when the input receives focus, such as when tabbing into it.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>true</c>.
+        /// Defaults to <c>false</c>.
+        /// Clicking, typing, or pressing the arrow keys opens the list either way.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.ListBehavior)]
-        public bool OpenOnFocus { get; set; } = true;
+        public bool OpenOnFocus { get; set; }
 
         /// <summary>
         /// Displays the Clear icon button.
@@ -520,7 +545,18 @@ namespace MudBlazor
 
         private bool IsLoading => _currentSearchTask is { IsCompleted: false };
 
-        private string CurrentIcon => !string.IsNullOrWhiteSpace(AdornmentIcon) ? AdornmentIcon : _open ? CloseIcon : OpenIcon;
+        private string CurrentIcon
+        {
+            get
+            {
+                if (!string.IsNullOrWhiteSpace(AdornmentIcon))
+                {
+                    return AdornmentIcon;
+                }
+
+                return _open ? CloseIcon : OpenIcon;
+            }
+        }
 
         /// <summary>
         /// Returns a value for the <c>autocomplete</c> attribute, either supplied by default or the one specified in the attribute overrides.
@@ -543,6 +579,11 @@ namespace MudBlazor
             _isProcessingValue = true;
             try
             {
+                // A search still running for the typed text must not reopen the menu after the selection.
+                AbandonSearch();
+                // A pending debounce must stop before ValueChanged is awaited, because it can fire while an async handler runs.
+                CancelDebounce();
+
                 // #1 needs to close before SetValueAndUpdateTextAsync so that whatever the user puts in ValueChanged can run without the popover being in front of it
                 // #2 Use "Open" field instead of property to prevent raising multiple OpenChanged events while selecting item.
                 _open = false;
@@ -560,7 +601,7 @@ namespace MudBlazor
                 if (!_isCleared)
                     await SetTextAndUpdateValueAsync(optionText, false);
 
-                _debounceTimer?.Dispose();
+                CancelDebounce();
 
                 await BeginValidateAsync();
 
@@ -590,7 +631,7 @@ namespace MudBlazor
 
         protected override void OnAfterRender(bool firstRender)
         {
-            if (_isClearing || _isProcessingValue)
+            if (_elementReference.IsClearing || _isProcessingValue)
             {
                 //When you select a value in the popover, SelectOptionAsync will be called.
                 //When it reaches SetValueAsync, it will be awaited.
@@ -618,32 +659,72 @@ namespace MudBlazor
 
         protected override async Task UpdateValuePropertyAsync(bool updateText)
         {
-            _debounceTimer?.Dispose();
+            CancelDebounce();
 
             if (ResetValueOnEmptyText && string.IsNullOrWhiteSpace(ReadText))
                 await SetValueAndUpdateTextAsync(default(T), updateText);
             else if (Immediate)
                 await CoerceValueToTextAsync();
 
+            if (_elementReference?.IsClearing == true)
+                return;
+
             if (DebounceInterval <= 0)
                 await OpenMenuAsync();
             else
-                _debounceTimer = TimeProvider.CreateTimer(OnDebounceComplete, null, TimeSpan.FromMilliseconds(DebounceInterval), Timeout.InfiniteTimeSpan);
+                _debounceTimer = TimeProvider.CreateTimer(OnDebounceComplete, _debounceVersion, TimeSpan.FromMilliseconds(DebounceInterval), Timeout.InfiniteTimeSpan);
         }
 
-        private void OnDebounceComplete(object? stateInfo) => InvokeAsync(OpenMenuAsync);
+        private void CancelDebounce()
+        {
+            // Disposing the timer doesn't stop a callback that already fired and is waiting for the dispatcher, so the version tells that callback it was cancelled.
+            _debounceVersion++;
+            _debounceTimer?.Dispose();
+            _debounceTimer = null;
+        }
+
+        private void OnDebounceComplete(object? stateInfo)
+            => InvokeAsync(async () =>
+            {
+                if (stateInfo is not int version || version != _debounceVersion)
+                    return;
+
+                await OnDebounceIntervalElapsed.InvokeAsync(ReadText);
+                if (version == _debounceVersion)
+                    await OpenMenuAsync();
+            });
 
         private void CancelToken()
         {
+            // Swap in a fresh source before cancelling so the next search never observes the cancelled one.
+            // The previous source must be disposed or it leaks along with its registrations on every search.
+            var previous = _cancellationTokenSrc;
+            _cancellationTokenSrc = new CancellationTokenSource();
             try
             {
-                _cancellationTokenSrc?.Cancel();
+                previous?.Cancel();
             }
-            catch { /*ignored*/ }
+            catch (ObjectDisposedException)
+            {
+                // Already disposed, such as when the component was disposed mid-search.
+            }
             finally
             {
-                _cancellationTokenSrc = new CancellationTokenSource();
+                previous?.Dispose();
             }
+        }
+
+        /// <summary>
+        /// Stops a running search from replacing the items or reopening the menu when it finishes.
+        /// </summary>
+        private void AbandonSearch()
+        {
+            // Bump the version before cancelling, because a search that observes its token can resume inside Cancel().
+            // The abandoned search returns before it clears the opening and loading state, so clear them here.
+            _searchVersion++;
+            _opening = false;
+            _currentSearchTask = null;
+            CancelToken();
         }
 
         private Task SetReturnedItemsCountAsync(int value)
@@ -673,8 +754,8 @@ namespace MudBlazor
         /// </summary>
         public async Task CloseMenuAsync()
         {
-            CancelToken();
-            _debounceTimer?.Dispose();
+            AbandonSearch();
+            CancelDebounce();
             Open = false; // Before restoring position and triggering changes, make sure that we close the popover
             StateHasChanged();
             await RestoreScrollPositionAsync();
@@ -684,10 +765,15 @@ namespace MudBlazor
         /// <summary>
         /// Opens the drop-down of items, or refreshes the list if it is already open.
         /// </summary>
+        /// <remarks>
+        /// The drop-down stays closed when the search returns no items and no <see cref="NoItemsTemplate"/> is set.
+        /// </remarks>
         public async Task OpenMenuAsync()
         {
             if (MinCharacters > 0 && (string.IsNullOrWhiteSpace(ReadText) || ReadText.Length < MinCharacters))
             {
+                // A search still running for longer text must not reopen the menu when it finishes.
+                AbandonSearch();
                 Open = false;
                 StateHasChanged();
                 return;
@@ -696,6 +782,7 @@ namespace MudBlazor
             _opening = true;
 
             var searchedItems = Array.Empty<T>();
+            var searchVersion = ++_searchVersion;
             CancelToken();
 
             var wasFocused = _isFocused;
@@ -714,7 +801,11 @@ namespace MudBlazor
                 var searchText = searchingWhileSelected ? string.Empty : ReadText;
                 var searchTask = SearchFunc?.Invoke(searchText, _cancellationTokenSrc.Token);
 
-                _currentSearchTask = searchTask;
+                // SearchFunc can abandon its own search before returning, such as by closing the menu, and an abandoned search must not show as loading.
+                if (searchVersion == _searchVersion)
+                {
+                    _currentSearchTask = searchTask;
+                }
 
                 StateHasChanged();
                 searchedItems = searchTask switch
@@ -725,16 +816,31 @@ namespace MudBlazor
             }
             catch (TaskCanceledException)
             {
+                // Cancellation is routine when a newer search or CloseMenuAsync calls CancelToken(), so it must not be logged as a failure like the catch below.
             }
             catch (OperationCanceledException)
             {
+                // Same routine cancellation, thrown by SearchFunc observing the token instead of by awaiting the cancelled task.
             }
             catch (Exception e)
             {
                 Logger.LogWarning("The search function failed to return results: " + e.Message);
             }
 
+            // Searches can finish out of order, so a search that a newer one replaced must not touch the items or the popover.
+            // The newer search owns them (#13943).
+            if (searchVersion != _searchVersion)
+            {
+                return;
+            }
+
             await SetReturnedItemsCountAsync(searchedItems.Length);
+
+            // The consumer's ReturnedItemsCountChanged handler can yield, letting a newer search start and finish first.
+            if (searchVersion != _searchVersion)
+            {
+                return;
+            }
 
             if (MaxItems.HasValue)
             {
@@ -775,17 +881,19 @@ namespace MudBlazor
                 }
             }
 
-            _items = searchedItems;
-
-            var enabledItemIndices = new List<int>(_items.Length);
-            for (int i = 0; i < _items.Length; i++)
+            var itemDisabled = new bool[searchedItems.Length];
+            var enabledItemIndices = new List<int>(searchedItems.Length);
+            for (int i = 0; i < searchedItems.Length; i++)
             {
-                if (ItemDisabledFunc?.Invoke(_items[i]) != true)
+                itemDisabled[i] = ItemDisabledFunc?.Invoke(searchedItems[i]) == true;
+                if (!itemDisabled[i])
                 {
                     enabledItemIndices.Add(i);
                 }
             }
 
+            _items = searchedItems;
+            _itemDisabled = itemDisabled;
             _enabledItemIndices = enabledItemIndices;
             if (searchingWhileSelected) //compute the index of the currently select value, if it exists
             {
@@ -796,7 +904,13 @@ namespace MudBlazor
                 _selectedListItemIndex = _enabledItemIndices.Any() ? _enabledItemIndices[0] : -1;
             }
 
-            if (_isFocused || !wasFocused)
+            // An empty result with no NoItemsTemplate would render an invisible zero-height popover, so keep the menu closed instead (#13360).
+            var hasPopoverContent = _items.Length != 0 || NoItemsTemplate is not null;
+            if (!hasPopoverContent)
+            {
+                Open = false;
+            }
+            else if (_isFocused || !wasFocused)
             {
                 // Open after the search has finished if we're still focused (UI), or were never focused in the first place (programmatically).
                 Open = true;
@@ -823,10 +937,13 @@ namespace MudBlazor
         /// </summary>
         public async Task ClearAsync()
         {
-            _isClearing = true;
+            _elementReference.IsClearing = true;
             try
             {
                 _isCleared = true;
+                AbandonSearch();
+                // A pending debounce must stop before the awaits below, or it can search the cleared text and reopen the menu.
+                CancelDebounce();
                 Open = false;
 
                 await SetTextAndUpdateValueAsync(string.Empty, updateValue: false);
@@ -834,12 +951,12 @@ namespace MudBlazor
 
                 await _elementReference.ResetAsync();
 
-                _debounceTimer?.Dispose();
+                CancelDebounce();
                 StateHasChanged();
             }
             finally
             {
-                _isClearing = false;
+                _elementReference.IsClearing = false;
             }
         }
 
@@ -866,6 +983,9 @@ namespace MudBlazor
 
         private async Task OnInputKeyDownAsync(KeyboardEventArgs args)
         {
+            // A genuine keystroke on the input starts with keydown, so any pending stray-keyup suppression is over.
+            _skipNextEnterKeyUp = false;
+
             switch (args.Key)
             {
                 // We need to catch Tab here because a tab will move focus to the next element and thus we'd never get the tab key in OnInputKeyUpAsync.
@@ -912,12 +1032,25 @@ namespace MudBlazor
             {
                 case "Enter":
                 case "NumpadEnter":
+                    if (_skipNextEnterKeyUp || _elementReference.IsClearing)
+                    {
+                        // A stray keyup from clear-button activation; the keystroke began on the button, not the input.
+                        _skipNextEnterKeyUp = false;
+                        break;
+                    }
+
                     if (Open)
                     {
                         await OnEnterKeyAsync();
                     }
                     else
                     {
+                        // The menu stays closed when a search finds nothing, so Enter must coerce the value here rather than through OnEnterKeyAsync.
+                        // When Immediate is enabled the value was already coerced by TextChanged.
+                        if (!Immediate)
+                        {
+                            await CoerceValueToTextAsync();
+                        }
                         await OpenMenuAsync();
                     }
                     break;
@@ -966,7 +1099,7 @@ namespace MudBlazor
         /// <param name="index">The index of the item to scroll to. If it's out of range then nothing will happen.</param>
         private ValueTask SelectItemAsync(int index)
         {
-            if (_items == null || _items.Length == 0 || !_enabledItemIndices.Any() || index < 0 || index > _enabledItemIndices.Count - 1)
+            if (_items == null || _items.Length == 0 || !_enabledItemIndices.Any() || index < 0 || index >= _items.Length)
                 return ValueTask.CompletedTask;
 
             _selectedListItemIndex = index;
@@ -1002,6 +1135,39 @@ namespace MudBlazor
             return $"{_componentId}_item{index}";
         }
 
+        /// <summary>
+        /// Builds fallback combobox attributes for the text input so caller-supplied values still win.
+        /// </summary>
+        /// <remarks>
+        /// The suggestion list only exists in the DOM while it is open and has items, so the list and the highlighted option are referenced only then.
+        /// </remarks>
+        private Dictionary<string, object?> GetInputAttributes()
+        {
+            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var userAttribute in UserAttributes)
+            {
+                attributes[userAttribute.Key] = userAttribute.Value;
+            }
+
+            var listRendered = _open && _items is { Length: > 0 };
+            attributes.TryAdd("role", "combobox");
+            attributes.TryAdd("aria-autocomplete", "list");
+            attributes.TryAdd("aria-haspopup", "listbox");
+            attributes.TryAdd("aria-expanded", listRendered ? "true" : "false");
+
+            if (listRendered)
+            {
+                attributes.TryAdd("aria-controls", _listboxId);
+
+                if (_selectedListItemIndex >= 0 && _selectedListItemIndex < _items!.Length)
+                {
+                    attributes.TryAdd("aria-activedescendant", GetListItemId(_selectedListItemIndex));
+                }
+            }
+
+            return attributes;
+        }
+
         internal async Task OnEnterKeyAsync()
         {
             if (!Open || _items == null || _items.Length == 0)
@@ -1034,6 +1200,12 @@ namespace MudBlazor
                 return Task.CompletedTask;
             }
 
+            if (_elementReference.IsClearing)
+            {
+                // To avoid reacting to the clicking of the clear button, we ignore this event because it is propagated.
+                return Task.CompletedTask;
+            }
+
             return OnInputActivatedAsync(true);
         }
 
@@ -1048,6 +1220,12 @@ namespace MudBlazor
             if (GetReadOnlyState())
             {
                 // A readonly input doesn't trigger onblur later correctly, so we have to disable focus features for it.
+                return;
+            }
+
+            if (_elementReference.IsClearing)
+            {
+                // To avoid reacting to the clicking of the clear button, we have to disable focus features while the clearing event chain is happening.
                 return;
             }
 
@@ -1083,17 +1261,30 @@ namespace MudBlazor
         {
             // clear button clicked, let's make sure text is cleared and the menu has focus
 
-            // These lines prevent the menu from opening when OpenOnFocus is true, which is the default.
-            _debounceTimer?.Dispose();
+            // Enter activates the clear button on keydown, and the matching keyup lands on the input the clear transaction focuses.
+            // Arm the suppression before the first await so the keyup can't slip in while an asynchronous clear callback is still pending.
+            _skipNextEnterKeyUp = true;
+
+            // These lines prevent the menu from opening when OpenOnFocus is true.
+            CancelDebounce();
+            if (!Open)
+            {
+                // An open menu searches again below.
+                // Abandoning its search here would show it empty, or with NoItemsTemplate, until then.
+                AbandonSearch();
+            }
             if (_items?.Length > 0)
                 _items = [];
-            _open = true;
             await SetValueAndUpdateTextAsync(default, false);
             await SetTextAndUpdateValueAsync(null, false);
             _selectedListItemIndex = 0;
             StateHasChanged();
             await OnClearButtonClick.InvokeAsync(e);
             await BeginValidateAsync();
+            if (Open)
+            {
+                await OpenMenuAsync();
+            }
         }
         internal async Task AdornmentClickHandlerAsync()
         {
@@ -1110,22 +1301,40 @@ namespace MudBlazor
             }
         }
 
-        private Task OnInputBlurredAsync(FocusEventArgs args)
+        private async Task OnInputBlurredAsync(FocusEventArgs args)
         {
             _isFocused = false;
             _handleNextFocus = false;
 
-            // When Immediate is enabled, then the CoerceValue is set by TextChanged
-            // So only coerce the value on blur when Immediate is disabled
-            if (!Immediate)
+            // A pointer search can start before focus and open the menu after the user leaves.
+            // With an open menu, focus can move into the popover; the overlay or Tab handles leaving it.
+            if (!Open)
             {
-                return CoerceValueToTextAsync();
+                CancelDebounce();
+                if (_opening)
+                    AbandonSearch();
             }
 
-            return OnBlur.InvokeAsync(args);
-            // we should not validate on blur in autocomplete, because the user needs to click out of the input to select a value,
-            // resulting in a premature validation. thus, don't call base
-            //base.OnBlurred(args);
+            // When Immediate is enabled, then the CoerceValue is set by TextChanged.
+            // So only coerce the value on blur when Immediate is disabled, then fall through to the same validation path.
+            if (!Immediate)
+            {
+                await CoerceValueToTextAsync();
+            }
+
+            // A blur while the menu is open or a value is being committed is part of selecting an item: the item's mousedown blurs the input before its click lands, so validating now would flag a premature error.
+            // Only a genuine leave runs the base blur, so a required autocomplete surfaces its error on blur like other inputs (#5489).
+            // A leave while a search is still running (menu not yet open) is genuine, so the in-flight opening flag is intentionally not gated on.
+            if (Open || _isProcessingValue)
+            {
+                await OnBlur.InvokeAsync(args);
+                return;
+            }
+
+            // A genuine leave with the menu closed (such as after a search returned nothing) can't rely on the overlay close to revert the text, so coerce it here.
+            await CoerceTextToValueAsync();
+
+            await base.OnBlurredAsync(args);
         }
 
         private Task OnOverlayClosedAsync()
@@ -1146,7 +1355,7 @@ namespace MudBlazor
             if (ResetValueOnEmptyText && string.IsNullOrEmpty(ReadText))
                 return Task.CompletedTask;
 
-            _debounceTimer?.Dispose();
+            CancelDebounce();
 
             var text = ReadValue == null ? null : GetItemString(ReadValue);
 
@@ -1162,7 +1371,7 @@ namespace MudBlazor
             if (!CoerceValue)
                 return;
 
-            _debounceTimer?.Dispose();
+            CancelDebounce();
 
             var value = ConvertGet(ReadText);
             await SetValueAndUpdateTextAsync(value, updateText: false);
@@ -1186,6 +1395,7 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override async ValueTask DisposeAsyncCore()
         {
+            _debounceVersion++;
             if (_debounceTimer is not null)
             {
                 await _debounceTimer.DisposeAsync();
@@ -1211,9 +1421,12 @@ namespace MudBlazor
         /// <summary>
         /// Sets focus to this Autocomplete.
         /// </summary>
-        public override ValueTask FocusAsync()
+        public override ValueTask FocusAsync() => FocusAsync(preventScroll: false);
+
+        /// <inheritdoc />
+        internal override ValueTask FocusAsync(bool preventScroll)
         {
-            return _elementReference.FocusAsync();
+            return _elementReference.FocusAsync(preventScroll);
         }
 
         /// <summary>

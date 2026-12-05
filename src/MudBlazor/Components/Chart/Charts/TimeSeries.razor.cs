@@ -3,7 +3,6 @@ using System.Numerics;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Interpolation;
 
-
 namespace MudBlazor.Charts;
 
 /// <summary>
@@ -19,12 +18,17 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
     private DateTime _minDateTime;
     private DateTime _maxDateTime;
     private TimeSpan _minDateLabelOffset;
+    private bool _useLocalTimeline;
     private TimeValue<T>[][]? _cachedDataPoints;
 
     private bool _generateChartLines;
     private double _timeToPixelRatio;
 
     protected override bool ShouldInterpolate => false;
+
+    private bool UsesCalendarTicks => _useLocalTimeline
+        && ChartOptions!.TimeLabelSpacing >= TimeSpan.FromDays(1)
+        && ChartOptions.TimeLabelSpacing.Ticks % TimeSpan.TicksPerDay == 0;
 
     protected override void OnInitialized()
     {
@@ -43,7 +47,10 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
     public override void RebuildChart()
     {
-        if (IsOverlayChart && SharedData is null) return;
+        if (IsOverlayChart && SharedData is null)
+        {
+            return;
+        }
 
         Series = (ChartContainer != null && ChartReference is MudChart<T>)
             ? ChartContainer.ChartSeries
@@ -53,8 +60,15 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
         GeneratePlotArea(out var gridYUnits, out var lowestHorizontalLine, out var numHorizontalLines, out var horizontalSpace, out var verticalSpace);
 
-        if (Series.Count == 0) return;
-        if (!_generateChartLines) return;
+        if (Series.Count == 0)
+        {
+            return;
+        }
+
+        if (!_generateChartLines)
+        {
+            return;
+        }
 
         if (!IsOverlayChart)
         {
@@ -84,7 +98,7 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         ComputeMinAndMaxDateTimes();
         ComputeUnitsAndNumberOfLines(out gridYUnits, out numHorizontalLines, out lowestHorizontalLine, out var numVerticalLines);
 
-        var horizontalLines = IsOverlayChart ? SharedData!.Value.HorizontalLineCount : numHorizontalLines - 1;
+        var horizontalLines = IsOverlayChart ? SharedData!.Value.HorizontalLineCount - 1 : numHorizontalLines - 1;
 
         horizontalSpace = (_boundWidth - HorizontalStartSpace - HorizontalEndSpace) / Math.Max(1, (_maxDateTime - _minDateTime) / ChartOptions!.TimeLabelSpacing);
         verticalSpace = (_boundHeight - VerticalStartSpace - VerticalEndSpace) / Math.Max(1, horizontalLines);
@@ -92,7 +106,7 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
         if (_minDateLabelOffset != TimeSpan.Zero)
         {
-            startOffset = (_minDateLabelOffset.TotalMilliseconds / (_maxDateTime - _minDateTime).TotalMilliseconds) * (_boundWidth - HorizontalStartSpace - HorizontalEndSpace);
+            startOffset = _minDateLabelOffset.TotalMilliseconds / (_maxDateTime - _minDateTime).TotalMilliseconds * (_boundWidth - HorizontalStartSpace - HorizontalEndSpace);
         }
 
         var fullDateTimeDiff = _maxDateTime - _minDateTime;
@@ -102,7 +116,20 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         }
 
         GenerateHorizontalGridLines(numHorizontalLines, lowestHorizontalLine, gridYUnits, verticalSpace);
-        GenerateVerticalGridLines(numVerticalLines, startOffset, horizontalSpace);
+        if (UsesCalendarTicks)
+        {
+            GenerateVerticalGridLines(numVerticalLines, index =>
+            {
+                var tick = CalendarTickToUtc(GetCalendarTick(index));
+                return tick == _maxDateTime && tick != _minDateTime
+                    ? _boundWidth - HorizontalEndSpace
+                    : GetAxisPosition(tick);
+            });
+        }
+        else
+        {
+            GenerateVerticalGridLines(numVerticalLines, startOffset, horizontalSpace);
+        }
     }
 
     private void ComputeMinAndMaxDateTimes()
@@ -123,7 +150,9 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         _maxDateTime = maxDate.Value;
 
         if (!ChartOptions.TimeLabelSpacingRounding)
+        {
             return;
+        }
 
         ApplyLabelRounding(labelSpacing);
     }
@@ -132,12 +161,25 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
     {
         DateTime? min = null, max = null;
 
-        foreach (var series in Series.Where(s => s.Visible && s.Data.Points != null))
+        var visibleSeries = Series.Where(s => s.Visible && s.Data.Points != null);
+        // Plot local timestamps by elapsed time across clock changes.
+        // Preserve the wall-clock coordinates of unspecified or mixed-kind series.
+        _useLocalTimeline = visibleSeries.All(series => series.Data.Points.All(p => p.X is DateTime { Kind: DateTimeKind.Local }));
+
+        foreach (var series in visibleSeries)
         {
-            foreach (var dt in series.Data.Points.Select(p => p.X).OfType<DateTime>())
+            foreach (var date in series.Data.Points.Select(p => p.X).OfType<DateTime>())
             {
-                if (min == null || dt < min) min = dt;
-                if (max == null || dt > max) max = dt;
+                var dt = ToAxisTime(date);
+                if (min == null || dt < min)
+                {
+                    min = dt;
+                }
+
+                if (max == null || dt > max)
+                {
+                    max = dt;
+                }
             }
         }
 
@@ -146,39 +188,71 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
     private void SetDefaultDateRange(TimeSpan spacing)
     {
+        _useLocalTimeline = false;
         var now = TimeProvider.GetLocalNow().DateTime;
         _minDateTime = now;
-        _maxDateTime =
-            spacing.Days > 0 ? now.AddDays(1) :
-            spacing.Minutes > 0 ? now.AddHours(1) :
-            now.AddMinutes(1);
+        if (spacing.Days > 0)
+        {
+            _maxDateTime = now.AddDays(1);
+        }
+        else if (spacing.Minutes > 0)
+        {
+            _maxDateTime = now.AddHours(1);
+        }
+        else
+        {
+            _maxDateTime = now.AddMinutes(1);
+        }
     }
+
+    private DateTime ToAxisTime(DateTime date) => _useLocalTimeline ? date.ToUniversalTime() : date;
+
+    private DateTime ToLabelTime(DateTime date) =>
+        _useLocalTimeline ? date.ToLocalTime() : date;
+
+    private static DateTime CalendarTickToUtc(DateTime localTime) =>
+        DateTime.SpecifyKind(localTime, DateTimeKind.Local).ToUniversalTime();
+
+    private DateTime GetCalendarTick(int index) =>
+        _minDateTime.ToLocalTime().Add(_minDateLabelOffset).Add(ChartOptions!.TimeLabelSpacing * index);
+
+    private double GetAxisPosition(DateTime axisTime) =>
+        HorizontalStartSpace + ((axisTime - _minDateTime).TotalMilliseconds * _timeToPixelRatio);
 
     private void ApplyLabelRounding(TimeSpan spacing)
     {
-        if (_minDateTime.Ticks % spacing.Ticks != 0)
+        var startRemainder = ToLabelTime(_minDateTime).Ticks % spacing.Ticks;
+        if (startRemainder != 0)
         {
-            var offset = new TimeSpan(_minDateTime.Ticks % spacing.Ticks);
+            var offset = TimeSpan.FromTicks(startRemainder);
 
             if (ChartOptions!.TimeLabelSpacingRoundingPadSeries)
-                _minDateTime = _minDateTime.Subtract(offset);
+            {
+                _minDateTime = UsesCalendarTicks
+                    ? CalendarTickToUtc(ToLabelTime(_minDateTime).Subtract(offset))
+                    : _minDateTime.Subtract(offset);
+            }
             else
+            {
                 _minDateLabelOffset = spacing - offset;
+            }
         }
 
-        if (ChartOptions!.TimeLabelSpacingRoundingPadSeries && _maxDateTime.Ticks % spacing.Ticks != 0)
+        var endRemainder = ToLabelTime(_maxDateTime).Ticks % spacing.Ticks;
+        if (ChartOptions!.TimeLabelSpacingRoundingPadSeries && endRemainder != 0)
         {
-            var offset = spacing - new TimeSpan(_maxDateTime.Ticks % spacing.Ticks);
-            _maxDateTime = _maxDateTime.Add(offset);
+            var offset = spacing - TimeSpan.FromTicks(endRemainder);
+            _maxDateTime = UsesCalendarTicks
+                ? CalendarTickToUtc(ToLabelTime(_maxDateTime).Add(offset))
+                : _maxDateTime.Add(offset);
         }
     }
 
     private void ComputeUnitsAndNumberOfLines(out T gridYUnits, out int numHorizontalLines, out int lowestHorizontalLine, out int numVerticalLines)
     {
-        gridYUnits = GetInitialGridUnit();
-
         if (!HasSeriesData())
         {
+            gridYUnits = GetGridYUnits(T.Zero, T.Zero);
             numHorizontalLines = 1;
             lowestHorizontalLine = 0;
             numVerticalLines = 1;
@@ -189,6 +263,7 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
         AdjustSuggestedMax(ref maxY);
 
+        gridYUnits = GetGridYUnits(minY, maxY);
         lowestHorizontalLine = GetLowestLine(minY, gridYUnits);
         var highestHorizontalLine = GetHighestLine(maxY, gridYUnits);
         numHorizontalLines = highestHorizontalLine - lowestHorizontalLine + 1;
@@ -196,14 +271,6 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         ClampHorizontalLines(ref gridYUnits, minY, maxY, ref numHorizontalLines, ref lowestHorizontalLine);
 
         numVerticalLines = CalculateVerticalLines();
-    }
-
-    private T GetInitialGridUnit()
-    {
-        var yAxisTicks = ChartOptions?.YAxisTicks;
-        return yAxisTicks is > 0
-            ? T.CreateSaturating(yAxisTicks.Value)
-            : T.CreateSaturating(20);
     }
 
     private bool HasSeriesData() =>
@@ -221,7 +288,9 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
         }
 
         if (minY.Equals(T.MaxValue))
+        {
             return (T.Zero, T.Zero);
+        }
 
         var requireZero = ChartOptions?.YAxisRequireZeroPoint == true || HasAreaSeries();
         if (requireZero)
@@ -240,14 +309,16 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
     private void AdjustSuggestedMax(ref T maxY)
     {
         if (ChartOptions?.YAxisSuggestedMax is { } suggested)
+        {
             maxY = T.Max(T.CreateSaturating(suggested), maxY);
+        }
     }
 
     private static int GetLowestLine(T minY, T unit) =>
-        (int)Math.Floor(double.CreateSaturating(minY / unit));
+        (int)Math.Floor(double.CreateSaturating(minY) / double.CreateSaturating(unit));
 
     private static int GetHighestLine(T maxY, T unit) =>
-        (int)Math.Ceiling(double.CreateSaturating(maxY / unit));
+        (int)Math.Ceiling(double.CreateSaturating(maxY) / double.CreateSaturating(unit));
 
     private void ClampHorizontalLines(ref T unit, T minY, T maxY, ref int numLines, ref int lowestLine)
     {
@@ -267,19 +338,30 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
     private int CalculateVerticalLines()
     {
         var spacing = ChartOptions!.TimeLabelSpacing;
-        return (int)Math.Ceiling((_maxDateTime - _minDateTime) / spacing) + 1;
+        var range = UsesCalendarTicks
+            ? _maxDateTime.ToLocalTime() - _minDateTime.ToLocalTime()
+            : _maxDateTime - _minDateTime;
+        return (int)Math.Ceiling(range / spacing) + 1;
     }
 
     protected override string GetVerticalGridLineLabel(int index)
     {
+        if (UsesCalendarTicks)
+        {
+            return GetCalendarTick(index).ToString(ChartOptions!.TimeLabelFormat);
+        }
+
         var minDateTimeWithOffset = _minDateTime.Add(_minDateLabelOffset);
-        return minDateTimeWithOffset.Add(ChartOptions!.TimeLabelSpacing * index).ToString(ChartOptions!.TimeLabelFormat);
+        var tick = minDateTimeWithOffset.Add(ChartOptions!.TimeLabelSpacing * index);
+        return ToLabelTime(tick).ToString(ChartOptions.TimeLabelFormat);
     }
 
     private TimeValue<T>[][] GetCachedDataPoints()
     {
         if (_cachedDataPoints != null)
+        {
             return _cachedDataPoints;
+        }
 
         _cachedDataPoints = new TimeValue<T>[Series.Count][];
 
@@ -324,13 +406,15 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
 
     protected override string GetDataValueAsString(int seriesIndex, int dataPointIndex)
     {
-        var dataValue = GetDataValue<TimeValue<double>>(seriesIndex, dataPointIndex);
-        return dataValue.Value.ToString(Series[seriesIndex].TooltipYValueFormat);
+        var dataValue = GetDataValue<TimeValue<T>>(seriesIndex, dataPointIndex);
+        return dataValue.Value.ToString(Series[seriesIndex].TooltipYValueFormat, CultureInfo.CurrentCulture);
     }
+
+    internal override double GetDataValueAsDouble(int seriesIndex, int dataPointIndex) => double.CreateSaturating(GetDataValue<TimeValue<T>>(seriesIndex, dataPointIndex).Value);
 
     protected override string GetLabelXValue(int seriesIndex, int dataPointIndex)
     {
-        var dataValue = GetDataValue<TimeValue<double>>(seriesIndex, dataPointIndex);
+        var dataValue = GetDataValue<TimeValue<T>>(seriesIndex, dataPointIndex);
         return dataValue.DateTime.ToString(ChartOptions?.TooltipTimeLabelFormat ?? "G");
     }
 
@@ -338,22 +422,18 @@ partial class TimeSeries<T> : MudAxisLineChartBase<T, TimeSeriesChartOptions> wh
     {
         var dataPoint = GetCachedDataPoints()[seriesIndex][dataPointIndex];
 
-        var gridValue = (dataPoint.Value / T.CreateSaturating(gridYUnits) - T.CreateSaturating(lowestHorizontalLine)) * T.CreateSaturating(verticalSpace);
+        var gridValue = ((double.CreateSaturating(dataPoint.Value) / double.CreateSaturating(gridYUnits)) - lowestHorizontalLine) * verticalSpace;
         var y = _boundHeight - VerticalStartSpace - double.CreateSaturating(gridValue);
 
-        var diffFromMin = dataPoint.DateTime - _minDateTime;
-        var x = HorizontalStartSpace + (diffFromMin.TotalMilliseconds * _timeToPixelRatio);
+        var x = GetAxisPosition(ToAxisTime(dataPoint.DateTime));
 
         return (x, y);
     }
 
-    internal override ILineInterpolator CreateInterpolator(int seriesIndex, int lowestHorizontalLine, T gridYUnits, double horizontalSpace, double verticalSpace)
-    {
-        throw new NotImplementedException("Interpolation not implemented yet for timeseries charts");
-    }
 }
 
 /// <summary>
-/// Represents a data point in a time series chart, containing a DateTime and a value.
+/// A single data point in a <see cref="TimeSeries{T}" /> chart, pairing a <see cref="DateTime" /> timestamp with a numeric value.
 /// </summary>
-public readonly record struct TimeValue<TNumber>(DateTime DateTime, TNumber Value) where TNumber : INumber<TNumber>;
+/// <typeparam name="TNumber">The numeric type of the value at each timestamp.</typeparam>
+public readonly record struct TimeValue<TNumber>(DateTime DateTime, TNumber Value) where TNumber : INumber<TNumber>, IFormattable;

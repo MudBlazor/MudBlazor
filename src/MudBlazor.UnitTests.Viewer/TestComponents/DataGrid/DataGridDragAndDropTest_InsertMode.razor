@@ -1,0 +1,30 @@
+﻿<MudPopoverProvider></MudPopoverProvider>
+<CascadingValue Name="RightToLeft" Value="@RightToLeft" IsFixed="true">
+    <MudDataGrid Items="@_items" DragDropColumnReordering="true" DragIndicatorIcon="@DragIndicatorIcon" ColumnReorderMode="DataGridDragAndDropColumnReorderMode.Insert" ColumnResizeMode="ResizeMode.Column">
+        <Columns>
+            <PropertyColumn DragAndDropEnabled="false" Property="x => x.Name" />
+            <PropertyColumn Property="x => x.Age" />
+            <PropertyColumn Property="x => x.Status" />
+            <PropertyColumn DragAndDropEnabled="false" Property="x => x.Hired" />
+            <PropertyColumn Property="x => x.HiredOn" />
+        </Columns>
+    </MudDataGrid>
+</CascadingValue>
+
+@code {
+    [Parameter]
+    public bool RightToLeft { get; set; }
+
+    [Parameter]
+    public string? DragIndicatorIcon { get; set; } = Icons.Material.Filled.DragIndicator;
+
+    private IEnumerable<Model> _items = new List<Model>()
+    {
+        new Model("Sam", 56, Severity.Normal, false, null),
+        new Model("Alicia", 54, Severity.Info, null, null),
+        new Model("Ira", 27, Severity.Success, true, new DateTime(2011, 1, 2)),
+        new Model("John", 32, Severity.Warning, false, null)
+    };
+
+    public record Model (string Name, int? Age, Severity? Status, bool? Hired, DateTime? HiredOn);
+}

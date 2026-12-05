@@ -33,6 +33,9 @@ namespace MudBlazor
                 .AddStyle(Style)
                 .Build();
 
+        /// <summary>
+        /// Displays drawers right-to-left.
+        /// </summary>
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
 
@@ -65,10 +68,11 @@ namespace MudBlazor
                 return string.Empty;
             }
 
-            var className = $"mud-drawer-{(drawer.GetState<bool>(nameof(MudDrawer.Open)) ? "open" : "close")}-{drawer.Variant.ToStringFast(true)}";
-            if (drawer.Variant is DrawerVariant.Responsive or DrawerVariant.Mini)
+            var variant = drawer.EffectiveVariant;
+            var className = $"mud-drawer-{(drawer.GetState<bool>(nameof(MudDrawer.Open)) ? "open" : "close")}-{variant.ToStringFast(true)}";
+            if (variant is DrawerVariant.Responsive or DrawerVariant.Mini)
             {
-                className += $"-{drawer.Breakpoint.ToStringFast(true)}";
+                className += $"-{drawer.NormalizedBreakpoint.ToStringFast(true)}";
             }
             className += $"-{drawer.GetPosition()}";
 

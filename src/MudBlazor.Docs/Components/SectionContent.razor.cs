@@ -2,12 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
 using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
@@ -51,7 +46,7 @@ public partial class SectionContent
             .AddClass("show-code", _hasCode && ShowCode)
             .Build();
 
-    private string _snippetId = Identifier.Create();
+    private readonly string _snippetId = Identifier.Create();
 
     [Parameter] public string Class { get; set; }
     [Parameter] public bool DarkenBackground { get; set; }
@@ -61,7 +56,7 @@ public partial class SectionContent
     [Parameter] public bool FullWidth { get; set; }
     [Parameter] public string Code { get; set; }
     [Parameter] public string HighLight { get; set; }
-    [Parameter] public IEnumerable<CodeFile> Codes { get; set; }
+    [Parameter] public IReadOnlyList<CodeFile> Codes { get; set; }
     [Parameter] public RenderFragment ChildContent { get; set; }
     [Parameter] public bool IsApiSection { get; set; }
 
@@ -73,7 +68,7 @@ public partial class SectionContent
         if (Codes != null)
         {
             _hasCode = true;
-            _activeCode = Codes.FirstOrDefault()?.code;
+            _activeCode = Codes.FirstOrDefault()?.Code;
         }
         else if (!string.IsNullOrWhiteSpace(Code))
         {
@@ -94,14 +89,9 @@ public partial class SectionContent
 
     private string GetActiveCode(string value)
     {
-        if (value == _activeCode)
-        {
-            return "file-button active";
-        }
-        else
-        {
-            return "file-button";
-        }
+        return value == _activeCode
+            ? "file-button active"
+            : "file-button";
     }
 
     private async Task CopyTextToClipboard()
@@ -112,46 +102,87 @@ public partial class SectionContent
         SnackbarService.Add("Copied to clipboard");
     }
 
-    RenderFragment CodeComponent(string code) => builder =>
+    // Maps each example to its embedded code resource, such as "ButtonFilledExample" to "MudBlazor.Docs.Pages.Components.Button.Code.ButtonFilledExampleCode.html".
+    // Listing and searching the assembly's resource names on every render cost each example a scan of several hundred names.
+    private static readonly Lazy<Dictionary<string, string>> CodeResourceNames = new(() =>
+    {
+        const string Suffix = "Code.html";
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var name in typeof(SectionContent).Assembly.GetManifestResourceNames())
+        {
+            if (!name.EndsWith(Suffix, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var withoutSuffix = name[..^Suffix.Length];
+            names.TryAdd(withoutSuffix[(withoutSuffix.LastIndexOf('.') + 1)..], name);
+        }
+
+        return names;
+    });
+
+    // The highlighted code of the active file, read once instead of on every render.
+    private (string Code, string HighLight) _codeHtmlSource;
+    private string _codeHtml;
+
+    private RenderFragment CodeComponent(string code) => builder =>
+    {
+        if (_codeHtml is null || _codeHtmlSource != (code, HighLight))
+        {
+            _codeHtml = ReadCodeHtml(code);
+            _codeHtmlSource = (code, HighLight);
+        }
+
+        if (_codeHtml.Length > 0)
+        {
+            builder.AddMarkupContent(0, _codeHtml);
+        }
+    };
+
+    private string ReadCodeHtml(string code)
     {
         try
         {
-            var key = typeof(SectionContent).Assembly.GetManifestResourceNames().FirstOrDefault(x => x.Contains($".{code}Code.html"));
-            using (var stream = typeof(SectionContent).Assembly.GetManifestResourceStream(key))
-            using (var reader = new StreamReader(stream))
+            if (code is null || !CodeResourceNames.Value.TryGetValue(code, out var key))
             {
-                var read = reader.ReadToEnd();
+                return string.Empty;
+            }
 
-                // Ensure the code uses spaces for indentation regardless of the formatting within the source code.
-                read = read.Replace("\t", "    ");
+            using var stream = typeof(SectionContent).Assembly.GetManifestResourceStream(key);
+            using var reader = new StreamReader(stream);
+            var read = reader.ReadToEnd();
 
-                if (!string.IsNullOrEmpty(HighLight))
+            // Ensure the code uses spaces for indentation regardless of the formatting within the source code.
+            read = read.Replace("\t", "    ");
+
+            if (!string.IsNullOrEmpty(HighLight))
+            {
+                if (HighLight.Contains(','))
                 {
-                    if (HighLight.Contains(','))
-                    {
-                        var highlights = HighLight.Split(",");
+                    var highlights = HighLight.Split(",");
 
-                        foreach (var value in highlights)
-                        {
-                            read = Regex.Replace(read, $"{value}(?=\\s|\")", $"<mark>$&</mark>");
-                        }
-                    }
-                    else
+                    foreach (var value in highlights)
                     {
-                        read = Regex.Replace(read, $"{HighLight}(?=\\s|\")", $"<mark>$&</mark>");
+                        read = Regex.Replace(read, $"{value}(?=\\s|\")", $"<mark>$&</mark>");
                     }
                 }
-
-                builder.AddMarkupContent(0, read);
+                else
+                {
+                    read = Regex.Replace(read, $"{HighLight}(?=\\s|\")", $"<mark>$&</mark>");
+                }
             }
+
+            return read;
         }
         catch (Exception)
         {
             // todo: log this
+            return string.Empty;
         }
-    };
+    }
 
-    protected virtual async void RunOnTryMudBlazor()
+    protected virtual async Task RunOnTryMudBlazorAsync()
     {
         string firstFile;
         if (Codes == null)
@@ -160,7 +191,12 @@ public partial class SectionContent
         }
         else
         {
-            firstFile = Codes.FirstOrDefault().code;
+            firstFile = Codes.FirstOrDefault()?.Code ?? Code;
+        }
+
+        if (string.IsNullOrWhiteSpace(firstFile))
+        {
+            return;
         }
 
         // We use a separator that won't be in code so we can send 2 files later
@@ -181,23 +217,29 @@ public partial class SectionContent
         // Data models
         if (codeFiles.Contains("MudBlazor.Examples.Data.Models"))
         {
-            if (ElementRegularExpression().Match(codeFiles).Success)
+            if (ElementRegularExpression().IsMatch(codeFiles))
             {
                 var elementCodeFile = "Element.cs" + (char)31 + Snippets.GetCode("Element");
                 codeFiles = codeFiles + (char)31 + elementCodeFile;
             }
 
-            if (ServerRegularExpression().Match(codeFiles).Success)
+            if (ServerRegularExpression().IsMatch(codeFiles))
             {
                 var serverCodeFile = "Server.cs" + (char)31 + Snippets.GetCode("Server");
                 codeFiles = codeFiles + (char)31 + serverCodeFile;
+            }
+
+            if (CompanyRegularExpression().IsMatch(codeFiles))
+            {
+                var companyCodeFile = "Company.cs" + (char)31 + Snippets.GetCode("Company");
+                codeFiles = codeFiles + (char)31 + companyCodeFile;
             }
         }
 
         var codeFileEncoded = codeFiles.ToCompressedEncodedUrl();
         // var tryMudBlazorLocation = "https://localhost:5001/";
-        var tryMudBlazorLocation = "https://try.mudblazor.com/";
-        var url = $"{tryMudBlazorLocation}snippet/{codeFileEncoded}";
+        const string TryMudBlazorLocation = "https://try.mudblazor.com/";
+        var url = $"{TryMudBlazorLocation}snippet/{codeFileEncoded}";
         await JsApiService.OpenInNewTabAsync(url);
     }
 
@@ -209,4 +251,7 @@ public partial class SectionContent
 
     [GeneratedRegex(@"\bServer\b")]
     private static partial Regex ServerRegularExpression();
+
+    [GeneratedRegex(@"\bCompany\b")]
+    private static partial Regex CompanyRegularExpression();
 }

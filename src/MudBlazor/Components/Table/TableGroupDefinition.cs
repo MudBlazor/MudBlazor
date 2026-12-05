@@ -2,9 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 
 namespace MudBlazor
 {
@@ -42,6 +40,14 @@ namespace MudBlazor
         /// The label for this group.
         /// </summary>
         public string? GroupName { get; set; }
+
+        /// <summary>
+        /// The CSS classes applied to the header row of this group.
+        /// </summary>
+        /// <remarks>
+        /// Applies only to this grouping level.  Nested groups use their own <see cref="GroupHeaderClass"/> value.
+        /// </remarks>
+        public string? GroupHeaderClass { get; set; }
 
         /// <summary>
         /// The function which selects items for this group.

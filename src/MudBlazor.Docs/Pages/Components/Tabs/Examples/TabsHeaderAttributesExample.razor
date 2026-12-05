@@ -1,0 +1,12 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudTabs Elevation="1" Rounded="true" TabPanelsClass="pa-6">
+    <MudTabPanel Icon="@Icons.Material.Filled.Inbox"
+                 TabHeaderAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Inbox" })">
+        <MudText>You have no new messages.</MudText>
+    </MudTabPanel>
+    <MudTabPanel Icon="@Icons.Material.Filled.Settings"
+                 TabHeaderAttributes="@(new Dictionary<string, object> { ["aria-label"] = "Settings" })">
+        <MudText>Notification and privacy settings.</MudText>
+    </MudTabPanel>
+</MudTabs>

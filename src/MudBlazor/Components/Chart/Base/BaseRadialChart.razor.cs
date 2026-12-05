@@ -11,7 +11,7 @@ using MudBlazor.Utilities;
 namespace MudBlazor.Charts;
 
 /// <summary>
-/// Represents a base component for radial charts.
+/// Renders the SVG segments, labels, and tooltips shared by radial chart types such as pie, donut, radar, and rose.
 /// </summary>
 /// <typeparam name="T">The data type of the chart.</typeparam>
 /// <typeparam name="TChartOptions">The type of chart options.</typeparam>
@@ -132,6 +132,13 @@ public partial class BaseRadialChart<T, TChartOptions> : MudComponentBase
     [Parameter]
     [Category(CategoryTypes.Chart.Appearance)]
     public RenderFragment? ChartGrid { get; set; }
+
+    /// <summary>
+    /// The labels overlaying the grid area.
+    /// </summary>
+    [Parameter]
+    [Category(CategoryTypes.Chart.Appearance)]
+    public RenderFragment? ChartAxisLabels { get; set; }
 
     /// <summary>
     /// The data points for the chart.

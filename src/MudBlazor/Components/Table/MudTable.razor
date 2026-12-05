@@ -1,4 +1,4 @@
-@namespace MudBlazor
+﻿@namespace MudBlazor
 @inherits MudTableBase
 @using MudBlazor.Utilities
 @using MudBlazor.Resources
@@ -17,6 +17,12 @@
                     @ToolBarContent
                 </MudToolBar>
             }
+            @if (PagerContent != null && (PagerPosition == PagerPosition.Top || PagerPosition == PagerPosition.TopAndBottom))
+            {
+                <div class="mud-table-pagination mud-table-pagination-top">
+                    @PagerContent
+                </div>
+            }
             @if (Context.SortLabels.Any())
             {
                 <div Class="mud-table-smalldevices-sortselect">
@@ -31,7 +37,7 @@
                 </div>
             }
             <div id="@_tableId" class="mud-table-container @TableContainerClass" style="@TableContainerStyle @(GetHorizontalScrollbarStyle())">
-                <table class="@TableClassname" aria-label="@AriaLabel">
+                <table @attributes="GetTableAttributes()" class="@TableClassname">
                     @if (ColGroup != null)
                     {
                         <colgroup>
@@ -59,23 +65,23 @@
                                     }
                                 </MudTHeadRow>
                             }
-                            @if (Loading)
+                            @if (ShowLoadingProgress)
                             {
-                                <tr>
-                                    <th colspan="1000" class="@(CurrentPageItems.Any() || (LoadingContent is not null || LoadingContentBody is not null) ? "mud-table-loading" : "")">
+                                <tr class="mud-table-loading-row">
+                                    <td colspan="1000" class="@(CurrentPageItems.Any() || (LoadingContent is not null || LoadingContentBody is not null) ? "mud-table-loading" : "")">
                                         <MudProgressLinear Color="@LoadingProgressColor" Class="mud-table-loading-progress" Indeterminate="true" aria-label="@Localizer[LanguageResource.MudTable_Loading]" />
-                                    </th>
+                                    </td>
                                 </tr>
                             }
                         </thead>
                     }
-                    else if (Loading)
+                    else if (ShowLoadingProgress)
                     {
                         <thead class="@HeadClassname">
-                            <tr class="mud-table-row">
-                                <th colspan="1000" class="@(CurrentPageItems.Any() || (LoadingContent is not null || LoadingContentBody is not null) ? "mud-table-loading" : "")">
+                            <tr class="mud-table-loading-row">
+                                <td colspan="1000" class="@(CurrentPageItems.Any() || (LoadingContent is not null || LoadingContentBody is not null) ? "mud-table-loading" : "")">
                                     <MudProgressLinear Color="@LoadingProgressColor" Class="mud-table-loading-progress" Indeterminate="true" aria-label="@Localizer[LanguageResource.MudTable_Loading]" />
-                                </th>
+                                </td>
                             </tr>
                         </thead>
                     }
@@ -94,14 +100,18 @@
                         {
                             if (CurrentPageItems != null && CurrentPageItems.Any())
                             {
-                                <MudVirtualize Enabled="@Virtualize" Items="@CurrentPageItems?.ToList()" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="item">
+                                <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(CurrentPageItems)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag">
                                     @{
-                                        var itemIndex = FilteredItems.ToList().IndexOf(item);
+                                        var item = bag.Item;
+                                        var itemIndex = GetFilteredItemIndex(item);
                                         var generatedRowId = itemIndex != -1 ? $"{_tableId}_row_{itemIndex}" : null;
-                                        var rowClass = new CssBuilder(RowClass).AddClass(RowClassFunc?.Invoke(item, itemIndex)).Build();
+                                        var rowClass = new CssBuilder(RowClass)
+                                            .AddClass(RowClassFunc?.Invoke(item, itemIndex))
+                                            .AddClass("mud-table-row-clickable", OnRowClick.HasDelegate && !IsRowDisabled(item))
+                                            .Build();
                                         var rowStyle = new StyleBuilder().AddStyle(RowStyle).AddStyle(RowStyleFunc?.Invoke(item, itemIndex)).Build();
                                     }
-                                    <MudTr Class="@rowClass" Style="@rowStyle" Item="item" @key="item" RowId="@generatedRowId"
+                                    <MudTr Class="@rowClass" Style="@rowStyle" Item="item" @key="(bag.Index, item)" RowId="@generatedRowId"
                                            Checkable="MultiSelection" SelectionChangeable="SelectionChangeable" Editable="IsItemEditable(item)"
                                            Disabled="IsRowDisabled(item)" DisabledClass="@DisabledRowClass" Checked="@(IsCheckedRow(item))"
                                            CheckedChanged="@(value => OnRowCheckboxChanged(value, item))">
@@ -147,7 +157,7 @@
                             else if (Loading ? LoadingContent != null : NoRecordsContent != null)
                             {
                                 <tr>
-                                    <th colspan="1000" class="mud-table-empty-row">
+                                    <td colspan="1000" class="mud-table-empty-row">
                                         <div Class="my-3">
                                             @if (Loading)
                                             {
@@ -158,7 +168,7 @@
                                                 @NoRecordsContent
                                             }
                                         </div>
-                                    </th>
+                                    </td>
                                 </tr>
                             }
                         }
@@ -187,7 +197,7 @@
                     }
                 </table>
             </div>
-            @if (PagerContent != null)
+            @if (PagerContent != null && (PagerPosition == PagerPosition.Bottom || PagerPosition == PagerPosition.TopAndBottom))
             {
                 <div class="mud-table-pagination">
                     @PagerContent
@@ -204,21 +214,22 @@
     {
         RenderFragment rootNode =
             @<text>
-                 <MudVirtualize Enabled="@Virtualize" Items="@source?.ToList()" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="item" ChildContent="@child()"/>
+                <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(source)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag" ChildContent="@child()" />
             </text>;
 
-        RenderFragment<T> child() => item =>
+        RenderFragment<IndexBag<T>> child() => bag =>
             @<text>
                  @{
-                     var itemIndexForId = FilteredItems.ToList().IndexOf(item);
+                     var item = bag.Item;
+                     var itemIndexForId = GetFilteredItemIndex(item);
                      var generatedRowId = itemIndexForId != -1 ? $"{_tableId}_row_{itemIndexForId}" : null;
 
-                     var rowClass = new CssBuilder(RowClass).AddClass(RowClassFunc?.Invoke(item, itemIndexForId)).AddClass(customClass, !string.IsNullOrEmpty(customClass)).Build();
+                     var rowClass = new CssBuilder(RowClass).AddClass(RowClassFunc?.Invoke(item, itemIndexForId)).AddClass(customClass, !string.IsNullOrEmpty(customClass)).AddClass("mud-table-row-clickable", OnRowClick.HasDelegate && !IsRowDisabled(item)).Build();
                      var rowStyle = new StyleBuilder().AddStyle(RowStyle).AddStyle(RowStyleFunc?.Invoke(item, itemIndexForId)).Build();
                  }
-                 <MudTr Class="@rowClass" Style="@rowStyle" Item="item" @key="item" RowId="@generatedRowId" Checkable="MultiSelection" SelectionChangeable="SelectionChangeable"
+                <MudTr Class="@rowClass" Style="@rowStyle" Item="item" @key="(bag.Index, item)" RowId="@generatedRowId" Checkable="MultiSelection" SelectionChangeable="SelectionChangeable"
                         Editable="IsItemEditable(item)" Expandable="expandable" Disabled="IsRowDisabled(item)" DisabledClass="@DisabledRowClass"
-                        Checked="Context.Selection.Contains(item)" CheckedChanged="((value) => { OnRowCheckboxChanged(value, item); })">
+                        Checked="Context.Selection.Contains(item)" CheckedChanged="@(value => OnRowCheckboxChanged(value, item))">
                      @if (!ReadOnly && Editable && Equals(_editingItem, item))
                      {
                          <CascadingValue Value="@Validator" IsFixed="true">

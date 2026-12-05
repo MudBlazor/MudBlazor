@@ -18,6 +18,8 @@ namespace MudBlazor
         private ITimer? _timer;
         // Default is true, we need the form children to render
         private bool _shouldRender = true;
+        // A non-immediate input commits its value on change, which the browser delivers between keydown and keyup, so Enter is handled on keyup.
+        private bool _enterKeyDown;
 
         [Inject]
         private TimeProvider TimeProvider { get; set; } = null!;
@@ -49,6 +51,8 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Defaults to <c>true</c>.  When this value changes, <see cref="IsValidChanged"/> occurs.
+        /// A required input without a value makes this <c>false</c> before the input shows an error.
+        /// Call <see cref="ValidateAsync"/> before submitting to validate every input and show all errors.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Form.ValidationResult)]
@@ -113,11 +117,17 @@ namespace MudBlazor
         public bool SuppressRenderingOnValidation { get; set; } = false;
 
         /// <summary>
-        /// Prevents this form from being submitted when <c>Enter</c> is pressed.
+        /// Prevents <c>Enter</c> from triggering the browser's implicit submission of this form.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>true</c>.  When <c>false</c>, the form will submit when <c>Enter</c> is pressed, and any parent dialog will close.  See: 
-        /// <see href="https://www.w3.org/TR/2018/SPSD-html5-20180327/forms.html#implicit-submission">Implicit Form Submission</see>.
+        /// Defaults to <c>true</c>, which adds a hidden disabled submit button so that pressing <c>Enter</c> in an input does nothing.  This is also what stops a parent dialog from closing when <c>Enter</c> is pressed.
+        /// <para>
+        /// Setting this to <c>false</c> only removes that suppression; it does not add a submit-on-<c>Enter</c> feature, and <see cref="MudForm"/> has no submit handler.  Whether <c>Enter</c> then submits is decided by the browser's
+        /// <see href="https://www.w3.org/TR/2018/SPSD-html5-20180327/forms.html#implicit-submission">implicit submission</see> rules: a form with a single text field submits, but a form with two or more text fields and no enabled submit button does nothing.
+        /// </para>
+        /// <para>
+        /// To run logic when <c>Enter</c> is pressed, use <see cref="OnEnterPressed"/>.  For standard submit semantics such as an <c>OnValidSubmit</c> handler, wrap your inputs in an <see cref="Microsoft.AspNetCore.Components.Forms.EditForm"/> rather than placing a submit button inside <see cref="MudForm"/>.
+        /// </para>
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Form.Behavior)]
@@ -152,8 +162,12 @@ namespace MudBlazor
         public EventCallback<FormFieldChangedEventArgs> FieldChanged { get; set; }
 
         /// <summary>
-        /// Occurs when <c>Enter</c> is pressed on any child input of this form.
+        /// Occurs when <c>Enter</c> is released after being pressed on any child input of this form.
         /// </summary>
+        /// <remarks>
+        /// A value that an input commits synchronously on <c>change</c> is already applied when this occurs.
+        /// A commit that is still awaiting an asynchronous callback, such as <c>TextChanged</c>, is not.
+        /// </remarks>
         [Parameter]
         public EventCallback OnEnterPressed { get; set; }
 
@@ -234,12 +248,7 @@ namespace MudBlazor
             _errors.Clear();
             foreach (var error in _formControls.SelectMany(control => control.ValidationErrors))
                 _errors.Add(error);
-            // form can only be valid if:
-            // - none have an error
-            // - all required fields have been touched (and thus validated)
-            var noErrors = _formControls.All(x => x.HasErrors == false);
-            var requiredAllTouched = _formControls.Where(x => x.Required).All(x => x.Touched);
-            var valid = noErrors && requiredAllTouched;
+            var valid = EvaluateIsValid();
 
             var oldTouched = _touched;
             _touched = _formControls.Any(x => x.Touched);
@@ -263,6 +272,15 @@ namespace MudBlazor
             }
         }
 
+        private bool EvaluateIsValid()
+        {
+            // The form is valid when no control has an error and every required control holds a value.
+            // A required field is satisfied by having a value, not by being touched.
+            var noErrors = _formControls.All(x => !x.HasErrors);
+            var requiredAllHaveValue = _formControls.Where(x => x.Required).All(x => x.HasValue());
+            return noErrors && requiredAllHaveValue;
+        }
+
         protected override bool ShouldRender()
         {
             return !SuppressRenderingOnValidation || _shouldRender;
@@ -272,7 +290,7 @@ namespace MudBlazor
         {
             if (firstRender)
             {
-                var valid = _formControls.All(x => x.Required == false);
+                var valid = EvaluateIsValid();
                 if (valid != IsValid)
                 {
                     // the user probably bound a variable to IsValid, and it conflicts with our state.
@@ -297,13 +315,35 @@ namespace MudBlazor
         /// <remarks>
         /// Validation will occur even if form controls haven't changed yet.
         /// </remarks>
-        public async Task Validate()
+        [Obsolete("Use ValidateAsync instead.")]
+        public Task Validate()
         {
-            await Task.WhenAll(_formControls.Select(x => x.ValidateAsync()));
+            return ValidateAsync();
+        }
+
+        /// <summary>
+        /// Forces a validation of all form controls (including in child forms).
+        /// </summary>
+        /// <remarks>
+        /// Validation will occur even if form controls haven't changed yet.
+        /// </remarks>
+        public async Task ValidateAsync()
+        {
+            // Snapshot the controls so a field registering or unregistering mid-validation can't throw, and the set is enumerated only once.
+            var controls = _formControls.ToArray();
+
+            // Re-apply the form-level default Validation before validating.
+            // A child that binds Validation to an expression evaluating to null (e.g. a conditional) has the copy made at registration overwritten to null on every parent render, so without this the form's Validation would only run on the first validation (#12842).
+            foreach (var control in controls)
+            {
+                SetDefaultControlValidation(control);
+            }
+
+            await Task.WhenAll(controls.Select(x => x.ValidateAsync()));
 
             if (ChildForms.Count > 0)
             {
-                await Task.WhenAll(ChildForms.Select(x => x.Validate()));
+                await Task.WhenAll(ChildForms.Select(x => x.ValidateAsync()));
             }
 
             EvaluateForm(debounce: false);
@@ -425,12 +465,61 @@ namespace MudBlazor
         /// <param name="formControl"></param>
         void IForm.Update(IFormComponent formControl) => EvaluateForm();
 
-        private async Task OnKeyDownAsync(KeyboardEventArgs args)
+        private Dictionary<string, object?> GetAttributes()
         {
+            if (!OnEnterPressed.HasDelegate)
+            {
+                return UserAttributes;
+            }
+
+            return new Dictionary<string, object?>(UserAttributes)
+            {
+                ["onkeydown"] = this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyDownAsync),
+                ["onkeyup"] = this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyUpAsync),
+            };
+        }
+
+        private Task OnKeyDownAsync(KeyboardEventArgs args)
+        {
+            // Other keys leave the flag alone so typing ahead while Enter is held still fires, as it did on keydown.
             if (args.Key is "Enter" or "NumpadEnter")
             {
-                await OnEnterPressed.InvokeAsync();
+                _enterKeyDown = true;
             }
+            UserAttributes.TryGetValue("onkeydown", out var userHandler);
+            return InvokeUserKeyHandlerAsync(userHandler, args);
+        }
+
+        private async Task OnKeyUpAsync(KeyboardEventArgs args)
+        {
+            // Captured first: OnEnterPressed may rerender the parent and replace the attribute.
+            UserAttributes.TryGetValue("onkeyup", out var userHandler);
+            try
+            {
+                if (args.Key is "Enter" or "NumpadEnter" && _enterKeyDown)
+                {
+                    _enterKeyDown = false;
+                    await OnEnterPressed.InvokeAsync();
+                }
+            }
+            finally
+            {
+                await InvokeUserKeyHandlerAsync(userHandler, args);
+            }
+        }
+
+        private static Task InvokeUserKeyHandlerAsync(object? handler, KeyboardEventArgs args)
+        {
+            return handler switch
+            {
+                EventCallback<KeyboardEventArgs> typed => typed.InvokeAsync(args),
+                EventCallback<EventArgs> eventArgs => eventArgs.InvokeAsync(args),
+                EventCallback<object> boxed => boxed.InvokeAsync(args),
+                EventCallback untyped => untyped.InvokeAsync(args),
+                // Mirrors how the renderer wraps a delegate attribute on a plain element.
+                MulticastDelegate @delegate => new EventCallback(@delegate.Target as IHandleEvent, @delegate).InvokeAsync(args),
+                _ => Task.CompletedTask,
+            };
         }
 
         protected virtual void Dispose(bool disposing)

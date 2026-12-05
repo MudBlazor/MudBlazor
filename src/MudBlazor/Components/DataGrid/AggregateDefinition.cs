@@ -2,18 +2,15 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Globalization;
-using System.Linq;
 using System.Linq.Expressions;
 using MudBlazor.Utilities.Expressions;
 
 namespace MudBlazor
 {
     /// <summary>
-    /// Represents a function which calculates aggregate values such as counts, sums, averages, and custom functions.
+    /// Aggregate calculation such as count, sum, average, minimum, or maximum applied to a <see cref="MudDataGrid{T}"/> column footer or group summary.
     /// </summary>
     /// <typeparam name="T">The type of object to aggregate.</typeparam>
     /// <seealso cref="MudDataGrid{T}"/>

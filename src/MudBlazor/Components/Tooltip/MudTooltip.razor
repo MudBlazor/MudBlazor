@@ -3,15 +3,15 @@
 
 <div @attributes="UserAttributes" class="@ContainerClass" style="@RootStyle">
     <tooltip class="mud-tooltip-wrapper" @onpointerenter="@HandlePointerEnterAsync" @onpointerleave="@HandlePointerLeaveAsync" @onpointerup="@HandlePointerUpAsync" @onfocusin="@HandleFocusInAsync" @onfocusout="@HandleFocusOutAsync">
-        @ChildContent
+        <MudTooltipChildContainer ChildContent="@ChildContent" UpdateCount="@_parentUpdateCount" />
         @if (ShowToolTip())
         {
             <MudPopover Open="@_visibleState.Value" Duration="@Duration" Delay="@Delay" AnchorOrigin="@_anchorOrigin" TransformOrigin="@_transformOrigin" Class="@Classname" Style="@Style" Paper="false">
                 @if (TooltipContent is not null)
                 {
-                        <div class="d-block">
-                        @TooltipContent
-                        </div>
+                    <div class="d-block">
+                        <MudTooltipChildContainer ChildContent="@TooltipContent" UpdateCount="@_parentUpdateCount" />
+                    </div>
                 }
                 else if (!string.IsNullOrEmpty(Text))
                 {

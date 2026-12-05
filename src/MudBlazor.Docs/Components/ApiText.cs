@@ -2,8 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System.Xml;
-using System.Xml.Linq;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using MudBlazor.Docs.Extensions;
@@ -46,10 +44,10 @@ public sealed partial class ApiText : ComponentBase
             return;
         }
         // Convert XML documentation text, links, and HTML to MudBlazor equivalents
-        XElement xml;
+        XmlDocReader reader;
         try
         {
-            xml = XElement.Parse("<xml>" + Text + "</xml>");
+            reader = new XmlDocReader(Text);
         }
         catch
         {
@@ -59,13 +57,12 @@ public sealed partial class ApiText : ComponentBase
         }
         // Start with a <span> to wrap properly on mobile
         builder.OpenElement(sequence++, "span");
-        using var reader = xml.CreateReader();
         while (reader.Read())
         {
             var isEmptyElement = reader.IsEmptyElement;
             switch (reader.NodeType)
             {
-                case XmlNodeType.Element:
+                case XmlDocNodeType.Element:
 
                     #region See Cref/Href Element
 
@@ -77,6 +74,11 @@ public sealed partial class ApiText : ComponentBase
                             switch (reader.Name)
                             {
                                 case "cref":
+                                    if (string.IsNullOrWhiteSpace(link) || link.Length < 3)
+                                    {
+                                        continue;
+                                    }
+
                                     // Get the link type
                                     var linkType = link.Substring(0, 1);
                                     var linkRef = link.Substring(2);
@@ -199,7 +201,7 @@ public sealed partial class ApiText : ComponentBase
                     #endregion
 
                     break;
-                case XmlNodeType.EndElement:
+                case XmlDocNodeType.EndElement:
                     switch (reader.Name)
                     {
                         case "c": // </c>
@@ -210,7 +212,7 @@ public sealed partial class ApiText : ComponentBase
                             break;
                     }
                     break;
-                case XmlNodeType.Text:
+                case XmlDocNodeType.Text:
                     // <MudText Typo="Typo.caption">{value}</MudText>
                     builder.AddMudText(sequence++, Typo, Color, reader.Value);
                     break;
