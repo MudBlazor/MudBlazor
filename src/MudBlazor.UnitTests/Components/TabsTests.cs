@@ -6,6 +6,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
+using MudBlazor.Interop;
 using MudBlazor.Services;
 using MudBlazor.UnitTests.TestComponents.Tabs;
 using MudBlazor.UnitTests.TestComponents.Tabs.KeepTabsAlive;
@@ -2180,6 +2181,179 @@ namespace MudBlazor.UnitTests.Components
             await closeButton.KeyDownAsync(new KeyboardEventArgs { Key = "Delete" });
 
             comp.Instance.CloseCalls.Should().Be(1);
+        }
+
+        /// <summary>
+        /// The panel headers of one render batch register together: they are observed in one call, so the tabs measure the layout and
+        /// render once for all of them instead of once per panel (on Blazor Server each observer call is a round trip to the browser).
+        /// </summary>
+        [Test]
+        public void PanelHeadersThatRegisterTogether_AreObservedInOneCall()
+        {
+            var observer = new CountingResizeObserver();
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+
+            // The tabs' own two containers, then the ten panel headers together
+            comp.WaitForAssertion(() => observer.ObservedElements.Should().Be(12));
+            observer.ObserveCalls.Should().Be(2);
+            comp.FindAll("div.mud-tab").Should().HaveCount(10);
+
+            // A panel added later is observed as well
+            comp.Render(parameters => parameters.Add(p => p.PanelCount, 11));
+            comp.WaitForAssertion(() => observer.ObservedElements.Should().Be(13));
+        }
+
+        /// <summary>
+        /// The number of renders of the tabs does not grow with the number of panels: on Blazor Server each of those renders is a message
+        /// to the browser. Observing each header on its own rendered the tabs once more per panel.
+        /// </summary>
+        [Test]
+        public async Task PanelHeadersThatRegister_DoNotRenderTheTabsOncePerPanel()
+        {
+            // Answers after a yield, like the browser: a header that is observed on its own then costs its own render
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+
+            var five = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 5));
+            await WaitUntilAllHeadersAreObservedAsync(five, observer);
+            var rendersForFive = five.Instance.Tabs.OwnRenders;
+            await Context.DisposeComponentsAsync();
+
+            var fifteen = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 15));
+            await WaitUntilAllHeadersAreObservedAsync(fifteen, observer);
+
+            fifteen.Instance.Tabs.OwnRenders.Should().Be(rendersForFive, "ten more panels must not cost ten more renders of the tabs");
+        }
+
+        /// <summary>
+        /// On Blazor Server the observer answers later, and a new layout round can start in the meantime: a header must still be handed
+        /// to the observer only once (the real observer throws on a second request for the same element).
+        /// </summary>
+        [Test]
+        public async Task PanelHeaders_AreObservedOnce_AlsoWhenLayoutRoundsOverlap()
+        {
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            for (var version = 1; version <= 3; version++)
+            {
+                var current = version;
+                await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.Version, current).Add(p => p.PanelCount, 9 + current)));
+            }
+
+            comp.WaitForAssertion(() => observer.ObservedElements.Should().BeGreaterThanOrEqualTo(14));
+            observer.DuplicateRequests.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A panel that is removed while the observer call for its header still runs is not left observed: the observer only knows the
+        /// header once that call has returned, so removing the panel could not stop it, and the tabs do that when the call returns.
+        /// </summary>
+        [Test]
+        public async Task PanelRemovedWhileItsHeaderIsBeingObserved_IsNotLeftObserved()
+        {
+            var observer = new CountingResizeObserver();
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 3));
+            comp.WaitForAssertion(() => observer.CompletedCalls.Should().Be(observer.ObserveCalls));
+
+            // The call for the fourth header waits for the browser
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            observer.Gate = gate;
+            var calls = observer.ObserveCalls;
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 4)));
+            comp.WaitForAssertion(() => observer.ObserveCalls.Should().Be(calls + 1));
+            var fourth = comp.Instance.Tabs.Panels[3].PanelRef;
+
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 3)));
+            comp.Instance.Tabs.Panels.Should().HaveCount(3);
+            gate.SetResult();
+
+            comp.WaitForAssertion(() =>
+            {
+                observer.CompletedCalls.Should().Be(observer.ObserveCalls);
+                observer.IsElementObserved(fourth).Should().BeFalse();
+            });
+        }
+
+        private static async Task WaitUntilAllHeadersAreObservedAsync(IRenderedComponent<TabsHeaderObserveTest> comp, CountingResizeObserver observer)
+        {
+            comp.WaitForAssertion(() =>
+            {
+                observer.CompletedCalls.Should().Be(observer.ObserveCalls);
+                comp.Instance.Tabs.Panels.Should().OnlyContain(panel => observer.IsElementObserved(panel.PanelRef));
+            });
+
+            // The renders that follow the last observer call
+            await Task.Delay(100);
+        }
+
+        private sealed class CountingResizeObserverFactory(CountingResizeObserver observer) : IResizeObserverFactory
+        {
+            public IResizeObserver Create(ResizeObserverOptions options) => observer;
+
+            public IResizeObserver Create() => observer;
+        }
+
+        /// <summary>The mock observer, counting how often it is asked to observe and how many elements in total.</summary>
+        private sealed class CountingResizeObserver : IResizeObserver
+        {
+            private readonly MockResizeObserver _inner = new();
+            private readonly HashSet<string> _requested = [];
+
+            public int ObserveCalls { get; private set; }
+
+            public int ObservedElements { get; private set; }
+
+            public event SizeChanged OnResized
+            {
+                add => _inner.OnResized += value;
+                remove => _inner.OnResized -= value;
+            }
+
+            /// <summary>Answer after a yield, like the browser does: the element is only known once the call has returned.</summary>
+            public bool Asynchronous { get; init; }
+
+            /// <summary>How often an element was handed over that had been handed over before (the real observer then throws).</summary>
+            public int DuplicateRequests { get; private set; }
+
+            /// <summary>When set, a call waits for it before the elements are known, like a slow browser.</summary>
+            public TaskCompletionSource Gate { get; set; }
+
+            /// <summary>The calls that have returned.</summary>
+            public int CompletedCalls { get; private set; }
+
+            public async Task<BoundingClientRect> Observe(ElementReference element) => (await Observe([element])).FirstOrDefault();
+
+            public async Task<IEnumerable<BoundingClientRect>> Observe(IEnumerable<ElementReference> elements)
+            {
+                var list = elements.ToList();
+                ObserveCalls++;
+                ObservedElements += list.Count;
+                DuplicateRequests += list.Count(element => !_requested.Add(element.Id));
+                if (Asynchronous)
+                    await Task.Yield();
+                if (Gate is not null)
+                    await Gate.Task;
+                var result = await _inner.Observe(list.Where(element => !_inner.IsElementObserved(element)).ToList());
+                CompletedCalls++;
+                return result;
+            }
+
+            public Task Unobserve(ElementReference element) => _inner.Unobserve(element);
+
+            public double GetWidth(ElementReference reference) => _inner.GetWidth(reference);
+
+            public double GetHeight(ElementReference reference) => _inner.GetHeight(reference);
+
+            public BoundingClientRect GetSizeInfo(ElementReference reference) => _inner.GetSizeInfo(reference);
+
+            public bool IsElementObserved(ElementReference reference) => _inner.IsElementObserved(reference);
+
+            public ValueTask DisposeAsync() => _inner.DisposeAsync();
         }
     }
 }
