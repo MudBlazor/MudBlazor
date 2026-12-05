@@ -1118,6 +1118,7 @@ namespace MudBlazor
                         _selectedValues.Clear();
                         _selectedValues.Add(item.Value);
                         await SetValueAndUpdateTextAsync(item.Value, updateText: true);
+                        await UpdateSelectedValuesStateAsync();
                     }
 
                     await HighlightItemAsync(item);
@@ -1299,6 +1300,7 @@ namespace MudBlazor
                 _selectedValues.Clear();
                 _selectedValues.Add(item.Value);
                 await SetValueAndUpdateTextAsync(item.Value, updateText: true);
+                await UpdateSelectedValuesStateAsync();
             }
 
             await HighlightItemAsync(item);
