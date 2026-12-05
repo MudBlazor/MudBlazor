@@ -542,10 +542,12 @@ public class PopoverServiceTests
     public async Task MudPopoverState_ShouldIsConnected()
     {
         // Arrange
-        var jsRuntimeMock = Mock.Of<IJSRuntime>();
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        jsRuntimeMock.Setup(x => x.InvokeAsync<bool>("mudPopover.connect", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .ReturnsAsync(true);
         var popover = new PopoverMock();
         var options = new PopoverOptions { CheckForPopoverProvider = false };
-        var service = CreateService(jsRuntimeMock, options);
+        var service = CreateService(jsRuntimeMock.Object, options);
 
         // Act
         await service.CreatePopoverAsync(popover);
@@ -563,6 +565,91 @@ public class PopoverServiceTests
         isUpdated.Should().BeTrue();
         updatedState.IsConnected.Should().BeTrue();
         updatedState.IsDetached.Should().BeFalse();
+    }
+
+    /// <summary>
+    /// The next update retries a connection when JavaScript could not find the rendered nodes (#14273).
+    /// </summary>
+    [Test]
+    public async Task UpdatePopover_RetriesMissingBrowserRegistration()
+    {
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        jsRuntimeMock.SetupSequence(x => x.InvokeAsync<bool>("mudPopover.connect", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .ReturnsAsync(false)
+            .ReturnsAsync(true);
+        await using var service = CreateService(jsRuntimeMock.Object, new PopoverOptions { CheckForPopoverProvider = false });
+        var popover = new PopoverMock();
+        await service.CreatePopoverAsync(popover);
+        var holder = service.ActivePopovers.Single();
+
+        await service.UpdatePopoverAsync(popover);
+        holder.IsConnected.Should().BeFalse();
+
+        await service.UpdatePopoverAsync(popover);
+        holder.IsConnected.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// A popover destroyed during reconnection discards any browser registration returned after its removal (#14273).
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    [CancelAfter(5000)]
+    public async Task ReconnectPopover_CleansUpLateBrowserRegistration(bool browserConnected)
+    {
+        var cancellationToken = TestContext.CurrentContext.CancellationToken;
+        var connectStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var connectResult = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var jsRuntime = new Mock<IJSRuntime>();
+        jsRuntime.Setup(x => x.InvokeAsync<bool>("mudPopover.connect", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Callback(() => connectStarted.TrySetResult())
+            .Returns(new ValueTask<bool>(connectResult.Task));
+
+        await using var service = CreateService(jsRuntime.Object, new PopoverOptions { CheckForPopoverProvider = false });
+        var popover = new PopoverMock();
+        await service.CreatePopoverAsync(popover);
+        var holder = (MudPopoverHolder)service.ActivePopovers.Single();
+
+        var reconnect = service.ReconnectPopoverAsync(holder);
+        await connectStarted.Task.WaitAsync(cancellationToken);
+        (await service.DestroyPopoverAsync(popover).WaitAsync(cancellationToken)).Should().BeTrue();
+        connectResult.SetResult(browserConnected);
+        await reconnect.WaitAsync(cancellationToken);
+
+        holder.IsDetached.Should().BeTrue();
+        holder.IsConnected.Should().BeFalse();
+        service.ActivePopovers.Should().BeEmpty();
+        jsRuntime.Verify(x => x.InvokeAsync<IJSVoidResult>("mudPopover.disconnect", It.IsAny<CancellationToken>(),
+            It.Is<object[]>(args => args.Length == 2 && args[0] is string && (Guid)args[1] == popover.Id)),
+            browserConnected ? Times.Once() : Times.Never());
+    }
+
+    /// <summary>
+    /// Reconnecting a holder from an earlier provider snapshot skips JavaScript once the popover or service is gone (#14273).
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task ReconnectPopover_SkipsDestroyedPopoversAndDisposedServices(bool disposeService)
+    {
+        var jsRuntime = new Mock<IJSRuntime>();
+        await using var service = CreateService(jsRuntime.Object, new PopoverOptions { CheckForPopoverProvider = false });
+        var popover = new PopoverMock();
+        await service.CreatePopoverAsync(popover);
+        var holder = (MudPopoverHolder)service.ActivePopovers.Single();
+
+        if (disposeService)
+        {
+            await service.DisposeAsync();
+        }
+        else
+        {
+            (await service.DestroyPopoverAsync(popover)).Should().BeTrue();
+        }
+
+        await service.ReconnectPopoverAsync(holder);
+
+        holder.IsConnected.Should().BeFalse();
+        jsRuntime.Verify(x => x.InvokeAsync<bool>("mudPopover.connect", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
     }
 
     [Test]
@@ -618,9 +705,9 @@ public class PopoverServiceTests
             .ReturnsAsync(Mock.Of<IJSVoidResult>())
             .Verifiable();
 
-        jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.connect", It.IsAny<CancellationToken>(),
+        jsRuntimeMock.Setup(x => x.InvokeAsync<bool>("mudPopover.connect", It.IsAny<CancellationToken>(),
                 It.Is<object[]>(y => y.Length == 2 && y[0] is string && (Guid)y[1] == popover.Id)))
-            .ReturnsAsync(Mock.Of<IJSVoidResult>())
+            .ReturnsAsync(true)
             .Verifiable();
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.disconnect", It.IsAny<CancellationToken>(),
