@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Net.Http;
+using System.Text;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,7 @@ using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Services.Notifications;
+using MudBlazor.Docs.Utilities;
 using MudBlazor.Docs.WasmHost.Prerender;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -48,6 +50,22 @@ app.UseStaticFiles();
 app.UseRouting();
 
 app.UsePrerenderMiddleware();
+
+var sitemapXml = new Lazy<string>(() =>
+{
+    using var scope = app.Services.CreateScope();
+    return SitemapGenerator.Generate(scope.ServiceProvider.GetRequiredService<IMenuService>());
+});
+
+app.MapGet("/sitemap.xml", () => Results.Text(sitemapXml.Value, "application/xml", Encoding.UTF8));
+app.MapGet("/robots.txt", (HttpContext context) =>
+{
+    var isProductionHost = string.Equals(context.Request.Host.Host, "mudblazor.com", StringComparison.OrdinalIgnoreCase);
+    var content = isProductionHost
+        ? "User-agent: *\nAllow: /\n\nSitemap: https://mudblazor.com/sitemap.xml\n"
+        : "User-agent: *\nDisallow: /\n";
+    return Results.Text(content, "text/plain", Encoding.UTF8);
+});
 
 app.MapRazorPages();
 app.MapControllers();
