@@ -11,7 +11,9 @@
         {
             var index = i;
             <TabsWrappedPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)"
-                              Visible="@(index != 2 || !HideLastPanel)" ShowCloseIcon="@(index != 1 || !HideCloseIcon)">
+                              Visible="@(index != 2 || !HideLastPanel)" ShowCloseIcon="@(index != 1 || !HideCloseIcon)"
+                              HeaderText="@(index == 2 && CustomHeaders ? $"Notes ({HeaderNumber})" : null)"
+                              WrapperText="@(index == 1 && CustomHeaders ? $"Wrapper {HeaderNumber}" : null)">
                 <p class="panel-content">Panel @index, version @Version</p>
             </TabsWrappedPanel>
         }
@@ -19,7 +21,7 @@
 </MudTabs>
 
 @code {
-    public static string __description__ = "Tab panels inside a wrapper component: the headers follow the badges, visibility and close icon the parent passes.";
+    public static string __description__ = "Tab panels inside a wrapper component: the headers follow the badges, visibility, close icon and header content the parent passes.";
 
     [Parameter]
     public int Version { get; set; }
@@ -29,6 +31,13 @@
 
     [Parameter]
     public bool HideCloseIcon { get; set; }
+
+    [Parameter]
+    public bool CustomHeaders { get; set; }
+
+    /// <summary>Shown only in the custom header content, so that changing it changes no other header value.</summary>
+    [Parameter]
+    public int HeaderNumber { get; set; }
 
     public MudTabs Tabs = null!;
 }

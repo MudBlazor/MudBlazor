@@ -125,6 +125,35 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A wrapper component that passes TabContent or TabWrapperContent changes the header when it sets them, when the data they show changes, and when it removes them.
+        /// The fragments stay equal while they show other data, as a Razor fragment does.
+        /// </summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirCustomHeaderContentFollowsTheParent()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll(".custom-header").Should().BeEmpty();
+            comp.FindAll(".custom-wrapper").Should().BeEmpty();
+
+            comp.Render(parameters => parameters.Add(p => p.CustomHeaders, true).Add(p => p.HeaderNumber, 2));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].QuerySelector(".custom-header")!.TextContent.Should().Be("Notes (2)"));
+            comp.WaitForAssertion(() => comp.Find(".custom-wrapper").TextContent.Should().Be("Wrapper 2"));
+
+            comp.Render(parameters => parameters.Add(p => p.HeaderNumber, 3));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].QuerySelector(".custom-header")!.TextContent.Should().Be("Notes (3)"));
+            comp.WaitForAssertion(() => comp.Find(".custom-wrapper").TextContent.Should().Be("Wrapper 3"));
+
+            comp.Render(parameters => parameters.Add(p => p.CustomHeaders, false));
+
+            comp.WaitForAssertion(() => comp.FindAll(".custom-header").Should().BeEmpty());
+            comp.WaitForAssertion(() => comp.FindAll(".custom-wrapper").Should().BeEmpty());
+            comp.FindAll("div.mud-tab")[2].TextContent.Should().Contain("Tab 2");
+        }
+
+        /// <summary>
         /// OnPreviewInteraction is a Func: it can change state without its owner rendering.
         /// Clicking the panel that is already active must still show that state (the stale content that closed #13858).
         /// </summary>

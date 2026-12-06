@@ -257,7 +257,8 @@ public partial class MudTabPanel : MudComponentBase
     /// <summary>
     /// The parameters of this panel that the tabs show in its header.
     /// </summary>
-    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style);
+    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style,
+        TabContent, TabWrapperContent, TabHeaderAttributes);
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -270,10 +271,12 @@ public partial class MudTabPanel : MudComponentBase
         {
             await Parent.SetPanelRefAsync(PanelRef);
         }
-        else if (RenderedHeader is { } rendered && !rendered.Equals(HeaderState))
+        else if (RenderedHeader is { } rendered && (TabContent is not null || TabWrapperContent is not null || !rendered.Equals(HeaderState)))
         {
             // The tabs render the headers before the panel content.
             // A panel inside another component (a wrapper around MudTabPanel) receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
+            // A header fragment can show other data while it stays equal (a Razor fragment has the same target and method on every render), so a panel with one always asks.
+            // That render does not rebuild the panel content, so it does not render this panel again.
             await Parent.RenderHeadersAsync();
         }
     }
@@ -283,9 +286,11 @@ public partial class MudTabPanel : MudComponentBase
     /// </summary>
     /// <remarks>
     /// <see cref="Visible"/> hides the header through <see cref="Classname"/>, and <see cref="ShowCloseIcon"/> is read by the close button of <see cref="MudDynamicTabs"/>.
+    /// The fragments are compared so that a header notices one being set or removed.
     /// </remarks>
     internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, bool Visible, bool ShowCloseIcon,
-        object? BadgeData, string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style);
+        object? BadgeData, string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style,
+        RenderFragment? TabContent, RenderFragment<RenderFragment>? TabWrapperContent, Dictionary<string, object?> TabHeaderAttributes);
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
