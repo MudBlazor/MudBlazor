@@ -377,8 +377,10 @@ namespace MudBlazor.UnitTests.Components
 
         /// <summary>
         /// A tooltip with nothing to show does not listen to pointer and focus events, each of which would be a round trip on Blazor Server.
-        /// It listens once it has a text, and keeps listening while it is visible, so a tooltip that loses its text while open still closes.
         /// </summary>
+        /// <remarks>
+        /// It listens once it has a text, and keeps listening while it is visible, so a tooltip that loses its text while open still closes.
+        /// </remarks>
         [Test]
         public async Task Tooltip_ListensToPointerAndFocus_OnlyWithSomethingToShowOrWhileVisible()
         {
