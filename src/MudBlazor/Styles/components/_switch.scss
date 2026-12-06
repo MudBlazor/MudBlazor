@@ -55,6 +55,16 @@
   position: absolute;
   transition: left 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 
+  // Mirror the thumb so it starts on the right and moves left when checked, like other direction-aware components.
+  .mud-application-layout-rtl & {
+    left: auto;
+    right: 0;
+
+    &.mud-checked {
+      transform: translateX(-20px);
+    }
+  }
+
   &.mud-checked {
     transform: translateX(20px);
 

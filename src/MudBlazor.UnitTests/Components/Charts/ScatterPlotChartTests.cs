@@ -90,7 +90,7 @@ namespace MudBlazor.UnitTests.Charts
         [Test]
         public void ScatterPlotShowsCorrectYAxisLabels()
         {
-            // Y range 10–40, default YAxisTicks=20 → grid lines at 0, 20, 40
+            // Y range 10–40, default YAxisTicks=0 picks a step of 10 → grid lines at 10, 20, 30, 40
             var series = new List<ChartSeries<double>>
             {
                 new() { Name = "S1", Data = Points((1, 10), (2, 40)) }
@@ -100,10 +100,7 @@ namespace MudBlazor.UnitTests.Charts
                 .Add(p => p.ChartSeries, series)
                 .Add(p => p.ChartOptions, new ScatterPlotChartOptions()));
 
-            var yAxis = comp.Find(".mud-charts-yaxis");
-            yAxis.InnerHtml.Should().Contain(">0<");
-            yAxis.InnerHtml.Should().Contain(">20<");
-            yAxis.InnerHtml.Should().Contain(">40<");
+            comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).Should().Equal("10", "20", "30", "40");
         }
 
         [Test]
@@ -597,7 +594,7 @@ namespace MudBlazor.UnitTests.Charts
             var options = new ScatterPlotChartOptions();
 
             options.PointRadius.Should().Be(5);
-            options.XAxisTicks.Should().Be(20);
+            options.XAxisTicks.Should().Be(0);
             options.MaxNumXAxisTicks.Should().Be(20);
             options.XAxisFormat.Should().BeNull();
             options.ShowDataLabels.Should().BeFalse();
@@ -971,6 +968,153 @@ namespace MudBlazor.UnitTests.Charts
             comp.FindAll("path.mud-chart-line").Count.Should().Be(0);
             // All points render as circles: (2+1) × 2 = 6
             comp.FindAll("circle.mud-chart-point").Count.Should().Be(6);
+        }
+
+        /// <summary>
+        /// A scatter line series holding a single reading draws that reading as a dot.
+        /// </summary>
+        [Test]
+        public void ScatterPlotLineSeriesLonePointRendersAsDot()
+        {
+            var lineSeries = new ChartSeries<double> { Name = "Trend", Data = Points((10, 20)) };
+            var series = new List<ChartSeries<double>> { lineSeries };
+
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new ScatterPlotChartOptions
+                {
+                    ChartPalette = _palette,
+                    SeriesDisplayOverrides = new Dictionary<IChartSeries, SeriesDisplayOverride>
+                    {
+                        [lineSeries] = new ScatterSeriesDisplayOverride { ScatterSeriesType = ScatterSeriesType.Line }
+                    }
+                }));
+
+            // One reading leaves the series line as a bare move, which paints nothing.
+            comp.Find("path.mud-chart-line:not(.mud-chart-dots)").GetAttribute("d").Should().NotContain("L");
+
+            var dots = comp.Find("path.mud-chart-dots");
+            (dots.GetAttribute("d")!.Split('L').Length - 1).Should().Be(1, because: "the lone reading gets drawn");
+            dots.GetAttribute("stroke-linecap").Should().Be("round", because: "a zero-length segment only paints under a round cap");
+        }
+
+        /// <summary>
+        /// YAxisTicks = 0 and XAxisTicks = 0 pick round steps that fit the values on each axis.
+        /// </summary>
+        [Test]
+        public void ScatterPlotAutomaticAxisStepsAreRound()
+        {
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "S1", Data = Points((2, 3), (4, 5), (7, 7)) }])
+                .Add(p => p.ChartOptions, new ScatterPlotChartOptions { YAxisTicks = 0, XAxisTicks = 0 }));
+
+            comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).Should().Equal("3", "4", "5", "6", "7");
+            comp.FindAll("g.mud-charts-xaxis text").Select(x => x.TextContent).Should().Equal("2", "3", "4", "5", "6", "7");
+        }
+
+        /// <summary>
+        /// A scatter plot with default options, or none, picks round steps on both axes instead of a step of 20 (#14182).
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ScatterPlotDefaultAxisStepsAreRound(bool withOptions)
+        {
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "S1", Data = Points((2, 3), (4, 5), (7, 7)) }])
+                .Add(p => p.ChartOptions, withOptions ? new ScatterPlotChartOptions() : null));
+
+            comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).Should().Equal("3", "4", "5", "6", "7");
+            comp.FindAll("g.mud-charts-xaxis text").Select(x => x.TextContent).Should().Equal("2", "3", "4", "5", "6", "7");
+        }
+
+        /// <summary>
+        /// Hovering a point keeps its marker under the hover circle instead of taking it out of the chart.
+        /// </summary>
+        [Test]
+        public async Task ScatterPlotHoverKeepsEveryMarker()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "S1", Data = Points((10, 20), (20, 30), (30, 10), (40, 40)) }
+            };
+
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new ScatterPlotChartOptions
+                {
+                    ChartPalette = _palette,
+                    ShowToolTips = true,
+                }));
+
+            int MarkerCount() => comp.FindAll("circle.mud-chart-point").Count(x => !x.HasAttribute("opacity"));
+            MarkerCount().Should().Be(4);
+
+            await comp.FindAll("circle.mud-chart-point[opacity]")[1].MouseOverAsync();
+
+            // Leaving the hovered marker out shifted the sequence numbers of every point drawn after it, so each hover rebuilt all of them.
+            MarkerCount().Should().Be(4);
+        }
+
+        /// <summary>
+        /// A hover point has a fill only while it is hovered, set to its series color.
+        /// </summary>
+        [Test]
+        public async Task ScatterPlotHoverFillsOnlyTheHoveredPoint()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = Points((1, 1), (2, 4), (3, 2)) },
+            };
+
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new ScatterPlotChartOptions
+                {
+                    ChartPalette = _palette,
+                    ShowToolTips = true,
+                }));
+
+            // Browsers parse SVG presentation attributes as CSS, and Firefox logs every empty fill as a parse error in the console.
+            // Leaving the attribute out keeps the same default fill, which "none" would not: the circle's inside would stop catching the mouse.
+            comp.FindAll("circle.mud-chart-hover-point").Should().HaveCount(3)
+                .And.OnlyContain(x => !x.HasAttribute("fill"), "no point is hovered yet");
+
+            await comp.FindAll("circle.mud-chart-hover-point")[1].MouseOverAsync(new());
+
+            var points = comp.FindAll("circle.mud-chart-hover-point");
+            points[1].GetAttribute("fill").Should().Be(_palette[0], "the hovered point is filled with its series color");
+            points.Where((_, i) => i != 1).Should().OnlyContain(x => !x.HasAttribute("fill"), "only the hovered point gets a fill");
+
+            await points[1].MouseOutAsync(new());
+
+            comp.FindAll("circle.mud-chart-hover-point").Should()
+                .OnlyContain(x => !x.HasAttribute("fill"), "mousing out takes the fill off again rather than leaving it empty");
+        }
+
+        /// <summary>
+        /// {{Y_AXIS_VALUE}} writes the hovered point's Y value with YAxisToStringFunc, while {{Y_VALUE}} stays as it was.
+        /// </summary>
+        [Test]
+        public async Task ScatterPlotTooltipYAxisValueUsesTheAxisFormatter()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "S1", Data = Points((10, 20), (20, 30), (30, 10)) }
+            };
+
+            var comp = Context.Render<ScatterPlot<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new ScatterPlotChartOptions
+                {
+                    ChartPalette = _palette,
+                    ShowToolTips = true,
+                    YAxisToStringFunc = value => $"{value}h",
+                    TooltipTitleFormat = "{{Y_AXIS_VALUE}} ({{Y_VALUE}})",
+                }));
+
+            await comp.FindAll("circle.mud-chart-point[opacity]")[1].MouseOverAsync();
+
+            comp.Find("g.svg-tooltip").TextContent.Should().Contain("30h (30)");
         }
     }
 }

@@ -1,7 +1,7 @@
 ﻿// Copyright (c) MudBlazor 2021
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
-using System;
+
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
@@ -171,6 +171,9 @@ public static class FilterExpressionGenerator
 
         if (fieldType.IsGuid)
         {
+            if (filter.Value is null)
+                return x => true;
+
             return filter.Operator switch
             {
                 FilterOperator.Guid.Equal => propertyExpression.GenerateBinary<T>(ExpressionType.Equal, filter.Value),

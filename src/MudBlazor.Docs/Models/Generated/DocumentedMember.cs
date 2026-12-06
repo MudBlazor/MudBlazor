@@ -3,8 +3,6 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Diagnostics;
-using System.Xml;
-using System.Xml.Linq;
 
 namespace MudBlazor.Docs.Models;
 
@@ -92,13 +90,12 @@ public abstract class DocumentedMember
     {
         var plaintext = "";
         // Convert XML documentation text, links, and HTML to MudBlazor equivalents
-        var xml = XElement.Parse("<xml>" + text + "</xml>");
-        using var reader = xml.CreateReader();
+        var reader = new XmlDocReader(text);
         while (reader.Read())
         {
             switch (reader.NodeType)
             {
-                case XmlNodeType.Element:
+                case XmlDocNodeType.Element:
 
                     #region See Cref/Href Element
 
@@ -149,7 +146,7 @@ public abstract class DocumentedMember
                     #endregion
 
                     break;
-                case XmlNodeType.Text:
+                case XmlDocNodeType.Text:
                     plaintext += reader.Value;
                     break;
             }

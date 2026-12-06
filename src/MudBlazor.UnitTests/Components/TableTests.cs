@@ -3578,6 +3578,74 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A virtualized table keeps rendering repeated items when the rows move.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualize_RendersRepeatedItems()
+        {
+            RenderFragment<string> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, item)));
+                builder.CloseComponent();
+            };
+            var comp = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Items, new List<string> { "Lisbon", "Oslo", "Lisbon" })
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.RowTemplate, rowTemplate));
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new List<string> { "Pune", "Lisbon", "Oslo", "Lisbon" }));
+
+            comp.FindAll("tbody tr.mud-table-row").Select(row => row.TextContent.Trim()).Should().Equal("Pune", "Lisbon", "Oslo", "Lisbon");
+        }
+
+        /// <summary>
+        /// A virtualized grouped table keeps rendering repeated items within the same group
+        /// when the rows move, without duplicating items across groups.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualize_GroupedTableRendersRepeatedItems()
+        {
+            RenderFragment<string> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(
+                    1,
+                    nameof(MudTd.ChildContent),
+                    (RenderFragment)(cell => cell.AddContent(0, item)));
+                builder.CloseComponent();
+            };
+
+            var groupBy = new TableGroupDefinition<string>
+            {
+                GroupName = "First letter",
+                Selector = item => item[0],
+                Expandable = true,
+                IsInitiallyExpanded = true
+            };
+
+            var comp = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Items, new List<string> { "Lisbon", "Oslo", "Lisbon" })
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.GroupBy, groupBy)
+                .Add(x => x.RowTemplate, rowTemplate));
+
+            comp.FindAll("tbody tr.mud-table-row")
+                .Select(row => row.TextContent.Trim())
+                .Should()
+                .BeEquivalentTo(["Lisbon", "Lisbon", "Oslo"]);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(
+                x => x.Items,
+                new List<string> { "Lyon", "Lisbon", "Oslo", "Lisbon" }));
+
+            comp.FindAll("tbody tr.mud-table-row")
+                .Select(row => row.TextContent.Trim())
+                .Should()
+                .BeEquivalentTo(["Lyon", "Lisbon", "Lisbon", "Oslo"]);
+        }
+
+        /// <summary>
         /// Using a virtualized table with multiselection must preserve checked items
         /// </summary>
         [Test]
@@ -3585,7 +3653,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<TableMultiSelectionVirtualizedTest>();
             var table = comp.FindComponent<MudTable<TableMultiSelectionVirtualizedTest.TestItem>>();
-            var virtualized = comp.FindComponent<Microsoft.AspNetCore.Components.Web.Virtualization.Virtualize<TableMultiSelectionVirtualizedTest.TestItem>>();
+            var virtualized = comp.FindComponent<Microsoft.AspNetCore.Components.Web.Virtualization.Virtualize<IndexBag<TableMultiSelectionVirtualizedTest.TestItem>>>();
             // find first checkbox item and check it
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell .mud-checkbox-input")[0].IsChecked().Should().Be(false);
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell")[1].TextContent.Should().Be("Value_0");
@@ -3595,14 +3663,14 @@ namespace MudBlazor.UnitTests.Components
             // scroll down
             await virtualized.SetParametersAndRenderAsync(parameters => parameters.Add(
                 v => v.Items,
-                table.Instance.Items.ToList().GetRange(1000, 100)));
+                table.Instance.Items.ToList().GetRange(1000, 100).Select((item, index) => new IndexBag<TableMultiSelectionVirtualizedTest.TestItem>(1000 + index, item)).ToList()));
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell")[1].TextContent.Should().Be("Value_1000");
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell .mud-checkbox-input")[0].IsChecked().Should().Be(false);
 
             // scroll up
             await virtualized.SetParametersAndRenderAsync(parameters => parameters.Add(
                 v => v.Items,
-                table.Instance.Items.ToList().GetRange(0, 100)));
+                table.Instance.Items.ToList().GetRange(0, 100).Select((item, index) => new IndexBag<TableMultiSelectionVirtualizedTest.TestItem>(index, item)).ToList()));
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell")[1].TextContent.Should().Be("Value_0");
             comp.FindAll(".mud-table-body .mud-table-row .mud-table-cell .mud-checkbox-input")[0].IsChecked().Should().Be(true);
         }
@@ -3998,6 +4066,61 @@ namespace MudBlazor.UnitTests.Components
             _mockScrollManager.Verify(sm => sm.ScrollToVirtualizedItemAsync(It.IsAny<string>(), It.IsAny<int>(), It.IsAny<double>(), It.IsAny<string>(), It.IsAny<ScrollBehavior>()), Times.Never);
 
             jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudTableCell.focusCell", It.IsAny<object[]>()), Times.Once);
+        }
+
+        /// <summary>
+        /// Focusing a cell after the circuit is gone completes without throwing.
+        /// </summary>
+        [Test]
+        public async Task FocusCellAsync_Disconnected_Swallowed()
+        {
+            var items = GetTestItems(10);
+            var jsRuntimeMock = new Mock<IJSRuntime>();
+            jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudTableCell.focusCell", It.IsAny<object[]>()))
+                .Throws(new JSDisconnectedException("disconnected"));
+            jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudTableCell.selectCell", It.IsAny<object[]>()))
+                .Throws(new JSDisconnectedException("disconnected"));
+            Context.Services.AddSingleton(jsRuntimeMock.Object);
+
+            var comp = Context.Render<MudTable<TestItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.RowTemplate, context => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, "ChildContent", (RenderFragment)(b => b.AddContent(2, context.Name)));
+                    builder.CloseComponent();
+                }));
+
+            var act = () => comp.InvokeAsync(() => comp.Instance.FocusCellAsync(items[3], 0));
+
+            await act.Should().NotThrowAsync();
+            jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudTableCell.selectCell", It.IsAny<object[]>()), Times.Once);
+        }
+
+        /// <summary>
+        /// Focusing a cell still surfaces JavaScript errors to the caller.
+        /// </summary>
+        [Test]
+        public async Task FocusCellAsync_JSException_Rethrown()
+        {
+            var items = GetTestItems(10);
+            var jsRuntimeMock = new Mock<IJSRuntime>();
+            jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudTableCell.focusCell", It.IsAny<object[]>()))
+                .Throws(new JSException("failed"));
+            Context.Services.AddSingleton(jsRuntimeMock.Object);
+
+            var comp = Context.Render<MudTable<TestItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.RowTemplate, context => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, "ChildContent", (RenderFragment)(b => b.AddContent(2, context.Name)));
+                    builder.CloseComponent();
+                }));
+
+            var act = () => comp.InvokeAsync(() => comp.Instance.FocusCellAsync(items[3], 0));
+
+            await act.Should().ThrowAsync<JSException>();
         }
 
         [Test]

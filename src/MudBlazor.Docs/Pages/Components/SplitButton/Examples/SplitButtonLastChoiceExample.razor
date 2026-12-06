@@ -1,0 +1,18 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudSplitButton Label="@_selected" Color="Color.Primary" ToggleAriaLabel="Choose merge strategy" OnClick="Merge">
+    @foreach (var strategy in _strategies)
+    {
+        <MudMenuItem Label="@strategy" OnClick="@(() => _selected = strategy)" />
+    }
+</MudSplitButton>
+
+<MudText Class="mt-4">@_status</MudText>
+
+@code {
+    private readonly string[] _strategies = ["Create a merge commit", "Squash and merge", "Rebase and merge"];
+    private string _selected = "Squash and merge";
+    private string _status = "Not merged yet";
+
+    private void Merge() => _status = $"Merged with \"{_selected}\"";
+}

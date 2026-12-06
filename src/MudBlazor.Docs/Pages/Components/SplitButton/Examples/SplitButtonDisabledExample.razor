@@ -1,0 +1,12 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudSplitButton Label="Publish" Color="Color.Primary" Disabled="@(!_ready)">
+    <MudMenuItem Label="Publish as draft" />
+    <MudMenuItem Label="Schedule publish" />
+</MudSplitButton>
+
+<MudSwitch @bind-Value="_ready" Label="Article ready" Color="Color.Primary" Class="ml-4" />
+
+@code {
+    private bool _ready;
+}

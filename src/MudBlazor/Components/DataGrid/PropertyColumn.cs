@@ -2,7 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -135,7 +134,9 @@ namespace MudBlazor
                     else
                     {
                         var actualType = Nullable.GetUnderlyingType(propertyInfo.PropertyType) ?? PropertyType;
-                        propertyInfo.SetValue(item, Convert.ChangeType(value, actualType), null);
+                        // The number editor works in double, which a decimal property has to take as typed.
+                        var converted = actualType == typeof(decimal) ? Num.ToDecimal(value) : Convert.ChangeType(value, actualType);
+                        propertyInfo.SetValue(item, converted, null);
                     }
                 }
             }

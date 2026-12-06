@@ -237,10 +237,86 @@ namespace MudBlazor.UnitTests.Components
             chip.ClassName.Should().Contain("mud-ripple");
 
             // click on close button
-            await comp.Find("button.mud-chip-close-button").ClickAsync();
+            await comp.Find(".mud-chip-close-button").ClickAsync();
 
             var expectedEvent = comp.Find("#chip-click-test-expected-value");
             expectedEvent.InnerHtml.Should().Be("OnClose");
+        }
+
+        /// <summary>
+        /// The close icon of a clickable chip is a hidden span, not a button nested in the chip's button, and clicking it does not click the chip (#12613).
+        /// </summary>
+        [Test]
+        public async Task Chip_Clickable_CloseIconIsHiddenSpan()
+        {
+            var clicked = 0;
+            var closed = 0;
+            var comp = Context.Render<MudChip<string>>(parameters => parameters
+                .Add(p => p.Text, "Apples")
+                .Add(p => p.OnClick, () => clicked++)
+                .Add(p => p.OnClose, () => closed++));
+
+            var close = comp.Find(".mud-chip-close-button");
+            close.TagName.Should().Be("SPAN");
+            close.GetAttribute("aria-hidden").Should().Be("true");
+            close.HasAttribute("tabindex").Should().BeFalse();
+
+            await close.ClickAsync();
+
+            closed.Should().Be(1);
+            clicked.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A read-only or disabled chip in a set keeps the button role, so its close icon is a hidden span as well (#12613).
+        /// </summary>
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public void Chip_InactiveInChipSet_CloseIconIsHiddenSpan(bool readOnly, bool disabled)
+        {
+            var comp = Context.Render<MudChipSet<string>>(parameters => parameters
+                .Add(p => p.AllClosable, true)
+                .Add(p => p.ReadOnly, readOnly)
+                .Add(p => p.Disabled, disabled)
+                .AddChildContent<MudChip<string>>(chip => chip.Add(p => p.Text, "Apples")));
+
+            comp.Find(".mud-chip").GetAttribute("role").Should().Be("button");
+            var close = comp.Find(".mud-chip-close-button");
+            close.TagName.Should().Be("SPAN");
+            close.GetAttribute("aria-hidden").Should().Be("true");
+        }
+
+        /// <summary>
+        /// Closing a chip in a set with its close icon leaves the selection of every chip unchanged (#12613).
+        /// </summary>
+        [Test]
+        public async Task Chip_InChipSet_CloseIconKeepsSelection()
+        {
+            MudChip<string> closed = null;
+            var comp = Context.Render<MudChipSet<string>>(parameters => parameters
+                .Add(p => p.AllClosable, true)
+                .Add(p => p.SelectionMode, SelectionMode.MultiSelection)
+                .Add(p => p.OnClose, chip => closed = chip)
+                .AddChildContent<MudChip<string>>(chip => chip.Add(p => p.Value, "Apples"))
+                .AddChildContent<MudChip<string>>(chip => chip.Add(p => p.Value, "Bananas")));
+
+            await comp.FindAll(".mud-chip")[1].ClickAsync();
+            await comp.FindAll(".mud-chip-close-button")[0].ClickAsync();
+
+            closed.Value.Should().Be("Apples");
+            comp.FindAll(".mud-chip").Select(c => c.GetAttribute("aria-pressed")).Should().Equal("false", "true");
+        }
+
+        /// <summary>
+        /// A plain chip has no button of its own, so its close icon stays a labelled button (#12613).
+        /// </summary>
+        [Test]
+        public void Chip_Plain_CloseIconIsLabelledButton()
+        {
+            var comp = Context.Render<MudChip<string>>(parameters => parameters
+                .Add(p => p.OnClose, () => { }));
+
+            comp.Find("button.mud-chip-close-button").GetAttribute("aria-label").Should().Be("Close");
         }
 
         /// <summary>

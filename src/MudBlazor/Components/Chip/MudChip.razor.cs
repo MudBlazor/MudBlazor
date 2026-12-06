@@ -87,7 +87,9 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
     private bool IsButton => !IsAnchor
                              && !GetDisabled()
                              && !GetReadOnly()
-                             && (ChipSet is not null || OnClick.HasDelegate);
+                             && IsClickable;
+
+    private bool IsClickable => ChipSet is not null || OnClick.HasDelegate;
 
     private bool IsClosable => (OnClose.HasDelegate || ChipSet?.AllClosable == true) && !IsAnchor;
 
@@ -135,7 +137,7 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         {
             attributes.Add("tabindex", -1);
 
-            if (ChipSet is not null || OnClick.HasDelegate)
+            if (IsClickable)
             {
                 // A disabled or read-only chip is still a button semantically; it only renders as a plain element.
                 attributes.Add("role", "button");
@@ -489,8 +491,16 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
 
         return KeyInterceptorService.SubscribeAsync(_chipContainerId, options, keys => keys
             .When(CanHandleKeys, builder => builder
-                .OnKeyDown(" ", () => OnClickAsync(new MouseEventArgs()))
-                .OnKeyDownAny(["Backspace", "Delete"], () => OnCloseAsync(new MouseEventArgs()))));
+                .OnKeyDownLiteral(" ", () => OnClickAsync(new MouseEventArgs()))
+                .OnKeyDownAnyLiteral(["Backspace", "Delete"], OnCloseKeyDownAsync)));
+    }
+
+    private async Task OnCloseKeyDownAsync()
+    {
+        await OnCloseAsync(new MouseEventArgs());
+
+        // A key interceptor callback is not a Blazor event, so nothing renders the chip afterwards.
+        StateHasChanged();
     }
 
     private bool CanHandleKeys() => !GetDisabled() && !GetReadOnly();
@@ -524,8 +534,6 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         {
             await ChipSet.OnChipDeletedAsync(this);
         }
-
-        StateHasChanged();
     }
 
     /// <summary>

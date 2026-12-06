@@ -877,11 +877,14 @@ namespace MudBlazor.UnitTests.Components
                 "First level should close but main menu should remain open"));
         }
 
+        /// <summary>
+        /// Rapid pointer movement over a submenu settles on the last event: ending on enter opens it and ending on leave closes it.
+        /// </summary>
         [Test]
+        [CancelAfter(5000)]
         public async Task Menu_PointerEvents_RapidMovement()
         {
             var timeProvider = Context.AddFakeTimeProvider();
-            // This method uses CatchAndLog to allow async events to run syncronously so we can test timing
             var hoverDelay = MudGlobal.MenuDefaults.HoverDelay;
 
             var comp = Context.Render<MenuWithNestingTest>();
@@ -890,35 +893,37 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("button:contains('1')").ClickAsync();
             comp.FindAll("div.mud-popover-open").Count.Should().Be(1, "Main menu should be open");
 
-            var menuItem = comp.Find("div.mud-menu:contains('1.3')");
+            // Pointer handlers wait out the hover delay on fake time, so each event's task is kept and awaited once the delays have run.
+            // Advancing the clock on the dispatcher queues it behind the event, so the delayed open or close finishes before the advance returns.
+            var pointerEvents = new List<Task>();
+            async Task MovePointerAsync(bool enter, int advanceMilliseconds)
+            {
+                var menuItem = comp.Find("div.mud-menu:contains('1.3')");
+                pointerEvents.Add(enter ? menuItem.PointerEnterAsync(new PointerEventArgs()) : menuItem.PointerLeaveAsync(new PointerEventArgs()));
+                await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(advanceMilliseconds)));
+            }
 
             // Simulate rapid mouse movement: enter -> leave -> enter -> leave -> enter
-            menuItem.PointerEnterAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerLeaveAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerEnterAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerLeaveAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerEnterAsync(new PointerEventArgs()).CatchAndLog();
+            await MovePointerAsync(enter: true, 50);
+            await MovePointerAsync(enter: false, 50);
+            await MovePointerAsync(enter: true, 50);
+            await MovePointerAsync(enter: false, 50);
 
             // Final state should be "entering" so menu should open
-            timeProvider.Advance(TimeSpan.FromMilliseconds(hoverDelay + 50));
+            await MovePointerAsync(enter: true, hoverDelay + 50);
             await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-popover-open").Count.Should().Be(2,
                 "Menu should open after rapid movement ending with pointer enter"));
 
             // Now rapid movement ending with leaving
-            menuItem.PointerLeaveAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerEnterAsync(new PointerEventArgs()).CatchAndLog();
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(50)));
-            menuItem.PointerLeaveAsync(new PointerEventArgs()).CatchAndLog();
+            await MovePointerAsync(enter: false, 50);
+            await MovePointerAsync(enter: true, 50);
 
             // Final state should be "leaving" so menu should close
-            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds((hoverDelay * 2) + 50)));
+            await MovePointerAsync(enter: false, (hoverDelay * 2) + 50);
             await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-popover-open").Count.Should().Be(1,
                 "Menu should close after rapid movement ending with pointer leave"));
+
+            await Task.WhenAll(pointerEvents).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
         }
 
         [Test]
@@ -1305,6 +1310,203 @@ namespace MudBlazor.UnitTests.Components
             var icon = comp.Find(".mud-menu-submenu-icon");
             icon.InnerHtml.Should().Contain("M14 7l-5 5 5 5V7z"); // ArrowLeft path
         }
+
+        /// <summary>
+        /// The submenu arrow follows the menu's RightToLeft cascade even when the popover provider sits outside it.
+        /// </summary>
+        [Test]
+        public async Task NestedMenu_SubMenuArrow_PointsLeftInRtl_WhenProviderOutsideCascade()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = RenderNestedMenu(rightToLeft: true);
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+
+            await comp.WaitForAssertionAsync(() =>
+                provider.Find(".mud-menu-submenu-icon").InnerHtml.Should().Contain("M14 7l-5 5 5 5V7z")); // ArrowLeft path
+        }
+
+        /// <summary>
+        /// In a right-to-left layout ArrowLeft opens a submenu and ArrowRight closes it again.
+        /// </summary>
+        [Test]
+        public async Task NestedMenu_RightToLeft_MirrorsSubmenuArrowKeys()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = RenderNestedMenu(rightToLeft: true);
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowLeft" });
+            await comp.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Count.Should().Be(2));
+
+            await provider.FindAll("[data-testid='menu-wrapper']").Last().KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+            await comp.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Count.Should().Be(1));
+        }
+
+        /// <summary>
+        /// In a left-to-right layout ArrowRight opens a submenu and ArrowLeft closes it again.
+        /// </summary>
+        [Test]
+        public async Task NestedMenu_LeftToRight_SubmenuArrowKeys()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = RenderNestedMenu(rightToLeft: false);
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+            await comp.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Count.Should().Be(2));
+
+            await provider.FindAll("[data-testid='menu-wrapper']").Last().KeyDownAsync(new KeyboardEventArgs { Key = "ArrowLeft" });
+            await comp.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Count.Should().Be(1));
+        }
+
+        /// <summary>
+        /// Opening a menu from the keyboard focuses its first item without scrolling, because the popover has not been placed yet (otherwise the page jumps).
+        /// </summary>
+        [Test]
+        public async Task Menu_KeyboardOpen_FocusesFirstItemWithoutScrolling()
+        {
+            var comp = Context.Render<MenuActivatorContentTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find("div.mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await comp.WaitForAssertionAsync(() => GetFocusedIndex(menu).Should().Be(0));
+
+            Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"]
+                .Select(invocation => invocation.Arguments.OfType<bool>().Single())
+                .Should().NotBeEmpty().And.OnlyContain(preventScroll => preventScroll);
+        }
+
+        /// <summary>
+        /// Arrowing through an open menu lets the browser scroll the focused item into view, which keeps long menus with a MaxHeight usable.
+        /// </summary>
+        [Test]
+        public async Task Menu_ArrowKeyNavigation_FocusesItemWithScrolling()
+        {
+            var comp = Context.Render<MenuActivatorContentTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find("div.mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await comp.WaitForAssertionAsync(() => GetFocusedIndex(menu).Should().Be(0));
+
+            await comp.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+
+            GetFocusedIndex(menu).Should().Be(1);
+            Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Last()
+                .Arguments.OfType<bool>().Single().Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Escape on the activator of a mouse-opened menu closes the menu instead of moving focus into it.
+        /// </summary>
+        [Test]
+        public async Task Menu_EscapeOnActivator_AfterMouseOpen_ClosesMenu()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeFalse());
+            comp.FindAll(".mud-popover-open").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A key that does not navigate, such as Shift, leaves focus on the activator of a mouse-opened menu.
+        /// </summary>
+        [Test]
+        public async Task Menu_NonNavigationKeyOnActivator_DoesNotFocusFirstItem()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Shift" });
+
+            menu.GetState(x => x.Open).Should().BeTrue();
+            GetFocusedIndex(menu).Should().Be(-1);
+        }
+
+        /// <summary>
+        /// Escape on the activator of a closed menu is ignored, so a later mouse open leaves focus on the activator.
+        /// </summary>
+        [Test]
+        public async Task Menu_EscapeOnClosedActivator_IsIgnored()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+            GetFocusedIndex(menu).Should().Be(-1);
+        }
+
+        /// <summary>
+        /// Escape on a submenu's activator leaves the submenu closed instead of treating it as a top-level menu.
+        /// </summary>
+        [Test]
+        public async Task Menu_EscapeOnSubmenuActivator_LeavesSubmenuClosed()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.WaitForAssertionAsync(() => menu.GetState(x => x.Open).Should().BeTrue());
+
+            var submenu = comp.FindComponents<MudMenu>()[1];
+            await submenu.Find(".mud-menu").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+            submenu.Instance.GetState(x => x.Open).Should().BeFalse();
+            GetFocusedIndex(submenu.Instance).Should().Be(-1);
+        }
+
+        /// <summary>
+        /// A submenu arrow on an item outside any menu falls back to the item's own RightToLeft cascade.
+        /// </summary>
+        [Test]
+        public void MenuItem_SubMenuArrowWithoutMenu_UsesOwnRightToLeft()
+        {
+            var comp = Context.Render<MudMenuItem>(p => p
+                .AddCascadingValue("RightToLeft", true)
+                .Add(x => x.Label, "More")
+                .Add(x => x.Class, "mud-menu-sub-menu-activator"));
+
+            comp.Find(".mud-menu-submenu-icon").InnerHtml.Should().Contain("M14 7l-5 5 5 5V7z"); // ArrowLeft path
+        }
+
+        /// <summary>
+        /// Renders a root menu holding a leaf item and a submenu inside a RightToLeft cascade that does not reach a separately rendered popover provider.
+        /// </summary>
+        private IRenderedComponent<MudMenu> RenderNestedMenu(bool rightToLeft) =>
+            Context.Render<MudMenu>(p => p
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.Label, "Root")
+                .AddChildContent<MudMenuItem>(item => item.Add(x => x.Label, "Leaf"))
+                .AddChildContent<MudMenu>(sub => sub
+                    .Add(x => x.Label, "Sub")
+                    .AddChildContent<MudMenuItem>(item => item.Add(x => x.Label, "Sub item"))));
+
+        /// <summary>
+        /// Reads the index of the menu item that keyboard navigation has focused, or -1 when none has.
+        /// </summary>
+        private static int GetFocusedIndex(MudMenu menu) =>
+            (int)typeof(MudMenu)
+                .GetField("_focusedIndex", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .GetValue(menu)!;
 
         [Test]
         public void MenuContext_Constructor_NullMenu_Throws()

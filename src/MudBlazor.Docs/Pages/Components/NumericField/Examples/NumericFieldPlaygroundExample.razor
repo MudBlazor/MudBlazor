@@ -1,0 +1,126 @@
+﻿@namespace MudBlazor.Docs.Examples
+@using System.Globalization
+
+<MudGrid>
+    <MudItem xs="12" md="8" Class="d-flex flex-column justify-center">
+        @switch (_type)
+        {
+            case "byte" when _nullable:
+                <MudNumericField T="byte?" @bind-Value="_nullableByte" Min="ByteMin" Max="ByteMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "byte":
+                <MudNumericField T="byte" @bind-Value="_byte" Min="ByteMin" Max="ByteMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "int" when _nullable:
+                <MudNumericField T="int?" @bind-Value="_nullableInt" Min="IntMin" Max="IntMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "int":
+                <MudNumericField T="int" @bind-Value="_int" Min="IntMin" Max="IntMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "uint" when _nullable:
+                <MudNumericField T="uint?" @bind-Value="_nullableUInt" Min="UIntMin" Max="UIntMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "uint":
+                <MudNumericField T="uint" @bind-Value="_uint" Min="UIntMin" Max="UIntMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "double" when _nullable:
+                <MudNumericField T="double?" @bind-Value="_nullableDouble" Min="DoubleMin" Max="DoubleMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "double":
+                <MudNumericField T="double" @bind-Value="_double" Min="DoubleMin" Max="DoubleMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "decimal" when _nullable:
+                <MudNumericField T="decimal?" @bind-Value="_nullableDecimal" Min="DecimalMin" Max="DecimalMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+            case "decimal":
+                <MudNumericField T="decimal" @bind-Value="_decimal" Min="DecimalMin" Max="DecimalMax" Label="@Label" Variant="Variant.Outlined" />
+                break;
+        }
+        <MudText Typo="Typo.body2" Class="mt-4">Bound value: <strong>@CurrentValue</strong></MudText>
+        <MudText Typo="Typo.body2">Allowed range: <strong>@MinText</strong> to <strong>@MaxText</strong></MudText>
+    </MudItem>
+    <MudItem xs="12" md="4">
+        <MudPaper Class="pa-4" Elevation="0">
+            <MudText Typo="Typo.h6">Options</MudText>
+            <MudSelect T="string" Label="Type" @bind-Value="_type" Dense="true" Margin="Margin.Dense" Class="mt-4">
+                <MudSelectItem T="string" Value="@("byte")">byte</MudSelectItem>
+                <MudSelectItem T="string" Value="@("int")">int</MudSelectItem>
+                <MudSelectItem T="string" Value="@("uint")">uint</MudSelectItem>
+                <MudSelectItem T="string" Value="@("double")">double</MudSelectItem>
+                <MudSelectItem T="string" Value="@("decimal")">decimal</MudSelectItem>
+            </MudSelect>
+            <MudSwitch T="bool" @bind-Value="_nullable" Label="Nullable" Color="Color.Primary" Class="mt-4" />
+            <MudSwitch T="bool" @bind-Value="_limitRange" Label="Set Min and Max" Color="Color.Primary" />
+            <MudNumericField T="int" @bind-Value="_min" Label="Min" Min="-1000" Max="1000" Disabled="@(!_limitRange)" Margin="Margin.Dense" Class="mt-2" />
+            <MudNumericField T="int" @bind-Value="_max" Label="Max" Min="-1000" Max="1000" Disabled="@(!_limitRange)" Margin="Margin.Dense" Class="mt-2" />
+        </MudPaper>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private string _type = "byte";
+    private bool _nullable;
+    private bool _limitRange;
+    private int _min;
+    private int _max = 100;
+
+    private byte _byte;
+    private byte? _nullableByte;
+    private int _int;
+    private int? _nullableInt;
+    private uint _uint;
+    private uint? _nullableUInt;
+    private double _double;
+    private double? _nullableDouble;
+    private decimal _decimal;
+    private decimal? _nullableDecimal;
+
+    private string Label => _nullable ? $"{_type}?" : _type;
+
+    // Without Min and Max, the field is limited to the range of its type.
+    // Min and Max are clamped to that range so they always convert to the selected type.
+    private byte ByteMin => _limitRange ? (byte)Math.Clamp(_min, byte.MinValue, byte.MaxValue) : byte.MinValue;
+    private byte ByteMax => _limitRange ? (byte)Math.Clamp(_max, byte.MinValue, byte.MaxValue) : byte.MaxValue;
+    private int IntMin => _limitRange ? _min : int.MinValue;
+    private int IntMax => _limitRange ? _max : int.MaxValue;
+    private uint UIntMin => _limitRange ? (uint)Math.Max(_min, 0) : uint.MinValue;
+    private uint UIntMax => _limitRange ? (uint)Math.Max(_max, 0) : uint.MaxValue;
+    private double DoubleMin => _limitRange ? _min : double.MinValue;
+    private double DoubleMax => _limitRange ? _max : double.MaxValue;
+    private decimal DecimalMin => _limitRange ? _min : decimal.MinValue;
+    private decimal DecimalMax => _limitRange ? _max : decimal.MaxValue;
+
+    private string CurrentValue => (_type, _nullable) switch
+    {
+        ("byte", true) => Format(_nullableByte),
+        ("byte", false) => Format(_byte),
+        ("int", true) => Format(_nullableInt),
+        ("int", false) => Format(_int),
+        ("uint", true) => Format(_nullableUInt),
+        ("uint", false) => Format(_uint),
+        ("double", true) => Format(_nullableDouble),
+        ("double", false) => Format(_double),
+        ("decimal", true) => Format(_nullableDecimal),
+        _ => Format(_decimal),
+    };
+
+    private string MinText => _type switch
+    {
+        "byte" => Format(ByteMin),
+        "int" => Format(IntMin),
+        "uint" => Format(UIntMin),
+        "double" => Format(DoubleMin),
+        _ => Format(DecimalMin),
+    };
+
+    private string MaxText => _type switch
+    {
+        "byte" => Format(ByteMax),
+        "int" => Format(IntMax),
+        "uint" => Format(UIntMax),
+        "double" => Format(DoubleMax),
+        _ => Format(DecimalMax),
+    };
+
+    private static string Format(object value) => value is null ? "null" : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+}

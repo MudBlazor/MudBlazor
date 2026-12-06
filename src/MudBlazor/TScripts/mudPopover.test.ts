@@ -412,6 +412,123 @@ describe("MudPopover lifecycle", () => {
         expect(mudpopoverHelper.countProviders()).toBe(2);
     });
 
+    test("separate render scopes coexist and dispose independently", () => {
+        document.body.innerHTML = `
+            <div class="mud-popover-provider" data-mud-popover-provider-id="server">
+                <div id="popovercontent-server-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-server-menu"></div></div>
+            <div class="mud-popover-provider" data-mud-popover-provider-id="wasm">
+                <div id="popovercontent-wasm-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`;
+
+        popover.initialize("server", "mud-popover-provider", 0, 24);
+        popover.initialize("wasm", "mud-popover-provider", 0, 24);
+        popover.connect("server", "server-menu");
+        popover.connect("wasm", "wasm-menu");
+
+        expect(mudpopoverHelper.countProviders("server")).toBe(1);
+        expect(mudpopoverHelper.countProviders("wasm")).toBe(1);
+        expect(popover.getAllObservedContainers().sort()).toEqual(["server-menu", "wasm-menu"]);
+
+        popover.dispose("server");
+
+        expect(popover.getAllObservedContainers()).toEqual(["wasm-menu"]);
+        expect(popover.map["wasm-menu"]).toBeDefined();
+    });
+
+    test("scoped id with an attribute-less provider falls back to the container class", () => {
+        document.body.innerHTML = `
+            <div id="decorated-provider" class="mud-popover-provider">
+                <div id="popovercontent-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-menu"></div></div>`;
+
+        popover.initialize("decorated-scope", "mud-popover-provider", 0, 24);
+        popover.connect("decorated-scope", "menu");
+
+        expect(popover.getAllObservedContainers()).toEqual(["menu"]);
+        expect(popover.map["menu"]?.popoverContentNode?.parentElement?.id).toBe("decorated-provider");
+    });
+
+    test("initializing a render scope removes disconnected providers", () => {
+        document.body.innerHTML = `
+            <div id="server-provider" class="mud-popover-provider" data-mud-popover-provider-id="server">
+                <div id="popovercontent-server-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-server-menu"></div></div>`;
+
+        popover.initialize("server", "mud-popover-provider", 0, 24);
+        popover.connect("server", "server-menu");
+        document.getElementById("server-provider")!.remove();
+
+        document.body.insertAdjacentHTML("beforeend", `
+            <div class="mud-popover-provider" data-mud-popover-provider-id="wasm">
+                <div id="popovercontent-wasm-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`);
+
+        popover.initialize("wasm", "mud-popover-provider", 0, 24);
+        popover.connect("wasm", "wasm-menu");
+
+        expect(popover.getAllObservedContainers()).toEqual(["wasm-menu"]);
+        expect(popover.map["server-menu"]).toBeUndefined();
+
+        document.body.insertAdjacentHTML("beforeend", `
+            <div class="mud-popover-provider" data-mud-popover-provider-id="server">
+                <div id="popovercontent-server-menu" class="mud-popover"></div>
+            </div>`);
+        popover.connect("server", "server-menu");
+
+        expect(popover.getAllObservedContainers().sort()).toEqual(["server-menu", "wasm-menu"]);
+    });
+
+    test("another scope's connect rebinds a replaced provider without dropping the scope", () => {
+        document.body.innerHTML = `
+            <div id="old-server" class="mud-popover-provider" data-mud-popover-provider-id="server"></div>
+            <div class="mud-popover-provider" data-mud-popover-provider-id="wasm">
+                <div id="popovercontent-wasm-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`;
+        const observe = spyOn(MutationObserver.prototype, "observe");
+
+        popover.initialize("server", "mud-popover-provider", 0, 24);
+        popover.initialize("wasm", "mud-popover-provider", 0, 24);
+        document.getElementById("old-server")!.remove();
+        document.body.insertAdjacentHTML("afterbegin", `
+            <div id="new-server" class="mud-popover-provider" data-mud-popover-provider-id="server"></div>`);
+
+        popover.connect("wasm", "wasm-menu");
+
+        const newServer = document.getElementById("new-server")!;
+        expect(observe.mock.calls.some(call => call[0] === newServer)).toBe(true);
+        expect(popover.getAllObservedContainers()).toEqual(["wasm-menu"]);
+    });
+
+    test("connect rebinds a render scope whose provider element was replaced", () => {
+        document.body.innerHTML = `
+            <div id="old-provider" class="mud-popover-provider" data-mud-popover-provider-id="scope">
+                <div id="popovercontent-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-menu"></div></div>`;
+        const observe = spyOn(MutationObserver.prototype, "observe");
+
+        popover.initialize("scope", "mud-popover-provider", 0, 24);
+        popover.connect("scope", "menu");
+        document.getElementById("old-provider")!.remove();
+        document.body.insertAdjacentHTML("afterbegin", `
+            <div id="new-provider" class="mud-popover-provider" data-mud-popover-provider-id="scope">
+                <div id="popovercontent-menu" class="mud-popover"></div>
+            </div>`);
+
+        popover.connect("scope", "menu");
+
+        const newProvider = document.getElementById("new-provider")!;
+        expect(observe.mock.calls[observe.mock.calls.length - 1]?.[0]).toBe(newProvider);
+        expect(popover.map["menu"]?.popoverContentNode?.parentElement).toBe(newProvider);
+    });
+
     test("the overlay follows the z-index of the most recently opened popover", () => {
         const { content, childContent } = renderProvider(true);
         childContent.classList.add("mud-popover-open");
@@ -516,5 +633,66 @@ describe("popover body zoom", () => {
 
         expect(content.style.left).toBe("1666.666667px");
         expect(content.style.top).toBe("833.333333px");
+    });
+});
+
+// #13588
+describe("popover containing block", () => {
+    afterEach(() => {
+        Object.defineProperty(window, "scrollX", { configurable: true, value: 0 });
+        Object.defineProperty(window, "scrollY", { configurable: true, value: 0 });
+        document.body.innerHTML = "";
+    });
+
+    // Reports `block` as the content's offsetParent, with the geometry a positioned ancestor offset from the viewport origin would have.
+    function useContainingBlock(content: HTMLElement, block: HTMLElement, rect: Rect, border = { left: 0, top: 0 }, scroll = { left: 0, top: 0 }) {
+        Object.defineProperty(content, "offsetParent", { configurable: true, get: () => block });
+        block.getBoundingClientRect = () => new DOMRect(rect.x, rect.y, rect.width, rect.height);
+        Object.defineProperty(block, "clientLeft", { configurable: true, value: border.left });
+        Object.defineProperty(block, "clientTop", { configurable: true, value: border.top });
+        Object.defineProperty(block, "scrollLeft", { configurable: true, value: scroll.left });
+        Object.defineProperty(block, "scrollTop", { configurable: true, value: scroll.top });
+    }
+
+    test.each([
+        ["without page scroll", 0, 0],
+        ["with page scroll", 300, 1000],
+    ])("positions against a relative ancestor of the provider %s", (_, scrollX, scrollY) => {
+        Object.defineProperty(window, "scrollX", { configurable: true, value: scrollX });
+        Object.defineProperty(window, "scrollY", { configurable: true, value: scrollY });
+        const popoverNode = renderPopover("mud-popover-top-left mud-popover-anchor-top-left", { x: 100, y: 200, width: 300, height: 40 }, 100);
+        const content = document.getElementById("popovercontent-test") as HTMLElement;
+        const outlet = document.createElement("div");
+        useContainingBlock(content, outlet, { x: 32, y: 24, width: 1000, height: 600 });
+
+        mudpopoverHelper.placePopover(popoverNode);
+
+        expect(content.style.left).toBe("68px");
+        expect(content.style.top).toBe("176px");
+    });
+
+    test("accounts for the border and internal scroll of the containing block", () => {
+        const popoverNode = renderPopover("mud-popover-top-left mud-popover-anchor-top-left", { x: 100, y: 200, width: 300, height: 40 }, 100);
+        const content = document.getElementById("popovercontent-test") as HTMLElement;
+        const outlet = document.createElement("div");
+        useContainingBlock(content, outlet, { x: 32, y: 24, width: 1000, height: 600 }, { left: 2, top: 3 }, { left: 10, top: 50 });
+
+        mudpopoverHelper.placePopover(popoverNode);
+
+        expect(content.style.left).toBe("76px");
+        expect(content.style.top).toBe("223px");
+    });
+
+    test("keeps viewport coordinates plus page scroll when the offsetParent is the static body fallback", () => {
+        Object.defineProperty(window, "scrollX", { configurable: true, value: 300 });
+        Object.defineProperty(window, "scrollY", { configurable: true, value: 1000 });
+        const popoverNode = renderPopover("mud-popover-top-left mud-popover-anchor-top-left", { x: 100, y: 200, width: 300, height: 40 }, 100);
+        const content = document.getElementById("popovercontent-test") as HTMLElement;
+        useContainingBlock(content, document.body, { x: -300, y: -1000, width: 1000, height: 3000 });
+
+        mudpopoverHelper.placePopover(popoverNode);
+
+        expect(content.style.left).toBe("400px");
+        expect(content.style.top).toBe("1200px");
     });
 });
