@@ -652,9 +652,8 @@ namespace MudBlazor
 
         internal Task SetPanelRefAsync(ElementReference reference)
         {
-            // The tabs render the panel headers themselves and observe new ones together in the layout round that follows
-            // (ObserveNewPanelHeadersAsync). Only ask for that round when none is pending yet: every panel of a render batch calls this,
-            // and a round (with its own observer call and layout measurement) per panel is what made the tabs render once per panel.
+            // The tabs render the panel headers themselves and observe new ones together in the layout round that follows (ObserveNewPanelHeadersAsync).
+            // Only ask for that round when none is pending yet: every panel of a render batch calls this, and a round (with its own observer call and layout measurement) per panel is what made the tabs render once per panel.
             if (HasRendered && !_redraw && !_observedPanelHeaders.Contains(reference.Id) && !_resizeObserver!.IsElementObserved(reference))
             {
                 _redraw = true;
@@ -669,11 +668,7 @@ namespace MudBlazor
         /// </summary>
         private async Task ObserveNewPanelHeadersAsync()
         {
-            if (_isDisposed)
-                return;
-
-            // Claim each header before the observer call: a layout round can start while the previous one still waits for the browser,
-            // and the observer only knows an element once that call has returned.
+            // Claim each header before the observer call: a layout round can start while the previous one still waits for the browser, and the observer only knows an element once that call has returned.
             var references = _panels
                 .Select(panel => panel.PanelRef)
                 .Where(reference => !string.IsNullOrEmpty(reference.Id) && !_resizeObserver!.IsElementObserved(reference) && _observedPanelHeaders.Add(reference.Id))
@@ -684,10 +679,10 @@ namespace MudBlazor
 
             await _resizeObserver!.Observe(references);
 
-            // A panel removed while that call ran released its claim before the observer knew its header, so RemovePanel could not stop
-            // observing it: do that now
+            // A panel removed while that call ran released its claim before the observer knew its header, so RemovePanel could not stop observing it: do that now.
             foreach (var reference in references.Where(reference => !_observedPanelHeaders.Contains(reference.Id)))
             {
+                // Tabs disposed while that call ran have disposed the observer as well
                 if (_isDisposed)
                     return;
 

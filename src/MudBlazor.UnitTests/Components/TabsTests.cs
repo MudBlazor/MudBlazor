@@ -2184,8 +2184,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// The panel headers of one render batch register together: they are observed in one call, so the tabs measure the layout and
-        /// render once for all of them instead of once per panel (on Blazor Server each observer call is a round trip to the browser).
+        /// The panel headers of one render batch register together: they are observed in one call, so the tabs measure the layout and render once for all of them instead of once per panel (on Blazor Server each observer call is a round trip to the browser).
         /// </summary>
         [Test]
         public void PanelHeadersThatRegisterTogether_AreObservedInOneCall()
@@ -2206,8 +2205,8 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// The number of renders of the tabs does not grow with the number of panels: on Blazor Server each of those renders is a message
-        /// to the browser. Observing each header on its own rendered the tabs once more per panel.
+        /// The number of renders of the tabs does not grow with the number of panels: on Blazor Server each of those renders is a message to the browser.
+        /// Observing each header on its own rendered the tabs once more per panel.
         /// </summary>
         [Test]
         public async Task PanelHeadersThatRegister_DoNotRenderTheTabsOncePerPanel()
@@ -2228,8 +2227,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// On Blazor Server the observer answers later, and a new layout round can start in the meantime: a header must still be handed
-        /// to the observer only once (the real observer throws on a second request for the same element).
+        /// On Blazor Server the observer answers later, and a new layout round can start in the meantime: a header must still be handed to the observer only once (the real observer throws on a second request for the same element).
         /// </summary>
         [Test]
         public async Task PanelHeaders_AreObservedOnce_AlsoWhenLayoutRoundsOverlap()
@@ -2249,8 +2247,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A panel that is removed while the observer call for its header still runs is not left observed: the observer only knows the
-        /// header once that call has returned, so removing the panel could not stop it, and the tabs do that when the call returns.
+        /// A panel that is removed while the observer call for its header still runs is not left observed: the observer only knows the header once that call has returned, so removing the panel could not stop it, and the tabs do that when the call returns.
         /// </summary>
         [Test]
         public async Task PanelRemovedWhileItsHeaderIsBeingObserved_IsNotLeftObserved()
@@ -2279,16 +2276,75 @@ namespace MudBlazor.UnitTests.Components
             });
         }
 
+        /// <summary>
+        /// A header that registers when no layout round is pending and that was not handed to the observer yet asks for a new round.
+        /// A header that is already observed asks for nothing.
+        /// </summary>
+        [Test]
+        public async Task PanelHeaderRegisteredAfterTheLayoutRound_AsksForANewRound()
+        {
+            var observer = new CountingResizeObserver();
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 3));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+
+            var renders = tabs.OwnRenders;
+            await comp.InvokeAsync(() => tabs.SetPanelRefAsync(tabs.Panels[0].PanelRef));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            tabs.OwnRenders.Should().Be(renders);
+
+            await comp.InvokeAsync(() => tabs.SetPanelRefAsync(new ElementReference("header-not-observed-yet")));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            tabs.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        /// <summary>
+        /// Tabs that are disposed while an observer call still runs do not use the observer when that call returns: it was disposed along with the tabs.
+        /// </summary>
+        [Test]
+        public async Task TabsDisposedWhileAHeaderIsBeingObserved_DoNotUseTheObserverAfterwards()
+        {
+            var observer = new CountingResizeObserver();
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 3));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+
+            // The call for the fourth header waits for the browser, and its panel is removed in the meantime
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            observer.Gate = gate;
+            var calls = observer.ObserveCalls;
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 4)));
+            comp.WaitForAssertion(() => observer.ObserveCalls.Should().Be(calls + 1));
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 3)));
+
+            await Context.DisposeComponentsAsync();
+            var unobserveCalls = observer.UnobserveCalls;
+            gate.SetResult();
+            await tabs.AfterRendersFinished;
+
+            observer.CompletedCalls.Should().Be(observer.ObserveCalls);
+            observer.UnobserveCalls.Should().Be(unobserveCalls);
+        }
+
+        /// <summary>
+        /// Waits until every observer call has returned and every layout round has finished, including the renders that follow it.
+        /// </summary>
         private static async Task WaitUntilAllHeadersAreObservedAsync(IRenderedComponent<TabsHeaderObserveTest> comp, CountingResizeObserver observer)
         {
+            var tabs = comp.Instance.Tabs;
             comp.WaitForAssertion(() =>
             {
                 observer.CompletedCalls.Should().Be(observer.ObserveCalls);
-                comp.Instance.Tabs.Panels.Should().OnlyContain(panel => observer.IsElementObserved(panel.PanelRef));
+                tabs.Panels.Should().OnlyContain(panel => observer.IsElementObserved(panel.PanelRef));
             });
 
-            // The renders that follow the last observer call
-            await Task.Delay(100);
+            // A layout round can render the tabs again, and that render starts an after-render call of its own
+            while (tabs.HasRunningAfterRender)
+                await tabs.AfterRendersFinished;
+
+            observer.CompletedCalls.Should().Be(observer.ObserveCalls);
         }
 
         private sealed class CountingResizeObserverFactory(CountingResizeObserver observer) : IResizeObserverFactory
@@ -2343,7 +2399,14 @@ namespace MudBlazor.UnitTests.Components
                 return result;
             }
 
-            public Task Unobserve(ElementReference element) => _inner.Unobserve(element);
+            /// <summary>How often the tabs asked to stop observing an element.</summary>
+            public int UnobserveCalls { get; private set; }
+
+            public Task Unobserve(ElementReference element)
+            {
+                UnobserveCalls++;
+                return _inner.Unobserve(element);
+            }
 
             public double GetWidth(ElementReference reference) => _inner.GetWidth(reference);
 
