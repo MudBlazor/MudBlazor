@@ -2,7 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
@@ -126,24 +125,12 @@ public sealed partial class DocsPageHeader
         return ComputedSubTitle.TrimEnd('.') + ".";
     }
 
+    private const string DefaultDescription = "Blazor Component Library based on Material Design. MudBlazor is easy to use and extend, especially for .NET devs because it uses almost no JavaScript.";
+
     /// <summary>
-    /// Gets the keywords for this page.
+    /// Gets the meta description for this page.
     /// </summary>
-    /// <returns></returns>
-    private string GetKeywords()
-    {
-        var keywords = new HashSet<string>
-        {
-            Title,
-            Component,
-            Component?.Replace("Mud", ""),
-            "mudblazor",
-            "blazor",
-            "component",
-            "material design"
-        };
-        return string.Join(", ", keywords);
-    }
+    private string GetDescription() => string.IsNullOrWhiteSpace(ComputedSubTitle) ? DefaultDescription : ComputedSubTitle;
 
     /// <summary>
     /// Gets the canonical URL for this page.
@@ -151,6 +138,13 @@ public sealed partial class DocsPageHeader
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        return NavigationManager.Uri.Replace(NavigationManager.BaseUri, "https://mudblazor.com/");
+        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        var queryOrFragmentIndex = relativePath.IndexOfAny(['?', '#']);
+        if (queryOrFragmentIndex >= 0)
+        {
+            relativePath = relativePath[..queryOrFragmentIndex];
+        }
+
+        return $"https://mudblazor.com/{relativePath.TrimStart('/')}";
     }
 }

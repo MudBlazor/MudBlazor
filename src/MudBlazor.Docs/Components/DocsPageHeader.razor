@@ -1,15 +1,12 @@
 ﻿@*html head (for server prerendering)*@
 <PageTitle>@(GetTitle())</PageTitle>
 <HeadContent>
-    <meta Name="keywords" Content="@GetKeywords()" />
-    <meta Property="og:title" Content="@GetTitle()" />
-    <meta Name="twitter:title" Content="@GetTitle()" />
-    @if (!string.IsNullOrEmpty(ComputedSubTitle))
-    {
-        <meta Name="description" Content="@ComputedSubTitle" />
-        <meta Property="og:description" Content="@ComputedSubTitle" />
-        <meta Name="twitter:description" Content="@ComputedSubTitle" />
-    }
+    <meta name="description" content="@GetDescription()" />
+    <meta property="og:title" content="@GetTitle()" />
+    <meta property="og:url" content="@GetCanonicalUri()" />
+    <meta property="og:description" content="@GetDescription()" />
+    <meta name="twitter:title" content="@GetTitle()" />
+    <meta name="twitter:description" content="@GetDescription()" />
     <link rel="canonical" href="@GetCanonicalUri()" />
 </HeadContent>
 
