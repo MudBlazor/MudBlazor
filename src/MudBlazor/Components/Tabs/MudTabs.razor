@@ -108,6 +108,7 @@
     {
         // Remember what the header shows: a panel that receives its parameters after this render asks for the headers again
         panel.RenderedHeader = panel.HeaderState;
+        panel.RenderedParameterVersion = panel.ParameterVersion;
         RenderTabHeader(panel)(builder);
     };
 

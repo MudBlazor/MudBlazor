@@ -160,6 +160,24 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.ContextMenuCount.Should().Be(1);
         }
 
+        /// <summary>A panel with TabContent finds its header stale only when it received parameters after the tabs rendered that header.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_PanelsWithHeaderFragments_FindTheirHeaderStaleOnlyAfterNewParameters()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.HeaderFragments, true));
+            var tabs = comp.Instance.Tabs;
+            comp.WaitForAssertion(() => tabs.Panels.Should().HaveCount(10).And.OnlyContain(panel => !panel.HeaderIsStale));
+
+            // Activating a panel gives every panel new parameters after the headers rendered: they are stale until the tabs render the headers again
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.WaitForAssertion(() => tabs.Panels.Should().OnlyContain(panel => !panel.HeaderIsStale));
+            comp.FindAll("div.mud-tab")[0].TextContent.Should().Contain("Header 0");
+
+            // A render of the tabs that gives the panels no new parameters leaves every header up to date
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            tabs.Panels.Should().OnlyContain(panel => !panel.HeaderIsStale);
+        }
+
         /// <summary>State that OnPreviewInteraction changes without its owner rendering is shown, also when the clicked panel is already active (#13858).</summary>
         [Test]
         public async Task KeepPanelsAlive_OnPreviewInteraction_ChangesAreShown_AlsoForTheActivePanel()

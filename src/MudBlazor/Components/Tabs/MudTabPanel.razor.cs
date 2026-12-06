@@ -255,10 +255,33 @@ public partial class MudTabPanel : MudComponentBase
     internal TabHeaderState? RenderedHeader { get; set; }
 
     /// <summary>
+    /// How often this panel received parameters.
+    /// </summary>
+    internal int ParameterVersion { get; private set; }
+
+    /// <summary>
+    /// The <see cref="ParameterVersion"/> the header was last rendered with (set by <see cref="MudTabs"/> while rendering the header).
+    /// </summary>
+    internal int RenderedParameterVersion { get; set; }
+
+    /// <summary>
     /// The parameters of this panel that the tabs show in its header.
     /// </summary>
     internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style,
         TabContent, TabWrapperContent, TabHeaderAttributes, OnMouseDown, OnContextMenu);
+
+    /// <summary>
+    /// Whether the header the tabs last rendered may show outdated values of this panel.
+    /// </summary>
+    internal bool HeaderIsStale => RenderedHeader is { } rendered
+        && (((TabContent is not null || TabWrapperContent is not null) && RenderedParameterVersion != ParameterVersion) || !rendered.Equals(HeaderState));
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        ParameterVersion++;
+    }
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -271,11 +294,12 @@ public partial class MudTabPanel : MudComponentBase
         {
             await Parent.SetPanelRefAsync(PanelRef);
         }
-        else if (RenderedHeader is { } rendered && (TabContent is not null || TabWrapperContent is not null || !rendered.Equals(HeaderState)))
+        else if (HeaderIsStale)
         {
             // The tabs render the headers before the panel content.
             // A panel inside another component (a wrapper around MudTabPanel) receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
-            // A header fragment can show other data while it stays equal (a Razor fragment has the same target and method on every render), so a panel with one always asks.
+            // A header fragment can show other data while it stays equal (a Razor fragment has the same target and method on every render), so a panel with one asks whenever it received parameters after its header was rendered.
+            // It does not ask otherwise: on Blazor Server each panel's after-render runs outside a render batch, so asking on every render would render the tabs once per panel.
             // That render does not rebuild the panel content, so it does not render this panel again.
             await Parent.RenderHeadersAsync();
         }

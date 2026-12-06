@@ -3,7 +3,8 @@
     @for (var i = 0; i < PanelCount; i++)
     {
         var index = i;
-        <MudTabPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)">
+        <MudTabPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)"
+                     TabContent="@(HeaderFragments ? (RenderFragment)HeaderFragment : null)">
             @{ Builds[index]++; }
             <p class="panel-content">Panel @index, version @Version, previews @PreviewCount</p>
         </MudTabPanel>
@@ -23,7 +24,13 @@
     [Parameter]
     public bool CountPreviews { get; set; }
 
+    /// <summary>When set, every panel shows its header through TabContent.</summary>
+    [Parameter]
+    public bool HeaderFragments { get; set; }
+
     public MudTabs Tabs = null!;
+
+    private void HeaderFragment(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder) => builder.AddContent(0, $"Header {Version}");
 
     /// <summary>How often the content of each panel was rebuilt.</summary>
     public int[] Builds { get; } = new int[20];
