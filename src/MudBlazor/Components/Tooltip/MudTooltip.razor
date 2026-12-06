@@ -1,7 +1,12 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" class="@ContainerClass" style="@RootStyle" @onpointerenter="@HandlePointerEnterAsync" @onpointerleave="@HandlePointerLeaveAsync" @onpointerup="@HandlePointerUpAsync" @onfocusin="@HandleFocusInAsync" @onfocusout="@HandleFocusOutAsync">
+<div @attributes="UserAttributes" class="@ContainerClass" style="@RootStyle"
+     @onpointerenter="@WhenListening(HandlePointerEnterAsync)"
+     @onpointerleave="@WhenListening(HandlePointerLeaveAsync)"
+     @onpointerup="@WhenListening(HandlePointerUpAsync)"
+     @onfocusin="@WhenListening(HandleFocusInAsync)"
+     @onfocusout="@WhenListening(HandleFocusOutAsync)">
     <MudTooltipChildContainer ChildContent="@ChildContent" UpdateCount="@_parentUpdateCount" />
     @if (ShowToolTip())
     {
