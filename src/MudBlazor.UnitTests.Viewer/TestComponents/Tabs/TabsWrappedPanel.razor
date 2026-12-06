@@ -1,4 +1,4 @@
-<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot">
+<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot" Visible="@Visible" ShowCloseIcon="@ShowCloseIcon">
     @ChildContent
 </MudTabPanel>
 
@@ -13,6 +13,12 @@
 
     [Parameter]
     public bool BadgeDot { get; set; }
+
+    [Parameter]
+    public bool Visible { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCloseIcon { get; set; } = true;
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }

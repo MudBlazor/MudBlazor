@@ -27,8 +27,8 @@ namespace MudBlazor
         private string? _nextIcon;
         private bool _isVerticalTabs;
         private bool _redraw;
-        // Panel content only re-renders when this changes: when the parent renders the tabs, when the active panel changes, or after an
-        // interaction callback that may have changed state. The tabs' own renders (panel registration, layout measurement, resize) skip it.
+        // Panel content only re-renders when this changes: when the parent renders the tabs, when the active panel changes, or after an interaction callback that may have changed state.
+        // The tabs' own renders (panel registration, layout measurement, resize) skip it.
         private int _panelsUpdateCount;
         private MudTabPanel? _panelsActivePanel;
         private bool _isSliderPositionDetermined;
@@ -532,8 +532,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// The version of the panel content passed to <see cref="MudTooltipChildContainer"/>: it changes when the parent renders the tabs or
-        /// when the active panel changes, so the tabs' own renders do not rebuild every panel.
+        /// The version of the panel content passed to <see cref="MudTooltipChildContainer"/>: it changes when the parent renders the tabs or when the active panel changes, so the tabs' own renders do not rebuild every panel.
         /// </summary>
         private int GetPanelsUpdateCount()
         {
@@ -678,8 +677,8 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Renders the headers again for a panel whose header values changed after the tabs rendered them. This render does not rebuild
-        /// the panel content, and panels of the same batch share it (a render that is already queued is not queued again).
+        /// Renders the headers again for a panel whose header values changed after the tabs rendered them.
+        /// This render does not rebuild the panel content, and panels of the same batch share it (a render that is already queued is not queued again).
         /// </summary>
         internal Task RenderHeadersAsync() => _isDisposed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
 
@@ -814,8 +813,7 @@ namespace MudBlazor
                 if (OnPreviewInteraction != null)
                 {
                     await OnPreviewInteraction.Invoke(previewArgs);
-                    // The callback is a Func, not an EventCallback: it can change state without its owner rendering, so refresh the
-                    // panel content on this render even when the active panel stays the same (the stale content found in #13858).
+                    // The callback is a Func, not an EventCallback: it can change state without its owner rendering, so refresh the panel content on this render even when the active panel stays the same (the stale content found in #13858).
                     unchecked { _panelsUpdateCount++; }
                 }
 

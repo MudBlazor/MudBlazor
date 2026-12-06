@@ -24,8 +24,8 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// The tabs render themselves when a panel registers, after measuring the layout and when a panel is activated. Those renders must
-        /// not rebuild the panel content: with KeepPanelsAlive every panel's content would otherwise be rebuilt on each of them.
+        /// The tabs render themselves when a panel registers, after measuring the layout and when a panel is activated.
+        /// Those renders must not rebuild the panel content: with KeepPanelsAlive every panel's content would otherwise be rebuilt on each of them.
         /// </summary>
         [Test]
         public async Task KeepPanelsAlive_TheTabsOwnRenders_DoNotRebuildThePanelContent()
@@ -64,8 +64,8 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// What the tab headers show follows the parent as before: a badge dot that appears, a badge count that changes, and a panel that
-        /// is added later. The headers are outside the panel content that no longer re-renders on the tabs' own renders.
+        /// What the tab headers show follows the parent as before: a badge dot that appears, a badge count that changes, and a panel that is added later.
+        /// The headers are outside the panel content that no longer re-renders on the tabs' own renders.
         /// </summary>
         [Test]
         public async Task KeepPanelsAlive_BadgesAndPanelsAddedLater_FollowTheParent()
@@ -86,8 +86,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A panel inside a wrapper component receives its parameters after the tabs rendered the headers (the panel content is rendered
-        /// by its own child component): its header must still follow the parent.
+        /// A panel inside a wrapper component receives its parameters after the tabs rendered the headers (the panel content is rendered by its own child component): its header must still follow the parent.
         /// </summary>
         [Test]
         public void KeepPanelsAlive_WrappedPanels_TheirHeadersFollowTheParent()
@@ -104,8 +103,30 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// OnPreviewInteraction is a Func: it can change state without its owner rendering. Clicking the panel that is already active
-        /// must still show that state (the stale content that closed #13858).
+        /// A wrapper component that hides its panel or turns its close icon off and on again changes the header as well.
+        /// </summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirHeadersFollowVisibleAndShowCloseIcon()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll("div.mud-tab")[2].ClassList.Should().NotContain("mud-tab-panel-hidden");
+            comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().HaveCount(1);
+
+            comp.Render(parameters => parameters.Add(p => p.HideLastPanel, true).Add(p => p.HideCloseIcon, true));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].ClassList.Should().Contain("mud-tab-panel-hidden"));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().BeEmpty());
+
+            comp.Render(parameters => parameters.Add(p => p.HideLastPanel, false).Add(p => p.HideCloseIcon, false));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].ClassList.Should().NotContain("mud-tab-panel-hidden"));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().HaveCount(1));
+        }
+
+        /// <summary>
+        /// OnPreviewInteraction is a Func: it can change state without its owner rendering.
+        /// Clicking the panel that is already active must still show that state (the stale content that closed #13858).
         /// </summary>
         [Test]
         public async Task KeepPanelsAlive_OnPreviewInteraction_ChangesAreShown_AlsoForTheActivePanel()

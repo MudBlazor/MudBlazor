@@ -1,19 +1,34 @@
 <MudPopoverProvider />
 <MudTabs @ref="Tabs" KeepPanelsAlive="true">
-    @for (var i = 0; i < 3; i++)
-    {
-        var index = i;
-        <TabsWrappedPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)">
-            <p class="panel-content">Panel @index, version @Version</p>
-        </TabsWrappedPanel>
-    }
+    <TabPanelHeader>
+        @if (context.ShowCloseIcon)
+        {
+            <span class="close-icon">x</span>
+        }
+    </TabPanelHeader>
+    <ChildContent>
+        @for (var i = 0; i < 3; i++)
+        {
+            var index = i;
+            <TabsWrappedPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)"
+                              Visible="@(index != 2 || !HideLastPanel)" ShowCloseIcon="@(index != 1 || !HideCloseIcon)">
+                <p class="panel-content">Panel @index, version @Version</p>
+            </TabsWrappedPanel>
+        }
+    </ChildContent>
 </MudTabs>
 
 @code {
-    public static string __description__ = "Tab panels inside a wrapper component: the headers follow the badges the parent passes.";
+    public static string __description__ = "Tab panels inside a wrapper component: the headers follow the badges, visibility and close icon the parent passes.";
 
     [Parameter]
     public int Version { get; set; }
+
+    [Parameter]
+    public bool HideLastPanel { get; set; }
+
+    [Parameter]
+    public bool HideCloseIcon { get; set; }
 
     public MudTabs Tabs = null!;
 }

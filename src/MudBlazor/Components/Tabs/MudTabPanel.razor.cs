@@ -257,7 +257,7 @@ public partial class MudTabPanel : MudComponentBase
     /// <summary>
     /// The parameters of this panel that the tabs show in its header.
     /// </summary>
-    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style);
+    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style);
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -272,8 +272,8 @@ public partial class MudTabPanel : MudComponentBase
         }
         else if (RenderedHeader is { } rendered && !rendered.Equals(HeaderState))
         {
-            // The tabs render the headers before the panel content. A panel inside another component (a wrapper around MudTabPanel)
-            // receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
+            // The tabs render the headers before the panel content.
+            // A panel inside another component (a wrapper around MudTabPanel) receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
             await Parent.RenderHeadersAsync();
         }
     }
@@ -281,8 +281,11 @@ public partial class MudTabPanel : MudComponentBase
     /// <summary>
     /// The values of a panel shown in its tab header.
     /// </summary>
-    internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, object? BadgeData,
-        string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style);
+    /// <remarks>
+    /// <see cref="Visible"/> hides the header through <see cref="Classname"/>, and <see cref="ShowCloseIcon"/> is read by the close button of <see cref="MudDynamicTabs"/>.
+    /// </remarks>
+    internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, bool Visible, bool ShowCloseIcon,
+        object? BadgeData, string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style);
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()
