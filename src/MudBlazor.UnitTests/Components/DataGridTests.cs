@@ -6038,8 +6038,8 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A column's filter menu is created when it opens for the first time and kept after it closes; the columns whose menu never
-        /// opened have no popover.
+        /// A column's filter menu is created when it opens for the first time and kept after it closes.
+        /// The columns whose menu never opened have no popover.
         /// </summary>
         [Test]
         public async Task DataGridColumnFilterMenu_IsCreatedOnFirstOpen_AndKeptAfterClosing()
