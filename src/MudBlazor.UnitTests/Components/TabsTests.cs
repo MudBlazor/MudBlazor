@@ -23,10 +23,7 @@ namespace MudBlazor.UnitTests.Components
             Context.Services.Add(new ServiceDescriptor(typeof(IResizeObserverFactory), new MockResizeObserverFactory()));
         }
 
-        /// <summary>
-        /// The tabs render themselves when a panel registers, after measuring the layout and when a panel is activated.
-        /// Those renders must not rebuild the panel content: with KeepPanelsAlive every panel's content would otherwise be rebuilt on each of them.
-        /// </summary>
+        /// <summary>With KeepPanelsAlive, the tabs' own renders (a panel registering, a layout measurement, an activation) don't rebuild every panel's content.</summary>
         [Test]
         public async Task KeepPanelsAlive_TheTabsOwnRenders_DoNotRebuildThePanelContent()
         {
@@ -38,11 +35,12 @@ namespace MudBlazor.UnitTests.Components
             for (var i = 0; i < 10; i++)
                 comp.Instance.Builds[i].Should().BeLessThanOrEqualTo(2, $"panel {i} should not be rebuilt for every panel that registers");
 
-            // Activating another panel: only the panels whose active state changed are rebuilt (the content itself did not change)
+            // Activating another panel gives every panel the new active panel, so each is rebuilt once at most, not once per render of the tabs
             var before = comp.Instance.Builds.Take(10).ToArray();
             await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
             comp.FindAll("div.mud-tabs-panels > div")[3].ClassList.Should().Contain("mud-tab-panel-active");
-            comp.Instance.Builds.Take(10).Zip(before, (after, b) => after - b).Sum().Should().BeLessThanOrEqualTo(10);
+            for (var i = 0; i < 10; i++)
+                (comp.Instance.Builds[i] - before[i]).Should().BeLessThanOrEqualTo(1, $"panel {i} should be rebuilt at most once for one activation");
 
             // A render of the tabs that changes nothing (activating the panel that is already active) rebuilds no content
             before = comp.Instance.Builds.Take(10).ToArray();
@@ -63,10 +61,7 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("p.panel-content")[9].TextContent.Should().Contain("version 2");
         }
 
-        /// <summary>
-        /// What the tab headers show follows the parent as before: a badge dot that appears, a badge count that changes, and a panel that is added later.
-        /// The headers are outside the panel content that no longer re-renders on the tabs' own renders.
-        /// </summary>
+        /// <summary>The tab headers still follow the parent: a badge dot that appears, a badge count that changes and a panel added later.</summary>
         [Test]
         public async Task KeepPanelsAlive_BadgesAndPanelsAddedLater_FollowTheParent()
         {
@@ -124,10 +119,7 @@ namespace MudBlazor.UnitTests.Components
             comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().HaveCount(1));
         }
 
-        /// <summary>
-        /// A wrapper component that passes TabContent or TabWrapperContent changes the header when it sets them, when the data they show changes, and when it removes them.
-        /// The fragments stay equal while they show other data, as a Razor fragment does.
-        /// </summary>
+        /// <summary>A wrapper component's TabContent and TabWrapperContent update the header when set, when their data changes while the fragments stay equal, and when removed.</summary>
         [Test]
         public void KeepPanelsAlive_WrappedPanels_TheirCustomHeaderContentFollowsTheParent()
         {
@@ -153,10 +145,22 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("div.mud-tab")[2].TextContent.Should().Contain("Tab 2");
         }
 
-        /// <summary>
-        /// OnPreviewInteraction is a Func: it can change state without its owner rendering.
-        /// Clicking the panel that is already active must still show that state (the stale content that closed #13858).
-        /// </summary>
+        /// <summary>A wrapper component that sets OnContextMenu after the first render gets the handler and the suppressed browser menu on the header.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_WrappedPanels_TheirHeadersFollowOnContextMenu()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll("div.mud-tab")[0].HasAttribute("blazor:oncontextmenu:preventdefault").Should().BeFalse();
+
+            comp.Render(parameters => parameters.Add(p => p.ContextMenu, true));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[0].HasAttribute("blazor:oncontextmenu:preventdefault").Should().BeTrue());
+            await comp.FindAll("div.mud-tab")[0].ContextMenuAsync();
+            comp.Instance.ContextMenuCount.Should().Be(1);
+        }
+
+        /// <summary>State that OnPreviewInteraction changes without its owner rendering is shown, also when the clicked panel is already active (#13858).</summary>
         [Test]
         public async Task KeepPanelsAlive_OnPreviewInteraction_ChangesAreShown_AlsoForTheActivePanel()
         {

@@ -13,7 +13,8 @@
             <TabsWrappedPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)"
                               Visible="@(index != 2 || !HideLastPanel)" ShowCloseIcon="@(index != 1 || !HideCloseIcon)"
                               HeaderText="@(index == 2 && CustomHeaders ? $"Notes ({HeaderNumber})" : null)"
-                              WrapperText="@(index == 1 && CustomHeaders ? $"Wrapper {HeaderNumber}" : null)">
+                              WrapperText="@(index == 1 && CustomHeaders ? $"Wrapper {HeaderNumber}" : null)"
+                              OnContextMenu="@(index == 0 && ContextMenu ? EventCallback.Factory.Create<MouseEventArgs>(this, OpenContextMenu) : default)">
                 <p class="panel-content">Panel @index, version @Version</p>
             </TabsWrappedPanel>
         }
@@ -39,5 +40,13 @@
     [Parameter]
     public int HeaderNumber { get; set; }
 
+    /// <summary>Gives the first panel a context menu handler, as a wrapper does once the user may edit the tab.</summary>
+    [Parameter]
+    public bool ContextMenu { get; set; }
+
+    public int ContextMenuCount { get; private set; }
+
     public MudTabs Tabs = null!;
+
+    private void OpenContextMenu(MouseEventArgs args) => ContextMenuCount++;
 }

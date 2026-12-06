@@ -258,7 +258,7 @@ public partial class MudTabPanel : MudComponentBase
     /// The parameters of this panel that the tabs show in its header.
     /// </summary>
     internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style,
-        TabContent, TabWrapperContent, TabHeaderAttributes);
+        TabContent, TabWrapperContent, TabHeaderAttributes, OnMouseDown, OnContextMenu);
 
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -287,10 +287,12 @@ public partial class MudTabPanel : MudComponentBase
     /// <remarks>
     /// <see cref="Visible"/> hides the header through <see cref="Classname"/>, and <see cref="ShowCloseIcon"/> is read by the close button of <see cref="MudDynamicTabs"/>.
     /// The fragments are compared so that a header notices one being set or removed.
+    /// The mouse callbacks are compared because the header element binds them, and <see cref="OnContextMenu"/> also decides whether the browser menu is suppressed.
     /// </remarks>
     internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, bool Visible, bool ShowCloseIcon,
         object? BadgeData, string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style,
-        RenderFragment? TabContent, RenderFragment<RenderFragment>? TabWrapperContent, Dictionary<string, object?> TabHeaderAttributes);
+        RenderFragment? TabContent, RenderFragment<RenderFragment>? TabWrapperContent, Dictionary<string, object?> TabHeaderAttributes,
+        EventCallback<MouseEventArgs> OnMouseDown, EventCallback<MouseEventArgs> OnContextMenu);
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()

@@ -1,4 +1,5 @@
-<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot" Visible="@Visible" ShowCloseIcon="@ShowCloseIcon"
+@attribute [ViewerHidden]
+<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot" Visible="@Visible" ShowCloseIcon="@ShowCloseIcon" OnContextMenu="@OnContextMenu"
              TabContent="@(HeaderText is null ? null : (RenderFragment)CustomHeader)"
              TabWrapperContent="@(WrapperText is null ? null : (RenderFragment<RenderFragment>)CustomWrapper)">
     @ChildContent
@@ -29,6 +30,9 @@
     /// <summary>When set, the header is wrapped through TabWrapperContent in an element that shows this text.</summary>
     [Parameter]
     public string? WrapperText { get; set; }
+
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnContextMenu { get; set; }
 
     [Parameter]
     public RenderFragment? ChildContent { get; set; }
