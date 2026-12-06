@@ -180,7 +180,9 @@
 
 .mud-button-group-text {
   &.mud-button-group-override-styles {
-    .mud-button-root {
+    // Small and large groups take their padding from the size rules above, which this later rule of equal specificity would otherwise override.
+    // :where() keeps the specificity unchanged, so medium groups still override the buttons' own padding.
+    &:where(:not(.mud-button-group-text-size-small, .mud-button-group-text-size-large)) .mud-button-root {
       padding: 6px 8px;
     }
 
@@ -248,8 +250,12 @@
 .mud-button-group-outlined {
   &.mud-button-group-override-styles {
     .mud-button-root {
-      padding: 5px 15px;
       border: 1px solid rgba(var(--mud-palette-text-primary-rgb), var(--mud-palette-border-opacity));
+    }
+
+    // Small and large groups take their padding from the size rules above, as in the text variant.
+    &:where(:not(.mud-button-group-outlined-size-small, .mud-button-group-outlined-size-large)) .mud-button-root {
+      padding: 5px 15px;
     }
 
     @each $color in $mud-palette-colors {
@@ -292,6 +298,10 @@
   &.mud-button-group-override-styles {
     .mud-button-root {
       background-color: var(--mud-palette-action-default-hover);
+    }
+
+    // Small and large groups take their padding from the size rules above, as in the text variant.
+    &:where(:not(.mud-button-group-filled-size-small, .mud-button-group-filled-size-large)) .mud-button-root {
       padding: 6px 16px;
     }
 

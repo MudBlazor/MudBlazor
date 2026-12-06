@@ -370,6 +370,100 @@ namespace MudBlazor.UnitTests.Components
             gradientRects.Should().NotBeEmpty();
         }
 
+        /// <summary>
+        /// Verifies that each heat map cell shows its own value and its neighbors' colors when series have different lengths.
+        /// </summary>
+        [Test]
+        public void HeatMap_ShouldMatchCellsToValuesWithJaggedSeries()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = new([1, 2, 3]) },
+                new() { Name = "Series 2", Data = new([4]) },
+                new() { Name = "Series 3", Data = new([5, 6]) }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { ValueFormatString = "F0" })
+            );
+
+            comp.FindAll(".mud-chart-cell")
+                .Select(cell => cell.QuerySelector("text")?.TextContent?.Trim())
+                .Should().Equal("1", "2", "3", "4", "5", "6");
+
+            var gradientComp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { EnableSmoothGradient = true })
+            );
+
+            string StopColor(string gradientId, int stop) =>
+                gradientComp.Find($"linearGradient#{gradientId}").QuerySelectorAll("stop")[stop].GetAttribute("style");
+
+            // Series 2 has no second value, so its right neighbor is the missing-data color.
+            StopColor("gradient-right-1-0", 0).Should().Be("stop-color:#fff");
+            // Series 2's own cell has a value, so it gets a palette color.
+            StopColor("gradient-right-1-0", 1).Should().NotBe("stop-color:#fff");
+            // Neighboring cells in series 3 point at each other's colors.
+            StopColor("gradient-left-2-1", 0).Should().Be(StopColor("gradient-right-2-0", 1));
+            StopColor("gradient-left-2-1", 1).Should().Be(StopColor("gradient-right-2-0", 0));
+        }
+
+        /// <summary>
+        /// Verifies that heat map cells added by changing series in place render empty until the chart rebuilds.
+        /// </summary>
+        [Test]
+        public void HeatMap_ShouldRenderSeriesChangedInPlaceBeforeRebuild()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = new([1, 2]) }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { ValueFormatString = "F0" })
+            );
+
+            // A longer row and a new row, neither of which RebuildChart has laid out yet.
+            series[0].Data = new([1, 2, 3]);
+            series.Add(new() { Name = "Series 2", Data = new([4]) });
+
+            // Hovering re-renders the heat map without setting parameters, so it draws from the old cells.
+            comp.FindAll(".mud-chart-cell rect")[0].MouseOver();
+
+            comp.FindAll(".mud-chart-cell")
+                .Select(cell => cell.QuerySelector("text")?.TextContent?.Trim())
+                .Should().Equal("1", "2", null, null);
+        }
+
+        /// <summary>
+        /// Verifies that a heat map series without data gets no smooth gradients and shows as missing data to its neighbors.
+        /// </summary>
+        [Test]
+        public void HeatMap_ShouldSkipGradientsForSeriesWithoutData()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = new([1, 2]) },
+                new() { Name = "Series 2", Data = null },
+                new() { Name = "Series 3", Data = new([3]) }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { EnableSmoothGradient = true })
+            );
+
+            comp.FindAll("linearGradient[id^='gradient-right-1-']").Should().BeEmpty();
+            comp.Find("linearGradient#gradient-bottomcenter-0-0").QuerySelectorAll("stop")[0].GetAttribute("style")
+                .Should().Be("stop-color:#fff");
+        }
+
         [Test]
         [TestCase(XAxisLabelPosition.Top)]
         [TestCase(XAxisLabelPosition.Bottom)]
@@ -403,6 +497,34 @@ namespace MudBlazor.UnitTests.Components
             // Verify axis labels exist
             var axisLabels = comp.FindAll("g text.mud-charts-xaxis, g text.mud-charts-yaxis");
             axisLabels.Should().NotBeEmpty();
+        }
+
+        /// <summary>
+        /// Verifies negative heat map axis label offsets are written with an ASCII minus sign when the current culture uses U+2212.
+        /// </summary>
+        [Test]
+        [SetCulture("sv-SE")]
+        public void HeatMap_AxisLabelOffsetsUseInvariantMinusSign()
+        {
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = new([1, 2]) }
+            };
+            var options = new HeatMapChartOptions
+            {
+                XAxisLabelPosition = XAxisLabelPosition.Top,
+                YAxisLabelPosition = YAxisLabelPosition.Left
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartLabels, new[] { "Monday", "Tuesday" })
+                .Add(p => p.ChartOptions, options)
+            );
+
+            comp.Find("text.mud-charts-xaxis").GetAttribute("y").Should().Be("-5");
+            comp.Find("text.mud-charts-yaxis").GetAttribute("x").Should().Be("-5");
         }
 
         [Test]
@@ -838,7 +960,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Line)
                 .Add(p => p.ChartLabels, [""])
-                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc })
+                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc, YAxisTicks = 20 })
                 .Add(p => p.ChartSeries, [new() { Data = new([YAxisTestValue]) }])
             );
 
@@ -1020,6 +1142,39 @@ namespace MudBlazor.UnitTests.Components
 
             yCoordinates.Count.Should().BeGreaterThan(0, "bar path should contain Y coordinates");
             yCoordinates.Distinct().Count().Should().BeGreaterThan(1, "small stacked segment should have non-zero height (different Y coordinates)");
+        }
+
+        /// <summary>
+        /// HeatMap row labels and formatted legend labels containing markup characters are HTML-encoded rather than parsed as raw SVG.
+        /// </summary>
+        [Test]
+        [TestCase(YAxisLabelPosition.Left, Position.Bottom)]
+        [TestCase(YAxisLabelPosition.Right, Position.Right)]
+        public void HeatMap_HtmlEncodesRowAndLegendLabels(YAxisLabelPosition yAxisPosition, Position legendPosition)
+        {
+            const string rowPayload = "Row</text><g data-injected='row'></g><text>";
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = rowPayload, Data = new double[] { 1, 2 } }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.LegendPosition, legendPosition)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions
+                {
+                    YAxisLabelPosition = yAxisPosition,
+                    ShowLegend = true,
+                    ShowLegendLabels = true,
+                    ValueFormatString = "<0&"
+                }));
+
+            comp.FindAll("g[data-injected]").Should().BeEmpty();
+            comp.Find("text.mud-charts-yaxis").TextContent.Should().Be(rowPayload);
+            var legendLabels = comp.FindAll("g.mud-chart-heatmap-legend text");
+            legendLabels.Should().NotBeEmpty();
+            legendLabels.Should().AllSatisfy(x => x.TextContent.Should().StartWith("<").And.EndWith("&"));
         }
     }
 }

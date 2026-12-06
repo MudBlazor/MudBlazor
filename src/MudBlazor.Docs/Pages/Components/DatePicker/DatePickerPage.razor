@@ -64,7 +64,12 @@
 
         <DocsPageSection>
             <SectionHeader Title="Action Buttons">
-                <Description>You can add buttons by using the <CodeInline>PickerActions</CodeInline> render fragment. If <CodeInline>AutoClose</CodeInline> is set to true and PickerActions are defined, selecting a day will close the MudDatePicker.</Description>
+                <Description>
+                    Use <CodeInline>PickerActions</CodeInline> to add buttons such as <strong>OK</strong>, <strong>Cancel</strong>, and <strong>Clear</strong>.
+                    Inline and dialog pickers without custom actions close after a day is selected even when <CodeInline>AutoClose</CodeInline> is <CodeInline>false</CodeInline>.
+                    With custom actions and <CodeInline>AutoClose</CodeInline> set to <CodeInline>false</CodeInline>, use a button such as <strong>OK</strong> to apply the selected day and close the picker.
+                    Set <CodeInline>AutoClose</CodeInline> to <CodeInline>true</CodeInline> to apply the selection and close the picker as soon as a day is selected, and to close it when the value is cleared.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(DatePickerActionButtonsExample)" ShowCode="false">
                 <DatePickerActionButtonsExample />
@@ -77,6 +82,52 @@
             </SectionHeader>
             <SectionContent Code="@nameof(DatePickerInternationalizationExample)" ShowCode="false">
                 <DatePickerInternationalizationExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Default Date Format">
+                <Description>
+                    When <CodeInline>DateFormat</CodeInline> isn't set, the date pickers use the <CodeInline>ShortDatePattern</CodeInline> of their <CodeInline>Culture</CodeInline>, which defaults to <CodeInline>CultureInfo.CurrentCulture</CodeInline>.
+                    To change the format without changing the language, clone the culture and set its <CodeInline>ShortDatePattern</CodeInline>.
+                    A <CodeInline>/</CodeInline> in a .NET date format is replaced by the culture's date separator, so quote it as <CodeInline>'/'</CodeInline> when you want a literal slash.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(DatePickerCultureFormatExample)">
+                <DatePickerCultureFormatExample />
+            </SectionContent>
+            <SectionHeader Class="mt-6">
+                <Description>
+                    To use the format across your app, set the changed culture at startup in <CodeInline>Program.cs</CodeInline>.
+                    This works in WebAssembly, and in a server app without request localization.
+                    It also changes other short dates that use the current culture, such as <CodeInline>DateTime.ToShortDateString()</CodeInline>.
+                    To change only the pickers, create a component that inherits <CodeInline>MudDatePicker</CodeInline> and sets <CodeInline>DateFormat</CodeInline> in its constructor.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(DatePickerCultureFormatStartup)" />
+            <SectionHeader Class="mt-6">
+                <Description>
+                    With request localization, the middleware replaces the startup culture on every request, so pass the changed cultures to <CodeInline>RequestLocalizationOptions</CodeInline> instead.
+                    Pass the <CodeInline>CultureInfo</CodeInline> instances rather than their names, because names create fresh cultures without the change.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(DatePickerCultureFormatRequestLocalization)" />
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Week Numbers">
+                <Description>
+                    Set <CodeInline>ShowWeekNumbers</CodeInline> to show the week number at the start of each row.
+                    Which week counts as the first of the year depends on the <CodeInline>CalendarWeekRule</CodeInline> and <CodeInline>FirstDayOfWeek</CodeInline> of the picker's <CodeInline>Culture</CodeInline>, and the picker's own <CodeInline>FirstDayOfWeek</CodeInline> parameter overrides the culture's.
+                    To use another rule without changing the language, clone the culture and set its <CodeInline>CalendarWeekRule</CodeInline>.
+                    <br /><br />
+                    The numbers come from .NET's <CodeInline>Calendar.GetWeekOfYear</CodeInline>.
+                    <CodeInline>FirstFourDayWeek</CodeInline> with Monday as the first day gives the ISO 8601 number of most weeks, but not of a week that starts in December and belongs to week 1 of the next year.
+                    For example, in the December 2025 view the week of December 29 shows 53 instead of 1, while the January 2026 view numbers it 1.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Class="demo-datetime-margin" Code="@nameof(DatePickerWeekNumbersExample)" ShowCode="false">
+                <DatePickerWeekNumbersExample />
             </SectionContent>
         </DocsPageSection>
 

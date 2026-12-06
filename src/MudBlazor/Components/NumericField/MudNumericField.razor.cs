@@ -350,14 +350,15 @@ namespace MudBlazor
                     return false;
                 try
                 {
-                    // Convert from the value's own type: a float widened to double first would re-expose the binary noise the decimal step is meant to remove (float 0.01 stepping would show 0.16000001).
+                    // Num.ToDecimal keeps the digits earlier runtimes kept: from .NET 11 on, a cast gives the exact binary value (0.1 becomes 0.1000000000000000055511151231), which is the noise the decimal step is meant to remove.
+                    // Convert from the value's own type, because a float widened to double first would show that noise too (float 0.01 stepping would show 0.16000001).
                     if (value is float f)
                     {
-                        result = (decimal)f;
+                        result = Num.ToDecimal(f);
                         // Reject lossy conversions: a value that comes back from decimal even slightly lower than it went in would trip the overflow clamp in Change and jump to Max.
                         return (float)result == f;
                     }
-                    result = (decimal)d;
+                    result = Num.ToDecimal(d);
                     return (double)result == d;
                 }
                 catch (OverflowException)
@@ -371,11 +372,19 @@ namespace MudBlazor
         /// <summary>
         /// Increases the current value by <see cref="Step"/>.
         /// </summary>
+        /// <remarks>
+        /// The up spin button and the Up arrow key call this method.
+        /// The new value is applied right away, without waiting for <see cref="MudDebouncedInput{T}.DebounceInterval"/>, so <see cref="MudDebouncedInput{T}.OnDebounceIntervalElapsed"/> is not raised.
+        /// </remarks>
         public Task Increment() => Change(factor: 1);
 
         /// <summary>
         /// Decreases the current value by <see cref="Step"/>.
         /// </summary>
+        /// <remarks>
+        /// The down spin button and the Down arrow key call this method.
+        /// The new value is applied right away, without waiting for <see cref="MudDebouncedInput{T}.DebounceInterval"/>, so <see cref="MudDebouncedInput{T}.OnDebounceIntervalElapsed"/> is not raised.
+        /// </remarks>
         public Task Decrement() => Change(factor: -1);
 
         /// <summary>
@@ -423,22 +432,24 @@ namespace MudBlazor
 
                 await KeyInterceptorService.SubscribeAsync(_elementId, options, keys => keys
                     .When(CanHandleKeys, builder => builder
-                        .OnKeyDown("ArrowUp", Increment)
-                        .OnKeyDown("ArrowDown", Decrement)));
+                        .OnKeyDownLiteral("ArrowUp", Increment)
+                        .OnKeyDownLiteral("ArrowDown", Decrement)));
             }
 
             await base.OnAfterRenderAsync(firstRender);
+        }
 
-            if (!firstRender)
-            {
-                return;
-            }
-
+        protected override async Task OnInitializedAsync()
+        {
             // Numeric fields default to an invariant text representation unless Culture, Pattern, or Format is supplied explicitly.
-            if (!UsesManagedFormatting)
+            // Switch before the base input converts the initial value, so the first render already shows invariant text.
+            // Switching after the first render left culture-formatted text that the next blur re-parsed invariantly, turning "1,5" into 15.
+            if (!UsesManagedFormatting && !ReferenceEquals(GetCulture(), CultureInfo.InvariantCulture))
             {
                 await SetCultureAsync(CultureInfo.InvariantCulture);
             }
+
+            await base.OnInitializedAsync();
         }
 
         private bool CanHandleKeys() => !GetDisabledState() && !GetReadOnlyState();
@@ -536,10 +547,15 @@ namespace MudBlazor
         public override InputMode InputMode { get; set; } = InputMode.numeric;
 
         /// <summary>
-        /// The regular expression used to constrain values.
+        /// The regular expression that limits which characters can be typed.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>null</c>, which will show a numerical keyboard on Safari.  Must be a valid JavaScript regular expression.  To allow only numbers (with no signs or commas), you can use <c>[0-9.]</c>.
+        /// Defaults to <c>null</c>, which allows digits, <c>,</c>, <c>.</c> and <c>-</c>.
+        /// Each typed character is checked on its own, so use an expression that matches one allowed character, such as <c>[0-9.]</c> to allow only digits and a decimal point.
+        /// Text pasted into the field is not filtered.
+        /// When set, it is also rendered as the HTML <c>pattern</c> attribute, with a trailing <c>*</c> unless it already ends with a quantifier or <c>$</c>, and the browser uses it for its own constraint validation.
+        /// Setting it keeps the <see cref="MudFormComponent{T, U}.Culture"/> instead of switching to <see cref="CultureInfo.InvariantCulture"/>.
+        /// Must be a valid JavaScript regular expression.
         /// </remarks>
         [Parameter]
         public override string? Pattern { get; set; } = null;

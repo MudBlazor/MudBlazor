@@ -14,6 +14,7 @@
                            Size="@IconSize"
                            Text="@AdornmentText"
                            Placement="@Adornment.Start"
+                           Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
                            Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />
@@ -55,7 +56,7 @@
                aria-describedby="@GetAriaDescribedByString()"
                aria-invalid="@HasErrors.ToString().ToLowerInvariant()"
                aria-required="@Required.ToString().ToLowerInvariant()"
-               @attributes="UserAttributes"
+               @attributes="GetInputElementUserAttributes()"
                id="@InputElementId"
                type="@InputTypeString"
                @bind:event="@(Immediate ? "oninput" : "onchange")"
@@ -119,6 +120,7 @@
                            Size="@IconSize"
                            Text="@AdornmentText"
                            Placement="@Adornment.End"
+                           Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
                            Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />

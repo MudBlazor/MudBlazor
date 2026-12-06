@@ -31,6 +31,11 @@
                     You would use TemplateColumns when you want to display a column without linking it directly to a property in the data source. For example, if you
                     wanted to show a column that has action buttons. TemplateColumn cannot infer things such as Title and SortBy like the PropertyColumn.
                     <br><br>
+                    A TemplateColumn has no property to sort or filter by, so its <CodeInline>Sortable</CodeInline> and <CodeInline>Filterable</CodeInline> default to <CodeInline>false</CodeInline> and it shows no filter UI, including its <CodeInline>FilterTemplate</CodeInline>.
+                    Its <CodeInline>ShowColumnOptions</CodeInline> also defaults to <CodeInline>false</CodeInline>, so its header has no column options menu even when <CodeInline>Sortable</CodeInline>, <CodeInline>Groupable</CodeInline> or <CodeInline>Hideable</CodeInline> is set.
+                    Set <CodeInline>ShowColumnOptions="true"</CodeInline> on the TemplateColumn to show the menu, and give it a <CodeInline>SortBy</CodeInline> or <CodeInline>GroupBy</CodeInline> function so sorting or grouping has a value to use.
+                    To show custom markup for a value that should stay sortable and filterable, use a PropertyColumn with a <CodeInline>CellTemplate</CodeInline> instead.
+                    <br><br>
                     You can pass a format string in the <CodeInline>Format</CodeInline> parameter on PropertyColumn to format the value for the cells.
                 </Description>
             </SectionHeader>
@@ -102,11 +107,29 @@
                     Editable cells use a matching input by default. Use an <CodeInline Tag>EditTemplate</CodeInline> for custom editors. In cell mode, standard columns commit automatically, but controls inside an <CodeInline Tag>EditTemplate</CodeInline> must handle commits in their value-changed callback.
                     <br /><br />
 
+                    Only <CodeInline>string</CodeInline> and number columns have a default input. For other types, see <MudLink Href="/components/datagrid#editors-for-other-types">Editors for Other Types</MudLink>.
+                    <br /><br />
+
                     To add and edit a new row programmatically, call <CodeInline>SetEditingItemAsync</CodeInline> with a new <CodeInline>T</CodeInline> instance in form mode. In cell mode, add the new item directly to <CodeInline>Items</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditingExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridEditingExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Editors for Other Types">
+                <Description>
+                    The default inputs are a text field for <CodeInline>string</CodeInline> columns and a numeric field for number columns.
+                    A column of any other type, such as <CodeInline>DateTime</CodeInline>, <CodeInline>bool</CodeInline> or an enum, can only be edited with an <CodeInline Tag>EditTemplate</CodeInline>.
+                    Without one, its cells stay read-only in cell and inline mode, and the dialog in form mode has no field for it.
+                    <br /><br />
+                    The controls in this example bind to the item directly. To also raise <CodeInline>CommittedItemChanges</CodeInline> in cell mode, handle the commit in their value-changed callback.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditOtherTypesExample)" Block="true" FullWidth="true">
+                <DataGridEditOtherTypesExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -141,41 +164,79 @@
         <DocsPageSection>
             <SectionHeader Title="Grouping">
                 <Description>
-                    The <CodeInline Tag="true">MudDataGrid</CodeInline> allows users to organize data by grouping rows that share common values in
-                    selected columns. Grouping collapses similar data into expandable sections, making large datasets more manageable.
-                    <MudText Typo="Typo.h6" Class="mt-2">Enabling Grouping</MudText>
-                    <MudText HtmlTag="p">
-                        To enable grouping functionality across the grid set the <CodeInline>Groupable</CodeInline> property on <CodeInline Tag="true">MudDataGrid</CodeInline>
-                        to <CodeInline>true</CodeInline>. This activates the grouping feature globally, allowing all columns to be groupable unless explicitly overridden.
-                        Each column also supports its own <CodeInline>Groupable</CodeInline> property. This column-level property takes precedence over the grid-level
-                        setting. For example, if the grid’s <CodeInline>Groupable</CodeInline> is <CodeInline>true</CodeInline> but a column’s
-                        <CodeInline>Groupable</CodeInline> is set to <CodeInline>false</CodeInline>, that column will not be groupable via the UI.
-                    </MudText>
-                    <MudText Typo="Typo.h6" Class="mt-2">Default Grouping State</MudText>
-                    <MudText HtmlTag="p">
-                        To define whether a column should start grouped by default, set its <CodeInline>Grouping</CodeInline> property to <CodeInline>true</CodeInline>.
-                        This property supports two-way binding <CodeInline>@@bind-Grouping</CodeInline>, meaning it updates if the user groups or ungroups the column
-                        via the grid’s UI.
-                    </MudText>
-                    <MudAlert Severity="Severity.Info" Dense="true">
-                        Note that for <CodeInline>Grouping</CodeInline> to take effect, either the column or grid must have <CodeInline>Groupable</CodeInline> enabled.
-                    </MudAlert>
-                    <MudText Typo="Typo.h6" Class="mt-2">Additional Features</MudText>
-                    <MudList T="string" Dense="true" ReadOnly="true">
-                        <MudListItem Class="py-0">Multi-level grouping is supported, allowing hierarchical organization by multiple columns simultaneously</MudListItem>
-                        <MudListItem Class="py-0">Group headers display the grouped column name or <CodeInline>GroupTemplate</CodeInline>, with expansion controls</MudListItem>
-                        <MudListItem Class="py-0">
-                            <CodeInline>Grouping</CodeInline>, <CodeInline>GroupExpanded</CodeInline>, and <CodeInline>GroupByOrder</CodeInline> are two-way bindable column parameters.
-                        </MudListItem>
-                    </MudList>
+                    The <CodeInline Tag="true">MudDataGrid</CodeInline> allows users to organize data by grouping rows that share common values in selected columns.
+                    Grouping collapses similar data into expandable sections, making large datasets more manageable.
                 </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupingMultiLevelExample)" ShowCode="false" Block="true" FullWidth="true">
-                <DataGridGroupingMultiLevelExample />
-            </SectionContent>
+
+            <DocsPageSection>
+                <SectionHeader Title="Single Level Grouping">
+                    <Description>
+                        To enable grouping functionality across the grid, set <CodeInline>Groupable</CodeInline> on <CodeInline Tag="true">MudDataGrid</CodeInline> to <CodeInline>true</CodeInline>.
+                        This enables grouping globally unless a column overrides it with <CodeInline>Groupable="false"</CodeInline>.
+                        <br /><br />
+                        To define an initial grouped column, set <CodeInline>Grouping</CodeInline> on that column.
+                        This parameter supports two-way binding via <CodeInline>@@bind-Grouping</CodeInline>.
+                        <br /><br />
+                        For <CodeInline>Grouping</CodeInline> to take effect, either the column or grid must have <CodeInline>Groupable</CodeInline> enabled.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupingExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridGroupingExample />
+                </SectionContent>
+            </DocsPageSection>
+
+            <DocsPageSection>
+                <SectionHeader Title="Multi Level Grouping">
+                    <Description>
+                        Multi-level grouping lets you group data across multiple columns and control the order of grouped levels.
+                        <br /><br />
+                        <CodeInline>Grouping</CodeInline>, <CodeInline>GroupExpanded</CodeInline>, and <CodeInline>GroupByOrder</CodeInline> support two-way binding.
+                        <br /><br />
+                        Use <CodeInline>GroupByOrder</CodeInline> to control grouped level order and <CodeInline>GroupExpanded</CodeInline> to control initial expansion state per grouped column.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupingMultiLevelExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridGroupingMultiLevelExample />
+                </SectionContent>
+            </DocsPageSection>
+
+            <DocsPageSection>
+                <SectionHeader Title="Group Row Customization">
+                    <Description>
+                        <CodeInline>GroupClass</CodeInline> and <CodeInline>GroupStyle</CodeInline> apply to every group row.
+                        <CodeInline>GroupClassFunc</CodeInline> and <CodeInline>GroupStyleFunc</CodeInline> receive the <CodeInline>GroupDefinition</CodeInline> of each row, so its <CodeInline>Level</CodeInline> can set per-level classes and styles.
+                        The <CodeInline>GroupStyleFunc</CodeInline> style is added after <CodeInline>GroupStyle</CodeInline>, so it can override the shared style for a level.
+                        <br /><br />
+                        Set <CodeInline>GroupIndented="false"</CodeInline> on the grouped columns to replace the built-in indentation with your own, and set a <CodeInline>GroupTemplate</CodeInline> on a column to change the header of that level only.
+                        <br /><br />
+                        <CodeInline>ExpandAllGroupsAsync</CodeInline> and <CodeInline>CollapseAllGroupsAsync</CodeInline> only act while <CodeInline>IsGrouped</CodeInline> is <CodeInline>true</CodeInline>.
+                        Ungroup both columns from their column menus to see the buttons disabled.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupingCustomizationExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridGroupingCustomizationExample />
+                </SectionContent>
+            </DocsPageSection>
+
+            <DocsPageSection>
+                <SectionHeader Title="Expand a Single Group">
+                    <Description>
+                        Call <CodeInline>ToggleGroupExpand</CodeInline> to expand or collapse one group from code.
+                        Its first argument is the <CodeInline>Title</CodeInline> of the grouped column, which for a <CodeInline>PropertyColumn</CodeInline> defaults to the property name.
+                        Its second argument is a <CodeInline>GroupKeyPath</CodeInline> with the group's key at every level from the top down, the same value as the group's <CodeInline>KeyPath</CodeInline>, so the Platform team in the Engineering department is <CodeInline>new GroupKeyPath(["Engineering", "Platform"])</CodeInline>.
+                        Each key is the value the column groups by, which is what its <CodeInline>GroupBy</CodeInline> function returns when one is set.
+                        Passing a key on its own, such as <CodeInline>"Platform"</CodeInline>, matches no group.
+                        <br /><br />
+                        A nested group only shows while its parent groups are expanded, so this example expands the department before the team.
+                        <CodeInline>ExpandAllGroupsAsync</CodeInline> and <CodeInline>CollapseAllGroupsAsync</CodeInline> replace any state set this way.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupExpandExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridGroupExpandExample />
+                </SectionContent>
+            </DocsPageSection>
         </DocsPageSection>
-
-
         <DocsPageSection>
             <SectionHeader Title="Sorting">
                 <Description>
@@ -234,6 +295,10 @@
                     <br><br>
                     String filtering case sensitivity can be configured globally with <CodeInline>FilterCaseSensitivity</CodeInline>.
                     <br><br>
+                    Filters combine with AND: a row is shown only when it matches every filter and the <CodeInline>QuickFilter</CodeInline>, so two filters on the same column narrow the results instead of widening them.
+                    To match any of several values in one column, give the column a <CodeInline>FilterTemplate</CodeInline> that sets a custom <CodeInline>FilterFunction</CodeInline> on its filter definition, as the Category column does in <MudLink Href="/components/datagrid#filtering-simple-filtertemplate">Simple FilterTemplate</MudLink>.
+                    With <CodeInline>ServerData</CodeInline> or <CodeInline>VirtualizeServerData</CodeInline>, your function receives the filter definitions and decides how to combine them.
+                    <br><br>
                     For backend data scenarios, see <MudLink Href="/components/datagrid#server-side-filtering-sorting-and-pagination">Server Side Filtering, Sorting and Pagination</MudLink>.
                     <br /><br/>
                     QuickFilter is shown in <MudLink Href="/components/datagrid#advanced-data-grid">Advanced Data Grid</MudLink>.
@@ -271,6 +336,8 @@
                     <Description>
                         <CodeInline>&lt;Column&gt;.&lt;FilterTemplate&gt;</CodeInline> also works in <CodeInline>DataGridFilterMode.ColumnFilterRow</CodeInline> and <CodeInline>DataGridFilterMode.ColumnFilterMenu</CodeInline>. These modes also use <CodeInline>FilterContext&lt;T&gt;</CodeInline>, so the same context shape is reused while <CodeInline>Actions</CodeInline> operate on the currently rendered filter UI.
                         <br /><br />
+                        To populate operator choices in a custom filter template, call <CodeInline>FilterOperator.GetOperatorByDataType</CodeInline> with the column's data type, for example <CodeInline>FilterOperator.GetOperatorByDataType(typeof(int?))</CodeInline>. Nullable value types return the same operators as their underlying types; unsupported types and <CodeInline>null</CodeInline> return an empty array.
+                        <br /><br />
                         This example keeps the built-in filter behavior for most columns and overrides one column with a custom multi-select filter. In <CodeInline>DataGridFilterMode.ColumnFilterMenu</CodeInline>, the filter is applied manually through the grid so the menu can stay open while selections change. For exact member details, see the <MudLink Href="/api/muddatagrid">API</MudLink> section.
                     </Description>
                 </SectionHeader>
@@ -282,6 +349,36 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Pagination">
+                <Description>
+                    Add a <CodeInline>MudDataGridPager</CodeInline> to <CodeInline>PagerContent</CodeInline> to split the rows into pages.
+                    To open a specific page, bind <CodeInline>CurrentPage</CodeInline> with <CodeInline>@@bind-CurrentPage</CodeInline> and set it from code, as the page field in this example does.
+                    <CodeInline>CurrentPage</CodeInline> is zero-based, so the first page is <CodeInline>0</CodeInline>.
+                    The pager's buttons update the bound value, and <CodeInline>NavigateTo</CodeInline> moves to the first, previous, next or last page.
+                    <br /><br />
+                    With <CodeInline>Items</CodeInline>, a page past the end shows the last page.
+                    With <CodeInline>ServerData</CodeInline>, a new <CodeInline>CurrentPage</CodeInline> loads that page, and a page past the end goes back to the first page.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridGoToPageExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridGoToPageExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Scroll to Top on Page Change">
+                <Description>
+                    When the rows scroll inside the grid, for instance with a <CodeInline>Height</CodeInline>, the scroll position stays where it was when another page is shown.
+                    Set <CodeInline>ScrollToTopOnPageChange</CodeInline> to <CodeInline>true</CodeInline> to start each page from its first row.
+                    The rows are also scrolled back when <CodeInline>RowsPerPage</CodeInline> changes.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridScrollToTopExample)" Block="true" FullWidth="true">
+                <DataGridScrollToTopExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Row Selection">
                 <Description>
                     The <CodeInline>&lt;MudDataGrid></CodeInline> component supports both single and multi-row selection.<br><br>
@@ -289,6 +386,9 @@
                     Row clicks are enabled by default via the <CodeInline>SelectOnRowClick</CodeInline> property (default: <CodeInline>true</CodeInline>). 
                     This allows users to select a row by clicking anywhere on it.
                     Set it to <CodeInline>false</CodeInline> to leave selection to the checkboxes; the <CodeInline>RowClick</CodeInline> event is raised either way.<br>
+                    In cell edit mode, editors such as autocompletes and selects keep their clicks from reaching the row, so clicking them doesn't select it.
+                    Set <CodeInline>SelectOnCellEditFocus</CodeInline> to select a row whenever focus enters one of its editors, by click or by Tab.
+                    It applies to single selection with <CodeInline>SelectOnRowClick</CodeInline> enabled.<br>
                     To provide visual feedback and explicit selection controls, add a <CodeInline>SelectColumn</CodeInline> in the <CodeInline>&lt;Columns></CodeInline> definition. 
                     This renders a checkbox for each row.<br><br>
                     When using <CodeInline>SelectColumn</CodeInline> checkboxes, built-in accessible labels are provided by default and can be overridden with <CodeInline>AriaLabelFunc</CodeInline>.
@@ -296,12 +396,47 @@
                     Use the <CodeInline>MultiSelection</CodeInline> property (default: <CodeInline>false</CodeInline>) to control whether users can select one or multiple rows.
                     Single selection is enabled by default.
                     <br><br>
+                    To change the selection from code, assign a new set to the bound <CodeInline>SelectedItems</CodeInline> instead of editing the existing one.
+                    The grid detects a change by reference, so calling <CodeInline>Clear</CodeInline>, <CodeInline>Add</CodeInline> or <CodeInline>Remove</CodeInline> on the bound set does not update the grid's selection.
+                    Likewise, assign a new list to <CodeInline>Items</CodeInline> when removing rows, so selected rows that were removed are dropped from the selection.
+                    <br><br>
                     To disable selection for specific rows, use the <CodeInline>DisabledFunc</CodeInline> parameter on the <CodeInline>SelectColumn</CodeInline>.<br>
                     For example, rows 5 and 10 can be disabled by returning true for those rows in the function.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridSelectionExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridSelectionExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Row Clicks and Highlighting">
+                <Description>
+                    <CodeInline>RowClick</CodeInline> is raised for every click on a row, and <CodeInline>DataGridRowClickEventArgs.MouseEventArgs.Detail</CodeInline> counts consecutive clicks, so a double click raises it a second time with a <CodeInline>Detail</CodeInline> of <CodeInline>2</CodeInline>.
+                    The first click of a double click still arrives as a single click, so this example selects a row on the first click and opens it on the second.
+                    While <CodeInline>CellClick</CodeInline> is set, a click on a cell raises <CodeInline>CellClick</CodeInline> instead of <CodeInline>RowClick</CodeInline>, with the same <CodeInline>MouseEventArgs</CodeInline>.
+                    <br /><br />
+                    To highlight the selected row, compare each item with the selection in <CodeInline>RowStyleFunc</CodeInline> or <CodeInline>RowClassFunc</CodeInline>.
+                    A row click toggles the selection when <CodeInline>SelectOnRowClick</CodeInline> is enabled, so the second click of a double click would clear it again.
+                    This example sets <CodeInline>SelectOnRowClick="false"</CodeInline> and keeps the selected row itself.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowClickHighlightExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridRowClickHighlightExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Buttons and Links in Rows">
+                <Description>
+                    Clicking a <CodeInline>MudButton</CodeInline> in a row doesn't raise <CodeInline>RowClick</CodeInline>, because the button keeps the click from reaching the row.
+                    With <CodeInline>Href</CodeInline> set, the button renders a link, and clicking it opens the link and also raises <CodeInline>RowClick</CodeInline>, or <CodeInline>CellClick</CodeInline> if that is set.
+                    The same goes for <CodeInline>MudLink</CodeInline>.
+                    To only open the link, wrap it in an element with <CodeInline>@("@onclick:stopPropagation")</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowLinkExample)" Block="true" FullWidth="true">
+                <DataGridRowLinkExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -316,6 +451,22 @@
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridDetailRowExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridDetailRowExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Expand Row on Click">
+                <Description>
+                    To expand a row's detail by clicking anywhere on the row, handle <CodeInline>RowClick</CodeInline> and call <CodeInline>ToggleHierarchyVisibilityAsync</CodeInline> with the clicked item.
+                    A second click on the same row collapses it, unless <CodeInline>ExpandSingleRow</CodeInline> is enabled: then the toggle closes the other rows and keeps the clicked row open, just like the expand button.
+                    When <CodeInline>SelectOnRowClick</CodeInline> is enabled, which is the default, the same click also selects the row.
+                    <br><br>
+                    Keep the <CodeInline>HierarchyColumn</CodeInline> button, because a row click can't be reached by keyboard and the button can.
+                    <CodeInline>ToggleHierarchyVisibilityAsync</CodeInline> doesn't check <CodeInline>ButtonDisabledFunc</CodeInline>, so if some rows shouldn't expand, check that in your handler.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowClickExpandExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridRowClickExpandExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -392,6 +543,9 @@
                     The <CodeInline>&lt;MudDataGrid></CodeInline> allows you to make a column stick to the left or right. Setting the <CodeInline>StickyLeft</CodeInline> or <CodeInline>StickyRight</CodeInline> properties
                     to <CodeInline>true</CodeInline> will make those columns "sticky". You must turn on <CodeInline>HorizontalScrollbar</CodeInline> to see the columns stick to either side.
                     <br><br>
+                    <CodeInline>PropertyColumn</CodeInline>, <CodeInline>TemplateColumn</CodeInline> and <CodeInline>SelectColumn</CodeInline> all support these properties.
+                    For example, <CodeInline>&lt;SelectColumn StickyLeft="true" /></CodeInline> keeps the selection checkboxes visible while the grid scrolls.
+                    <br><br>
                     There are a couple of things to keep in mind with sticky columns. First, if there are not enough columns and data to force the data grid to scroll, you will not see
                     the columns stick, and that is by design and simply how sticky works in CSS. Secondly, there is nothing stopping you from making multiple columns sticky, but it will
                     not have the effect you presumably intend. Instead, each column will be sticky when it reached the left or right side of the data grid and will overlap the sticky column
@@ -428,7 +582,13 @@
                 <Description>
                     The items in the <CodeInline>&lt;MudDataGrid></CodeInline> can be virtualized to provide better rendering performance. Setting the <CodeInline>Virtualize</CodeInline> property
                     to <CodeInline>true</CodeInline> will cause the items to be rendered virtually. You must restrict the height for virtualization to work.
-
+                    @* TODO(net11): Remove once a .NET 11 servicing release fixes dotnet/aspnetcore#70553 and #70554. *@
+                    <MudAlert Severity="Severity.Warning" Dense="true" Class="mt-3">
+                        Two bugs in the framework's <CodeInline>Virtualize</CodeInline> in .NET 11.0.0 affect virtualized grids.
+                        Rows with a fractional height, such as the grid's default rows, make it render rows a little off after each scroll, and a grid scrolling through slow <CodeInline>VirtualizeServerData</CodeInline> can stay blank (<MudLink Href="https://github.com/dotnet/aspnetcore/issues/70553" Target="_blank">dotnet/aspnetcore#70553</MudLink>).
+                        Setting <CodeInline>OverscanCount</CodeInline> to 8 instead of the default 3 avoided it in our tests with 20,000 rows; longer lists may need more.
+                        Home and End typed in a text input inside the grid, such as cell editing or the filter row, jump it to its first or last row instead of moving the caret (<MudLink Href="https://github.com/dotnet/aspnetcore/issues/70554" Target="_blank">dotnet/aspnetcore#70554</MudLink>).
+                    </MudAlert>
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridVirtualizationExample)" ShowCode="false" Block="true" FullWidth="true">
@@ -507,6 +667,40 @@
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridColumnsPanelExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridColumnsPanelExample />
             </SectionContent>
+
+            <DocsPageSection>
+                <SectionHeader Title="Custom Trigger">
+                    <Description>
+                        <CodeInline>ShowMenuIcon="true"</CodeInline> adds a settings menu to the toolbar, with a Columns item that opens the panel.
+                        To open the panel from your own control instead, such as a button at the start of the toolbar, leave <CodeInline>ShowMenuIcon</CodeInline> off and call <CodeInline>ShowColumnsPanel</CodeInline>.
+                        Pass it the click's <CodeInline>MouseEventArgs</CodeInline> to open the panel where the user clicked.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridColumnsPanelTriggerExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridColumnsPanelTriggerExample />
+                </SectionContent>
+            </DocsPageSection>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Column Order State">
+                <Description>
+                    Bind a column's <CodeInline>Order</CodeInline> and <CodeInline>OrderChanged</CodeInline> parameters to save and restore its position.
+                    Header, columns-panel, and arrow reorders update the bound values and raise <CodeInline>ColumnOrderChanged</CodeInline> once when the position changes.
+                    Ordinary rerenders and conditional column changes preserve the relative order of existing columns, including direct <CodeInline>RenderedColumns</CodeInline> overrides.
+                    Newly added columns use their explicit index or default placement without resorting existing columns.
+                    Parameter-driven restoration is silent, and resetting every value to <CodeInline>null</CodeInline> restores declaration order and default placement without replacing the null values.
+                    <MudAlert Severity="Severity.Info" Dense="true" Class="mt-3">
+                        <div>* <CodeInline>HierarchyColumn</CodeInline> stays pinned and does not participate in <CodeInline>Order</CodeInline> state.</div>
+                        <div>* An unordered <CodeInline>SelectColumn</CodeInline> stays leading after the Hierarchy column until explicitly ordered or displaced by a user reorder.</div>
+                        <div>* A column added after the first render is ranked after the column that preceded it when it entered, so resetting values to <CodeInline>null</CodeInline> does not restore its original markup position.</div>
+                        <div>* <CodeInline>(unset)</CodeInline> indicates a null order value.</div>
+                    </MudAlert>
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridColumnOrderStateExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridColumnOrderStateExample />
+            </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
@@ -581,3 +775,4 @@
 
     </DocsPageContent>
 </DocsPage>
+

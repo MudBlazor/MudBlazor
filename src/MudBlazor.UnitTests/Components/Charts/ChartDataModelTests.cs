@@ -70,6 +70,29 @@ public class ChartDataModelTests : BunitTest
         data[1].Y.Should().Be(4.0);
     }
 
+    /// <summary>
+    /// The chart point list constructor retains the supplied list and includes points flagged as missing.
+    /// </summary>
+    [Test]
+    public void ChartData_ChartPointListCtor_PreservesPoints()
+    {
+        IReadOnlyList<ChartPoint<double>> points = new List<ChartPoint<double>>
+        {
+            new(1.0, 10.0),
+            new(2.0, 20.0) { HasValue = false }
+        };
+
+        var data = new ChartData<double>(points);
+
+        data.Points.Should().BeSameAs(points);
+        data.Count.Should().Be(2);
+        data.Values.Should().Equal(10.0, 20.0);
+        data[0].X.Should().Be(1.0);
+        data[0].HasValue.Should().BeTrue();
+        data[1].X.Should().Be(2.0);
+        data[1].HasValue.Should().BeFalse();
+    }
+
     [Test]
     public void ChartData_DateTimeValueCtor_SetsXAndY()
     {
@@ -126,6 +149,28 @@ public class ChartDataModelTests : BunitTest
         data.Count.Should().Be(1);
         data[0].X.Should().Be(new SankeyLink("Source", "Target"));
         data[0].Y.Should().Be(9.0);
+    }
+
+    [TestCase(5.0, true)]
+    [TestCase(null, false)]
+    public void ChartData_NullableSingleValueCtor_FlagsHasValue(double? value, bool expectedHasValue)
+    {
+        var data = new ChartData<double>(value);
+
+        data.Count.Should().Be(1);
+        data[0].HasValue.Should().Be(expectedHasValue);
+        data.GetValue(0).Should().Be(value ?? default);
+    }
+
+    [Test]
+    public void ChartData_NullableListCtor_MarksNullsAsNoValue()
+    {
+        IReadOnlyList<double?> values = new List<double?> { 1.0, null, 3.0 };
+        var data = new ChartData<double>(values);
+
+        data.Count.Should().Be(3);
+        data.Points.Select(p => p.HasValue).Should().Equal(true, false, true);
+        data.Values.Should().Equal(1.0, 0.0, 3.0);
     }
 
     #endregion
@@ -249,6 +294,27 @@ public class ChartDataModelTests : BunitTest
         edgeArray[0].Y.Should().Be(6.0);
     }
 
+    [Test]
+    public void ChartData_ImplicitFromNullableValue()
+    {
+        ChartData<double> withValue = (double?)7.0;
+        withValue[0].HasValue.Should().BeTrue();
+        withValue.GetValue(0).Should().Be(7.0);
+
+        ChartData<double> withoutValue = (double?)null;
+        withoutValue[0].HasValue.Should().BeFalse();
+    }
+
+    [Test]
+    public void ChartData_ImplicitFromNullableCollections_FlagNulls()
+    {
+        ChartData<double> array = new double?[] { 1.0, null, 3.0 };
+        array.Points.Select(p => p.HasValue).Should().Equal(true, false, true);
+
+        ChartData<double> list = new List<double?> { null, 5.0 };
+        list.Points.Select(p => p.HasValue).Should().Equal(false, true);
+    }
+
     #endregion
 
     #region ChartPoint
@@ -269,6 +335,16 @@ public class ChartDataModelTests : BunitTest
 
         point.X.Should().Be("label");
         point.Y.Should().Be(1.0);
+    }
+
+    [Test]
+    public void ChartPoint_HasValue_DefaultsTrue_AndIsSettable()
+    {
+        var point = new ChartPoint<double>(1.0);
+        point.HasValue.Should().BeTrue();
+
+        point.HasValue = false;
+        point.HasValue.Should().BeFalse();
     }
 
     [TestCaseSource(nameof(ChartPointConversionCases))]
@@ -375,4 +451,22 @@ public class ChartDataModelTests : BunitTest
     }
 
     #endregion
+
+    /// <summary>
+    /// The position a circle writes into the chart follows its center when the center is moved after being written once.
+    /// </summary>
+    [Test]
+    public void SvgCircleTextFollowsItsCenter()
+    {
+        var circle = new SvgCircle { CX = 1.23456, CY = 2 };
+
+        circle.CXText.Should().Be("1.2346");
+        circle.CYText.Should().Be("2");
+
+        circle.CX = 10.5;
+        circle.CY = -3;
+
+        circle.CXText.Should().Be("10.5");
+        circle.CYText.Should().Be("-3");
+    }
 }
