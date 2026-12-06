@@ -1,4 +1,4 @@
-﻿using AngleSharp.Dom;
+using AngleSharp.Dom;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -52,6 +52,26 @@ namespace MudBlazor.UnitTests.Components
             stepper.Find(".mud-stepper-content").GetAttribute("class").Should().Contain("step-a");
             stepper.Find(".mud-stepper-content").GetAttribute("style").Should().Contain("fontsize:11px");
             stepper.Find(".mud-stepper-content").TextContent.Trimmed().Should().Contain("step 1");
+        }
+
+        [Test]
+        public async Task ActiveStep_ShouldScrollIntoView_WhenScrollableNavigation()
+        {
+            var stepper = Context.Render<MudStepper>(self =>
+            {
+                self.Add(x => x.ScrollableNavigation, true);
+                self.AddChildContent<MudStep>(step => step.Add(x => x.Title, "A"));
+                self.AddChildContent<MudStep>(step => step.Add(x => x.Title, "B"));
+            });
+
+            stepper.WaitForAssertion(() => Context.JSInterop.VerifyInvoke("mudScrollManager.scrollIntoViewNearest", 1));
+
+            await stepper.Find(".mud-stepper-button-next").ClickAsync();
+
+            stepper.WaitForAssertion(() => Context.JSInterop.VerifyInvoke("mudScrollManager.scrollIntoViewNearest", 2));
+            var selector = Context.JSInterop.Invocations["mudScrollManager.scrollIntoViewNearest"].Last().Arguments[0] as string;
+            var activeStep = (MudStep)stepper.Instance.ActiveStep!;
+            selector.Should().Be($"#{stepper.Instance.GetStepButtonId(activeStep)}");
         }
 
         [Test]

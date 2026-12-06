@@ -1,9 +1,10 @@
-﻿// Copyright (c) MudBlazor 2021
+// Copyright (c) MudBlazor 2021
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.JSInterop;
 using MudBlazor.State;
 using MudBlazor.Utilities;
 
@@ -23,7 +24,11 @@ public partial class MudStepper : MudComponentBase
             .WithChangeHandler(async args => await SetActiveIndexAsync(args.Value));
     }
 
+    [Inject]
+    private IJSRuntime JsRuntime { get; set; } = null!;
+
     private MudStep? _activeStep;
+    private int? _scrolledActiveIndex;
     private readonly ParameterState<int> _activeIndex;
     private readonly List<MudStep> _steps = [];
     private readonly string _componentId = Identifier.Create();
@@ -545,6 +550,13 @@ public partial class MudStepper : MudComponentBase
         if (firstRender)
         {
             await SetActiveIndexAsync(_activeIndex.Value, skipDisabled: true);
+        }
+
+        if (ScrollableNavigation && !Vertical && _activeStep is not null && _scrolledActiveIndex != _activeIndex.Value)
+        {
+            _scrolledActiveIndex = _activeIndex.Value;
+            var selector = $"#{GetStepButtonId(_activeStep)}";
+            await JsRuntime.InvokeVoidAsyncIgnoreDisconnected("mudScrollManager.scrollIntoViewNearest", selector);
         }
     }
 
