@@ -228,10 +228,9 @@ namespace MudBlazor
             return !Disabled && (TooltipContent is not null || !string.IsNullOrEmpty(Text));
         }
 
-        // Without anything to show, the pointer and focus events would only be round trips on Blazor Server, so the element does not
-        // listen to them (an EventCallback without a delegate leaves the attribute out). It keeps listening while the tooltip is visible,
-        // so a tooltip that loses its text while open still hears the pointer leave, and while VisibleChanged has a handler, which may
-        // load the text only when the tooltip becomes visible.
+        // Without anything to show, the pointer and focus events would only be round trips on Blazor Server, so the element does not listen to them (an EventCallback without a delegate leaves the attribute out).
+        // It keeps listening while the tooltip is visible, so a tooltip that loses its text while open still hears the pointer leave.
+        // It also keeps listening while VisibleChanged has a handler, which may load the text only when the tooltip becomes visible.
         private EventCallback WhenListening(Func<Task> handler) =>
             ShowToolTip() || _visibleState.Value || VisibleChanged.HasDelegate ? EventCallback.Factory.Create(this, handler) : default;
 
