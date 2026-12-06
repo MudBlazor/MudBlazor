@@ -1390,6 +1390,44 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Arrow, Home and End keys keep SelectedValues and the selected option in sync with Value in a single-selection select (#4420).
+        /// </summary>
+        [TestCase("ArrowDown", "1")]
+        [TestCase("End", "3")]
+        [TestCase("Home", "1")]
+        public async Task Select_NavigationKey_UpdatesSelectedValues(string key, string expected)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<SelectTest1>();
+            var select = comp.FindComponent<MudSelect<string>>();
+            await comp.InvokeAsync(() => select.Instance.OpenMenu());
+
+            await PressAsync(select, keys, key);
+
+            select.Instance.ReadValue.Should().Be(expected);
+            select.Instance.GetState(x => x.SelectedValues).Should().Equal(expected);
+            await comp.WaitForAssertionAsync(() => comp.FindAll("[role='option'][aria-selected='true']").Single().TextContent.Trim().Should().Be(expected));
+        }
+
+        /// <summary>
+        /// ArrowUp moves the selection back and keeps SelectedValues in sync with Value (#4420).
+        /// </summary>
+        [Test]
+        public async Task Select_ArrowUp_UpdatesSelectedValues()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<SelectTest1>();
+            var select = comp.FindComponent<MudSelect<string>>();
+            await comp.InvokeAsync(() => select.Instance.OpenMenu());
+            await PressAsync(select, keys, "End");
+
+            await PressAsync(select, keys, "ArrowUp");
+
+            select.Instance.ReadValue.Should().Be("2");
+            select.Instance.GetState(x => x.SelectedValues).Should().Equal("2");
+        }
+
+        /// <summary>
         /// With SelectionOnEnter, arrow keys only move the highlight and Enter commits the highlighted option.
         /// </summary>
         [Test]
