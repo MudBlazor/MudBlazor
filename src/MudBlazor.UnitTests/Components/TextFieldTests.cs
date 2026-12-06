@@ -2223,6 +2223,37 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Tooltip adornments expose one keyboard target with a persistent description.
+        /// </summary>
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        [TestCase(false, true)]
+        public void AdornmentTooltipProvidesAccessibleKeyboardTarget(bool clickable, bool disabled)
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters =>
+            {
+                parameters.Add(p => p.Adornment, Adornment.End)
+                    .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                    .Add(p => p.AdornmentTooltip, "Explanation")
+                    .Add(p => p.AdornmentAriaLabel, "Details")
+                    .Add(p => p.Disabled, disabled);
+                if (clickable)
+                    parameters.Add(p => p.OnAdornmentClick, _ => { });
+            });
+
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            var id = trigger.GetAttribute("aria-describedby");
+            id.Should().NotBeNullOrEmpty();
+            comp.Find($"#{id}").TextContent.Should().Be("Explanation");
+            comp.FindAll(".mud-input-adornment [tabindex='0']").Count.Should().Be(1);
+            if (clickable && !disabled)
+                trigger.TagName.Should().Be("BUTTON");
+            if (disabled && clickable)
+                comp.Find(".mud-input-adornment button").HasAttribute("disabled").Should().BeTrue();
+        }
+
+        /// <summary>
         /// Verifies that an unset adornment tooltip preserves the existing adornment markup.
         /// </summary>
         [Test]

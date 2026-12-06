@@ -2,6 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Utilities;
@@ -13,9 +14,14 @@ namespace MudBlazor.Internal;
 /// </summary>
 public partial class MudInputAdornment
 {
+    private readonly string _tooltipDescriptionId = $"mud-adornment-tooltip-{Guid.NewGuid():N}";
+    private bool HasTooltip => !string.IsNullOrWhiteSpace(Tooltip);
+    private bool IsAction => !Disabled && !string.IsNullOrWhiteSpace(Icon) && string.IsNullOrWhiteSpace(Text) && AdornmentClick.HasDelegate;
+
     protected string Classname =>
         new CssBuilder("mud-input-adornment")
             .AddClass(Class)
+            .AddClass("mud-input-adornment-tooltip", HasTooltip)
             .Build();
 
     /// <summary>

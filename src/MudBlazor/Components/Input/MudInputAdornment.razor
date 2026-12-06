@@ -1,12 +1,13 @@
 ﻿@namespace MudBlazor.Internal
 @using MudBlazor.Extensions
 
-<div class="@Classname">
+<div class="@Classname" @onclick:stopPropagation="@(Disabled && HasTooltip)" @onmousedown:stopPropagation="@(Disabled && HasTooltip)">
     @if (!string.IsNullOrWhiteSpace(Tooltip))
     {
-        <MudTooltip Text="@Tooltip">
+        <MudTooltip Text="@Tooltip" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction ? null : AriaLabel)" aria-describedby="@(IsAction ? null : _tooltipDescriptionId)">
             @AdornmentContent
         </MudTooltip>
+        <span id="@_tooltipDescriptionId" class="mud-sr-only">@Tooltip</span>
     }
     else
     {
@@ -36,7 +37,8 @@
                            Size="@Size"
                            Color="@Color"
                            aria-label="@AriaLabel"
-                           tabindex="-1"
+                           tabindex="@(HasTooltip && IsAction ? "0" : "-1")"
+                           aria-describedby="@(HasTooltip && IsAction ? _tooltipDescriptionId : null)"
                            @onmousedown:stopPropagation />
         }
         else
