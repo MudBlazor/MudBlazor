@@ -102,14 +102,14 @@ internal static class ExpressionNull
             }
         }
 
-        if (variables.Count == 0)
+        if (rootAssignment is not null)
         {
-            return continuation;
+            return Expression.Block(resultType, variables, rootAssignment, continuation);
         }
 
-        return rootAssignment is null
-            ? Expression.Block(resultType, variables, continuation)
-            : Expression.Block(resultType, variables, rootAssignment, continuation);
+        return chain.Count == 1
+            ? continuation
+            : Expression.Block(resultType, variables, continuation);
     }
 
     private static Expression BuildStep(Expression step, Expression receiver) =>
