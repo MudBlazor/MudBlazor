@@ -1,0 +1,52 @@
+<MudPopoverProvider />
+<MudTabs @ref="Tabs" KeepPanelsAlive="true" OnPreviewInteraction="@_onPreviewInteraction">
+    @for (var i = 0; i < PanelCount; i++)
+    {
+        var index = i;
+        <MudTabPanel Text="@($"Tab {index}")" BadgeDot="@(index == 0 && Version >= 2)" BadgeData="@(index == 1 ? Version : null)"
+                     TabContent="@(HeaderFragments ? (RenderFragment)HeaderFragment : null)">
+            @{ Builds[index]++; }
+            <p class="panel-content">Panel @index, version @Version, previews @PreviewCount</p>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+@code {
+    public static string __description__ = "Counts how often the content of each panel is rebuilt: the tabs' own renders should not rebuild it.";
+
+    [Parameter]
+    public int PanelCount { get; set; } = 10;
+
+    [Parameter]
+    public int Version { get; set; }
+
+    /// <summary>When set, OnPreviewInteraction counts each activation, without the test component rendering itself (it is a Func).</summary>
+    [Parameter]
+    public bool CountPreviews { get; set; }
+
+    /// <summary>When set, every panel shows its header through TabContent.</summary>
+    [Parameter]
+    public bool HeaderFragments { get; set; }
+
+    public MudTabs Tabs = null!;
+
+    private void HeaderFragment(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder) => builder.AddContent(0, $"Header {Version}");
+
+    /// <summary>How often the content of each panel was rebuilt.</summary>
+    public int[] Builds { get; } = new int[20];
+
+    public int PreviewCount { get; private set; }
+
+    private Func<TabInteractionEventArgs, Task>? _onPreviewInteraction;
+
+    protected override void OnParametersSet()
+    {
+        _onPreviewInteraction = CountPreviews ? OnPreviewInteraction : null;
+    }
+
+    private Task OnPreviewInteraction(TabInteractionEventArgs args)
+    {
+        PreviewCount++;
+        return Task.CompletedTask;
+    }
+}

@@ -249,15 +249,74 @@ public partial class MudTabPanel : MudComponentBase
     [Category(CategoryTypes.Tabs.Appearance)]
     public string? PanelClass { get; set; }
 
+    /// <summary>
+    /// What the tab header showed when the tabs last rendered it (set by <see cref="MudTabs"/> while rendering the header).
+    /// </summary>
+    internal TabHeaderState? RenderedHeader { get; set; }
+
+    /// <summary>
+    /// How often this panel received parameters.
+    /// </summary>
+    internal int ParameterVersion { get; private set; }
+
+    /// <summary>
+    /// The <see cref="ParameterVersion"/> the header was last rendered with (set by <see cref="MudTabs"/> while rendering the header).
+    /// </summary>
+    internal int RenderedParameterVersion { get; set; }
+
+    /// <summary>
+    /// The parameters of this panel that the tabs show in its header.
+    /// </summary>
+    internal TabHeaderState HeaderState => new(Text, Icon, IconColor, ToolTip, Disabled, Visible, ShowCloseIcon, BadgeData, BadgeIcon, BadgeDot, BadgeColor, BadgeMax, Class, Style,
+        TabContent, TabWrapperContent, TabHeaderAttributes, OnMouseDown, OnContextMenu);
+
+    /// <summary>
+    /// Whether the header the tabs last rendered may show outdated values of this panel.
+    /// </summary>
+    internal bool HeaderIsStale => RenderedHeader is { } rendered
+        && (((TabContent is not null || TabWrapperContent is not null) && RenderedParameterVersion != ParameterVersion) || !rendered.Equals(HeaderState));
+
+    /// <inheritdoc/>
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+        ParameterVersion++;
+    }
+
     /// <inheritdoc/>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         await base.OnAfterRenderAsync(firstRender);
-        if (firstRender && Parent != null)
+        if (Parent == null)
+            return;
+
+        if (firstRender)
         {
             await Parent.SetPanelRefAsync(PanelRef);
         }
+        else if (HeaderIsStale)
+        {
+            // The tabs render the headers before the panel content.
+            // A panel inside another component (a wrapper around MudTabPanel) receives its parameters only after the headers were rendered, so its header shows the previous values: render it again.
+            // A header fragment can show other data while it stays equal (a Razor fragment has the same target and method on every render), so a panel with one asks whenever it received parameters after its header was rendered.
+            // It does not ask otherwise: on Blazor Server each panel's after-render runs outside a render batch, so asking on every render would render the tabs once per panel.
+            // That render does not rebuild the panel content, so it does not render this panel again.
+            await Parent.RenderHeadersAsync();
+        }
     }
+
+    /// <summary>
+    /// The values of a panel shown in its tab header.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Visible"/> hides the header through <see cref="Classname"/>, and <see cref="ShowCloseIcon"/> is read by the close button of <see cref="MudDynamicTabs"/>.
+    /// The fragments are compared so that a header notices one being set or removed.
+    /// The mouse callbacks are compared because the header element binds them, and <see cref="OnContextMenu"/> also decides whether the browser menu is suppressed.
+    /// </remarks>
+    internal readonly record struct TabHeaderState(string? Text, string? Icon, Color IconColor, string? ToolTip, bool Disabled, bool Visible, bool ShowCloseIcon,
+        object? BadgeData, string? BadgeIcon, bool BadgeDot, Color BadgeColor, int BadgeMax, string? Class, string? Style,
+        RenderFragment? TabContent, RenderFragment<RenderFragment>? TabWrapperContent, Dictionary<string, object?> TabHeaderAttributes,
+        EventCallback<MouseEventArgs> OnMouseDown, EventCallback<MouseEventArgs> OnContextMenu);
 
     /// <inheritdoc/>
     protected override async Task OnInitializedAsync()

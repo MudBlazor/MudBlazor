@@ -1,0 +1,57 @@
+@attribute [ViewerHidden]
+<MudTabPanel Text="@Text" BadgeData="@BadgeData" BadgeDot="@BadgeDot" Visible="@Visible" ShowCloseIcon="@ShowCloseIcon" OnContextMenu="@OnContextMenu"
+             TabContent="@(HeaderText is null ? null : (RenderFragment)CustomHeader)"
+             TabWrapperContent="@(WrapperText is null ? null : (RenderFragment<RenderFragment>)CustomWrapper)">
+    @ChildContent
+</MudTabPanel>
+
+@code {
+    public static string __description__ = "A component around MudTabPanel, as apps use to give their tabs a common behavior.";
+
+    [Parameter]
+    public string? Text { get; set; }
+
+    [Parameter]
+    public object? BadgeData { get; set; }
+
+    [Parameter]
+    public bool BadgeDot { get; set; }
+
+    [Parameter]
+    public bool Visible { get; set; } = true;
+
+    [Parameter]
+    public bool ShowCloseIcon { get; set; } = true;
+
+    /// <summary>When set, the header shows this text through TabContent.</summary>
+    [Parameter]
+    public string? HeaderText { get; set; }
+
+    /// <summary>When set, the header is wrapped through TabWrapperContent in an element that shows this text.</summary>
+    [Parameter]
+    public string? WrapperText { get; set; }
+
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnContextMenu { get; set; }
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    // Like a Razor fragment: the delegates are equal on every render (same target and method), while the text they show changes
+    private void CustomHeader(Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder builder)
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "custom-header");
+        builder.AddContent(2, HeaderText);
+        builder.CloseElement();
+    }
+
+    private RenderFragment CustomWrapper(RenderFragment tab) => builder =>
+    {
+        builder.OpenElement(0, "span");
+        builder.AddAttribute(1, "class", "custom-wrapper");
+        builder.AddContent(2, WrapperText);
+        builder.CloseElement();
+        builder.AddContent(3, tab);
+    };
+}

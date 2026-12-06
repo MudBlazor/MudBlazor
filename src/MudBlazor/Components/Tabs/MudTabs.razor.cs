@@ -27,6 +27,10 @@ namespace MudBlazor
         private string? _nextIcon;
         private bool _isVerticalTabs;
         private bool _redraw;
+        // Panel content only re-renders when this changes: when the parent renders the tabs, when the active panel changes, or after an interaction callback that may have changed state.
+        // The tabs' own renders (panel registration, layout measurement, resize) skip it.
+        private int _panelsUpdateCount;
+        private MudTabPanel? _panelsActivePanel;
         private bool _isSliderPositionDetermined;
         private bool _prevButtonDisabled;
         private bool _nextButtonDisabled;
@@ -522,7 +526,23 @@ namespace MudBlazor
                 _redraw = true;
                 _isVerticalTabs = Position is Position.Left or Position.Right or Position.Start or Position.End;
             }
+            // The parent rendered us, so its ChildContent may have changed
+            unchecked { _panelsUpdateCount++; }
             await base.SetParametersAsync(parameters);
+        }
+
+        /// <summary>
+        /// The version of the panel content passed to <see cref="MudTooltipChildContainer"/>: it changes when the parent renders the tabs or when the active panel changes, so the tabs' own renders do not rebuild every panel.
+        /// </summary>
+        private int GetPanelsUpdateCount()
+        {
+            var activePanel = ActivePanel;
+            if (!ReferenceEquals(activePanel, _panelsActivePanel))
+            {
+                _panelsActivePanel = activePanel;
+                unchecked { _panelsUpdateCount++; }
+            }
+            return _panelsUpdateCount;
         }
 
         /// <inheritdoc />
@@ -656,6 +676,13 @@ namespace MudBlazor
             await InvokeAsync(StateHasChanged);
         }
 
+        /// <summary>
+        /// Renders the headers again for a panel whose header values changed after the tabs rendered them.
+        /// This render does not rebuild the panel content.
+        /// It updates every header, so the other panels no longer ask once it has run.
+        /// </summary>
+        internal Task RenderHeadersAsync() => _isDisposed ? Task.CompletedTask : InvokeAsync(StateHasChanged);
+
         internal async Task RemovePanel(MudTabPanel tabPanel)
         {
             if (_isDisposed)
@@ -785,7 +812,11 @@ namespace MudBlazor
                 };
 
                 if (OnPreviewInteraction != null)
+                {
                     await OnPreviewInteraction.Invoke(previewArgs);
+                    // The callback is a Func, not an EventCallback: it can change state without its owner rendering, so refresh the panel content on this render even when the active panel stays the same (the stale content found in #13858).
+                    unchecked { _panelsUpdateCount++; }
+                }
 
                 if (previewArgs.Cancel) return;
 

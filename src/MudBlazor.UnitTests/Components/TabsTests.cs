@@ -23,6 +23,174 @@ namespace MudBlazor.UnitTests.Components
             Context.Services.Add(new ServiceDescriptor(typeof(IResizeObserverFactory), new MockResizeObserverFactory()));
         }
 
+        /// <summary>With KeepPanelsAlive, the tabs' own renders (a panel registering, a layout measurement, an activation) don't rebuild every panel's content.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_TheTabsOwnRenders_DoNotRebuildThePanelContent()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            var tabs = comp.Instance.Tabs;
+            tabs.Panels.Should().HaveCount(10);
+
+            // Mounting: each panel is built once on its first render and at most once more when the first active panel is determined
+            for (var i = 0; i < 10; i++)
+                comp.Instance.Builds[i].Should().BeLessThanOrEqualTo(2, $"panel {i} should not be rebuilt for every panel that registers");
+
+            // Activating another panel gives every panel the new active panel, so each is rebuilt once at most, not once per render of the tabs
+            var before = comp.Instance.Builds.Take(10).ToArray();
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.FindAll("div.mud-tabs-panels > div")[3].ClassList.Should().Contain("mud-tab-panel-active");
+            for (var i = 0; i < 10; i++)
+                (comp.Instance.Builds[i] - before[i]).Should().BeLessThanOrEqualTo(1, $"panel {i} should be rebuilt at most once for one activation");
+
+            // A render of the tabs that changes nothing (activating the panel that is already active) rebuilds no content
+            before = comp.Instance.Builds.Take(10).ToArray();
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.Instance.Builds.Take(10).Should().Equal(before);
+        }
+
+        /// <summary>When the parent renders the tabs, the panel content follows the parent's new state.</summary>
+        [Test]
+        public void KeepPanelsAlive_WhenTheParentRenders_ThePanelContentIsRebuilt()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 1");
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 2");
+            comp.FindAll("p.panel-content")[9].TextContent.Should().Contain("version 2");
+        }
+
+        /// <summary>The tab headers still follow the parent: a badge dot that appears, a badge count that changes and a panel added later.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_BadgesAndPanelsAddedLater_FollowTheParent()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.PanelCount, 3).Add(p => p.Version, 1));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().BeEmpty();
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("1"));
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().HaveCount(1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("2"));
+
+            comp.Render(parameters => parameters.Add(p => p.PanelCount, 4));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(4));
+            await comp.InvokeAsync(() => comp.Instance.Tabs.ActivatePanelAsync(3));
+            comp.FindAll("div.mud-tabs-panels > div")[3].ClassList.Should().Contain("mud-tab-panel-active");
+            comp.FindAll("p.panel-content")[3].TextContent.Should().Contain("Panel 3, version 2");
+        }
+
+        /// <summary>
+        /// A panel inside a wrapper component receives its parameters after the tabs rendered the headers (the panel content is rendered by its own child component): its header must still follow the parent.
+        /// </summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirHeadersFollowTheParent()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("1"));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().BeEmpty();
+
+            comp.Render(parameters => parameters.Add(p => p.Version, 2));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelector(".mud-badge")!.TextContent.Trim().Should().Be("2"));
+            comp.FindAll("div.mud-tab")[0].QuerySelectorAll(".mud-badge-dot").Should().HaveCount(1);
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("version 2");
+        }
+
+        /// <summary>
+        /// A wrapper component that hides its panel or turns its close icon off and on again changes the header as well.
+        /// </summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirHeadersFollowVisibleAndShowCloseIcon()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll("div.mud-tab")[2].ClassList.Should().NotContain("mud-tab-panel-hidden");
+            comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().HaveCount(1);
+
+            comp.Render(parameters => parameters.Add(p => p.HideLastPanel, true).Add(p => p.HideCloseIcon, true));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].ClassList.Should().Contain("mud-tab-panel-hidden"));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().BeEmpty());
+
+            comp.Render(parameters => parameters.Add(p => p.HideLastPanel, false).Add(p => p.HideCloseIcon, false));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].ClassList.Should().NotContain("mud-tab-panel-hidden"));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[1].QuerySelectorAll(".close-icon").Should().HaveCount(1));
+        }
+
+        /// <summary>A wrapper component's TabContent and TabWrapperContent update the header when set, when their data changes while the fragments stay equal, and when removed.</summary>
+        [Test]
+        public void KeepPanelsAlive_WrappedPanels_TheirCustomHeaderContentFollowsTheParent()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll(".custom-header").Should().BeEmpty();
+            comp.FindAll(".custom-wrapper").Should().BeEmpty();
+
+            comp.Render(parameters => parameters.Add(p => p.CustomHeaders, true).Add(p => p.HeaderNumber, 2));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].QuerySelector(".custom-header")!.TextContent.Should().Be("Notes (2)"));
+            comp.WaitForAssertion(() => comp.Find(".custom-wrapper").TextContent.Should().Be("Wrapper 2"));
+
+            comp.Render(parameters => parameters.Add(p => p.HeaderNumber, 3));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[2].QuerySelector(".custom-header")!.TextContent.Should().Be("Notes (3)"));
+            comp.WaitForAssertion(() => comp.Find(".custom-wrapper").TextContent.Should().Be("Wrapper 3"));
+
+            comp.Render(parameters => parameters.Add(p => p.CustomHeaders, false));
+
+            comp.WaitForAssertion(() => comp.FindAll(".custom-header").Should().BeEmpty());
+            comp.WaitForAssertion(() => comp.FindAll(".custom-wrapper").Should().BeEmpty());
+            comp.FindAll("div.mud-tab")[2].TextContent.Should().Contain("Tab 2");
+        }
+
+        /// <summary>A wrapper component that sets OnContextMenu after the first render gets the handler and the suppressed browser menu on the header.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_WrappedPanels_TheirHeadersFollowOnContextMenu()
+        {
+            var comp = Context.Render<TabsWrappedPanelTest>(parameters => parameters.Add(p => p.Version, 1));
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab").Should().HaveCount(3));
+            comp.FindAll("div.mud-tab")[0].HasAttribute("blazor:oncontextmenu:preventdefault").Should().BeFalse();
+
+            comp.Render(parameters => parameters.Add(p => p.ContextMenu, true));
+
+            comp.WaitForAssertion(() => comp.FindAll("div.mud-tab")[0].HasAttribute("blazor:oncontextmenu:preventdefault").Should().BeTrue());
+            await comp.FindAll("div.mud-tab")[0].ContextMenuAsync();
+            comp.Instance.ContextMenuCount.Should().Be(1);
+        }
+
+        /// <summary>A panel with TabContent finds its header stale only when it received parameters after the tabs rendered that header.</summary>
+        [Test]
+        public async Task KeepPanelsAlive_PanelsWithHeaderFragments_FindTheirHeaderStaleOnlyAfterNewParameters()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.HeaderFragments, true));
+            var tabs = comp.Instance.Tabs;
+            comp.WaitForAssertion(() => tabs.Panels.Should().HaveCount(10).And.OnlyContain(panel => !panel.HeaderIsStale));
+
+            // Activating a panel gives every panel new parameters after the headers rendered: they are stale until the tabs render the headers again
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            comp.WaitForAssertion(() => tabs.Panels.Should().OnlyContain(panel => !panel.HeaderIsStale));
+            comp.FindAll("div.mud-tab")[0].TextContent.Should().Contain("Header 0");
+
+            // A render of the tabs that gives the panels no new parameters leaves every header up to date
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(3));
+            tabs.Panels.Should().OnlyContain(panel => !panel.HeaderIsStale);
+        }
+
+        /// <summary>State that OnPreviewInteraction changes without its owner rendering is shown, also when the clicked panel is already active (#13858).</summary>
+        [Test]
+        public async Task KeepPanelsAlive_OnPreviewInteraction_ChangesAreShown_AlsoForTheActivePanel()
+        {
+            var comp = Context.Render<TabsPanelRenderCountTest>(parameters => parameters.Add(p => p.CountPreviews, true));
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("previews 0");
+
+            await comp.FindAll("div.mud-tab")[0].ClickAsync();
+
+            comp.Instance.PreviewCount.Should().Be(1);
+            comp.FindAll("p.panel-content")[0].TextContent.Should().Contain("previews 1");
+        }
+
         [Test]
         public async Task AddingAndRemovingTabPanels()
         {
