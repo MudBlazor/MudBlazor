@@ -210,6 +210,7 @@ exports[`window API surface is unchanged 1`] = `
     "lockScroll": "function(2)",
     "resetScrollTop": "function(1)",
     "scrollIntoView": "function(2)",
+    "scrollIntoViewNearest": "function(1)",
     "scrollTo": "function(4)",
     "scrollToBottom": "function(2)",
     "scrollToListItem": "function(1)",

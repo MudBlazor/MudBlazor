@@ -93,6 +93,16 @@ test("scrollIntoView centers the matching element", () => {
     expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "center", inline: "start" });
 });
 
+test("scrollIntoViewNearest only asks for the nearest alignment", () => {
+    document.body.innerHTML = `<div id="target"></div>`;
+    const target = document.getElementById("target")!;
+    target.scrollIntoView = mock(() => { });
+
+    scrollManager.scrollIntoViewNearest("#target");
+
+    expect(target.scrollIntoView).toHaveBeenCalledWith({ behavior: "smooth", block: "nearest", inline: "nearest" });
+});
+
 test("scrollToBottom scrolls the matching element, or the window as a fallback", () => {
     document.body.innerHTML = `<div id="log"></div>`;
     const log = document.getElementById("log")!;
