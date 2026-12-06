@@ -297,13 +297,14 @@ namespace MudBlazor.UnitTests.Services
             _runtimeMock.Verify(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()), Times.Once);
         }
 
+        /// <summary>An element unobserved while its observe call still runs is not reported as observed once that call returns.</summary>
         [Test]
         public async Task Observe_ElementUnobservedWhileTheCallRuns_IsNotCached()
         {
             // Arrange
             var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
             var rect = GetRandomRect(new Random(Seed));
-            var connect = new TaskCompletionSource<BoundingClientRect[]>();
+            var connect = new TaskCompletionSource<BoundingClientRect[]>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()))
                 .Returns(new ValueTask<BoundingClientRect[]>(connect.Task));
