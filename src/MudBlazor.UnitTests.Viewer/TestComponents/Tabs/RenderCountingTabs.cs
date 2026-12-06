@@ -5,6 +5,7 @@
 namespace MudBlazor.UnitTests.TestComponents.Tabs;
 
 /// <summary>MudTabs that counts its own renders (bUnit's render count also counts the renders of the panels inside).</summary>
+[ViewerHidden]
 public class RenderCountingTabs : MudTabs
 {
     private readonly List<Task> _afterRenders = [];

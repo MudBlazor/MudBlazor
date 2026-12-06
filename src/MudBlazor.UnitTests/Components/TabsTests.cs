@@ -2247,36 +2247,6 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A panel that is removed while the observer call for its header still runs is not left observed: the observer only knows the header once that call has returned, so removing the panel could not stop it, and the tabs do that when the call returns.
-        /// </summary>
-        [Test]
-        public async Task PanelRemovedWhileItsHeaderIsBeingObserved_IsNotLeftObserved()
-        {
-            var observer = new CountingResizeObserver();
-            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
-            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 3));
-            comp.WaitForAssertion(() => observer.CompletedCalls.Should().Be(observer.ObserveCalls));
-
-            // The call for the fourth header waits for the browser
-            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            observer.Gate = gate;
-            var calls = observer.ObserveCalls;
-            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 4)));
-            comp.WaitForAssertion(() => observer.ObserveCalls.Should().Be(calls + 1));
-            var fourth = comp.Instance.Tabs.Panels[3].PanelRef;
-
-            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 3)));
-            comp.Instance.Tabs.Panels.Should().HaveCount(3);
-            gate.SetResult();
-
-            comp.WaitForAssertion(() =>
-            {
-                observer.CompletedCalls.Should().Be(observer.ObserveCalls);
-                observer.IsElementObserved(fourth).Should().BeFalse();
-            });
-        }
-
-        /// <summary>
         /// A header that registers when no layout round is pending and that was not handed to the observer yet asks for a new round.
         /// A header that is already observed asks for nothing.
         /// </summary>
@@ -2297,35 +2267,6 @@ namespace MudBlazor.UnitTests.Components
             await comp.InvokeAsync(() => tabs.SetPanelRefAsync(new ElementReference("header-not-observed-yet")));
             await WaitUntilAllHeadersAreObservedAsync(comp, observer);
             tabs.OwnRenders.Should().BeGreaterThan(renders);
-        }
-
-        /// <summary>
-        /// Tabs that are disposed while an observer call still runs do not use the observer when that call returns: it was disposed along with the tabs.
-        /// </summary>
-        [Test]
-        public async Task TabsDisposedWhileAHeaderIsBeingObserved_DoNotUseTheObserverAfterwards()
-        {
-            var observer = new CountingResizeObserver();
-            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
-            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 3));
-            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
-            var tabs = comp.Instance.Tabs;
-
-            // The call for the fourth header waits for the browser, and its panel is removed in the meantime
-            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            observer.Gate = gate;
-            var calls = observer.ObserveCalls;
-            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 4)));
-            comp.WaitForAssertion(() => observer.ObserveCalls.Should().Be(calls + 1));
-            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 3)));
-
-            await Context.DisposeComponentsAsync();
-            var unobserveCalls = observer.UnobserveCalls;
-            gate.SetResult();
-            await tabs.AfterRendersFinished;
-
-            observer.CompletedCalls.Should().Be(observer.ObserveCalls);
-            observer.UnobserveCalls.Should().Be(unobserveCalls);
         }
 
         /// <summary>
@@ -2376,9 +2317,6 @@ namespace MudBlazor.UnitTests.Components
             /// <summary>How often an element was handed over that had been handed over before (the real observer then throws).</summary>
             public int DuplicateRequests { get; private set; }
 
-            /// <summary>When set, a call waits for it before the elements are known, like a slow browser.</summary>
-            public TaskCompletionSource Gate { get; set; }
-
             /// <summary>The calls that have returned.</summary>
             public int CompletedCalls { get; private set; }
 
@@ -2392,21 +2330,12 @@ namespace MudBlazor.UnitTests.Components
                 DuplicateRequests += list.Count(element => !_requested.Add(element.Id));
                 if (Asynchronous)
                     await Task.Yield();
-                if (Gate is not null)
-                    await Gate.Task;
                 var result = await _inner.Observe(list.Where(element => !_inner.IsElementObserved(element)).ToList());
                 CompletedCalls++;
                 return result;
             }
 
-            /// <summary>How often the tabs asked to stop observing an element.</summary>
-            public int UnobserveCalls { get; private set; }
-
-            public Task Unobserve(ElementReference element)
-            {
-                UnobserveCalls++;
-                return _inner.Unobserve(element);
-            }
+            public Task Unobserve(ElementReference element) => _inner.Unobserve(element);
 
             public double GetWidth(ElementReference reference) => _inner.GetWidth(reference);
 

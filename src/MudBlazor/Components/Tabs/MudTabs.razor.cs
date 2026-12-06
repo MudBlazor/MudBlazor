@@ -678,16 +678,6 @@ namespace MudBlazor
                 return;
 
             await _resizeObserver!.Observe(references);
-
-            // A panel removed while that call ran released its claim before the observer knew its header, so RemovePanel could not stop observing it: do that now.
-            foreach (var reference in references.Where(reference => !_observedPanelHeaders.Contains(reference.Id)))
-            {
-                // Tabs disposed while that call ran have disposed the observer as well
-                if (_isDisposed)
-                    return;
-
-                await _resizeObserver.Unobserve(reference);
-            }
         }
 
         internal async Task RemovePanel(MudTabPanel tabPanel)
