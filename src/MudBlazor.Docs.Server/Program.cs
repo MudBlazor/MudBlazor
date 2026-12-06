@@ -12,6 +12,7 @@ builder.Services.AddServerSideBlazor();
 builder.Services.AddHttpClient<GitHubApiClient>();
 builder.Services.TryAddDocsViewServices();
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<IPageStatusService, MudBlazor.Docs.Server.HttpPageStatusService>();
 
 builder.Services.AddScoped(sp =>
 {

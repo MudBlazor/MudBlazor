@@ -3,6 +3,8 @@
         <RouteView RouteData="@routeData" DefaultLayout="@typeof(MudBlazor.Docs.Shared.MainLayout)" />
     </Found>
     <NotFound>
+        <PageTitle>Page Not Found - MudBlazor</PageTitle>
+        <MudBlazor.Docs.Components.NotFoundStatus />
         <LayoutView Layout="@typeof(MudBlazor.Docs.Shared.MainLayout)">
             <MudContainer MaxWidth="MaxWidth.Small">
                 <div class="d-flex flex-column">

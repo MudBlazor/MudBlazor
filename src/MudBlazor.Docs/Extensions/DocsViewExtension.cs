@@ -34,6 +34,7 @@ namespace MudBlazor.Docs.Extensions
             });
 
             services.AddScoped<IDocsJsApiService, DocsJsApiService>();
+            services.AddScoped<IPageStatusService, NoOpPageStatusService>();
             services.AddScoped<IAdBlockDetectionService, AdBlockDetectionService>();
             services.AddSingleton<DiscordApiClient>();
             services.AddSingleton<NugetApiClient>();

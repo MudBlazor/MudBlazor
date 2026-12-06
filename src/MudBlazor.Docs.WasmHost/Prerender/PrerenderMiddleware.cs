@@ -50,19 +50,26 @@ public class PrerenderMiddleware
         using var responseBody = new MemoryStream();
         context.Response.Body = responseBody;
 
-        await _next(context);
-
-        if (context.Response.StatusCode != 200)
+        try
         {
-            return;
+            await _next(context);
+
+            responseBody.Seek(0, SeekOrigin.Begin);
+            await responseBody.CopyToAsync(originalBodyStream);
+
+            if (context.Response.StatusCode != StatusCodes.Status200OK)
+            {
+                return;
+            }
+
+            responseBody.Seek(0, SeekOrigin.Begin);
+            var cachedValue = responseBody.ToArray();
+
+            _responseCache.TryAdd(path, cachedValue);
         }
-
-        responseBody.Seek(0, SeekOrigin.Begin);
-        await responseBody.CopyToAsync(originalBodyStream);
-
-        responseBody.Seek(0, SeekOrigin.Begin);
-        var cachedValue = responseBody.ToArray();
-
-        _responseCache.TryAdd(path, cachedValue);
+        finally
+        {
+            context.Response.Body = originalBodyStream;
+        }
     }
 }
