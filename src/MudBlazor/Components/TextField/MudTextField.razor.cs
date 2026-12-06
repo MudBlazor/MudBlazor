@@ -17,8 +17,8 @@ namespace MudBlazor
         private EventCallback<KeyboardEventArgs>? _keyDownCallback;
         private EventCallback<KeyboardEventArgs>? _keyUpCallback;
 
-        // A keystroke reaches the text field twice (keydown and keyup) and only passes on to OnKeyDown and OnKeyUp, whose own callbacks
-        // render the component that handles them. It does not change what the text field shows, so the text field does not render for it.
+        // A keystroke reaches the text field twice (keydown and keyup) and only passes on to OnKeyDown and OnKeyUp, whose own callbacks render the component that handles them.
+        // It does not change what the text field shows, so the text field does not render for it.
         private EventCallback<KeyboardEventArgs> KeyDownCallback =>
             _keyDownCallback ??= EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<KeyboardEventArgs>(InvokeKeyDownAsync));
 

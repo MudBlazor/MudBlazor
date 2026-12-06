@@ -1623,8 +1623,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A parent that changes its state in OnKeyDown renders, and with it the text field: the keystroke itself no longer renders the
-        /// text field, the handler's component still does.
+        /// A parent that changes its state in OnKeyDown still renders the text field, because the handler's component renders.
         /// </summary>
         [Test]
         public async Task TextField_OnKeyDownHandler_StillRendersTheTextFieldThroughItsComponent()
