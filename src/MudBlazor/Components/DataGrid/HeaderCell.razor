@@ -145,7 +145,7 @@ else if (Column != null && !Column.HiddenState.Value)
                 }
             </span>
         </span>
-        @if (filterable && DataGrid.FilterMode == DataGridFilterMode.ColumnFilterMenu)
+        @if (filterable && DataGrid.FilterMode == DataGridFilterMode.ColumnFilterMenu && _filtersMenuCreated)
         {
             <MudOverlay @bind-Visible="@_filtersMenuVisible" AutoClose />
             <MudPopover UserAttributes="@PositionAttributes" Open="@_filtersMenuVisible" OverflowBehavior="OverflowBehavior.FlipOnOpen" AnchorOrigin="@Origin.BottomRight" TransformOrigin="@Origin.TopRight" Class="pa-4 column-filter-popup mud-popover-position-override">

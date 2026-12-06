@@ -6038,6 +6038,49 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A column's filter menu is created when it opens for the first time and kept after it closes.
+        /// The columns whose menu never opened have no popover.
+        /// </summary>
+        [Test]
+        public async Task DataGridColumnFilterMenu_IsCreatedOnFirstOpen_AndKeptAfterClosing()
+        {
+            var comp = Context.Render<DataGridColumnFilterMenuTest>();
+            var headerCells = comp.FindComponents<HeaderCell<DataGridColumnFilterMenuTest.Model>>();
+            headerCells.Count(cell => cell.FindAll(".filter-button").Count > 0).Should().Be(5);
+            // The column options menus (ShowMenuIcon) have popovers of their own
+            int FilterMenus() => headerCells.Sum(cell => cell.FindComponents<MudPopover>().Count(popover => popover.Instance.Class?.Contains("column-filter-popup") == true));
+            FilterMenus().Should().Be(0);
+            comp.FindAll(".column-filter-popup").Should().BeEmpty();
+
+            await headerCells[0].Find(".filter-button").ClickAsync();
+            comp.FindAll(".mud-popover.column-filter-popup.mud-popover-open").Should().ContainSingle();
+            FilterMenus().Should().Be(1);
+
+            await comp.Find(".column-filter-popup .filter-operator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            comp.FindAll(".mud-popover.column-filter-popup.mud-popover-open").Should().BeEmpty();
+            comp.FindAll(".mud-popover.column-filter-popup").Should().ContainSingle();
+
+            // Opening it again uses the same menu
+            await headerCells[0].Find(".filter-button").ClickAsync();
+            comp.FindAll(".mud-popover.column-filter-popup.mud-popover-open").Should().ContainSingle();
+            await comp.Find(".column-filter-popup .filter-operator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+            // A column with an applied filter opens its menu through another button (OpenFilters), which also creates it on first open
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridColumnFilterMenuTest.Model>>();
+            var age = dataGrid.Instance.RenderedColumns[1];
+            await comp.InvokeAsync(() => dataGrid.Instance.AddFilterAsync(new FilterDefinition<DataGridColumnFilterMenuTest.Model>
+            {
+                Column = age,
+                Operator = FilterOperator.Number.GreaterThan,
+                Value = 30,
+            }));
+            FilterMenus().Should().Be(1);
+            await headerCells[1].Find(".filter-button.filtered").ClickAsync();
+            FilterMenus().Should().Be(2);
+            comp.FindAll(".mud-popover.column-filter-popup.mud-popover-open").Should().ContainSingle();
+        }
+
+        /// <summary>
         /// Enter in the column filter menu's value box applies the filter, and Escape from another control closes the menu but keeps the applied filter (#13253).
         /// </summary>
         /// <remarks>

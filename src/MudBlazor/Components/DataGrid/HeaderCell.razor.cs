@@ -21,6 +21,9 @@ namespace MudBlazor
         private bool _isResizing;
         private double? _resizerHeight;
         private bool _filtersMenuVisible;
+        // The filter menu (popover and overlay) is created when it opens for the first time and kept from then on.
+        // A grid with many filterable columns would otherwise create one per column on its first render, each with its own call to the browser, and render them along with every render of the header.
+        private bool _filtersMenuCreated;
         private (double Top, double Left) _filtersMenuPosition;
         private ElementReference _headerElement;
         private ElementReference _resizerElement;
@@ -574,6 +577,7 @@ namespace MudBlazor
             {
                 _filtersMenuPosition = (args.PageY, args.PageX);
                 _filtersMenuVisible = true;
+                _filtersMenuCreated = true;
                 DataGrid.HideColumnsPanelIfVisible();
                 DataGrid.DropContainerHasChanged();
             }
@@ -597,6 +601,7 @@ namespace MudBlazor
             {
                 _filtersMenuPosition = (args.PageY, args.PageX);
                 _filtersMenuVisible = true;
+                _filtersMenuCreated = true;
                 DataGrid.HideColumnsPanelIfVisible();
                 DataGrid.DropContainerHasChanged();
             }
