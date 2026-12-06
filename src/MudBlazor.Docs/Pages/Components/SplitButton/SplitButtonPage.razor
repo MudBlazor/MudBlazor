@@ -1,0 +1,106 @@
+﻿@page "/components/splitbutton"
+
+<DocsPage>
+    <DocsPageHeader Title="Split Button" Component="@nameof(MudSplitButton)">
+        <Description>
+            <MudText>Use a split button when one action is the most common choice and a few related actions belong next to it.</MudText>
+            <MudText Class="mt-2">See also: <MudLink Href="/components/buttongroup">Button Group</MudLink>, <MudLink Href="/components/menu">Menu</MudLink></MudText>
+        </Description>
+    </DocsPageHeader>
+    <DocsPageContent>
+
+        <DocsPageSection>
+            <SectionHeader Title="Basic Usage">
+                <Description>
+                    Set the primary action with <CodeInline>Label</CodeInline> and <CodeInline>OnClick</CodeInline>, and put <CodeInline>MudMenuItem</CodeInline> components inside for the menu.
+                    Choosing a menu item runs that item's action and leaves the primary button unchanged.
+                    The menu opens below the arrow, aligned to its end.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonBasicExample)">
+                <SplitButtonBasicExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Variants">
+                <Description>
+                    <CodeInline>Variant</CodeInline> defaults to <CodeInline>Variant.Filled</CodeInline>, because a split button usually holds the main action of a page or toolbar.
+                    Use <CodeInline>Variant.Outlined</CodeInline> or <CodeInline>Variant.Text</CodeInline> for lower emphasis.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonVariantsExample)" ShowCode="false">
+                <SplitButtonVariantsExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Sizes and Colors">
+                <Description><CodeInline>Size</CodeInline> and <CodeInline>Color</CodeInline> apply to both buttons, as they do in a <CodeInline>MudButtonGroup</CodeInline>.</Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonSizesColorsExample)" ShowCode="false">
+                <SplitButtonSizesColorsExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Icons">
+                <Description>
+                    <CodeInline>StartIcon</CodeInline> adds an icon to the primary button.
+                    <CodeInline>ToggleIcon</CodeInline> replaces the arrow, which defaults to <CodeInline>Icons.Material.Filled.ArrowDropDown</CodeInline>.
+                    Menu items can have their own icons through <CodeInline>MudMenuItem.Icon</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonIconsExample)">
+                <SplitButtonIconsExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Disabled">
+                <Description><CodeInline>Disabled</CodeInline> disables both the primary button and the arrow. To disable a single choice, set <CodeInline>Disabled</CodeInline> on its <CodeInline>MudMenuItem</CodeInline>.</Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonDisabledExample)">
+                <SplitButtonDisabledExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Full Width">
+                <Description>With <CodeInline>FullWidth</CodeInline>, the primary button stretches to fill the available width and the arrow keeps its size.</Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonFullWidthExample)">
+                <SplitButtonFullWidthExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Remembering the Last Choice">
+                <Description>
+                    When the menu offers alternative ways to run the same action, update <CodeInline>Label</CodeInline> from the chosen item so the primary button repeats it.
+                    The label then changes, so set <CodeInline>ToggleAriaLabel</CodeInline> to describe what the menu chooses.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonLastChoiceExample)">
+                <SplitButtonLastChoiceExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Accessibility">
+                <Description>
+                    The split button is a group of two buttons, and the arrow follows the <MudLink Href="https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/" Target="_blank">ARIA menu button pattern</MudLink>.
+                    <CodeInline>Tab</CodeInline> moves from the primary button to the arrow.
+                    <CodeInline>Enter</CodeInline> or <CodeInline>Space</CodeInline> on the arrow opens the menu and focuses the first item.
+                    <CodeInline>ArrowDown</CodeInline> and <CodeInline>ArrowUp</CodeInline> move between items, <CodeInline>ArrowRight</CodeInline> opens a nested menu, and <CodeInline>Escape</CodeInline> closes the menu and returns focus to the arrow.
+                    The arrow is named <CodeInline>More options for</CodeInline> followed by the label.
+                    Set <CodeInline>ToggleAriaLabel</CodeInline> when that doesn't describe the menu.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SplitButtonAccessibilityExample)">
+                <SplitButtonAccessibilityExample />
+            </SectionContent>
+        </DocsPageSection>
+
+    </DocsPageContent>
+</DocsPage>
