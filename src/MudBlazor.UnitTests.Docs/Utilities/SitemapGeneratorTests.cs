@@ -4,6 +4,7 @@
 
 using System.Xml.Linq;
 using AwesomeAssertions;
+using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Utilities;
 using NUnit.Framework;
@@ -38,6 +39,9 @@ public class SitemapGeneratorTests
         urls.Should().Contain("https://mudblazor.com/utilities/border-radius");
         urls.Should().Contain("https://mudblazor.com/api/mudbutton");
         urls.Should().Contain("https://mudblazor.com/api/muddatagrid");
+        urls.Should().Contain("https://mudblazor.com/api/systemtextjsondeepclonestrategy");
+        urls.Should().Contain("https://mudblazor.com/api/tablecontext");
+        urls.Should().Contain("https://mudblazor.com/api/tablecontext%601");
     }
 
     [Test]
@@ -51,7 +55,30 @@ public class SitemapGeneratorTests
         urls.Should().NotContain(url => url.Contains("/iframe/", StringComparison.OrdinalIgnoreCase));
         urls.Should().NotContain(url => url.Contains("/getting-started/wireframes/", StringComparison.OrdinalIgnoreCase));
         urls.Should().NotContain("https://mudblazor.com/components/componentname");
+        urls.Should().NotContain("https://mudblazor.com/components/chart-essentials/chartoptions");
         urls.Should().NotContain("https://mudblazor.com/components/bar");
         urls.Should().NotContain("https://mudblazor.com/features/border-radius");
+    }
+
+    [Test]
+    public void GetUrls_EveryApiRouteResolvesToDocumentedType()
+    {
+        const string ApiPrefix = "https://mudblazor.com/api/";
+        var menuService = new MenuService();
+
+        var apiUrls = SitemapGenerator.GetUrls(menuService)
+            .Where(url => url.StartsWith(ApiPrefix, StringComparison.Ordinal))
+            .ToList();
+
+        apiUrls.Should().NotBeEmpty();
+
+        var resolvedTypes = new HashSet<DocumentedType>();
+        foreach (var apiUrl in apiUrls)
+        {
+            var typeSegment = Uri.UnescapeDataString(apiUrl[ApiPrefix.Length..]);
+            var documentedType = ApiDocumentation.GetType(typeSegment);
+            documentedType.Should().NotBeNull($"sitemap URL '{apiUrl}' must resolve to a documented type instead of rendering 404");
+            resolvedTypes.Add(documentedType!).Should().BeTrue($"sitemap URL '{apiUrl}' should not duplicate another API URL's target type");
+        }
     }
 }

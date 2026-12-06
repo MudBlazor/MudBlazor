@@ -49,7 +49,8 @@ public static class SitemapGenerator
                 continue;
             }
 
-            if (string.Equals(type.Name, "TemplatePage", StringComparison.Ordinal))
+            if (string.Equals(type.Name, "TemplatePage", StringComparison.Ordinal)
+                || string.Equals(type.Name, "ChartOptionsPage", StringComparison.Ordinal))
             {
                 continue;
             }
@@ -74,15 +75,27 @@ public static class SitemapGenerator
             routes.Add(selectedRoute);
         }
 
-        // Add API pages for all documented MudBlazor types.
+        // Add API pages for all documented MudBlazor types that resolve cleanly via /api/{TypeName}.
         foreach (var documentedType in ApiDocumentation.Types.Values)
         {
-            var cleanName = documentedType.Name.Replace("`1", string.Empty).Replace("`2", string.Empty);
-            var routeSegment = ApiDocumentation.GetType(cleanName) == documentedType
-                ? cleanName.ToLowerInvariant()
-                : Uri.EscapeDataString(documentedType.Name.ToLowerInvariant());
+            var tickIndex = documentedType.Name.IndexOf('`');
+            var cleanCandidate = (tickIndex >= 0 ? documentedType.Name[..tickIndex] : documentedType.Name).ToLowerInvariant();
+            var rawCandidate = documentedType.Name.ToLowerInvariant();
 
-            routes.Add($"/api/{routeSegment}");
+            string? routeSegment = null;
+            if (ApiDocumentation.GetType(cleanCandidate) == documentedType)
+            {
+                routeSegment = Uri.EscapeDataString(cleanCandidate);
+            }
+            else if (ApiDocumentation.GetType(rawCandidate) == documentedType)
+            {
+                routeSegment = Uri.EscapeDataString(rawCandidate);
+            }
+
+            if (routeSegment is not null)
+            {
+                routes.Add($"/api/{routeSegment}");
+            }
         }
 
         return routes

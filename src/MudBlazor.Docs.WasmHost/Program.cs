@@ -57,8 +57,9 @@ var sitemapXml = new Lazy<string>(() =>
     return SitemapGenerator.Generate(scope.ServiceProvider.GetRequiredService<IMenuService>());
 });
 
-app.MapGet("/sitemap.xml", () => Results.Text(sitemapXml.Value, "application/xml", Encoding.UTF8));
-app.MapGet("/robots.txt", (HttpContext context) =>
+string[] crawlerMetadataMethods = [HttpMethods.Get, HttpMethods.Head];
+app.MapMethods("/sitemap.xml", crawlerMetadataMethods, () => Results.Text(sitemapXml.Value, "application/xml", Encoding.UTF8));
+app.MapMethods("/robots.txt", crawlerMetadataMethods, (HttpContext context) =>
 {
     var isProductionHost = string.Equals(context.Request.Host.Host, "mudblazor.com", StringComparison.OrdinalIgnoreCase);
     var content = isProductionHost

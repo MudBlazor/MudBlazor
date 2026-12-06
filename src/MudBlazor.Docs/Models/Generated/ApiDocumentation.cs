@@ -124,7 +124,10 @@ public static partial class ApiDocumentation
         }
 
         // Is this an external member?
-        if (name.StartsWith("System", StringComparison.OrdinalIgnoreCase) || name.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase))
+        if (name.Equals("System", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("System.", StringComparison.OrdinalIgnoreCase)
+            || name.Equals("Microsoft", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase))
         {
             return null;
         }

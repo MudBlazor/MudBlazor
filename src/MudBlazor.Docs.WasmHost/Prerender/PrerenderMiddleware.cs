@@ -22,8 +22,8 @@ public class PrerenderMiddleware
 
     public async Task Invoke(HttpContext context)
     {
-        var path = context.Request.Path.ToString().ToLower();
-        if (path.Contains("webapi") || path is "/sitemap.xml" or "/robots.txt")
+        var path = context.Request.Path.ToString().ToLowerInvariant();
+        if (path.Contains("webapi", StringComparison.Ordinal) || path is "/sitemap.xml" or "/robots.txt")
         {
             await _next(context);
             return;
