@@ -12,8 +12,8 @@
     <Company>MudBlazor</Company>
     <Authors>Garderoben, Henon and Contributors</Authors>
     <Copyright>Copyright 2026 MudBlazor</Copyright>
-    <PackageTags>Blazor, MudBlazor, Material, Material Design, Components, Blazor Components, Blazor Library</PackageTags>
-    <Description>Blazor Component Library based on Material Design principles with an emphasis on ease of use and extensibility</Description>
+    <PackageTags>blazor;mudblazor;material-design;material;ui;components;component-library;datagrid;table;charts;forms;aspnetcore;dotnet;csharp;webassembly;wasm;maui</PackageTags>
+    <Description>Open-source (MIT) Material Design component library for Blazor with 80+ C# components, including DataGrid, forms, dialogs, charts, and pickers, for Blazor Web App, Server, WebAssembly, and .NET MAUI Hybrid.</Description>
     <PackageProjectUrl>https://mudblazor.com/</PackageProjectUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <RepositoryUrl>https://github.com/MudBlazor/MudBlazor</RepositoryUrl>
