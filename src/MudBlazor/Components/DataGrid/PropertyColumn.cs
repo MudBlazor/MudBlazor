@@ -92,7 +92,7 @@ namespace MudBlazor
         {
             if (_compiledPropertyFunc == null || _compiledPropertyFuncFor != Property)
             {
-                _compiledPropertyFunc = Property.Compile();
+                _compiledPropertyFunc = ExpressionNull.AddNullChecks(Property).Compile();
                 _compiledPropertyFuncFor = Property;
             }
 

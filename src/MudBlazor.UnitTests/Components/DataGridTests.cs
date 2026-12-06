@@ -12044,5 +12044,45 @@ namespace MudBlazor.UnitTests.Components
             item.Price.Should().Be(19.99m);
             item.Discount.Should().Be(0.1m);
         }
+
+        private sealed class NestedOrder
+        {
+            public NestedCustomer Customer { get; set; }
+        }
+
+        private sealed class NestedCustomer
+        {
+            public string Name { get; set; }
+
+            public NestedAddress Address { get; set; }
+        }
+
+        private sealed class NestedAddress
+        {
+            public string City { get; set; }
+        }
+
+        /// <summary>
+        /// PropertyFunc guards intermediate nulls when reading nested properties for sorting and grouping.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_PropertyFunc_ReturnsDefaultWhenNestedPropertyIsNull()
+        {
+#pragma warning disable BL0005
+            var twoLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+            var threeLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Address.City };
+#pragma warning restore BL0005
+
+            var missingCustomer = new NestedOrder { Customer = null };
+            var missingAddress = new NestedOrder { Customer = new NestedCustomer { Name = "Alice", Address = null } };
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+
+            twoLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            twoLevelColumn.PropertyFunc(populated).Should().Be("Bob");
+
+            threeLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            threeLevelColumn.PropertyFunc(missingAddress).Should().BeNull();
+            threeLevelColumn.PropertyFunc(populated).Should().Be("Hanoi");
+        }
     }
 }
