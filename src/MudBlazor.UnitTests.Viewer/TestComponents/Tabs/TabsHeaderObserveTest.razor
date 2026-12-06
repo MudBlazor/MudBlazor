@@ -1,0 +1,22 @@
+<MudPopoverProvider />
+<RenderCountingTabs @ref="Tabs" KeepPanelsAlive="true">
+    @for (var i = 0; i < PanelCount; i++)
+    {
+        var index = i;
+        <MudTabPanel Text="@($"Tab {index}")" BadgeData="@(index == 1 ? Version : null)">
+            <p class="panel-content">Panel @index, version @Version</p>
+        </MudTabPanel>
+    }
+</RenderCountingTabs>
+
+@code {
+    public static string __description__ = "Panel headers that register: they are observed together, and the tabs do not render once per panel.";
+
+    [Parameter]
+    public int PanelCount { get; set; } = 10;
+
+    [Parameter]
+    public int Version { get; set; }
+
+    public RenderCountingTabs Tabs = null!;
+}
