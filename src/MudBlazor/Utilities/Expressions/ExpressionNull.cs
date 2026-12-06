@@ -119,7 +119,7 @@ internal static class ExpressionNull
             MethodCallExpression methodCallExpression => Expression.Call(
                 receiver,
                 methodCallExpression.Method,
-                methodCallExpression.Arguments.Select(AddNullChecks)),
+                methodCallExpression.Arguments),
             _ => step
         };
 

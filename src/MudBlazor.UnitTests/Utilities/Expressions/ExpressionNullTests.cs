@@ -232,6 +232,49 @@ public class ExpressionNullTests
         nullableDateYearCompiled(populated).Should().Be(2025);
     }
 
+    /// <summary>
+    /// Leaves method call arguments untouched instead of rewriting them to default values when an argument dereferences null.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_DoesNotRewriteMethodArguments()
+    {
+        Expression<Func<TestClass, string>> expression = x => x.Property!.Substring(x.Nested!.Count);
+        var compiled = ExpressionNull.AddNullChecks(expression).Compile();
+
+        var nullArgumentReceiver = new TestClass { Property = "Hello", Nested = null };
+        var act = () => compiled(nullArgumentReceiver);
+        act.Should().Throw<NullReferenceException>();
+
+        var nullMethodReceiver = new TestClass { Property = null, Nested = null };
+        compiled(nullMethodReceiver).Should().BeNull();
+
+        var populated = new TestClass { Property = "Hello", Nested = new NestedClass { Count = 2 } };
+        compiled(populated).Should().Be("llo");
+    }
+
+    /// <summary>
+    /// Evaluates a non-parameter root expression once when followed by a member chain and leaves non-chain bodies unchanged.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_EvaluatesNonParameterRootOnceAndPreservesNonChainBody()
+    {
+        Expression<Func<TestClass, string?>> chainedStaticExpr = x => GetNestedStatic(x)!.Property;
+        var compiled = ExpressionNull.AddNullChecks(chainedStaticExpr).Compile();
+
+        var nullNested = new TestClass { Nested = null };
+        compiled(nullNested).Should().BeNull();
+        nullNested.GetNestedCallCount.Should().Be(1);
+
+        var populated = new TestClass { Nested = new NestedClass { Property = "FromStatic" } };
+        compiled(populated).Should().Be("FromStatic");
+        populated.GetNestedCallCount.Should().Be(1);
+
+        Expression<Func<TestClass, NestedClass?>> nonChainExpr = x => GetNestedStatic(x);
+        ExpressionNull.AddNullChecks(nonChainExpr).Body.Should().BeSameAs(nonChainExpr.Body);
+    }
+
+    private static NestedClass? GetNestedStatic(TestClass source) => source.GetNested();
+
     private class TestClass
     {
         public string? Property { get; set; }
