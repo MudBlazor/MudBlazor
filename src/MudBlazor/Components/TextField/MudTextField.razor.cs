@@ -14,6 +14,16 @@ namespace MudBlazor
     {
         private IMask? _mask;
         private MudMask? _maskReference;
+        private EventCallback<KeyboardEventArgs>? _keyDownCallback;
+        private EventCallback<KeyboardEventArgs>? _keyUpCallback;
+
+        // A keystroke reaches the text field twice (keydown and keyup) and only passes on to OnKeyDown and OnKeyUp, whose own callbacks render the component that handles them.
+        // It does not change what the text field shows, so the text field does not render for it.
+        private EventCallback<KeyboardEventArgs> KeyDownCallback =>
+            _keyDownCallback ??= EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<KeyboardEventArgs>(InvokeKeyDownAsync));
+
+        private EventCallback<KeyboardEventArgs> KeyUpCallback =>
+            _keyUpCallback ??= EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<KeyboardEventArgs>(InvokeKeyUpAsync));
 
         protected string Classname =>
             new CssBuilder("mud-input-input-control")
