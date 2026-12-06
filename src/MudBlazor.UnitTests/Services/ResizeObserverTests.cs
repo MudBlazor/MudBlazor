@@ -297,6 +297,31 @@ namespace MudBlazor.UnitTests.Services
             _runtimeMock.Verify(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()), Times.Once);
         }
 
+        [Test]
+        public async Task Observe_ElementUnobservedWhileTheCallRuns_IsNotCached()
+        {
+            // Arrange
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(new Random(Seed));
+            var connect = new TaskCompletionSource<BoundingClientRect[]>();
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()))
+                .Returns(new ValueTask<BoundingClientRect[]>(connect.Task));
+            _runtimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeObserver.disconnect", It.IsAny<object[]>()))
+                .ReturnsAsync(Mock.Of<IJSVoidResult>()).Verifiable();
+
+            // Act
+            var observe = _service.Observe(reference);
+            await _service.Unobserve(reference);
+            connect.SetResult([rect]);
+            await observe;
+
+            // Assert
+            _service.IsElementObserved(reference).Should().BeFalse();
+            _service.GetSizeInfo(reference).Should().BeNull();
+            _runtimeMock.Verify();
+        }
+
         private static BoundingClientRect GetRandomRect(Random random)
         {
             return new BoundingClientRect
