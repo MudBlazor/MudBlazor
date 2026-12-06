@@ -155,6 +155,83 @@ public class ExpressionNullTests
         value.Should().BeNull();
     }
 
+    /// <summary>
+    /// Guards every intermediate reference along a three-level member chain when an outer segment is null.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_ReturnsDefaultWhenOuterChainMemberIsNull()
+    {
+        Expression<Func<TestClass, string?>> expression = x => x.Nested!.Deep!.Property;
+        var instance = new TestClass { Nested = null };
+
+        var compiled = ExpressionNull.AddNullChecks(expression).Compile();
+
+        compiled(instance).Should().BeNull();
+    }
+
+    /// <summary>
+    /// Returns the default value instead of throwing when the root parameter itself is null.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_ReturnsDefaultWhenRootInstanceIsNull()
+    {
+        Expression<Func<TestClass?, string?>> expression = x => x!.Nested!.Property;
+
+        var compiled = ExpressionNull.AddNullChecks(expression).Compile();
+
+        compiled(null).Should().BeNull();
+    }
+
+    /// <summary>
+    /// Evaluates each chained method receiver once and returns default when a receiver in the chain is null.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_EvaluatesMethodChainOnceAndHandlesNullReceiver()
+    {
+        Expression<Func<TestClass, string?>> expression = x => x.GetNested()!.GetDeep()!.Property;
+        var compiled = ExpressionNull.AddNullChecks(expression).Compile();
+
+        var nullNested = new TestClass { Nested = null };
+        compiled(nullNested).Should().BeNull();
+        nullNested.GetNestedCallCount.Should().Be(1);
+
+        var deep = new DeepNestedClass { Property = "DeepValue" };
+        var nested = new NestedClass { Deep = deep };
+        var full = new TestClass { Nested = nested };
+        compiled(full).Should().Be("DeepValue");
+        full.GetNestedCallCount.Should().Be(1);
+        nested.GetDeepCallCount.Should().Be(1);
+    }
+
+    /// <summary>
+    /// Short-circuits the entire chain to the final expression's default type across non-nullable value-type members.
+    /// </summary>
+    [Test]
+    public void AddNullChecks_ShortCircuitsAcrossValueTypeMembers()
+    {
+        Expression<Func<TestClass, string?>> countStringExpr = x => x.Nested!.Count.ToString();
+        Expression<Func<TestClass, int>> dateYearExpr = x => x.Nested!.CreatedDate.Year;
+        Expression<Func<TestClass, int>> nullableDateYearExpr = x => x.NullableDate!.Value.Year;
+
+        var countStringCompiled = ExpressionNull.AddNullChecks(countStringExpr).Compile();
+        var dateYearCompiled = ExpressionNull.AddNullChecks(dateYearExpr).Compile();
+        var nullableDateYearCompiled = ExpressionNull.AddNullChecks(nullableDateYearExpr).Compile();
+
+        var empty = new TestClass { Nested = null, NullableDate = null };
+        countStringCompiled(empty).Should().BeNull();
+        dateYearCompiled(empty).Should().Be(0);
+        nullableDateYearCompiled(empty).Should().Be(0);
+
+        var populated = new TestClass
+        {
+            Nested = new NestedClass { Count = 7, CreatedDate = new DateTime(2024, 6, 1) },
+            NullableDate = new DateTime(2025, 5, 1)
+        };
+        countStringCompiled(populated).Should().Be("7");
+        dateYearCompiled(populated).Should().Be(2024);
+        nullableDateYearCompiled(populated).Should().Be(2025);
+    }
+
     private class TestClass
     {
         public string? Property { get; set; }
@@ -163,18 +240,40 @@ public class ExpressionNullTests
 
         public int? NullableValueTypeProperty { get; set; }
 
+        public DateTime? NullableDate { get; set; }
+
         public NestedClass? Nested { get; set; }
 
+        public int GetNestedCallCount { get; private set; }
+
         public string? GetProperty() => Property;
+
+        public NestedClass? GetNested()
+        {
+            GetNestedCallCount++;
+            return Nested;
+        }
     }
 
     private class NestedClass
     {
         public string? Property { get; set; }
 
+        public int Count { get; set; }
+
+        public DateTime CreatedDate { get; set; }
+
         public DeepNestedClass? Deep { get; set; }
 
+        public int GetDeepCallCount { get; private set; }
+
         public string? GetProperty() => Property;
+
+        public DeepNestedClass? GetDeep()
+        {
+            GetDeepCallCount++;
+            return Deep;
+        }
     }
 
     private class DeepNestedClass
