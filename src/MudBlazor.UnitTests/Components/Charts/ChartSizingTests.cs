@@ -191,6 +191,41 @@ public class ChartSizingTests : BunitTest
         markers[^1].GetAttribute("cx").Should().Be(grid[4]);
     }
 
+    /// <summary>
+    /// A line overlay uses the host's measured bottom margin, so it shares the host's baseline when the X-axis labels are rotated.
+    /// </summary>
+    [TestCase(0)]
+    [TestCase(45)]
+    public async Task LineOverlay_MatchesHostBaselineAfterXAxisLabelMeasurement(int rotation)
+    {
+        var comp = Context.Render<MudChart<double>>(parameters => parameters
+            .Add(p => p.ChartType, ChartType.StackedBar)
+            .Add(p => p.MatchBoundsToSize, true)
+            .Add(p => p.Width, "800px")
+            .Add(p => p.Height, "400px")
+            .Add(p => p.ChartLabels, ["2026-01-01", "2026-02-01", "2026-03-01"])
+            .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Actual", Data = new double[] { 40, 60, 80 } }])
+            .Add(p => p.ChartOptions, new StackedBarChartOptions { XAxisLabelRotation = rotation })
+            .AddChildContent<Line<double>>(overlay => overlay
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Forecast", Data = new double[] { 0, 50, 0 } }])
+                .Add(p => p.ChartOptions, new LineChartOptions { ShowDataMarkers = true })));
+        var host = comp.FindComponent<StackedBar<double>>();
+        var axis = comp.FindComponent<BaseAxisChart<double, StackedBarChartOptions>>();
+
+        await comp.InvokeAsync(async () =>
+        {
+            await axis.Instance.XAxisLabelSizeChanged.InvokeAsync(new ElementSize { Width = 120, Height = 60 });
+            host.Instance.OnElementSizeChanged(new ElementSize { Width = 800, Height = 400, Timestamp = 1 });
+            host.Instance.RebuildChart();
+        });
+
+        var baseline = comp.Find(".mud-charts-gridlines-yaxis path").GetAttribute("d")!.Split(' ')[2];
+        var markers = comp.FindAll("circle.mud-chart-point:not([opacity])");
+        markers.Count.Should().Be(3);
+        markers[0].GetAttribute("cy").Should().Be(baseline, "a zero value must sit on the host's baseline");
+        markers[^1].GetAttribute("cy").Should().Be(baseline);
+    }
+
     [Test]
     public async Task MudAxisChartBase_MatchBoundsToSize_ShouldMatchMeasuredSizeExactly()
     {
