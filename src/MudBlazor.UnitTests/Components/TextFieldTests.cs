@@ -1594,6 +1594,29 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
         }
 
+        /// <summary>
+        /// A text field with a mask still renders on keystrokes.
+        /// </summary>
+        /// <remarks>
+        /// MudMask sets the caret on each render, so arrow, Home and End keys keep behaving as before.
+        /// </remarks>
+        [Test]
+        public async Task TextFieldWithMask_KeyStrokes_StillRenderTheTextField()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<RenderCountingTextField>(parameters => parameters
+                .Add(p => p.Mask, new PatternMask("(000) 000-0000")));
+            var mask = comp.FindComponent<MudMask>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(mask.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowLeft" }));
+            await comp.WaitForAssertionAsync(() => comp.Instance.OwnRenders.Should().BeGreaterThan(renders));
+
+            renders = comp.Instance.OwnRenders;
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "ArrowLeft", Type = "keyup" });
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
         private sealed class RenderCountingTextField : MudTextField<string>
         {
             public int OwnRenders { get; private set; }
