@@ -1579,6 +1579,27 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("button.mud-button-date .mud-button-label").InnerHtml.Should().Be("Fri, 10 Jan - Mon, 20 Jan");
         }
 
+        /// <summary>
+        /// The toolbar's date button does nothing when pressed, so it is never a Tab stop, and screen readers skip it while it is empty (#10568).
+        /// </summary>
+        [Test]
+        public async Task ToolbarDateButton_IsNotTabStop()
+        {
+            var comp = Context.Render<MudDateRangePicker>(p => p.Add(x => x.PickerVariant, PickerVariant.Static));
+
+            var button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().BeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.GetAttribute("aria-hidden").Should().Be("true");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 20))));
+
+            button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().NotBeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.HasAttribute("aria-hidden").Should().BeFalse();
+        }
+
         [Test]
         public async Task DateRangePickerToolbar_UpdatesYear_WhenNoDateRangeIsSelected()
         {
