@@ -2219,7 +2219,8 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.Mask, mask));
 
             comp.FindComponent<MudTooltip>().Instance.Text.Should().Be(tooltip);
-            comp.Find(".mud-input-adornment-icon").Attributes.GetNamedItem("aria-label")!.Value.Should().Be(ariaLabel);
+            comp.Find(".mud-input-adornment [role=group]").GetAttribute("aria-label").Should().Be(ariaLabel);
+            comp.Find(".mud-input-adornment-icon").GetAttribute("aria-hidden").Should().Be("true");
         }
 
         /// <summary>
@@ -2262,6 +2263,48 @@ namespace MudBlazor.UnitTests.Components
                 await trigger.PointerUpAsync(new PointerEventArgs());
                 clickCount.Should().Be(0);
             }
+        }
+
+        /// <summary>
+        /// Only the tooltip group exposes the name of a passive or disabled icon.
+        /// </summary>
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void TooltipGroupOwnsIconAccessibleName(bool clickable, bool disabled)
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters =>
+            {
+                parameters.Add(p => p.Adornment, Adornment.End)
+                    .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                    .Add(p => p.AdornmentTooltip, "Explanation")
+                    .Add(p => p.AdornmentAriaLabel, "Details")
+                    .Add(p => p.Disabled, disabled);
+                if (clickable)
+                    parameters.Add(p => p.OnAdornmentClick, _ => { });
+            });
+
+            var group = comp.Find(".mud-input-adornment [role=group]");
+            group.GetAttribute("aria-label").Should().Be("Details");
+            var icon = group.QuerySelector(".mud-input-adornment-icon")!;
+            icon.GetAttribute("aria-hidden").Should().Be("true");
+            icon.HasAttribute("aria-label").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Without a tooltip the passive icon retains its accessible label.
+        /// </summary>
+        [Test]
+        public void IconWithoutTooltipRetainsAccessibleName()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentAriaLabel, "Details"));
+
+            var icon = comp.Find(".mud-input-adornment-icon");
+            icon.GetAttribute("aria-label").Should().Be("Details");
+            icon.GetAttribute("aria-hidden").Should().NotBe("true");
         }
 
         [Test]

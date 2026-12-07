@@ -37,7 +37,6 @@
                      Size="@Size"
                      Color="@Color"
                      Disabled="true"
-                     aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) ? Tooltip : AriaLabel)"
                      tabindex="-1" />
         }
         else if (AdornmentClick.HasDelegate)
@@ -60,7 +59,7 @@
                      Icon="@Icon"
                      Size="@Size"
                      Color="@Color"
-                     aria-label="@AriaLabel"
+                     aria-label="@(HasTooltip ? null : AriaLabel)"
                      tabindex="-1" />
         }
     }
