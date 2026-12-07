@@ -639,6 +639,9 @@ namespace MudBlazor
 
         protected bool Open { get; set; }
 
+        // Set when the keyboard opened a picker that takes focus into its popup.
+        private bool _focusPopup;
+
         /// <summary>
         /// Opens or closes this picker.
         /// </summary>
@@ -773,7 +776,7 @@ namespace MudBlazor
             await KeyInterceptorService.SubscribeAsync(ElementId, options, keys => keys
                 // Hooks run in order, and OnHandleKeyDownAsync can close the popup on Backspace, so the clear sees whether it was open first.
                 .HookKeyDown(ClearOnDeleteKeyAsync)
-                .HookKeyDown(OnHandleKeyDownAsync)
+                .HookKeyDown(HandleKeyDownAsync)
                 .When(CanHandleKeys, builder => builder
                     .OnKeyDownLiteral("Backspace", HandleBackspaceAsync)
                     .OnKeyDownLiteral("Escape", () => CloseAsync(false))
@@ -831,6 +834,40 @@ namespace MudBlazor
             return Task.CompletedTask;
         }
 
+        /// <summary>
+        /// Whether opening from the keyboard moves focus into the popup and keeps it there until the popup closes.
+        /// </summary>
+        /// <remarks>
+        /// For pickers whose popup can't be operated from the input with the arrow keys.
+        /// </remarks>
+        private protected virtual bool FocusPopupOnKeyboardOpen => false;
+
+        private Task HandleKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (FocusPopupOnKeyboardOpen && !Open && CanHandleKeys() && IsOpenKey(args))
+            {
+                _focusPopup = true;
+                return OpenAsync();
+            }
+
+            return OnHandleKeyDownAsync(args);
+        }
+
+        // The keys the APG combobox pattern opens a popup with; arrows and Space only open a picker that isn't typed into.
+        private bool IsOpenKey(KeyboardEventArgs args) => args.Key switch
+        {
+            "Enter" or "NumpadEnter" => true,
+            "ArrowDown" => args.AltKey || !Editable,
+            "ArrowUp" or " " => !Editable,
+            _ => false,
+        };
+
+        private Task HandlePopupKeyDownAsync(KeyboardEventArgs args)
+        {
+            // Closing removes the focus trap, which returns focus to the input.
+            return args.Key == "Escape" ? CloseAsync(false) : Task.CompletedTask;
+        }
+
         private async Task OnClickAsync(MouseEventArgs args)
         {
             if (!Editable)
@@ -886,6 +923,8 @@ namespace MudBlazor
 
         protected virtual async Task OnClosedAsync()
         {
+            _focusPopup = false;
+
             await OnPickerClosedAsync();
 
             await EnsureKeyInterceptorAsync();

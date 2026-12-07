@@ -203,6 +203,87 @@ namespace MudBlazor.UnitTests.Components
             return comp;
         }
 
+        /// <summary>
+        /// Opening a read-only range picker from the keyboard traps focus in its popup, and Escape there closes it (#10568).
+        /// </summary>
+        [TestCase("Enter", false)]
+        [TestCase("NumpadEnter", false)]
+        [TestCase(" ", false)]
+        [TestCase("ArrowDown", false)]
+        [TestCase("ArrowUp", false)]
+        [TestCase("ArrowDown", true)]
+        public async Task KeyboardOpen_TrapsFocusInPopup(string key, bool altKey)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, AltKey = altKey, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+        }
+
+        /// <summary>
+        /// An editable range picker keeps Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_Editable_OpensOnlyWithEnterOrAltDown()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Editable, true));
+
+            foreach (var key in new[] { " ", "ArrowDown", "ArrowUp" })
+            {
+                await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+                provider.FindAll("div.mud-picker-open").Should().BeEmpty($"'{key}' types into an editable picker");
+            }
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+        }
+
+        /// <summary>
+        /// A disabled or read-only range picker does not open from the keyboard (#10568).
+        /// </summary>
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task KeyboardOpen_DisabledOrReadOnly_StaysClosed(bool disabled, bool readOnly)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Disabled, disabled)
+                .Add(x => x.ReadOnly, readOnly));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            provider.FindAll("div.mud-picker-open").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Opening the range picker with the mouse renders no focus trap, even after a keyboard user opened and closed it (#10568).
+        /// </summary>
+        [Test]
+        public async Task MouseOpen_RendersNoFocusTrap()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-focus-trap").Count.Should().Be(1));
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.Find("input").ClickAsync();
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll(".mud-focus-trap").Should().BeEmpty();
+        }
+
         [Test]
         public async Task Open_CloseByClickingOutsidePicker_CheckClosed()
         {

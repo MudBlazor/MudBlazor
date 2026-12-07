@@ -1822,6 +1822,22 @@ namespace MudBlazor.UnitTests.Components
             datePicker.ConversionError.Should().BeFalse();
         }
 
+        /// <summary>
+        /// The date picker keeps focus in its input when opened from the keyboard, because the arrow keys drive its calendar from there (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_KeepsFocusInInput()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll(".mud-focus-trap").Should().BeEmpty();
+        }
+
         [Test]
         public async Task DatePicker_KeyboardNavigation()
         {
