@@ -1958,7 +1958,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Code coverage test showed a missing test line, this tests the return tabListId returns the correct ID. 
+        /// ArrowLeft and ArrowRight focus the tab on that side, which in RTL swaps previous and next.
+        /// </summary>
+        [TestCase(false, "ArrowRight", 2)]
+        [TestCase(false, "ArrowLeft", 0)]
+        [TestCase(true, "ArrowRight", 0)]
+        [TestCase(true, "ArrowLeft", 2)]
+        public async Task KeyboardNavigation_ArrowKeys_FollowLayoutDirection(bool rightToLeft, string key, int expectedIndex)
+        {
+            var comp = Context.Render<MudTabs>(parameters => parameters
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.ActivePanelIndex, 1)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "One"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Two"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Three")));
+
+            await comp.FindAll("div.mud-tab")[1].KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            var focused = (ElementReference)Context.JSInterop.VerifyFocusAsyncInvoke().Arguments[0];
+            focused.Id.Should().Be(comp.FindComponents<MudTabPanel>()[expectedIndex].Instance.PanelRef.Id);
+        }
+
+        /// <summary>
+        /// Code coverage test showed a missing test line, this tests the return tabListId returns the correct ID.
         /// </summary>
         [Test]
         public void TabListId_ReturnsCorrectId()
