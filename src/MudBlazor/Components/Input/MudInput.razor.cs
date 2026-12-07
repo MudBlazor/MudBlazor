@@ -21,6 +21,7 @@ namespace MudBlazor
         private bool _shouldInitSizing;
         private bool _shouldUpdateSizingParams;
         private bool _shouldAdjustSizingAfterRender;
+        private AutoSizingVisualState _autoSizingVisualState;
         private bool _disposed;
         private ElementReference _elementReference1;
         private readonly Lazy<DotNetObjectReference<MudInput<T>>> _dotNetReferenceLazy;
@@ -397,6 +398,30 @@ namespace MudBlazor
         private AutoSizingVisualState CaptureAutoSizingVisualState()
             => new(Variant, Margin, Typo, Adornment, Class, Style, GetDisabledState());
 
+        /// <summary>
+        /// Records the current visual state and returns whether it differs from the last one recorded.
+        /// </summary>
+        /// <remarks>
+        /// The state is compared with the last recording rather than with its value before a parameter update, because a form can disable the input between updates.
+        /// </remarks>
+        private bool UpdateAutoSizingVisualState()
+        {
+            var visualState = CaptureAutoSizingVisualState();
+            var changed = visualState != _autoSizingVisualState;
+            _autoSizingVisualState = visualState;
+            return changed;
+        }
+
+        private protected override void OnFormStateChanged()
+        {
+            if (UpdateAutoSizingVisualState() && Sizing != InputSizing.Fixed && !_shouldInitSizing)
+            {
+                _shouldAdjustSizingAfterRender = true;
+            }
+
+            base.OnFormStateChanged();
+        }
+
         private void ResetAutoSizingFlags()
         {
             _shouldInitSizing = false;
@@ -412,10 +437,7 @@ namespace MudBlazor
         /// <inheritdoc />
         public override async Task SetParametersAsync(ParameterView parameters)
         {
-            // Visual/style-affecting changes.
-            var oldVisualState = CaptureAutoSizingVisualState();
-
-            // Handled separately because they drive different lifecycle actions.
+            // Handled separately from the visual state because they drive different lifecycle actions.
             var oldLines = Lines;
             var oldMaxLines = MaxLines;
             var oldSizing = Sizing;
@@ -423,7 +445,7 @@ namespace MudBlazor
             await base.SetParametersAsync(parameters);
 
             var newSizing = Sizing;
-            var hasAutoSizingVisualChange = oldVisualState != CaptureAutoSizingVisualState();
+            var hasAutoSizingVisualChange = UpdateAutoSizingVisualState();
             var hasAutoSizingParameterChange = oldLines != Lines || oldMaxLines != MaxLines || oldSizing != newSizing;
 
             // Always update internal text (TextUpdateSuppression removed)

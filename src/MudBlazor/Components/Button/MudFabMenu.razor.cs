@@ -194,6 +194,17 @@ public partial class MudFabMenu : MudFab
         }
     }
 
+    private protected override void OnFormStateChanged()
+    {
+        base.OnFormStateChanged();
+
+        // A form disables the menu without a parameter update, so OnParametersSetAsync doesn't run to close it.
+        if (_openState.Value && GetDisabledState())
+        {
+            ToggleMenuAsync(false).CatchAndLog();
+        }
+    }
+
     private void HandleOpenChanged(ParameterChangedEventArgs<bool> args) => HandleOpenChanged(_openState.Value);
 
     private void HandleOpenChanged(bool open)

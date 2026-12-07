@@ -2596,6 +2596,45 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A link button keeps its link and target through a parameter update that leaves them out, then through the form's read-only and disabled changes.
+        /// </summary>
+        [Test]
+        public async Task FormStateChange_LinkButtonKeepsHrefAfterPartialUpdate()
+        {
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .AddChildContent<MudButton>(button => button
+                    .Add(p => p.Href, "/docs")
+                    .Add(p => p.Target, "_blank")));
+            await comp.FindComponent<MudButton>().SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Color, Color.Primary));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ReadOnly, true));
+            comp.Find("a").GetAttribute("href").Should().Be("/docs");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, true));
+            comp.FindAll("a").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, false));
+            var link = comp.Find("a");
+            link.GetAttribute("href").Should().Be("/docs");
+            link.GetAttribute("target").Should().Be("_blank");
+        }
+
+        /// <summary>
+        /// An auto-sizing text field measures its height again when the form around it is disabled, as it does when its own visual parameters change.
+        /// </summary>
+        [Test]
+        public async Task FormDisabled_AutoSizingTextFieldAdjustsHeight()
+        {
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .AddChildContent<MudTextField<string>>(field => field.Add(p => p.Sizing, InputSizing.Auto)));
+            Context.JSInterop.VerifyInvoke("mudInputSizing.init", 1);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, true));
+
+            Context.JSInterop.VerifyInvoke("mudInputSizing.adjustHeight", 1);
+        }
+
+        /// <summary>
         /// The button in a MudFileUpload's custom content follows the disabled and read-only state of the form around the upload.
         /// </summary>
         [Test]

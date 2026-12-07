@@ -44,6 +44,7 @@ namespace MudBlazor
         private string _suppliedHtmlTag = "button";
         private string? _suppliedHref;
         private string? _suppliedTarget;
+        private bool _appliedDisabled;
 
         /// <summary>
         /// The HTML tag rendered for this component.
@@ -147,14 +148,38 @@ namespace MudBlazor
         /// <inheritdoc />
         public override Task SetParametersAsync(ParameterView parameters)
         {
-            _suppliedHtmlTag = parameters.TryGetValue<string>(nameof(HtmlTag), out var htmlTag) ? htmlTag : "button";
-            _suppliedHref = parameters.TryGetValue<string?>(nameof(Href), out var href) ? href : null;
-            _suppliedTarget = parameters.TryGetValue<string?>(nameof(Target), out var target) ? target : null;
+            // An update that leaves a parameter out keeps its earlier value, so only a supplied value replaces the remembered one.
+            if (parameters.TryGetValue<string>(nameof(HtmlTag), out var htmlTag))
+            {
+                _suppliedHtmlTag = htmlTag;
+            }
+
+            if (parameters.TryGetValue<string?>(nameof(Href), out var href))
+            {
+                _suppliedHref = href;
+            }
+
+            if (parameters.TryGetValue<string?>(nameof(Target), out var target))
+            {
+                _suppliedTarget = target;
+            }
+
             return base.SetParametersAsync(parameters);
         }
 
-        void IFormStateListener.OnFormStateChanged()
+        void IFormStateListener.OnFormStateChanged() => OnFormStateChanged();
+
+        /// <summary>
+        /// Applies a disabled state that changed through <see cref="FormState"/>, which reaches the button without a parameter update.
+        /// </summary>
+        private protected virtual void OnFormStateChanged()
         {
+            // A button ignores read-only, so a change to that alone leaves it as it is.
+            if (GetDisabledState() == _appliedDisabled)
+            {
+                return;
+            }
+
             HtmlTag = _suppliedHtmlTag;
             Href = _suppliedHref;
             Target = _suppliedTarget;
@@ -207,7 +232,8 @@ namespace MudBlazor
         //Set the default value for HtmlTag, Href and Target
         private void SetDefaultValues()
         {
-            if (GetDisabledState())
+            _appliedDisabled = GetDisabledState();
+            if (_appliedDisabled)
             {
                 HtmlTag = "button";
                 Href = null;

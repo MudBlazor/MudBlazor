@@ -1,6 +1,7 @@
 ﻿using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.UnitTests.TestComponents.Button;
 using NUnit.Framework;
@@ -128,6 +129,27 @@ public class FabMenuTests : BunitTest
 
         IsOpen(comp).Should().BeFalse();
         comp.FindComponent<MudFab>().Instance.StartIcon.Should().Be(Icons.Material.Filled.Settings);
+        changes.Should().Equal(true, false);
+    }
+
+    /// <summary>
+    /// An open menu closes when the form around it is disabled, even when no parameter update reaches the menu.
+    /// </summary>
+    [Test]
+    public async Task OpenMenuClosesWhenFormIsDisabled()
+    {
+        var changes = new List<bool>();
+        var comp = Context.Render<MudForm>(form => form
+            .AddChildContent<RenderOnceBoundary>(boundary => boundary
+                .AddChildContent<MudFabMenu>(menu => menu
+                    .Add(p => p.OpenChanged, open => changes.Add(open)))));
+
+        await comp.Find(".mud-fab-menu-container").MouseEnterAsync(new MouseEventArgs());
+        IsOpen(comp).Should().BeTrue();
+
+        await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, true));
+
+        IsOpen(comp).Should().BeFalse();
         changes.Should().Equal(true, false);
     }
 
@@ -395,6 +417,19 @@ public class FabMenuTests : BunitTest
     private static bool IsOpen<TComponent>(IRenderedComponent<TComponent> comp) where TComponent : IComponent
     {
         return comp.Find(".mud-fab-menu").ClassList.Contains("mud-fab-menu-open");
+    }
+
+    /// <summary>
+    /// Renders its content once and never again, like a parameterless component whose parent re-renders, so the content gets no parameter updates.
+    /// </summary>
+    private sealed class RenderOnceBoundary : ComponentBase
+    {
+        [Parameter]
+        public RenderFragment ChildContent { get; set; }
+
+        protected override bool ShouldRender() => false;
+
+        protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, ChildContent);
     }
 
     /// <summary>
