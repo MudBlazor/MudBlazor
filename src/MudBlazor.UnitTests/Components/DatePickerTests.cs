@@ -487,7 +487,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Enter or Space picks the year the keyboard is on and moves focus into the month view that replaces the list (#10568).
+        /// Enter or Space picks the year the keyboard is on and moves focus to the title of the month view that replaces the list (#10568).
         /// </summary>
         [TestCase("Enter")]
         [TestCase(" ")]
@@ -495,17 +495,16 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = RenderYearList();
             var listId = comp.Find("div.mud-picker-year-container").Id;
-            // bUnit shows an element's reference id only in the render that captured it.
-            var contentRef = comp.Find("div.mud-picker-calendar-content").GetAttribute("blazor:elementReference");
 
             await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
             await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = key });
 
             comp.FindAll("div.mud-picker-year-container").Should().BeEmpty();
             comp.FindAll("div.mud-picker-month-container").Should().ContainSingle();
-            comp.Find("button.mud-picker-calendar-header-transition").TextContent.Trim().Should().Be("2026");
+            var title = comp.Find("button.mud-picker-calendar-header-transition");
+            title.TextContent.Trim().Should().Be("2026");
             var focused = (ElementReference)Context.JSInterop.Invocations["mudElementRef.focusFirst"][^1].Arguments[0]!;
-            focused.Id.Should().Be(contentRef);
+            focused.Id.Should().Be(title.GetAttribute("blazor:elementReference"));
             Context.JSInterop.Invocations["mudKeyInterceptor.disconnect"].Should().Contain(x => Equals(x.Arguments[0], listId));
 
             // Coming back connects the new list and starts again from the selected year.
@@ -784,6 +783,71 @@ namespace MudBlazor.UnitTests.Components
 
             comp.FindAll("button.mud-button-month").Select(header => header.TextContent.Trim()).Should().Equal("2024 February", "2024 March", "2024 April");
             comp.Instance.PickerMonth.Should().Be(new DateTime(2024, 2, 1));
+        }
+
+        /// <summary>
+        /// A header or month pressed from the keyboard replaces its button, so the new view's title in the same column takes focus.
+        /// </summary>
+        [Test]
+        public async Task DisplayMonths_KeyboardViewSwitch_FocusesTitleInSameColumn()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.DisplayMonths, 2)
+                .Add(p => p.StartMonth, new DateTime(2024, 1, 1)));
+
+            // Enter, Space and screen readers click with no press count.
+            await comp.FindAll("button.mud-button-month")[1].ClickAsync(new MouseEventArgs { Detail = 0 });
+            var yearTitle = comp.FindAll("div.mud-picker-calendar-container")[1].QuerySelector("button.mud-picker-calendar-header-transition")!;
+            yearTitle.TextContent.Trim().Should().Be("2024");
+            FocusedElementIds().Should().Equal(yearTitle.GetAttribute("blazor:elementReference"));
+
+            await comp.FindAll("button.mud-picker-month")[4].ClickAsync(new MouseEventArgs { Detail = 0 });
+            var monthTitle = comp.FindAll("div.mud-picker-calendar-container")[1].QuerySelector("button.mud-button-month")!;
+            monthTitle.TextContent.Trim().Should().Be("2024 May");
+            FocusedElementIds().Should().Equal(yearTitle.GetAttribute("blazor:elementReference"), monthTitle.GetAttribute("blazor:elementReference"));
+        }
+
+        /// <summary>
+        /// A pointer click on a month or year title keeps the browser's focus handling.
+        /// </summary>
+        [Test]
+        public async Task PointerViewSwitch_MovesNoFocus()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static));
+
+            await comp.Find("button.mud-button-month").ClickAsync(new MouseEventArgs { Detail = 1 });
+            comp.FindAll("div.mud-picker-month-container").Should().ContainSingle();
+
+            await comp.Find("button.mud-picker-calendar-header-transition").ClickAsync(new MouseEventArgs { Detail = 1 });
+            comp.FindAll("div.mud-picker-year-container").Should().ContainSingle();
+
+            FocusedElementIds().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The year view has no title, so pressing the year title from the keyboard focuses the year list's Tab stop.
+        /// </summary>
+        [Test]
+        public async Task KeyboardYearTitle_FocusesYearList()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.OpenTo, OpenTo.Month));
+
+            await comp.Find("button.mud-picker-calendar-header-transition").ClickAsync(new MouseEventArgs { Detail = 0 });
+
+            var yearList = comp.Find("div.mud-picker-year-container");
+            FocusedElementIds().Should().Equal(yearList.GetAttribute("blazor:elementReference"));
+        }
+
+        private IEnumerable<string> FocusedElementIds()
+        {
+            return Context.JSInterop.Invocations["mudElementRef.focusFirst"].Select(invocation => ((ElementReference)invocation.Arguments[0]!).Id);
         }
 
         /// <summary>

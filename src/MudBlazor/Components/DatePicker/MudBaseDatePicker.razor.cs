@@ -754,6 +754,48 @@ namespace MudBlazor
             PickerMonth = GetMonthStart(0).AddYears(1);
         }
 
+        // The title button of each column's month or year header, which takes focus when a key press switches that column's view.
+        private readonly Dictionary<int, ElementReference> _viewTitleRefs = [];
+        private int? _focusViewTitleColumn;
+
+        private Task SwitchViewAsync(MouseEventArgs args, int column, Action switchView)
+        {
+            return SwitchViewAsync(args, column, () =>
+            {
+                switchView();
+                return Task.CompletedTask;
+            });
+        }
+
+        // A view switch replaces the pressed button, so focus would fall back to the page.
+        // A click without a press count comes from Enter, Space or a screen reader, and then the new view takes focus.
+        // Pointer clicks keep the browser's own focus handling.
+        private Task SwitchViewAsync(MouseEventArgs args, int column, Func<Task> switchView)
+        {
+            return args.Detail == 0 ? SwitchViewFromKeyboardAsync(column, switchView) : switchView();
+        }
+
+        // The new view's title in the same column takes focus, or the year list's Tab stop, since the year view has no title.
+        private async Task SwitchViewFromKeyboardAsync(int column, Func<Task> switchView)
+        {
+            var view = CurrentView;
+            await switchView();
+
+            if (CurrentView == view)
+            {
+                return;
+            }
+
+            if (CurrentView == OpenTo.Year)
+            {
+                _focusYearAfterRender = true;
+            }
+            else
+            {
+                _focusViewTitleColumn = column;
+            }
+        }
+
         private void OnYearClick()
         {
             if (!FixYear.HasValue)
@@ -795,13 +837,11 @@ namespace MudBlazor
 
         private readonly string _yearListId = Identifier.Create();
         private ElementReference _yearListRef;
-        private ElementReference _calendarContentRef;
 
         // The year the arrow keys moved to, which is the list's only Tab stop; null leaves the Tab stop on the selected year.
         private int? _keyboardYear;
         private bool _yearListKeysConnected;
         private bool _focusYearAfterRender;
-        private bool _focusCalendarAfterRender;
 
         private bool IsYearListShown => CurrentView == OpenTo.Year && (Open || PickerVariant == PickerVariant.Static);
 
@@ -837,8 +877,7 @@ namespace MudBlazor
                     break;
                 case "Enter" or "NumpadEnter" or " ":
                     // The next view replaces the focused year, which would leave focus on the page behind the popup.
-                    _focusCalendarAfterRender = true;
-                    await OnYearClickedAsync(year);
+                    await SwitchViewFromKeyboardAsync(MonthViewColumn, () => OnYearClickedAsync(year));
                     break;
             }
         }
@@ -1035,10 +1074,15 @@ namespace MudBlazor
                 await _yearListRef.MudFocusFirstAsync();
             }
 
-            if (_focusCalendarAfterRender)
+            if (_focusViewTitleColumn is { } column)
             {
-                _focusCalendarAfterRender = false;
-                await _calendarContentRef.MudFocusFirstAsync();
+                _focusViewTitleColumn = null;
+
+                // A picker closed by the switch shows no view.
+                if ((Open || PickerVariant == PickerVariant.Static) && _viewTitleRefs.TryGetValue(column, out var title))
+                {
+                    await title.MudFocusFirstAsync();
+                }
             }
 
             if (firstRender && CurrentView == OpenTo.Year)
