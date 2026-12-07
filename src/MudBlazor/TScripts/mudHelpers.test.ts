@@ -211,6 +211,9 @@ test("getTabbableElements returns focusable descendants and skips disabled, hidd
             <div id="custom" tabindex="0"></div>
             <div id="opted-out" tabindex="-1"></div>
             <div id="editable" contentEditable="true"></div>
+            <button id="invisible" style="visibility: hidden"></button>
+            <div style="visibility: hidden"><button id="in-invisible"></button></div>
+            <div style="display: none"><button id="in-collapsed"></button></div>
         </div>`;
 
     const ids = Array.from(getTabbableElements(document.getElementById("dialog")!), element => element.id);

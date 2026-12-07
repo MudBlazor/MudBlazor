@@ -82,6 +82,19 @@ test("focusInitial focuses the first tabbable when nothing is marked", () => {
     expect(document.activeElement).toBe(byId("year"));
 });
 
+test("focusLast skips hidden tabbables, such as a calendar's hidden adjacent-month days", () => {
+    document.body.innerHTML = `
+        <div id="popup">
+            <button id="year">2026</button>
+            <button id="last-day">31</button>
+            <button id="hidden-day" style="visibility: hidden">1</button>
+        </div>`;
+
+    elementRef.focusLast(document.getElementById("popup"));
+
+    expect(document.activeElement).toBe(document.getElementById("last-day"));
+});
+
 test("focusFirst and focusLast fall back to the container with too few tabbables", () => {
     const byId = renderForm();
     const form = byId("form");

@@ -264,6 +264,34 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The popup is a modal dialog while the keyboard-opened focus trap holds it, and not when the mouse opened it (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_PopupIsModalDialog()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Label, "Stay"));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            var popup = provider.Find("div.mud-picker-inline-paper");
+            popup.GetAttribute("role").Should().Be("dialog");
+            popup.GetAttribute("aria-modal").Should().Be("true");
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.Find("input").ClickAsync();
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            popup = provider.Find("div.mud-picker-inline-paper");
+            popup.GetAttribute("role").Should().Be("dialog");
+            popup.HasAttribute("aria-modal").Should().BeFalse();
+        }
+
+        /// <summary>
         /// Both range inputs are comboboxes for the same dialog, and the start and end labels stay their own (#10568).
         /// </summary>
         [Test]
