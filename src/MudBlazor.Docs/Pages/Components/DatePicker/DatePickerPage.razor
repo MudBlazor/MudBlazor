@@ -215,6 +215,8 @@
             <SectionHeader Title="Accessibility">
                 <Description>
                     <MudText Class="mb-2">
+                        When the picker has a <CodeInline>Label</CodeInline>, <CodeInline>Placeholder</CodeInline> or <CodeInline>PopupAriaLabel</CodeInline>, screen readers announce its input as a combo box that opens a dialog.
+                        In the calendar, picking a month or a year, or pressing the month or year title, with <CodeInline>Enter</CodeInline> or <CodeInline>Space</CodeInline> switches the view and moves focus to the new view's title, or into the year list.
                         Interacting with the <CodeInline>MudDatePicker</CodeInline> accepts the following keyboard shortcuts:
                     </MudText>
                     <MudSimpleTable Outlined="true"
@@ -243,6 +245,12 @@
                                 <CodeInline>Backspace</CodeInline>
                             </td>
                             <td>Go back to previous view or closes picker without submitting value</td>
+                        </tr>
+                        <tr>
+                            <td>
+                                <CodeInline>Delete</CodeInline> or <CodeInline>Backspace</CodeInline>
+                            </td>
+                            <td>Clears the value while the picker is closed, when it is clearable and not editable</td>
                         </tr>
                         <tr>
                             <td>
@@ -300,6 +308,10 @@
                         </tr>
                         </tbody>
                     </MudSimpleTable>
+                    <MudText Class="mt-2">
+                        In right-to-left layouts <CodeInline>ArrowLeft</CodeInline> and <CodeInline>ArrowRight</CodeInline> swap, following the mirrored calendar.
+                        Place <CodeInline>MudPopoverProvider</CodeInline> inside <MudLink Href="/features/rtl-languages">MudRTLProvider</MudLink> so the calendar is mirrored too.
+                    </MudText>
                 </Description>
             </SectionHeader>
         </DocsPageSection>

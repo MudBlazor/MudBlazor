@@ -1021,6 +1021,94 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Delete or Backspace clears a closed Clearable select the way its clear button does, since that button is not a tab stop (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task Select_DeleteKey_ClearsLikeClearButton(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var valueChanges = new List<string>();
+            var clearClicks = 0;
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Value, "Apple")
+                .Add(x => x.ValueChanged, value => valueChanges.Add(value))
+                .Add(x => x.OnClearButtonClick, _ => clearClicks++));
+
+            await PressAsync(select, keys, key);
+
+            select.Instance.ReadValue.Should().BeNull();
+            valueChanges.Should().ContainSingle().Which.Should().BeNull();
+            clearClicks.Should().Be(1);
+            select.FindAll(".mud-input-clear-button").Should().BeEmpty();
+            select.Instance.GetState(x => x.Open).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Delete or Backspace clears every selected value of a closed Clearable multi-select, as its clear button does (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task Select_DeleteKey_ClearsAllSelectedValuesInMultiSelection(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            IReadOnlyCollection<string> selectedValues = null;
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, new HashSet<string> { "Apple", "Orange" })
+                .Add(x => x.SelectedValuesChanged, values => selectedValues = values));
+
+            await PressAsync(select, keys, key);
+
+            selectedValues.Should().NotBeNull().And.BeEmpty();
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEmpty();
+            select.FindAll(".mud-input-clear-button").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Delete and Backspace keep the value of a select whose clear button would not show: not Clearable, Disabled or ReadOnly (#10568).
+        /// </summary>
+        [TestCase(false, false, false)]
+        [TestCase(true, true, false)]
+        [TestCase(true, false, true)]
+        public async Task Select_DeleteKey_KeepsValueWithoutClearButton(bool clearable, bool disabled, bool readOnly)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, clearable)
+                .Add(x => x.Disabled, disabled)
+                .Add(x => x.ReadOnly, readOnly)
+                .Add(x => x.Value, "Apple"));
+
+            await PressAsync(select, keys, "Delete");
+            await PressAsync(select, keys, "Backspace");
+
+            select.Instance.ReadValue.Should().Be("Apple");
+        }
+
+        /// <summary>
+        /// Delete and Backspace keep the value while the menu is open, so they clear only from the closed field (#10568).
+        /// </summary>
+        [Test]
+        public async Task Select_DeleteKey_KeepsValueWhileMenuIsOpen()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Value, "Apple"));
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+
+            await PressAsync(select, keys, "Delete");
+            await PressAsync(select, keys, "Backspace");
+
+            select.Instance.ReadValue.Should().Be("Apple");
+            select.Instance.GetState(x => x.Open).Should().BeTrue();
+        }
+
+        /// <summary>
         /// A non-nullable enum's default member is the cleared state, so the clear button stays hidden until another member is selected (#13372).
         /// </summary>
         [Test]

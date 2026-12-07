@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.Services;
@@ -355,6 +356,163 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("button.mud-button-year .mud-button-label").InnerHtml.Should().Be("9999");
         }
 
+        /// <summary>
+        /// The toolbar's date button does nothing when pressed, so it is never a Tab stop, and screen readers skip it while it is empty (#10568).
+        /// </summary>
+        [Test]
+        public async Task ToolbarDateButton_IsNotTabStop()
+        {
+            var comp = Context.Render<MudDatePicker>(p => p.Add(x => x.PickerVariant, PickerVariant.Static));
+
+            var button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().BeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.GetAttribute("aria-hidden").Should().Be("true");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Date, new DateTime(2025, 1, 10)));
+
+            button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().NotBeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.HasAttribute("aria-hidden").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Day buttons are named with their full date in the picker's culture, expose the selected day as pressed, and mark today.
+        /// </summary>
+        [Test]
+        public async Task DayButtons_ExposeFullDateSelectionAndToday()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.Date, new DateTime(2025, 1, 10)));
+
+            IElement Day(string label) => comp.Find($"button.mud-picker-calendar-day[aria-label='{label}']");
+
+            Day("Friday, January 10, 2025").GetAttribute("aria-pressed").Should().Be("true");
+            Day("Friday, January 10, 2025").HasAttribute("aria-current").Should().BeFalse();
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-pressed").Should().Be("false");
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-current").Should().Be("date");
+            Day("Saturday, January 11, 2025").GetAttribute("aria-pressed").Should().Be("false");
+            comp.Find(".mud-picker-calendar-header-day").GetAttribute("aria-hidden").Should().Be("true");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Culture, new CultureInfo("de-DE")));
+
+            Day("Freitag, 10. Januar 2025").GetAttribute("aria-pressed").Should().Be("true");
+        }
+
+        /// <summary>
+        /// Renders a static picker on its year list, with today fixed to 15 January 2025.
+        /// </summary>
+        private IRenderedComponent<MudDatePicker> RenderYearList(DateTime? minDate = null)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+
+            return Context.Render<MudDatePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.MinDate, minDate)
+                .Add(x => x.Date, new DateTime(2025, 1, 10)));
+        }
+
+        private static string YearTabStop(IRenderedComponent<MudDatePicker> comp) => comp.Find("div.mud-picker-year[tabindex='0']").TextContent.Trim();
+
+        /// <summary>
+        /// The year list is a radio group whose selected year is checked and is its only Tab stop, and its keys don't run their default actions (#10568).
+        /// </summary>
+        [Test]
+        public void YearList_IsRadioGroupWithOneTabStop()
+        {
+            var comp = RenderYearList();
+
+            var list = comp.Find("div.mud-picker-year-container");
+            list.GetAttribute("role").Should().Be("radiogroup");
+            list.GetAttribute("aria-label").Should().Be("Year");
+            var years = comp.FindAll("div.mud-picker-year");
+            years.Should().OnlyContain(x => x.GetAttribute("role") == "radio");
+            years.Where(x => x.GetAttribute("aria-checked") == "true").Select(x => x.TextContent.Trim()).Should().Equal("2025");
+            years.Count(x => x.GetAttribute("aria-checked") == "false").Should().Be(years.Count - 1);
+            YearTabStop(comp).Should().Be("2025");
+            years.Count(x => x.GetAttribute("tabindex") == "-1").Should().Be(years.Count - 1);
+
+            var options = (KeyInterceptorOptions)Context.JSInterop.Invocations["mudKeyInterceptor.connect"]
+                .Single(x => Equals(x.Arguments[1], list.Id))
+                .Arguments[2]!;
+            options.TargetClass.Should().Be("mud-picker-year");
+            options.Keys.Select(x => x.Key).Should().BeEquivalentTo("ArrowUp", "ArrowDown", "Home", "End", " ", "Enter", "NumpadEnter");
+            options.Keys.Should().OnlyContain(x => x.PreventDown == "key+none");
+        }
+
+        /// <summary>
+        /// A selected year before MinDate has no item, so the first year in the list takes the Tab stop.
+        /// </summary>
+        [Test]
+        public void YearList_SelectedYearOutOfRange_TabStopOnNearestYear()
+        {
+            var comp = RenderYearList(minDate: new DateTime(2030, 1, 1));
+
+            YearTabStop(comp).Should().Be("2030");
+        }
+
+        /// <summary>
+        /// The arrow keys, Home and End move focus and the Tab stop through the years without changing the selected year (#10568).
+        /// </summary>
+        [Test]
+        public async Task YearList_KeysMoveTabStop()
+        {
+            var comp = RenderYearList();
+            // bUnit shows an element's reference id only in the render that captured it.
+            var listRef = comp.Find("div.mud-picker-year-container").GetAttribute("blazor:elementReference");
+
+            async Task<string> PressAsync(string key)
+            {
+                await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+                return YearTabStop(comp);
+            }
+
+            (await PressAsync("ArrowDown")).Should().Be("2026");
+            comp.Find("div.mud-picker-year[aria-checked='true']").TextContent.Trim().Should().Be("2025");
+            var focused = (ElementReference)Context.JSInterop.Invocations["mudElementRef.focusFirst"][^1].Arguments[0]!;
+            focused.Id.Should().Be(listRef);
+
+            (await PressAsync("ArrowUp")).Should().Be("2025");
+            (await PressAsync("End")).Should().Be("2125");
+            (await PressAsync("ArrowDown")).Should().Be("2125");
+            (await PressAsync("Home")).Should().Be("1925");
+            (await PressAsync("ArrowUp")).Should().Be("1925");
+        }
+
+        /// <summary>
+        /// Enter or Space picks the year the keyboard is on and moves focus to the title of the month view that replaces the list (#10568).
+        /// </summary>
+        [TestCase("Enter")]
+        [TestCase(" ")]
+        public async Task YearList_EnterOrSpacePicksYear(string key)
+        {
+            var comp = RenderYearList();
+            var listId = comp.Find("div.mud-picker-year-container").Id;
+
+            await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            comp.FindAll("div.mud-picker-year-container").Should().BeEmpty();
+            comp.FindAll("div.mud-picker-month-container").Should().ContainSingle();
+            var title = comp.Find("button.mud-picker-calendar-header-transition");
+            title.TextContent.Trim().Should().Be("2026");
+            var focused = (ElementReference)Context.JSInterop.Invocations["mudElementRef.focusFirst"][^1].Arguments[0]!;
+            focused.Id.Should().Be(title.GetAttribute("blazor:elementReference"));
+            Context.JSInterop.Invocations["mudKeyInterceptor.disconnect"].Should().Contain(x => Equals(x.Arguments[0], listId));
+
+            // Coming back connects the new list and starts again from the selected year.
+            await comp.Find("button.mud-button-year").ClickAsync();
+            Context.JSInterop.Invocations["mudKeyInterceptor.connect"].Count(x => Equals(x.Arguments[1], listId)).Should().Be(2);
+            YearTabStop(comp).Should().Be("2025");
+        }
+
         [Test]
         public async Task Open_CloseByClickingOutsidePicker_CheckClosed()
         {
@@ -625,6 +783,71 @@ namespace MudBlazor.UnitTests.Components
 
             comp.FindAll("button.mud-button-month").Select(header => header.TextContent.Trim()).Should().Equal("2024 February", "2024 March", "2024 April");
             comp.Instance.PickerMonth.Should().Be(new DateTime(2024, 2, 1));
+        }
+
+        /// <summary>
+        /// A header or month pressed from the keyboard replaces its button, so the new view's title in the same column takes focus.
+        /// </summary>
+        [Test]
+        public async Task DisplayMonths_KeyboardViewSwitch_FocusesTitleInSameColumn()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.DisplayMonths, 2)
+                .Add(p => p.StartMonth, new DateTime(2024, 1, 1)));
+
+            // Enter, Space and screen readers click with no press count.
+            await comp.FindAll("button.mud-button-month")[1].ClickAsync(new MouseEventArgs { Detail = 0 });
+            var yearTitle = comp.FindAll("div.mud-picker-calendar-container")[1].QuerySelector("button.mud-picker-calendar-header-transition")!;
+            yearTitle.TextContent.Trim().Should().Be("2024");
+            FocusedElementIds().Should().Equal(yearTitle.GetAttribute("blazor:elementReference"));
+
+            await comp.FindAll("button.mud-picker-month")[4].ClickAsync(new MouseEventArgs { Detail = 0 });
+            var monthTitle = comp.FindAll("div.mud-picker-calendar-container")[1].QuerySelector("button.mud-button-month")!;
+            monthTitle.TextContent.Trim().Should().Be("2024 May");
+            FocusedElementIds().Should().Equal(yearTitle.GetAttribute("blazor:elementReference"), monthTitle.GetAttribute("blazor:elementReference"));
+        }
+
+        /// <summary>
+        /// A pointer click on a month or year title keeps the browser's focus handling.
+        /// </summary>
+        [Test]
+        public async Task PointerViewSwitch_MovesNoFocus()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static));
+
+            await comp.Find("button.mud-button-month").ClickAsync(new MouseEventArgs { Detail = 1 });
+            comp.FindAll("div.mud-picker-month-container").Should().ContainSingle();
+
+            await comp.Find("button.mud-picker-calendar-header-transition").ClickAsync(new MouseEventArgs { Detail = 1 });
+            comp.FindAll("div.mud-picker-year-container").Should().ContainSingle();
+
+            FocusedElementIds().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The year view has no title, so pressing the year title from the keyboard focuses the year list's Tab stop.
+        /// </summary>
+        [Test]
+        public async Task KeyboardYearTitle_FocusesYearList()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.OpenTo, OpenTo.Month));
+
+            await comp.Find("button.mud-picker-calendar-header-transition").ClickAsync(new MouseEventArgs { Detail = 0 });
+
+            var yearList = comp.Find("div.mud-picker-year-container");
+            FocusedElementIds().Should().Equal(yearList.GetAttribute("blazor:elementReference"));
+        }
+
+        private IEnumerable<string> FocusedElementIds()
+        {
+            return Context.JSInterop.Invocations["mudElementRef.focusFirst"].Select(invocation => ((ElementReference)invocation.Arguments[0]!).Id);
         }
 
         /// <summary>
@@ -1822,6 +2045,87 @@ namespace MudBlazor.UnitTests.Components
             datePicker.ConversionError.Should().BeFalse();
         }
 
+        /// <summary>
+        /// The date picker keeps focus in its input when opened from the keyboard, because the arrow keys drive its calendar from there (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_KeepsFocusInInput()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll(".mud-focus-trap").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A named picker's input is a combobox that reports whether its dialog is open and points at it while it is (#10568).
+        /// </summary>
+        [TestCase(PickerVariant.Inline)]
+        [TestCase(PickerVariant.Dialog)]
+        public async Task Input_ExposesComboboxForPopup(PickerVariant variant)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Label, "Delivery date")
+                .Add(x => x.PickerVariant, variant));
+
+            var input = comp.Find("input");
+            input.GetAttribute("role").Should().Be("combobox");
+            input.GetAttribute("aria-haspopup").Should().Be("dialog");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+            input.HasAttribute("aria-controls").Should().BeFalse("the closed popup is not rendered");
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+
+            input = comp.Find("input");
+            input.GetAttribute("aria-expanded").Should().Be("true");
+            var popupId = input.GetAttribute("aria-controls");
+            popupId.Should().NotBeNullOrEmpty();
+            // The inline popup renders in the popover provider, while the dialog variant's overlay renders in place.
+            await provider.WaitForAssertionAsync(() => provider.FindAll($"#{popupId}").Concat(comp.FindAll($"#{popupId}"))
+                .Should().ContainSingle().Which.GetAttribute("role").Should().Be("dialog"));
+
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync(false));
+
+            input = comp.Find("input");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+            input.HasAttribute("aria-controls").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Attributes the caller puts on the picker win over the generated combobox attributes (#10568).
+        /// </summary>
+        [Test]
+        public void Input_CallerAttributesOverrideCombobox()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Label, "Delivery date")
+                .AddUnmatched("role", "textbox")
+                .AddUnmatched("aria-haspopup", "grid"));
+
+            var input = comp.Find("input");
+            input.GetAttribute("role").Should().Be("textbox");
+            input.GetAttribute("aria-haspopup").Should().Be("grid");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+        }
+
+        /// <summary>
+        /// A picker without a name has an unnamed popup with no role, so its input claims no popup (#10568).
+        /// </summary>
+        [Test]
+        public void Input_UnnamedPicker_HasNoCombobox()
+        {
+            var input = Context.Render<MudDatePicker>().Find("input");
+
+            input.HasAttribute("role").Should().BeFalse();
+            input.HasAttribute("aria-haspopup").Should().BeFalse();
+            input.HasAttribute("aria-expanded").Should().BeFalse();
+        }
+
         [Test]
         public async Task DatePicker_KeyboardNavigation()
         {
@@ -1946,8 +2250,10 @@ namespace MudBlazor.UnitTests.Components
             var expectedDate1 = new DateTime(2022, 1, 28, new CultureInfo("en-US").Calendar);
             var expectedDate2 = new DateTime(2023, 1, 28, new CultureInfo("en-US").Calendar);
 
+            // The harness binds PickerMonth, so pass the start date's month too, or the calendar keeps showing the month bound at first render.
             await comp.SetParametersAndRenderAsync(parameters => parameters
                 .Add(parameter => parameter.Date, startDate)
+                .Add(parameter => parameter.PickerMonth, new DateTime(2022, 12, 1))
                 .Add(parameter => parameter.OpenTo, OpenTo.Month));
             var datePickerComponent = comp.FindComponent<MudDatePicker>();
             var datePicker = datePickerComponent.Instance;
@@ -2016,6 +2322,100 @@ namespace MudBlazor.UnitTests.Components
             // no change to date should happen
             datePicker.Date.Should().Be(startDate);
 
+        }
+
+        /// <summary>
+        /// Delete or Backspace leaves a closed, non-editable Clearable picker in the state its clear button does, including the required error (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task DatePicker_DeleteKey_ClearsLikeClearButton(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var buttonChanges = new List<DateTime?>();
+            var keyChanges = new List<DateTime?>();
+            var byButton = RenderClearablePicker(buttonChanges);
+            var byKey = RenderClearablePicker(keyChanges);
+
+            await byButton.Find(".mud-input-clear-button").ClickAsync();
+            await byKey.InvokeAsync(() => keys.OnKeyDown(byKey.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            byKey.Instance.Date.Should().BeNull();
+            keyChanges.Should().ContainSingle().Which.Should().BeNull();
+            keyChanges.Should().Equal(buttonChanges);
+            byKey.Instance.Text.Should().Be(byButton.Instance.Text);
+            byKey.Instance.Touched.Should().Be(byButton.Instance.Touched);
+            byKey.Instance.ValidationErrors.Should().ContainSingle().And.Equal(byButton.Instance.ValidationErrors);
+            byKey.Find("input").GetAttribute("value").Should().BeNullOrEmpty();
+
+            IRenderedComponent<MudDatePicker> RenderClearablePicker(List<DateTime?> changes) => Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Required, true)
+                .Add(x => x.Date, new DateTime(2022, 12, 31))
+                .Add(x => x.DateChanged, date => changes.Add(date)));
+        }
+
+        /// <summary>
+        /// An editable picker keeps Delete and Backspace for editing its text, so they never clear the date (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task DatePicker_DeleteKey_KeepsEditableDate(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var date = new DateTime(2022, 12, 31);
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Editable, true)
+                .Add(x => x.Date, date));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            comp.Instance.Date.Should().Be(date);
+        }
+
+        /// <summary>
+        /// Backspace in the open calendar goes back a view and finally closes it, without clearing a Clearable picker on the way out (#10568).
+        /// </summary>
+        [Test]
+        public async Task DatePicker_BackspaceInOpenCalendar_DoesNotClear()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var date = new DateTime(2022, 12, 31);
+            var closedCount = 0;
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Date, date)
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await PressAsync("Enter");
+            // The date view steps back to the month view, then the year view, and the third press closes the calendar.
+            await PressAsync("Backspace");
+            await PressAsync("Backspace");
+            await PressAsync("Backspace");
+
+            closedCount.Should().Be(1);
+            comp.Instance.Date.Should().Be(date);
+
+            Task PressAsync(string key) => comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+        }
+
+        /// <summary>
+        /// Backspace while typing in a closed picker leaves the calendar alone instead of closing it again and raising PickerClosed (#10568).
+        /// </summary>
+        [Test]
+        public async Task DatePicker_BackspaceWhileClosed_DoesNotRaisePickerClosed()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Editable, true)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Backspace", Type = "keydown" }));
+
+            closedCount.Should().Be(0);
         }
 
         [Test]
@@ -2985,6 +3385,161 @@ namespace MudBlazor.UnitTests.Components
 
             await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
             datePicker.Date.Should().Be(new DateTime(expectedYear, expectedMonth, expectedDay, calendar));
+        }
+
+        /// <summary>
+        /// ArrowLeft and ArrowRight follow the direction the calendar is drawn in, which depends on whether MudPopoverProvider is inside the RTL cascade.
+        /// </summary>
+        [TestCase(false, false, "ArrowRight", false, 6, 16)]
+        [TestCase(true, true, "ArrowLeft", false, 6, 16)]
+        [TestCase(true, true, "ArrowRight", false, 6, 14)]
+        [TestCase(true, true, "ArrowLeft", true, 7, 15)]
+        [TestCase(true, true, "ArrowRight", true, 5, 15)]
+        [TestCase(true, false, "ArrowRight", false, 6, 16)]
+        public async Task KeyboardNavigation_ArrowKeys_FollowCalendarDirection(bool pickerRightToLeft, bool providerRightToLeft, string key, bool shift, int expectedMonth, int expectedDay)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>(parameters => parameters.AddCascadingValue("RightToLeft", providerRightToLeft));
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .AddCascadingValue("RightToLeft", pickerRightToLeft)
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, expectedMonth, expectedDay));
+        }
+
+        /// <summary>
+        /// With a date selected, the first arrow key moves one step from it instead of jumping to the start or end of the month.
+        /// </summary>
+        [TestCase("ArrowRight", 16)]
+        [TestCase("ArrowLeft", 14)]
+        [TestCase("ArrowDown", 22)]
+        [TestCase("ArrowUp", 8)]
+        public async Task KeyboardNavigation_FirstArrowMovesFromSelectedDate(string key, int expectedDay)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, expectedDay));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be($"{expectedDay}");
+        }
+
+        /// <summary>
+        /// With no date selected, the first arrow key enters the month at its first or last day.
+        /// </summary>
+        [TestCase("ArrowRight", 1)]
+        [TestCase("ArrowLeft", 30)]
+        [TestCase("ArrowDown", 1)]
+        [TestCase("ArrowUp", 29)]
+        public async Task KeyboardNavigation_FirstArrowEntersEmptyMonth(string key, int expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, expectedDay));
+        }
+
+        /// <summary>
+        /// Reopening after Escape starts the keyboard from the selected date and shows its month, not the day or month left highlighted before Escape.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task KeyboardNavigation_ReopenStartsFromSelectedDate(bool moveToNextMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string key, bool shift = false) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await PressAsync(moveToNextMonth ? "ArrowRight" : "ArrowDown", shift: moveToNextMonth);
+            await PressAsync("Escape");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await PressAsync("ArrowRight");
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, 16));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be("16");
+        }
+
+        /// <summary>
+        /// After the header's month buttons change the shown month, the first arrow key moves within that month instead of to a day that isn't on screen.
+        /// </summary>
+        [TestCase(true, "next", "ArrowRight", 7, 16)]
+        [TestCase(true, "next", "ArrowDown", 7, 22)]
+        [TestCase(true, "prev", "ArrowLeft", 5, 14)]
+        [TestCase(false, "next", "ArrowRight", 7, 1)]
+        [TestCase(false, "prev", "ArrowLeft", 5, 31)]
+        public async Task KeyboardNavigation_ArrowAfterHeaderMonthButtonStaysInShownMonth(bool hasDate, string button, string key, int expectedMonth, int expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, hasDate ? new DateTime(2023, 6, 15) : null)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string pressedKey) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = pressedKey, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await provider.Find($".mud-picker-nav-button-{button}").ClickAsync();
+            await PressAsync(key);
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, expectedMonth, expectedDay));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be($"{expectedDay}");
+        }
+
+        /// <summary>
+        /// In the month view, after the header's year buttons change the shown year, the arrow keys move within that year.
+        /// </summary>
+        [TestCase("Next year (2024)", "ArrowRight", 2024, 7)]
+        [TestCase("Previous year (2022)", "ArrowLeft", 2022, 5)]
+        public async Task KeyboardNavigation_ArrowAfterHeaderYearButtonStaysInShownYear(string buttonLabel, string key, int expectedYear, int expectedMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string pressedKey) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = pressedKey, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await provider.Find($"button[aria-label='{buttonLabel}']").ClickAsync();
+            await PressAsync(key);
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(expectedYear, expectedMonth, 15));
         }
 
         /// <summary>

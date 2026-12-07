@@ -1,6 +1,8 @@
 ﻿using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
+using MudBlazor.Services;
 using MudBlazor.State;
 using MudBlazor.Utilities;
 
@@ -15,6 +17,10 @@ namespace MudBlazor
         private readonly ParameterState<string?> _dateFormatState;
         internal readonly ParameterState<DateTime?> MinDateState;
         internal readonly ParameterState<DateTime?> MaxDateState;
+        private MudPickerContent? _pickerContent;
+
+        // The calendar takes its direction from where it is drawn, which differs from this picker's when the popup renders outside the RightToLeft cascade.
+        internal bool CalendarRightToLeft => _pickerContent?.RightToLeft == true;
 
         protected MudBaseDatePicker()
         {
@@ -748,6 +754,48 @@ namespace MudBlazor
             PickerMonth = GetMonthStart(0).AddYears(1);
         }
 
+        // The title button of each column's month or year header, which takes focus when a key press switches that column's view.
+        private readonly Dictionary<int, ElementReference> _viewTitleRefs = [];
+        private int? _focusViewTitleColumn;
+
+        private Task SwitchViewAsync(MouseEventArgs args, int column, Action switchView)
+        {
+            return SwitchViewAsync(args, column, () =>
+            {
+                switchView();
+                return Task.CompletedTask;
+            });
+        }
+
+        // A view switch replaces the pressed button, so focus would fall back to the page.
+        // A click without a press count comes from Enter, Space or a screen reader, and then the new view takes focus.
+        // Pointer clicks keep the browser's own focus handling.
+        private Task SwitchViewAsync(MouseEventArgs args, int column, Func<Task> switchView)
+        {
+            return args.Detail == 0 ? SwitchViewFromKeyboardAsync(column, switchView) : switchView();
+        }
+
+        // The new view's title in the same column takes focus, or the year list's Tab stop, since the year view has no title.
+        private async Task SwitchViewFromKeyboardAsync(int column, Func<Task> switchView)
+        {
+            var view = CurrentView;
+            await switchView();
+
+            if (CurrentView == view)
+            {
+                return;
+            }
+
+            if (CurrentView == OpenTo.Year)
+            {
+                _focusYearAfterRender = true;
+            }
+            else
+            {
+                _focusViewTitleColumn = column;
+            }
+        }
+
         private void OnYearClick()
         {
             if (!FixYear.HasValue)
@@ -787,6 +835,93 @@ namespace MudBlazor
             await ScrollManager.ScrollToYearAsync(id);
         }
 
+        private readonly string _yearListId = Identifier.Create();
+        private ElementReference _yearListRef;
+
+        // The year the arrow keys moved to, which is the list's only Tab stop; null leaves the Tab stop on the selected year.
+        private int? _keyboardYear;
+        private bool _yearListKeysConnected;
+        private bool _focusYearAfterRender;
+
+        private bool IsYearListShown => CurrentView == OpenTo.Year && (Open || PickerVariant == PickerVariant.Static);
+
+        private int GetYearTabStop()
+        {
+            var year = _keyboardYear ?? GetCulture().Calendar.GetYear(HighlightedDate ?? GetMonthStart(0));
+
+            // A selected year outside MinDate and MaxDate has no item, so the nearest year in the list takes the Tab stop.
+            return Math.Max(GetMinYear(), Math.Min(year, GetMaxYear()));
+        }
+
+        private async Task OnYearListKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (args.ShiftKey || args.CtrlKey || args.AltKey || args.MetaKey)
+            {
+                return;
+            }
+
+            var year = GetYearTabStop();
+            switch (args.Key)
+            {
+                case "ArrowUp":
+                    MoveYearTabStop(year - 1);
+                    break;
+                case "ArrowDown":
+                    MoveYearTabStop(year + 1);
+                    break;
+                case "Home":
+                    MoveYearTabStop(GetMinYear());
+                    break;
+                case "End":
+                    MoveYearTabStop(GetMaxYear());
+                    break;
+                case "Enter" or "NumpadEnter" or " ":
+                    // The next view replaces the focused year, which would leave focus on the page behind the popup.
+                    await SwitchViewFromKeyboardAsync(MonthViewColumn, () => OnYearClickedAsync(year));
+                    break;
+            }
+        }
+
+        private void MoveYearTabStop(int year)
+        {
+            _keyboardYear = Math.Max(GetMinYear(), Math.Min(year, GetMaxYear()));
+            _focusYearAfterRender = true;
+        }
+
+        // The year list comes and goes with its view, so its interceptor is connected each time it renders and released when it leaves.
+        private async Task UpdateYearListKeysAsync()
+        {
+            var shown = IsYearListShown;
+            if (shown == _yearListKeysConnected)
+            {
+                return;
+            }
+
+            _yearListKeysConnected = shown;
+            if (shown)
+            {
+                // The keys reach OnYearListKeyDownAsync through onkeydown, and the interceptor stops their default actions.
+                // The arrows, Home, End and Space would scroll the list, and Enter would click the control that takes focus once a year is picked.
+                var options = new KeyInterceptorOptions(
+                    "mud-picker-year",
+                    [
+                        new("ArrowUp", preventDown: "key+none"),
+                        new("ArrowDown", preventDown: "key+none"),
+                        new("Home", preventDown: "key+none"),
+                        new("End", preventDown: "key+none"),
+                        new(" ", preventDown: "key+none"),
+                        new("Enter", preventDown: "key+none"),
+                        new("NumpadEnter", preventDown: "key+none")
+                    ]);
+                await KeyInterceptorService.SubscribeAsync(_yearListId, options, static _ => { });
+            }
+            else
+            {
+                _keyboardYear = null;
+                await KeyInterceptorService.UnsubscribeAsync(_yearListId);
+            }
+        }
+
         protected int GetMinYear()
         {
             var culture = GetCulture();
@@ -805,12 +940,11 @@ namespace MudBlazor
             return calendar.GetYear(TimeProvider.GetLocalNow().Date) + 100;
         }
 
+        private bool IsYearSelected(int year) => year == GetCulture().Calendar.GetYear(HighlightedDate ?? GetMonthStart(0));
+
         private string? GetYearClasses(int year)
         {
-            var selectedYear = HighlightedDate ?? GetMonthStart(0);
-            var culture = GetCulture();
-            var calendar = culture.Calendar;
-            if (year == calendar.GetYear(selectedYear))
+            if (IsYearSelected(year))
                 return $"mud-picker-year-selected mud-{Color.ToStringFast(true)}-text";
             return null;
         }
@@ -825,10 +959,7 @@ namespace MudBlazor
 
         private Typo GetYearTypo(int year)
         {
-            var selectedYear = HighlightedDate ?? GetMonthStart(0);
-            var culture = GetCulture();
-            var calendar = culture.Calendar;
-            if (year == calendar.GetYear(selectedYear))
+            if (IsYearSelected(year))
                 return Typo.h5;
 
             return Typo.subtitle1;
@@ -933,6 +1064,27 @@ namespace MudBlazor
         {
             await base.OnAfterRenderAsync(firstRender);
 
+            await UpdateYearListKeysAsync();
+
+            if (_focusYearAfterRender)
+            {
+                _focusYearAfterRender = false;
+
+                // Only the year the keyboard is on is tabbable, so it is the list's first focusable element.
+                await _yearListRef.MudFocusFirstAsync();
+            }
+
+            if (_focusViewTitleColumn is { } column)
+            {
+                _focusViewTitleColumn = null;
+
+                // A picker closed by the switch shows no view.
+                if ((Open || PickerVariant == PickerVariant.Static) && _viewTitleRefs.TryGetValue(column, out var title))
+                {
+                    await title.MudFocusFirstAsync();
+                }
+            }
+
             if (firstRender && CurrentView == OpenTo.Year)
             {
                 ScrollToYearAsync().CatchAndLog();
@@ -941,6 +1093,17 @@ namespace MudBlazor
 
             if (_scrollToYearAfterRender)
                 ScrollToYearAsync().CatchAndLog();
+        }
+
+        /// <inheritdoc />
+        protected override async ValueTask DisposeAsyncCore()
+        {
+            await base.DisposeAsyncCore();
+
+            if (_yearListKeysConnected && IsJSRuntimeAvailable)
+            {
+                await KeyInterceptorService.UnsubscribeAsync(_yearListId);
+            }
         }
 
         /// <inheritdoc />
@@ -979,6 +1142,19 @@ namespace MudBlazor
             var calendar = culture.Calendar;
             return calendar.GetDayOfMonth(date);
         }
+
+        // The day number alone doesn't say which weekday or month a button is, so screen readers get the long date.
+        private string GetDayLabel(DateTime date) => date.ToString("D", GetCulture());
+
+        /// <summary>
+        /// Whether a day is selected or inside the selected range, which its button exposes as pressed.
+        /// </summary>
+        private protected virtual bool IsDaySelected(DateTime day) => false;
+
+        /// <summary>
+        /// The day that focus starts on when the popup opens from the keyboard, or <c>null</c> to start on the popup's first button.
+        /// </summary>
+        private protected virtual DateTime? GetInitialFocusDay(DateTime today) => null;
 
         /// <summary>
         /// Converts gregorian date into whatever year it is in the provided culture

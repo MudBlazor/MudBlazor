@@ -27,6 +27,10 @@ namespace MudBlazor
         public static ValueTask MudFocusFirstAsync(this ElementReference elementReference, int skip = 0, int min = 0) =>
             elementReference.GetJSRuntime()?.InvokeVoidAsyncIgnoreErrors("mudElementRef.focusFirst", elementReference, skip, min) ?? ValueTask.CompletedTask;
 
+        // Focuses the element MudBlazor marked with data-mud-initial-focus, or else the first tabbable one.
+        internal static ValueTask MudFocusInitialAsync(this ElementReference elementReference, int skip = 0, int min = 0) =>
+            elementReference.GetJSRuntime()?.InvokeVoidAsyncIgnoreErrors("mudElementRef.focusInitial", elementReference, skip, min) ?? ValueTask.CompletedTask;
+
         public static ValueTask MudFocusLastAsync(this ElementReference elementReference, int skip = 0, int min = 0) =>
             elementReference.GetJSRuntime()?.InvokeVoidAsyncIgnoreErrors("mudElementRef.focusLast", elementReference, skip, min) ?? ValueTask.CompletedTask;
 

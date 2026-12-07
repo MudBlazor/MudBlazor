@@ -480,13 +480,18 @@ public class DebounceDispatcherTests
         executionCount.Should().Be(1);
     }
 
+    /// <summary>
+    /// In leading mode, calls made within the interval after an immediate one are debounced, so only the last of them runs.
+    /// </summary>
     [Test]
+    [CancelAfter(10_000)]
     public async Task DebounceAsync_LeadingMode_DebounceSubsequentCalls()
     {
         // Arrange
-        var timeProvider = new FakeTimeProvider();
+        var timeProvider = new TimerCountingTimeProvider();
         using var debounceDispatcher = new DebounceDispatcher(100, leading: true, timeProvider);
         var executionCount = 0;
+        var cancellationToken = TestContext.CurrentContext.CancellationToken;
 
         Task TrackingAction()
         {
@@ -498,10 +503,15 @@ public class DebounceDispatcherTests
         await debounceDispatcher.DebounceAsync(TrackingAction);
         executionCount.Should().Be(1);
 
-        // Rapid subsequent calls within interval should be debounced
+        // Rapid subsequent calls within interval should be debounced.
+        // Each call cancels the one before with CancelAsync, which finishes on the thread pool before the call starts its delay.
+        // Advancing the clock before the last delay starts would leave that delay waiting forever, so each call waits for its timer.
         var task1 = debounceDispatcher.DebounceAsync(TrackingAction);
+        await timeProvider.WaitForTimersAsync(1).WaitAsync(cancellationToken);
         var task2 = debounceDispatcher.DebounceAsync(TrackingAction);
+        await timeProvider.WaitForTimersAsync(2).WaitAsync(cancellationToken);
         var task3 = debounceDispatcher.DebounceAsync(TrackingAction);
+        await timeProvider.WaitForTimersAsync(3).WaitAsync(cancellationToken);
 
         timeProvider.Advance(TimeSpan.FromMilliseconds(100));
 
@@ -1001,6 +1011,48 @@ public class DebounceDispatcherTests
 
         Assert.Fail("Timed out waiting for DebounceDispatcher to create its cancellation token source.");
         return null!;
+    }
+
+    /// <summary>
+    /// A fake clock that lets a test wait until it has created a number of timers, so time moves only once a delay is waiting on it.
+    /// </summary>
+    private sealed class TimerCountingTimeProvider : FakeTimeProvider
+    {
+        private readonly Lock _gate = new();
+        private readonly List<(int Count, TaskCompletionSource Signal)> _waiters = [];
+        private int _created;
+
+        public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+        {
+            var timer = base.CreateTimer(callback, state, dueTime, period);
+            lock (_gate)
+            {
+                _created++;
+                foreach (var waiter in _waiters.Where(waiter => waiter.Count <= _created))
+                {
+                    waiter.Signal.TrySetResult();
+                }
+
+                _waiters.RemoveAll(waiter => waiter.Count <= _created);
+            }
+
+            return timer;
+        }
+
+        public Task WaitForTimersAsync(int count)
+        {
+            lock (_gate)
+            {
+                if (_created >= count)
+                {
+                    return Task.CompletedTask;
+                }
+
+                var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                _waiters.Add((count, signal));
+                return signal.Task;
+            }
+        }
     }
 
     private static async Task<bool> WaitUntilAsync(Func<bool> condition, TimeSpan timeout)

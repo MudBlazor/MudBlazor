@@ -13,7 +13,7 @@ import type { DotNet } from "@microsoft/dotnet-js-interop";
  * Returns tabbable descendants used by focus-management helpers.
  */
 export function getTabbableElements(element: ParentNode) {
-    return element.querySelectorAll<HTMLElement>(
+    const candidates = element.querySelectorAll<HTMLElement>(
         "a[href]:not([tabindex='-1'])," +
         "area[href]:not([tabindex='-1'])," +
         "button:not([disabled]):not([tabindex='-1'])," +
@@ -25,6 +25,11 @@ export function getTabbableElements(element: ParentNode) {
         "[tabindex]:not([tabindex='-1'])," +
         "[contentEditable=true]:not([tabindex='-1'])"
     );
+
+    // The browser won't focus a hidden element, so a focus trap that picked one would leave focus on its invisible guard.
+    // checkVisibilityCSS is the older name of visibilityProperty, and a browser without checkVisibility keeps every candidate.
+    return Array.from(candidates).filter(candidate =>
+        candidate.checkVisibility?.({ visibilityProperty: true, checkVisibilityCSS: true }) ?? true);
 }
 
 /**

@@ -387,6 +387,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Delete clears a closed, non-editable Clearable time picker, since its clear button is not a tab stop (#10568).
+        /// </summary>
+        [Test]
+        public async Task TimePicker_DeleteKey_ClearsClosedClearablePicker()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var timeChanges = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Time, new TimeSpan(14, 30, 0))
+                .Add(x => x.TimeChanged, time => timeChanges.Add(time)));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Delete", Type = "keydown" }));
+
+            comp.Instance.Time.Should().BeNull();
+            timeChanges.Should().ContainSingle().Which.Should().BeNull();
+            comp.Find("input").GetAttribute("value").Should().BeNullOrEmpty();
+        }
+
+        /// <summary>
         /// Regression test for the PR #13328 review: the Time parameter setter is suppressed so a
         /// parameter-driven value does not touch the picker, but a genuine user submit (Enter) must still
         /// mark the picker Touched and fire MudForm.FieldChanged.

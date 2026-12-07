@@ -103,6 +103,11 @@
       }
     }
 
+    // The years have no outline, so keyboard focus shows the way it does on buttons.
+    &:focus-visible {
+      background-color: var(--mud-palette-action-default-hover);
+    }
+
     & .mud-picker-year-selected {
       margin: 10px 0;
       font-weight: 500;
@@ -304,6 +309,8 @@ $anchor-end: calc(50% * clamp(0, var(--day-id) - var(--selected-day) + 1, 1));
     &.mud-hidden {
       opacity: 0;
       pointer-events: none;
+      // Keeps invisible days out of the Tab order and away from screen readers.
+      visibility: hidden;
     }
 
     &.mud-current {

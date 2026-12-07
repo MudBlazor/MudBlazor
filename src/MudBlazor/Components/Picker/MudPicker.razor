@@ -9,7 +9,7 @@
         @<MudTextField T="string"
                        @ref="_inputReference"
                        InputMode="@GetInputMode()"
-                       @attributes="UserAttributes"
+                       @attributes="GetInputUserAttributes()"
                        Style="@Style"
                        Label="@Label"
                        Mask="@_mask"
@@ -65,21 +65,10 @@
                 @if (PickerVariant == PickerVariant.Inline)
                 {
                     <MudPopover Class="@PopoverClassname" Open="@Open" Fixed="true" AnchorOrigin="@(AnchorOrigin)" TransformOrigin="@(TransformOrigin)" RelativeWidth="@(RelativeWidth)" Paper="false">
-                        <div @ref="_pickerInlineRef" class="@PickerInlineClassname" role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()">
+                        <div @ref="_pickerInlineRef" id="@_popupId" class="@PickerInlineClassname" role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()">
                             @* The paper casts the shadow, not the square popover around it, so the shadow follows the paper's rounded corners. *@
                             <MudPaper @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Elevation="@(Elevation ?? 8)" Square="@_pickerSquare">
-                                <div class="@PickerContainerClassname">
-                                    @if (PickerContent != null)
-                                    {
-                                        @PickerContent
-                                    }
-                                </div>
-                                @if (PickerActions != null)
-                                {
-                                    <div class="@ActionsClassname">
-                                        @PickerActions(this)
-                                    </div>
-                                }
+                                @PopupBody
                             </MudPaper>
                         </div>
                     </MudPopover>
@@ -104,19 +93,8 @@
                 else if (Open && PickerVariant == PickerVariant.Dialog)
                 {
                     <MudOverlay Visible="@Open" OnClick="CloseOverlayAsync" DarkBackground="true" Class="mud-overlay-dialog">
-                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
-                            <div class="@PickerContainerClassname">
-                                @if (PickerContent != null)
-                                {
-                                    @PickerContent
-                                }
-                            </div>
-                            @if (PickerActions != null)
-                            {
-                                <div class="@ActionsClassname">
-                                    @PickerActions(this)
-                                </div>
-                            }
+                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()" @attributes="UserAttributes" id="@_popupId" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
+                            @PopupBody
                         </MudPaper>
                     </MudOverlay>
                 }
@@ -130,4 +108,35 @@
                             LockScroll="false"/>
             }
         </CascadingValue>;
+
+    // The focus trap is rendered only when the keyboard opened the popup, so opening it with the mouse renders the same markup as before.
+    private RenderFragment PopupBody =>
+        @<text>
+            @if (_focusPopup)
+            {
+                <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild" @onkeydown="HandlePopupKeyDownAsync">
+                    @PopupContent
+                </MudFocusTrap>
+            }
+            else
+            {
+                @PopupContent
+            }
+        </text>;
+
+    private RenderFragment PopupContent =>
+        @<text>
+            <div class="@PickerContainerClassname">
+                @if (PickerContent != null)
+                {
+                    @PickerContent
+                }
+            </div>
+            @if (PickerActions != null)
+            {
+                <div class="@ActionsClassname">
+                    @PickerActions(this)
+                </div>
+            }
+        </text>;
 }
