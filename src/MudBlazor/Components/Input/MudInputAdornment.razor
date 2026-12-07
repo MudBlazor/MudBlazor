@@ -2,9 +2,9 @@
 @using MudBlazor.Extensions
 
 <div class="@Classname" @onclick:stopPropagation="@(Disabled && HasTooltip)" @onmousedown:stopPropagation="@(Disabled && HasTooltip)">
-    @if (!string.IsNullOrWhiteSpace(Tooltip))
+    @if (HasTooltip && HasAdornmentContent)
     {
-        <MudTooltip Text="@Tooltip" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction ? null : AriaLabel)" aria-describedby="@(IsAction ? null : _tooltipDescriptionId)">
+        <MudTooltip Text="@Tooltip" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction || !string.IsNullOrWhiteSpace(Text) ? null : string.IsNullOrWhiteSpace(AriaLabel) ? Tooltip : AriaLabel)" aria-disabled="@(IsDisabledAction ? "true" : null)" aria-describedby="@(IsAction ? null : _tooltipDescriptionId)">
             @AdornmentContent
         </MudTooltip>
         <span id="@_tooltipDescriptionId" class="mud-sr-only">@Tooltip</span>
@@ -27,7 +27,16 @@
     }
     else if (!string.IsNullOrWhiteSpace(Icon))
     {
-        @if (AdornmentClick.HasDelegate)
+        @if (IsDisabledAction && HasTooltip)
+        {
+            <MudIcon Class="mud-input-adornment-icon"
+                     Icon="@Icon"
+                     Size="@Size"
+                     Color="@Color"
+                     aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) ? Tooltip : AriaLabel)"
+                     tabindex="-1" />
+        }
+        else if (AdornmentClick.HasDelegate)
         {
             <MudIconButton Class="mud-input-adornment-icon-button mud-no-activator"
                            Icon="@Icon"
@@ -36,7 +45,7 @@
                            Edge="@(Placement.ToEdge())"
                            Size="@Size"
                            Color="@Color"
-                           aria-label="@AriaLabel"
+                           aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) && HasTooltip ? Tooltip : AriaLabel)"
                            tabindex="@(HasTooltip && IsAction ? "0" : "-1")"
                            aria-describedby="@(HasTooltip && IsAction ? _tooltipDescriptionId : null)"
                            @onmousedown:stopPropagation />

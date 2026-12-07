@@ -2229,8 +2229,9 @@ namespace MudBlazor.UnitTests.Components
         [TestCase(true, false)]
         [TestCase(true, true)]
         [TestCase(false, true)]
-        public void AdornmentTooltipProvidesAccessibleKeyboardTarget(bool clickable, bool disabled)
+        public async Task AdornmentTooltipProvidesAccessibleKeyboardTarget(bool clickable, bool disabled)
         {
+            var clickCount = 0;
             var comp = Context.Render<MudTextField<string>>(parameters =>
             {
                 parameters.Add(p => p.Adornment, Adornment.End)
@@ -2239,7 +2240,7 @@ namespace MudBlazor.UnitTests.Components
                     .Add(p => p.AdornmentAriaLabel, "Details")
                     .Add(p => p.Disabled, disabled);
                 if (clickable)
-                    parameters.Add(p => p.OnAdornmentClick, _ => { });
+                    parameters.Add(p => p.OnAdornmentClick, _ => { clickCount++; });
             });
 
             var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
@@ -2250,7 +2251,33 @@ namespace MudBlazor.UnitTests.Components
             if (clickable && !disabled)
                 trigger.TagName.Should().Be("BUTTON");
             if (disabled && clickable)
-                comp.Find(".mud-input-adornment button").HasAttribute("disabled").Should().BeTrue();
+            {
+                trigger.TagName.Should().Be("DIV");
+                trigger.GetAttribute("aria-disabled").Should().Be("true");
+                trigger.QuerySelectorAll("button").Should().BeEmpty();
+                trigger.GetAttribute("aria-label").Should().Be("Details");
+                await trigger.PointerUpAsync(new PointerEventArgs());
+                clickCount.Should().Be(0);
+            }
+        }
+
+        /// <summary>
+        /// An adornment tooltip supplies a fallback accessible name and is omitted when no adornment content exists.
+        /// </summary>
+        [Test]
+        public void AdornmentTooltipProvidesFallbackNameWithoutEmptyTrigger()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentTooltip, "More information"));
+
+            comp.Find(".mud-input-adornment [tabindex='0']").GetAttribute("aria-label").Should().Be("More information");
+
+            var empty = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.AdornmentTooltip, "No content"));
+            empty.FindComponents<MudTooltip>().Should().BeEmpty();
+            empty.FindAll(".mud-input-adornment [tabindex='0']").Should().BeEmpty();
         }
 
         /// <summary>
