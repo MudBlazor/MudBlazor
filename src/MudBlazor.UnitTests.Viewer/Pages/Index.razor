@@ -7,8 +7,12 @@
 
 <MudThemeProvider Theme="@_customTheme" IsDarkMode="@_isDarkMode" />
 
-<MudLayout>
-    <MudRTLProvider RightToLeft="_rightToLeft">
+@* The providers sit inside MudRTLProvider, as in the docs app, so popovers, dialogs and snackbars follow dir=rtl. *@
+<MudRTLProvider RightToLeft="_rightToLeft">
+    <MudPopoverProvider />
+    <MudDialogProvider />
+    <MudSnackbarProvider />
+    <MudLayout>
         @* chrome=none hides the viewer UI (drawer + header) while keeping theme/RTL/popover/dialog/snackbar intact. *@
         @if (!_chromeless)
         {
@@ -129,8 +133,8 @@
                 }
             </div>
         </MudMainContent>
-    </MudRTLProvider>
-</MudLayout>
+    </MudLayout>
+</MudRTLProvider>
 <style>
     .test-viewer-drawer {
         overflow: hidden;
