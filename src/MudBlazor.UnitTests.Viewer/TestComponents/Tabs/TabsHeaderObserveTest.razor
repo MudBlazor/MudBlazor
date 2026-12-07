@@ -1,9 +1,9 @@
 <MudPopoverProvider />
 <RenderCountingTabs @ref="Tabs" KeepPanelsAlive="true">
-    @for (var i = 0; i < PanelCount; i++)
+    @for (var i = FirstPanel; i < FirstPanel + PanelCount; i++)
     {
         var index = i;
-        <MudTabPanel Text="@($"Tab {index}")" BadgeData="@(index == 1 ? Version : null)">
+        <MudTabPanel @key="index" Text="@($"Tab {index}")" BadgeData="@(index == 1 ? Version : null)">
             <p class="panel-content">Panel @index, version @Version</p>
         </MudTabPanel>
     }
@@ -17,6 +17,10 @@
 
     [Parameter]
     public int Version { get; set; }
+
+    /// <summary>The number of the first panel: raising it by one removes the first tab and adds one at the end.</summary>
+    [Parameter]
+    public int FirstPanel { get; set; }
 
     public RenderCountingTabs Tabs = null!;
 }

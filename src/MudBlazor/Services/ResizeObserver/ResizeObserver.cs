@@ -67,10 +67,7 @@ internal sealed class ResizeObserver : IResizeObserver
         var counter = 0;
         foreach (var item in result)
         {
-            // An element unobserved while the browser call ran was already disconnected, so caching it would leave it reported as observed.
-            if (_cachedValueIds.ContainsKey(elementIds[counter]))
-                _cachedValues.Add(filteredElements[counter], item);
-
+            _cachedValues.Add(filteredElements[counter], item);
             counter++;
         }
 
