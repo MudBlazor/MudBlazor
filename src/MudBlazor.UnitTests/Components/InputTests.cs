@@ -58,6 +58,45 @@ public class InputTests : BunitTest
         inputs[1].Attributes.GetNamedItem("aria-label")?.Value.Should().Be(endAriaLabel);
     }
 
+    /// <summary>
+    /// With spin buttons and an end adornment, the clear button takes the same edge margin as any other input, so it no longer overlaps the adornment (#12884).
+    /// </summary>
+    [Test]
+    public void ClearButtonWithSpinButtonsAndEndAdornmentUsesEdgeMargin()
+    {
+        var comp = Context.Render<MudInput<string>>(parameters => parameters
+            .Add(x => x.Value, "Some value")
+            .Add(x => x.Clearable, true)
+            .Add(x => x.HideSpinButtons, false)
+            .Add(x => x.Adornment, Adornment.End)
+            .Add(x => x.AdornmentIcon, Icons.Material.Filled.Search));
+
+        var classes = comp.Find(".mud-input-clear-button").ClassList;
+
+        classes.Should().Contain("mud-icon-button-edge-end");
+        classes.Should().NotContain("me-n1");
+    }
+
+    /// <summary>
+    /// The range input's clear button takes MudInput's margins for each adornment position, with no inline z-index of its own (#12884).
+    /// </summary>
+    [TestCase(Adornment.End, "mud-icon-button-edge-end")]
+    [TestCase(Adornment.Start, "mud-icon-button-edge-margin-end")]
+    [TestCase(Adornment.None, "mud-icon-button-edge-margin-end")]
+    public void RangeInputClearButtonMatchesInputMargins(Adornment adornment, string expectedClass)
+    {
+        var comp = Context.Render<MudRangeInput<string>>(parameters => parameters
+            .Add(x => x.Value, new Range<string>("start", "end"))
+            .Add(x => x.Clearable, true)
+            .Add(x => x.Adornment, adornment)
+            .Add(x => x.AdornmentIcon, Icons.Material.Filled.DateRange));
+
+        var button = comp.Find(".mud-input-clear-button");
+
+        button.ClassList.Should().Contain(expectedClass);
+        button.GetAttribute("style").Should().BeNullOrEmpty();
+    }
+
     [TestCase(true)]
     [TestCase(false)]
     public void FullWidthShouldSetClass(bool fullWidth)

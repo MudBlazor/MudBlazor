@@ -582,6 +582,29 @@
   margin-inline-start: unset;
 }
 
+// Spin buttons drop the end adornment's start margin, so give it back beside the Clear button.
+.mud-input-number-control.mud-input-showspin .mud-input > .mud-input-clear-button + .mud-input-adornment-end {
+  margin-inline-start: 8px;
+}
+
+// A clickable end adornment reaches back under the Clear button by its start padding, so the Clear icon keeps the gap it has beside a plain icon.
+// The Clear button stays on top where they overlap, and the stacking context keeps it below content outside the input.
+.mud-input:has(> .mud-input-clear-button + .mud-input-adornment-end .mud-input-adornment-icon-button) {
+  isolation: isolate;
+
+  > .mud-input-clear-button {
+    z-index: 1;
+  }
+
+  > .mud-input-adornment-end .mud-input-adornment-icon-button {
+    margin-inline-start: -12px;
+
+    &.mud-icon-button-size-small {
+      margin-inline-start: -3px;
+    }
+  }
+}
+
 .mud-input-adornment-disable-pointerevents {
   pointer-events: none;
 }

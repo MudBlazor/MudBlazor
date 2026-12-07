@@ -41,7 +41,8 @@ namespace MudBlazor
 
         protected string ClearButtonClassname =>
             new CssBuilder("mud-input-clear-button")
-                .AddClass(Adornment is Adornment.Start ? "me-0" : "me-n4")
+                .AddClass("mud-icon-button-edge-end", Adornment == Adornment.End)
+                .AddClass("mud-icon-button-edge-margin-end", Adornment != Adornment.End)
                 .Build();
 
         /// <summary>
