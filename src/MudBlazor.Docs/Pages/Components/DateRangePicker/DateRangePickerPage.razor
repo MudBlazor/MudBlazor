@@ -56,5 +56,38 @@
                 <DateRangePickerActionButtonsExample />
             </SectionContent>
         </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Accessibility">
+                <Description>
+                    <MudText Class="mb-2">
+                        Opening the <CodeInline>MudDateRangePicker</CodeInline> from the keyboard moves focus into the calendar, where <CodeInline>Tab</CodeInline> and <CodeInline>Shift+Tab</CodeInline> move between its buttons until it closes.
+                        Opening it with the mouse leaves focus in the input.
+                    </MudText>
+                    <MudSimpleTable Outlined="true" Hover="true">
+                        <thead>
+                        <tr>
+                            <th>Keys</th>
+                            <th>Action</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr>
+                            <td><CodeInline>Enter</CodeInline>, <CodeInline>Alt+ArrowDown</CodeInline></td>
+                            <td>Opens the picker</td>
+                        </tr>
+                        <tr>
+                            <td><CodeInline>Space</CodeInline>, <CodeInline>ArrowDown</CodeInline>, <CodeInline>ArrowUp</CodeInline></td>
+                            <td>Opens the picker when it is not <CodeInline>Editable</CodeInline></td>
+                        </tr>
+                        <tr>
+                            <td><CodeInline>Escape</CodeInline></td>
+                            <td>Closes the picker without submitting and returns focus to the input</td>
+                        </tr>
+                        </tbody>
+                    </MudSimpleTable>
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>

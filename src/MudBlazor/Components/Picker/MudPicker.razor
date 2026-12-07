@@ -67,18 +67,7 @@
                     <MudPopover Class="@PopoverClassname" Open="@Open" Fixed="true" AnchorOrigin="@(AnchorOrigin)" TransformOrigin="@(TransformOrigin)" RelativeWidth="@(RelativeWidth)" Paper="false">
                         <div @ref="_pickerInlineRef" class="@PickerInlineClassname" role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()">
                             <MudPaper @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
-                                <div class="@PickerContainerClassname">
-                                    @if (PickerContent != null)
-                                    {
-                                        @PickerContent
-                                    }
-                                </div>
-                                @if (PickerActions != null)
-                                {
-                                    <div class="@ActionsClassname">
-                                        @PickerActions(this)
-                                    </div>
-                                }
+                                @PopupBody
                             </MudPaper>
                         </div>
                     </MudPopover>
@@ -104,18 +93,7 @@
                 {
                     <MudOverlay Visible="@Open" OnClick="CloseOverlayAsync" DarkBackground="true" Class="mud-overlay-dialog">
                         <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
-                            <div class="@PickerContainerClassname">
-                                @if (PickerContent != null)
-                                {
-                                    @PickerContent
-                                }
-                            </div>
-                            @if (PickerActions != null)
-                            {
-                                <div class="@ActionsClassname">
-                                    @PickerActions(this)
-                                </div>
-                            }
+                            @PopupBody
                         </MudPaper>
                     </MudOverlay>
                 }
@@ -129,4 +107,35 @@
                             LockScroll="false"/>
             }
         </CascadingValue>;
+
+    // The focus trap is rendered only when the keyboard opened the popup, so opening it with the mouse renders the same markup as before.
+    private RenderFragment PopupBody =>
+        @<text>
+            @if (_focusPopup)
+            {
+                <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild" @onkeydown="HandlePopupKeyDownAsync">
+                    @PopupContent
+                </MudFocusTrap>
+            }
+            else
+            {
+                @PopupContent
+            }
+        </text>;
+
+    private RenderFragment PopupContent =>
+        @<text>
+            <div class="@PickerContainerClassname">
+                @if (PickerContent != null)
+                {
+                    @PickerContent
+                }
+            </div>
+            @if (PickerActions != null)
+            {
+                <div class="@ActionsClassname">
+                    @PickerActions(this)
+                </div>
+            }
+        </text>;
 }

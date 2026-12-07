@@ -2097,5 +2097,22 @@ namespace MudBlazor.UnitTests.Components
             inputs.Select(i => i.GetAttribute("aria-label")).Should().Equal(expectedLabels);
             inputs.Should().OnlyContain(i => i.HasAttribute("aria-describedby"));
         }
+
+        /// <summary>
+        /// Opening the color picker with Enter traps focus in its popup, and Escape there closes it (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_TrapsFocusInPopup()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudColorPicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+        }
     }
 }

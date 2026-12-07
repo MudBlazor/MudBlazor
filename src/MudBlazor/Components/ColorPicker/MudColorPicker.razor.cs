@@ -488,6 +488,9 @@ namespace MudBlazor
 
         protected override Task WriteTextAsync(string? value) => SetInputStringAsync(value);
 
+        // The sliders and channel inputs can't be driven from the text input, so a keyboard user works inside the popup.
+        private protected override bool FocusPopupOnKeyboardOpen => true;
+
         protected internal override MudColor? ReadValue => _valueState.Value;
 
         protected override Task SetValueCoreAsync(MudColor? value) => SetColorAsync(value);
