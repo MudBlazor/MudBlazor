@@ -37,7 +37,7 @@ namespace MudBlazor
             var parameter = (ParameterExpression)parameterIdentifier.Identify(expression);
             BinaryExpression? binaryExpression;
 
-            if (!body.Type.IsValueType || Nullable.GetUnderlyingType(body.Type) is not null)
+            if (Nullable.GetUnderlyingType(body.Type) is not null)
             {
                 // property type is nullable...
                 binaryExpression = Expression.MakeBinary(binaryOperation, body, ConvertConstant(value, body.Type));
