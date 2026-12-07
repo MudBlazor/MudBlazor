@@ -259,9 +259,19 @@ namespace MudBlazor
         protected override Task OnOpenedAsync()
         {
             _selectedDate = null;
+            // Start the keyboard from the selected date, not from a day left highlighted when the popup last closed without picking it.
+            // Show that date's month too, since Shift+Arrow may have left the calendar on another one.
+            if (Date is { } date && HighlightedDate != date)
+            {
+                HighlightedDate = date;
+                PickerMonth = date.StartOfMonth(GetCulture());
+            }
 
             return base.OnOpenedAsync();
         }
+
+        // With no day selected there is nothing to step from, so the first arrow key enters the month at its first or last day.
+        private bool HasSelectedDay => _selectedDate != null || Date != null;
 
         protected internal override async Task SubmitAsync()
         {
@@ -365,7 +375,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(1);
                                 // move to first day of current month when we overflow to next month
-                                if (newDay.Month != currentDay.Month || _selectedDate == null)
+                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
                                     newDay = currentDay.StartOfMonth(GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;
@@ -389,7 +399,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(-1);
                                 // move to last day of current month when we overflow to previous month
-                                if (newDay.Month != currentDay.Month || _selectedDate == null)
+                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
                                     newDay = currentDay.EndOfMonth(GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;
@@ -426,7 +436,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(-7);
                                 // move to last same week day of current month when we overflow to previous month
-                                if (newDay.Month != currentDay.Month || _selectedDate == null)
+                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
                                 {
                                     newDay = currentDay.LastWeekDayOfMonth(currentDay.DayOfWeek, GetCulture());
                                 }
@@ -461,7 +471,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(7);
                                 // move to same week day of beginning of current month when we overflow to next month
-                                if (newDay.Month != currentDay.Month || _selectedDate == null)
+                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
                                     newDay = currentDay.FirstWeekDayOfMonth(currentDay.DayOfWeek, GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;

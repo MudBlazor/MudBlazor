@@ -3193,12 +3193,12 @@ namespace MudBlazor.UnitTests.Components
         /// <summary>
         /// ArrowLeft and ArrowRight follow the direction the calendar is drawn in, which depends on whether MudPopoverProvider is inside the RTL cascade.
         /// </summary>
-        [TestCase(false, false, "ArrowRight", false, 6, 1)]
-        [TestCase(true, true, "ArrowLeft", false, 6, 1)]
-        [TestCase(true, true, "ArrowRight", false, 6, 30)]
+        [TestCase(false, false, "ArrowRight", false, 6, 16)]
+        [TestCase(true, true, "ArrowLeft", false, 6, 16)]
+        [TestCase(true, true, "ArrowRight", false, 6, 14)]
         [TestCase(true, true, "ArrowLeft", true, 7, 15)]
         [TestCase(true, true, "ArrowRight", true, 5, 15)]
-        [TestCase(true, false, "ArrowRight", false, 6, 1)]
+        [TestCase(true, false, "ArrowRight", false, 6, 16)]
         public async Task KeyboardNavigation_ArrowKeys_FollowCalendarDirection(bool pickerRightToLeft, bool providerRightToLeft, string key, bool shift, int expectedMonth, int expectedDay)
         {
             var keyInterceptorService = Context.AddKeyInterceptorService();
@@ -3215,6 +3215,81 @@ namespace MudBlazor.UnitTests.Components
             await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
 
             datePicker.HighlightedDate.Should().Be(new DateTime(2023, expectedMonth, expectedDay));
+        }
+
+        /// <summary>
+        /// With a date selected, the first arrow key moves one step from it instead of jumping to the start or end of the month.
+        /// </summary>
+        [TestCase("ArrowRight", 16)]
+        [TestCase("ArrowLeft", 14)]
+        [TestCase("ArrowDown", 22)]
+        [TestCase("ArrowUp", 8)]
+        public async Task KeyboardNavigation_FirstArrowMovesFromSelectedDate(string key, int expectedDay)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, expectedDay));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be($"{expectedDay}");
+        }
+
+        /// <summary>
+        /// With no date selected, the first arrow key enters the month at its first or last day.
+        /// </summary>
+        [TestCase("ArrowRight", 1)]
+        [TestCase("ArrowLeft", 30)]
+        [TestCase("ArrowDown", 1)]
+        [TestCase("ArrowUp", 29)]
+        public async Task KeyboardNavigation_FirstArrowEntersEmptyMonth(string key, int expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, expectedDay));
+        }
+
+        /// <summary>
+        /// Reopening after Escape starts the keyboard from the selected date and shows its month, not the day or month left highlighted before Escape.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task KeyboardNavigation_ReopenStartsFromSelectedDate(bool moveToNextMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string key, bool shift = false) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await PressAsync(moveToNextMonth ? "ArrowRight" : "ArrowDown", shift: moveToNextMonth);
+            await PressAsync("Escape");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await PressAsync("ArrowRight");
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, 16));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be("16");
         }
 
         /// <summary>
