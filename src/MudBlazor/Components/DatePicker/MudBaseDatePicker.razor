@@ -24,6 +24,7 @@
                     var culture = GetCulture();
                     var calendar = culture.Calendar;
                     var today = TimeProvider.GetLocalNow().Date;
+                    var initialFocusDay = GetInitialFocusDay(today);
                     @if (_picker_month.HasValue && calendar.GetYear(_picker_month.Value) == 1 && calendar.GetMonth(_picker_month.Value) == 1)
                     {
                         dayId = -1;
@@ -38,11 +39,15 @@
                     <div class="mud-picker-calendar-container">
                         @if (tempMonth == 0 && CurrentView == OpenTo.Year)
                         {
-                            <div id="pickerYears" class="mud-picker-year-container">
+                            var yearTabStop = GetYearTabStop();
+                            @* A radio group, so the list is one Tab stop and the arrow keys move through the years. *@
+                            <div id="@_yearListId" @ref="_yearListRef" class="mud-picker-year-container" role="radiogroup" aria-label="@Localizer[LanguageResource.MudBaseDatePicker_Year]"
+                                 @onkeydown="OnYearListKeyDownAsync">
                                 @for (int i = GetMinYear(); i <= GetMaxYear(); i++)
                                 {
                                     var year = i;
-                                    <div class="mud-picker-year" id="@(_componentId + year)" @onclick="@(async () => await OnYearClickedAsync(year))" @onclick:stopPropagation="true">
+                                    <div class="mud-picker-year" id="@(_componentId + year)" role="radio" aria-checked="@(IsYearSelected(year) ? "true" : "false")"
+                                         tabindex="@(year == yearTabStop ? "0" : "-1")" @onclick="@(async () => await OnYearClickedAsync(year))" @onclick:stopPropagation="true">
                                         @MudText.RenderText(GetYearTypo(year), GetYearClasses(year), year.ToString(System.Globalization.CultureInfo.InvariantCulture))
                                     </div>
                                 }
@@ -144,7 +149,8 @@
                                                         disabled="@IsDayDisabled(selectedDay)"
                                                         aria-label="@GetDayLabel(selectedDay)"
                                                         aria-pressed="@(IsDaySelected(selectedDay) ? "true" : "false")"
-                                                        aria-current="@(selectedDay == today ? "date" : null)">
+                                                        aria-current="@(selectedDay == today ? "date" : null)"
+                                                        data-mud-initial-focus="@(selectedDay == initialFocusDay && !IsAdjacentMonthDay(tempMonth, selectedDay) ? "true" : null)">
                                                     <p class="mud-typography mud-typography-body2 mud-inherit-text">@GetCalendarDayOfMonth(selectedDay)</p>
                                                 </button>
                                             }

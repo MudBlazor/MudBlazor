@@ -112,7 +112,7 @@ namespace MudBlazor
         }
 
         [Inject]
-        private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
+        private protected IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
 
         [Inject]
         private IPopoverService PopoverService { get; set; } = null!;
@@ -678,6 +678,11 @@ namespace MudBlazor
 
         // Set when the keyboard opened a picker that takes focus into its popup.
         private bool _focusPopup;
+
+        /// <summary>
+        /// Whether the keyboard opened the popup, which then holds focus until it closes.
+        /// </summary>
+        private protected bool PopupHoldsFocus => _focusPopup;
 
         /// <summary>
         /// Opens or closes this picker.
