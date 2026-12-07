@@ -40,8 +40,8 @@ public sealed class RangeConverter<T> : IReversibleConverter<Range<T>?, string?>
     {
         _inner = new DefaultConverter<T>
         {
-            Culture = Culture,
-            Format = Format
+            Culture = () => Culture(),
+            Format = () => Format()
         };
     }
 

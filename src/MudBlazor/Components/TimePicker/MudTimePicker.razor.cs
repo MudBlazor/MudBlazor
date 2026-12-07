@@ -296,7 +296,7 @@ namespace MudBlazor
 
         private async Task OnPmClickedAsync()
         {
-            if (_timeSet.Hour <= 12) // "12:-- pm" is "12:--" in 24h.
+            if (_timeSet.Hour < 12) // "12:-- pm" is "12:--" in 24h.
             {
                 _timeSet.Hour += 12;
             }
@@ -607,8 +607,13 @@ namespace MudBlazor
             if (MinuteSelectionStep > 1) // Ignore if step is less than or equal to 1.
             {
                 var interval = MinuteSelectionStep % 60;
+                if (interval == 0)
+                {
+                    return 0;
+                }
+
                 value = (value + (interval / 2)) / interval * interval;
-                if (value == 60) // For when it rounds up to 60.
+                if (value >= 60) // For when it rounds up to or past 60.
                 {
                     value = 0;
                 }
@@ -653,7 +658,7 @@ namespace MudBlazor
                         }
                         else if (args.ShiftKey)
                         {
-                            if (_timeSet.Minute > 55)
+                            if (_timeSet.Minute >= 55)
                             {
                                 await ChangeHourAsync(1);
                             }
@@ -828,6 +833,8 @@ namespace MudBlazor
             Touched = true;
             return SetTextAsync(ConvertSet(_value), false);
         }
+
+        internal override Task FormatTextForCultureAsync() => SetTextAsync(ConvertSet(_value), false);
 
         /// <inheritdoc />
         protected override async ValueTask DisposeAsyncCore()

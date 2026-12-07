@@ -218,6 +218,42 @@ namespace MudBlazor.UnitTests.Components
             cells[18].TextContent.Should().Be("C"); cells[19].TextContent.Should().Be("55"); cells[20].TextContent.Should().Be("222222");
         }
 
+        /// <summary>
+        /// A virtualized grid keeps rendering when an edit makes a row's item equal to another row's item and the rows move.
+        /// </summary>
+        [Test]
+        public async Task DataGridVirtualize_RendersItemEditedToEqualAnother()
+        {
+            var ann = new EntityWithNameKey { Name = "Ann" };
+            var bob = new EntityWithNameKey { Name = "Bob" };
+            var comp = Context.Render<MudDataGrid<EntityWithNameKey>>(p => p
+                .Add(x => x.Items, new List<EntityWithNameKey> { ann, bob })
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<EntityWithNameKey, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<EntityWithNameKey, string>.Property), (Expression<Func<EntityWithNameKey, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            bob.Name = "Ann";
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new List<EntityWithNameKey> { new() { Name = "Cid" }, ann, bob }));
+
+            comp.FindAll("tbody tr.mud-table-row").Select(row => row.TextContent.Trim()).Should().Equal("Cid", "Ann", "Ann");
+        }
+
+        /// <summary>
+        /// An item whose equality reads a property that can change, like an entity compared by a business key.
+        /// </summary>
+        private sealed class EntityWithNameKey
+        {
+            public string Name { get; set; } = "";
+
+            public override bool Equals(object obj) => obj is EntityWithNameKey other && other.Name == Name;
+
+            public override int GetHashCode() => Name.GetHashCode();
+        }
+
         [Test]
         public void DataGridVirtualizeSpacerElementsAreTableRows()
         {
@@ -1333,6 +1369,101 @@ namespace MudBlazor.UnitTests.Components
             // page size drop-down is not shown
             comp.FindComponents<MudSelect<string>>().Should().BeEmpty();
         }
+
+        /// <summary>
+        /// With ScrollToTopOnPageChange, changing the page or the rows per page scrolls the grid's container to its top (#11212).
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChange()
+        {
+            var comp = Context.Render<DataGridPaginationTest>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            // The first render doesn't scroll.
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            // Next page.
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("10");
+            ResetScrollTopCalls().Should().ContainSingle()
+                .Which.Arguments[0].Should().BeOfType<ElementReference>()
+                .Which.Id.Should().NotBeNullOrEmpty();
+
+            // Programmatic navigation.
+            await comp.InvokeAsync(() => dataGrid.Instance.NavigateTo(Page.First));
+            ResetScrollTopCalls().Should().HaveCount(2);
+
+            // Rows per page.
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // A render without a page change doesn't scroll.
+            comp.Render();
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // Only the vertical position is reset: scrollTo, which also sets the horizontal position, isn't used.
+            Context.JSInterop.Invocations.Should().NotContain(x => x.Identifier == "mudScrollManager.scrollTo");
+        }
+
+        /// <summary>
+        /// With ServerData, the scroll waits for the render that shows the loaded page, not the loading render of the old rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWaitsForServerData()
+        {
+            var comp = Context.Render<DataGridServerScrollToTopTest>();
+            await comp.InvokeAsync(comp.Instance.Gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 0"));
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            var gate = comp.Instance.Gate;
+            await comp.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+
+            // The second page is still loading.
+            comp.FindComponent<MudDataGrid<DataGridServerScrollToTopTest.Item>>().Instance.Loading.Should().BeTrue();
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            await comp.InvokeAsync(gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 10"));
+            ResetScrollTopCalls().Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// Without Items or ServerData the grid renders no container, so a page change makes no scroll call.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWithoutContainer()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridPaginationTest.Item>>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            comp.FindAll(".mud-table-container").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(self => self.Add(x => x.CurrentPage, 1));
+
+            comp.Instance.CurrentPage.Should().Be(1);
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Without ScrollToTopOnPageChange, changing the page doesn't scroll the grid.
+        /// </summary>
+        [Test]
+        public async Task DataGridDoesNotScrollToTopOnPageChangeByDefault()
+        {
+            var comp = Context.Render<DataGridPaginationTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("0");
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Returns the calls made to the scroll manager's <c>resetScrollTop</c>, which the grid invokes to scroll its rows to the top.
+        /// </summary>
+        private List<Bunit.JSRuntimeInvocation> ResetScrollTopCalls()
+            => Context.JSInterop.Invocations.Where(x => x.Identifier == "mudScrollManager.resetScrollTop").ToList();
 
         /// <summary>
         /// Tests that the "All" data grid pager option shows all items
@@ -6916,6 +7047,53 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td input")[4].GetAttribute("value").Trim().Should().Be("2#1");
         }
 
+        /// <summary>
+        /// The date and time filter pickers show the filter value in the column's culture in every filter mode (#13955).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        [TestCase(DataGridFilterMode.ColumnFilterRow)]
+        public async Task DataGridDateFilterPickers_UseColumnCulture(DataGridFilterMode mode)
+        {
+            // Danish differs from the invariant test culture in both the date pattern and the time separator.
+            var danish = CultureInfo.GetCultureInfo("da-DK");
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, DatePropertyColumns(danish)));
+            var hiredOnFilter = comp.Instance.RenderedColumns[0].FilterContext.FilterDefinition!;
+            hiredOnFilter.Value = new DateTime(2011, 1, 2, 14, 30, 0);
+            var startDateFilter = comp.Instance.RenderedColumns[1].FilterContext.FilterDefinition!;
+            startDateFilter.Value = new DateOnly(2011, 1, 2);
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(hiredOnFilter));
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(startDateFilter));
+            // The filter row has no header filter buttons; the other modes open each column's filters from its header.
+            for (var i = 0; i < comp.FindAll(".filter-button.filtered").Count; i++)
+            {
+                await comp.FindAll(".filter-button.filtered")[i].ClickAsync();
+            }
+
+            IRenderedComponent<IComponent> pickerHost = mode == DataGridFilterMode.ColumnFilterRow ? comp : popoverProvider;
+            pickerHost.FindComponents<MudDatePicker>().Select(x => x.Find("input").GetAttribute("value")).Should().Equal("02.01.2011", "02.01.2011");
+            pickerHost.FindComponent<MudTimePicker>().Find("input").GetAttribute("value").Should().Be("14.30");
+        }
+
+        /// <summary>
+        /// Date cells without a <see cref="Column{T}.ContentFormat"/> show their value in the column's culture.
+        /// </summary>
+        [Test]
+        public void DataGridDateCells_UseColumnCulture()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Columns, DatePropertyColumns(CultureInfo.GetCultureInfo("da-DK"))));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("02.01.2011 14.30.00", "02.01.2011");
+        }
+
         [Test]
         public async Task DataGridSortIndicator()
         {
@@ -8221,6 +8399,69 @@ namespace MudBlazor.UnitTests.Components
             dragHandles.Should().AllSatisfy(handle => handle.GetAttribute("aria-label").Should().Be("Reorder column"));
         }
 
+        /// <summary>
+        /// Insert drop zones take pointer events only during a column drag, so header buttons stay clickable (#14132).
+        /// </summary>
+        [Test]
+        public async Task DataGridDragAndDrop_InsertMode_DropZonesActiveOnlyDuringDrag()
+        {
+            var comp = Context.Render<DataGridDragAndDropTest_InsertMode>(param => param
+                .Add(p => p.DragIndicatorIcon, null));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridDragAndDropTest_InsertMode.Model>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.DropContainerHasChanged());
+
+            // When no drag is in progress, insert drop zones remain inactive so pointer-events stay disabled
+            var idleZones = dataGrid.FindAll(".grid-dropzone");
+            idleZones.Should().HaveCount(6);
+            idleZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Header column options menu remains reachable with DragIndicatorIcon=null
+            await dataGrid.FindAll("th .mud-menu button")[4].ClickAsync();
+            comp.FindAll(".mud-menu-item").Should().NotBeEmpty();
+
+            // Starting a drag activates all insert drop zones
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var activeZones = dataGrid.FindAll(".grid-dropzone");
+            activeZones.Should().HaveCount(6);
+            activeZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            // Canceling the drag deactivates all insert drop zones again
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragEndAsync(new DragEventArgs());
+
+            var canceledZones = dataGrid.FindAll(".grid-dropzone");
+            canceledZones.Should().HaveCount(6);
+            canceledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Completing a drop onto an insert drop zone reorders columns and deactivates drop zones afterward
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var draggingZones = dataGrid.FindAll(".grid-dropzone");
+            draggingZones.Should().HaveCount(6);
+            draggingZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "__mud_dg_pre__:Status")
+                .Children[0]
+                .DropAsync(new DragEventArgs());
+
+            var reorderedHeaders = dataGrid.FindAll(".sortable-column-header");
+            reorderedHeaders.Select(header => header.InnerHtml).Should().Equal("Name", "Age", "HiredOn", "Status", "Hired");
+
+            var settledZones = dataGrid.FindAll(".grid-dropzone");
+            settledZones.Should().HaveCount(6);
+            settledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+        }
+
         [Test]
         [TestCase(true)]
         [TestCase(false)]
@@ -9478,6 +9719,18 @@ namespace MudBlazor.UnitTests.Components
         {
             builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, Severity?>>(0);
             builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, Severity?>.Property), (Expression<Func<DataGridFiltersTest.Model, Severity?>>)(x => x.Status));
+            builder.CloseComponent();
+        };
+
+        private static RenderFragment DatePropertyColumns(CultureInfo culture) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateTime?>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateTime?>>)(x => x.HiredOn));
+            builder.AddAttribute(2, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Culture), culture);
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateOnly?>>(3);
+            builder.AddAttribute(4, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateOnly?>>)(x => x.StartDate));
+            builder.AddAttribute(5, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Culture), culture);
             builder.CloseComponent();
         };
 
@@ -11790,6 +12043,118 @@ namespace MudBlazor.UnitTests.Components
 
             item.Price.Should().Be(19.99m);
             item.Discount.Should().Be(0.1m);
+        }
+
+        private sealed class NestedOrder
+        {
+            public NestedCustomer Customer { get; set; }
+        }
+
+        private sealed class NestedCustomer
+        {
+            public string Name { get; set; }
+
+            public NestedAddress Address { get; set; }
+        }
+
+        private sealed class NestedAddress
+        {
+            public string City { get; set; }
+        }
+
+        /// <summary>
+        /// PropertyFunc guards intermediate nulls when reading nested properties for sorting and grouping.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_PropertyFunc_ReturnsDefaultWhenNestedPropertyIsNull()
+        {
+#pragma warning disable BL0005
+            var twoLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+            var threeLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Address.City };
+#pragma warning restore BL0005
+
+            var missingCustomer = new NestedOrder { Customer = null };
+            var missingAddress = new NestedOrder { Customer = new NestedCustomer { Name = "Alice", Address = null } };
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+
+            twoLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            twoLevelColumn.PropertyFunc(populated).Should().Be("Bob");
+            twoLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            twoLevelColumn.CellContent(populated).Should().Be("Bob");
+
+            threeLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            threeLevelColumn.PropertyFunc(missingAddress).Should().BeNull();
+            threeLevelColumn.PropertyFunc(populated).Should().Be("Hanoi");
+            threeLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            threeLevelColumn.CellContent(missingAddress).Should().BeNull();
+            threeLevelColumn.CellContent(populated).Should().Be("Hanoi");
+        }
+
+        private sealed class CountingParameterExpression : Expression
+        {
+            private readonly Expression _inner;
+
+            public CountingParameterExpression(Expression inner) => _inner = inner;
+
+            public int ReduceCount { get; private set; }
+
+            public override ExpressionType NodeType => ExpressionType.Extension;
+
+            public override Type Type => _inner.Type;
+
+            public override bool CanReduce => true;
+
+            public override Expression Reduce()
+            {
+                ReduceCount++;
+                return _inner;
+            }
+        }
+
+        private sealed class TestablePropertyColumn<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] TItem, TProp> : PropertyColumn<TItem, TProp>
+        {
+            public void TriggerParametersSet() => OnParametersSet();
+        }
+
+        /// <summary>
+        /// Reuses the expression compiled during OnParametersSet in CellContent and PropertyFunc, and recompiles when Property changes.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_ReusesCompiledDelegateAndRecompilesWhenPropertyChanges()
+        {
+            var parameter = Expression.Parameter(typeof(NestedOrder), "x");
+            var countingRoot = new CountingParameterExpression(parameter);
+            var customerAccess = Expression.Property(countingRoot, nameof(NestedOrder.Customer));
+            var nameAccess = Expression.Property(customerAccess, nameof(NestedCustomer.Name));
+            var trackedProperty = Expression.Lambda<Func<NestedOrder, string>>(nameAccess, parameter);
+
+#pragma warning disable BL0005
+            var column = new TestablePropertyColumn<NestedOrder, string> { Property = trackedProperty };
+#pragma warning restore BL0005
+
+            column.TriggerParametersSet();
+            var reductionsAfterParametersSet = countingRoot.ReduceCount;
+
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+            column.CellContent(populated).Should().Be("Bob");
+            column.PropertyFunc(populated).Should().Be("Bob");
+            countingRoot.ReduceCount.Should().Be(reductionsAfterParametersSet);
+
+#pragma warning disable BL0005
+            column.Property = x => x.Customer.Address.City;
+#pragma warning restore BL0005
+
+            column.PropertyFunc(populated).Should().Be("Hanoi");
+            column.CellContent(populated).Should().Be("Hanoi");
+
+#pragma warning disable BL0005
+            column.Property = null;
+#pragma warning restore BL0005
+
+            var firstNullCall = () => column.PropertyFunc(populated);
+            firstNullCall.Should().Throw<NullReferenceException>();
+            var secondNullCall = () => column.PropertyFunc(populated);
+            secondNullCall.Should().Throw<NullReferenceException>();
         }
     }
 }

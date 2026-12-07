@@ -430,12 +430,26 @@ namespace MudBlazor
         [CascadingParameter]
         protected MudMenu? ParentMenu { get; set; }
 
+        /// <summary>
+        /// Enables right-to-left layout, which mirrors the arrow keys that open and close submenus.
+        /// </summary>
+        [CascadingParameter(Name = "RightToLeft")]
+        public bool RightToLeft { get; set; }
+
         protected bool GetActivatorHidden() => ActivatorContent is null && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Icon);
 
         /// <summary>
         /// Walk recursively up the menu hierarchy to determine if any parent menu is dense.
         /// </summary>
         internal bool GetDense() => Dense || ParentMenu?.GetDense() == true;
+
+        /// <summary>
+        /// Walk up to the root menu, whose place in the page decides the layout direction.
+        /// </summary>
+        /// <remarks>
+        /// Nested menus render through the popover provider, which can sit outside the RightToLeft cascade.
+        /// </remarks>
+        internal bool GetRightToLeft() => ParentMenu?.GetRightToLeft() ?? RightToLeft;
 
         /// <summary>
         /// Determines the positioning origin for the menu popover.
@@ -918,12 +932,10 @@ namespace MudBlazor
                     await MoveFocusAsync(-1, items.Count);
                     break;
 
-                case "ArrowRight":
-                    await HandleArrowRightAsync();
-                    break;
-
-                case "ArrowLeft":
-                    await HandleArrowLeftAsync();
+                case "ArrowRight" or "ArrowLeft":
+                    // Submenus open toward the inline end, which is the left side in right-to-left layouts.
+                    var towardSubmenu = GetRightToLeft() ? "ArrowLeft" : "ArrowRight";
+                    await (e.Key == towardSubmenu ? HandleArrowRightAsync() : HandleArrowLeftAsync());
                     break;
             }
         }
@@ -939,7 +951,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Handles the ArrowRight key - opens submenu or invokes click.
+        /// Handles the ArrowRight key (ArrowLeft in right-to-left layouts) - opens submenu or invokes click.
         /// </summary>
         private async Task HandleArrowRightAsync()
         {
@@ -969,7 +981,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Handles the ArrowLeft key - closes current submenu or all menus.
+        /// Handles the ArrowLeft key (ArrowRight in right-to-left layouts) - closes current submenu or all menus.
         /// </summary>
         private async Task HandleArrowLeftAsync()
         {
@@ -1098,11 +1110,12 @@ namespace MudBlazor
                     }
                 }
 
-                // Check if opened with keyboard and focus the first item
+                // Check if opened with keyboard and focus the first item.
+                // The popover has not been placed yet, so letting the browser scroll to the item would jump the page.
                 if (_lastInteractionWasKeyboard && _menuItems.Count > 0)
                 {
                     _focusedIndex = 0;
-                    await FocusItemAsync(_focusedIndex);
+                    await FocusItemAsync(_focusedIndex, preventScroll: true);
                 }
             }
         }
@@ -1122,7 +1135,9 @@ namespace MudBlazor
         /// <summary>
         /// Sets focus to the menu item at the specified index, if the index is valid.
         /// </summary>
-        internal async Task FocusItemAsync(int index)
+        /// <param name="index">The index of the item to focus.</param>
+        /// <param name="preventScroll">Keeps the browser from scrolling the item into view.</param>
+        internal async Task FocusItemAsync(int index, bool preventScroll = false)
         {
             // Reached from every keyboard navigation path, including the fire-and-forget calls
             // in TrackKeyboardInteraction. Don't touch the DOM after disposal. See issue #12184.
@@ -1145,7 +1160,7 @@ namespace MudBlazor
                 {
                     try
                     {
-                        await elementRef.FocusAsync();
+                        await elementRef.FocusAsync(preventScroll);
                     }
                     catch (JSException)
                     {
@@ -1217,8 +1232,24 @@ namespace MudBlazor
         /// Track whether the menu is selected or not and move to the correct position on Arrow Up/Down
         /// </summary>
         /// <param name="e"></param>
-        private void TrackKeyboardInteraction(KeyboardEventArgs e)
+        private Task TrackKeyboardInteraction(KeyboardEventArgs e)
         {
+            switch (e.Key)
+            {
+                // The activator sits outside the popover, so its keys never reach HandleKeyDownAsync.
+                // Without this, Escape after opening with the mouse would leave the menu open.
+                case "Escape" when ParentMenu is null && _openState.Value:
+                    return CloseMenuAsync();
+
+                case "Enter" or " " or "ArrowDown" or "ArrowUp" or "ArrowRight" or "ArrowLeft":
+                    break;
+
+                // Other keys, such as modifiers or Tab, aren't a request to move into the menu.
+                // Counting them would make the next render pull focus off the activator.
+                default:
+                    return Task.CompletedTask;
+            }
+
             _lastInteractionWasKeyboard = true;
 
             if (_openState.Value && _focusedIndex == -1 && _menuItems.Count > 0)
@@ -1234,6 +1265,8 @@ namespace MudBlazor
                     _ = InvokeAsync(() => FocusItemAsync(_focusedIndex));
                 }
             }
+
+            return Task.CompletedTask;
         }
 
         /// <summary>

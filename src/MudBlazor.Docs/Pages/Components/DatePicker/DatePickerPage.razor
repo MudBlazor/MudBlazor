@@ -115,6 +115,23 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Week Numbers">
+                <Description>
+                    Set <CodeInline>ShowWeekNumbers</CodeInline> to show the week number at the start of each row.
+                    Which week counts as the first of the year depends on the <CodeInline>CalendarWeekRule</CodeInline> and <CodeInline>FirstDayOfWeek</CodeInline> of the picker's <CodeInline>Culture</CodeInline>, and the picker's own <CodeInline>FirstDayOfWeek</CodeInline> parameter overrides the culture's.
+                    To use another rule without changing the language, clone the culture and set its <CodeInline>CalendarWeekRule</CodeInline>.
+                    <br /><br />
+                    The numbers come from .NET's <CodeInline>Calendar.GetWeekOfYear</CodeInline>.
+                    <CodeInline>FirstFourDayWeek</CodeInline> with Monday as the first day gives the ISO 8601 number of most weeks, but not of a week that starts in December and belongs to week 1 of the next year.
+                    For example, in the December 2025 view the week of December 29 shows 53 instead of 1, while the January 2026 view numbers it 1.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Class="demo-datetime-margin" Code="@nameof(DatePickerWeekNumbersExample)" ShowCode="false">
+                <DatePickerWeekNumbersExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Dialog Mode">
                 <Description></Description>
             </SectionHeader>

@@ -10,6 +10,8 @@ using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.Virtualization;
+using Microsoft.JSInterop;
+using MudBlazor.Extensions;
 using MudBlazor.State;
 using MudBlazor.Utilities;
 using MudBlazor.Utilities.Clone;
@@ -29,9 +31,13 @@ namespace MudBlazor
     [CascadingTypeParameter(nameof(T))]
     public partial class MudDataGrid<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicProperties)] T> : MudComponentBase, IDisposable
     {
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = null!;
+
         private MudForm? _editForm;
         internal int? _rowsPerPage;
         private int _currentPage = 0;
+        private bool _scrollToTopPending;
         internal bool _groupInitialExpanded = true;
         internal MudVirtualize<IndexBag<T>>? _mudVirtualize;
         private bool _isFirstRendered = false;
@@ -191,6 +197,12 @@ namespace MudBlazor
                 .AddClass("px-2")
                 .AddClass("mud-popover-position-override")
                 .AddClass("mud-data-grid-columns-panel-dense", when: Dense)
+                .Build();
+
+        private string GetInsertDropZoneClass(string positionClass) =>
+            new CssBuilder("grid-dropzone")
+                .AddClass(positionClass)
+                .AddClass("grid-dropzone-active", when: _dropContainer?.TransactionInProgress() == true)
                 .Build();
 
         protected override void OnParametersSet()
@@ -809,6 +821,8 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// When using a <see cref="FilterMode"/> of <see cref="DataGridFilterMode.Simple"/>, this property is managed automatically.
+        /// Unless <see cref="ServerData"/> or <see cref="VirtualizeServerData"/> is set, an item is shown only when it matches every definition.
+        /// To match any of several values in one column, set a <see cref="FilterDefinition{T}.FilterFunction"/> that checks them all.
         /// </remarks>
         [Parameter]
         public List<IFilterDefinition<T>> FilterDefinitions { get; set; } = new List<IFilterDefinition<T>>();
@@ -1364,7 +1378,7 @@ namespace MudBlazor
         /// The number of rows displayed for each page.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>10</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudTablePager"/>.  When this property changes, the <see cref="RowsPerPageChanged"/> event occurs.
+        /// Defaults to <c>10</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudDataGridPager{T}"/>.  When this property changes, the <see cref="RowsPerPageChanged"/> event occurs.
         /// </remarks>
         [Parameter]
         public int RowsPerPage
@@ -1384,10 +1398,12 @@ namespace MudBlazor
         public EventCallback<int> RowsPerPageChanged { get; set; }
 
         /// <summary>
-        /// The current page being displayed.
+        /// The zero-based index of the page being displayed.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>0</c>.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudTablePager"/>.
+        /// Defaults to <c>0</c>, the first page.  Applies when the <see cref="PagerContent"/> section contains a <see cref="MudDataGridPager{T}"/>.
+        /// Can be bound (<c>@bind-CurrentPage</c>) to change the page from code.
+        /// With <see cref="ServerData"/>, a change loads the new page.
         /// </remarks>
         [Parameter]
         public int CurrentPage
@@ -1402,7 +1418,10 @@ namespace MudBlazor
                 CurrentPageChanged.InvokeAsync(_currentPage);
 
                 if (_isFirstRendered)
+                {
+                    _scrollToTopPending = true;
                     InvokeAsync(InvokeServerLoadFunc);
+                }
             }
         }
 
@@ -1411,6 +1430,18 @@ namespace MudBlazor
         /// </summary>
         [Parameter]
         public EventCallback<int> CurrentPageChanged { get; set; }
+
+        /// <summary>
+        /// Scrolls the rows back to the top when another page is shown.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>.
+        /// Applies when the rows scroll inside this grid, for instance with a <see cref="Height"/>.
+        /// The rows are scrolled when <see cref="CurrentPage"/> or <see cref="RowsPerPage"/> changes after the first render.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.DataGrid.Pagination)]
+        public bool ScrollToTopOnPageChange { get; set; }
 
         /// <summary>
         /// Prevents values from being edited.
@@ -1742,6 +1773,17 @@ namespace MudBlazor
             else
             {
                 PagerStateHasChangedEvent?.Invoke();
+
+                // A server load renders the old rows as loading first, so the scroll waits for the render that shows the new page.
+                if (_scrollToTopPending && !Loading)
+                {
+                    _scrollToTopPending = false;
+
+                    // Only the vertical position is reset: the container also scrolls sideways when the columns are wider than the grid.
+                    // Without Items or ServerData the container isn't rendered.
+                    if (ScrollToTopOnPageChange && (Items != null || HasServerData))
+                        await JsRuntime.InvokeVoidAsyncIgnoreErrors("mudScrollManager.resetScrollTop", _gridElement);
+                }
             }
 
             if (_pendingParameterDrivenColumnOrderNormalization)
@@ -2799,6 +2841,9 @@ namespace MudBlazor
 
             await RowsPerPageChanged.InvokeAsync(_rowsPerPage.Value);
 
+            if (_isFirstRendered)
+                _scrollToTopPending = true;
+
             StateHasChanged();
 
             if (_isFirstRendered)
@@ -3565,11 +3610,19 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Toggles the expanded or collapsed state of the specified group by column name and key.
+        /// Expands or collapses a single group.
         /// </summary>
-        /// <param name="columnName">The name of the grouped column.</param>
-        /// <param name="key">The group key identifying the specific group to expand or collapse.</param>
+        /// <param name="columnName">The <see cref="Column{T}.Title"/> of the grouped column, which for a <see cref="PropertyColumn{T, TProperty}"/> defaults to the property name.</param>
+        /// <param name="key">
+        /// A <see cref="GroupKeyPath"/> with the group's key at each grouping level, from the top level down to this group, matching <see cref="GroupDefinition{T}.KeyPath"/>.
+        /// For example, <c>new GroupKeyPath(["Engineering", "Platform"])</c> identifies the Platform group within the Engineering group.
+        /// A group key passed on its own, such as <c>"Platform"</c>, matches no group.
+        /// </param>
         /// <param name="expanded">Whether the group should be expanded (true) or collapsed (false).</param>
+        /// <remarks>
+        /// A nested group is only visible while its parent groups are expanded.
+        /// <see cref="ExpandAllGroupsAsync"/> and <see cref="CollapseAllGroupsAsync"/> replace the state set by this method.
+        /// </remarks>
         public void ToggleGroupExpand(string? columnName, object? key, bool expanded)
         {
             SetGroupExpanded(columnName, key, expanded);

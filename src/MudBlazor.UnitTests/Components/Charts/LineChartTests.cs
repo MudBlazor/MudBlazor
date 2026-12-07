@@ -68,7 +68,7 @@ namespace MudBlazor.UnitTests.Charts
                 .Add(p => p.Width, "100%")
                 .Add(p => p.ChartSeries, chartSeries)
                 .Add(p => p.ChartLabels, xAxisLabels)
-                .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = _baseChartPalette, InterpolationOption = opt }));
+                .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = _baseChartPalette, InterpolationOption = opt, YAxisTicks = 20 }));
 
             comp.Instance.ChartSeries.Should().NotBeEmpty();
 
@@ -601,7 +601,8 @@ namespace MudBlazor.UnitTests.Charts
                 .Add(p => p.ChartOptions, new LineChartOptions
                 {
                     ChartPalette = _baseChartPalette,
-                    InterpolationOption = InterpolationOption.NaturalSpline
+                    InterpolationOption = InterpolationOption.NaturalSpline,
+                    YAxisTicks = 20
                 }));
 
             var line = comp.Find("path.mud-chart-line:not(.mud-chart-dots)");
@@ -987,17 +988,17 @@ namespace MudBlazor.UnitTests.Charts
         }
 
         /// <summary>
-        /// Without YAxisTicks set the axis keeps its step of 20.
+        /// Without YAxisTicks set the axis picks a round step that fits the values instead of a step of 20 (#14182).
         /// </summary>
         [Test]
-        public void LineChartKeepsTheDefaultYAxisStep()
+        public void LineChartDefaultYAxisStepIsRound()
         {
             var comp = Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Line)
                 .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Series 1", Data = new double[] { 3, 7, 5, 2, 6 } }])
                 .Add(p => p.ChartLabels, ["A", "B", "C", "D", "E"]));
 
-            comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).Should().Equal("0", "20");
+            comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).Should().Equal("2", "3", "4", "5", "6", "7");
         }
 
         /// <summary>

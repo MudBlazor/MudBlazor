@@ -2,7 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Reflection;
@@ -24,10 +23,8 @@ namespace MudBlazor
         private readonly Guid _id = Guid.NewGuid();
 
         private string? _propertyName;
-        private Func<T, object?>? _cellContentFunc;
         private Func<T, TProperty>? _compiledPropertyFunc;
         private Expression<Func<T, TProperty>>? _lastAssignedProperty;
-        private Expression<Func<T, TProperty>>? _compiledPropertyFuncFor;
 
         /// <summary>
         /// The property whose values are displayed in the column.
@@ -50,13 +47,7 @@ namespace MudBlazor
         {
             base.OnParametersSet();
             // We have to do a bit of pre-processing on the lambda expression. Only do that if it's new or changed.
-            if (_lastAssignedProperty != Property)
-            {
-                _lastAssignedProperty = Property;
-                var safePropertyExpression = ExpressionNull.AddNullChecks(Property);
-                var compiledPropertyExpression = safePropertyExpression.Compile();
-                _cellContentFunc = item => compiledPropertyExpression(item);
-            }
+            GetCompiledPropertyFunc();
 
             var property = PropertyPath.Visit(Property);
             if (property.IsBodyMemberExpression)
@@ -87,17 +78,20 @@ namespace MudBlazor
             => Format;
 
         protected internal override object? CellContent(T item)
-            => _cellContentFunc!(item);
+            => GetCompiledPropertyFunc()(item);
 
         protected internal override object? PropertyFunc(T item)
+            => GetCompiledPropertyFunc()(item);
+
+        private Func<T, TProperty> GetCompiledPropertyFunc()
         {
-            if (_compiledPropertyFunc == null || _compiledPropertyFuncFor != Property)
+            if (_compiledPropertyFunc is null || _lastAssignedProperty != Property)
             {
-                _compiledPropertyFunc = Property.Compile();
-                _compiledPropertyFuncFor = Property;
+                _compiledPropertyFunc = ExpressionNull.AddNullChecks(Property).Compile();
+                _lastAssignedProperty = Property;
             }
 
-            return _compiledPropertyFunc(item);
+            return _compiledPropertyFunc;
         }
 
         protected internal override Type PropertyType

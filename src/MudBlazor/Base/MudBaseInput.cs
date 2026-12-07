@@ -207,6 +207,17 @@ namespace MudBlazor
         public string? AdornmentAriaLabel { get; set; }
 
         /// <summary>
+        /// The tooltip displayed for the adornment.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>. When set, the adornment can be focused to reveal its description.
+        /// Set <see cref="AdornmentAriaLabel"/> to provide an accessible name for an icon adornment.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Appearance)]
+        public string? AdornmentTooltip { get; set; }
+
+        /// <summary>
         /// The size of the icon.
         /// </summary>
         /// <remarks>
