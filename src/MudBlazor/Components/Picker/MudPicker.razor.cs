@@ -27,6 +27,8 @@ namespace MudBlazor
 
         internal string ElementId { get; } = Identifier.Create("picker");
 
+        private readonly string _popupId = Identifier.Create("picker-popup");
+
         protected MudPicker()
         {
             using var registerScope = CreateRegisterScope();
@@ -72,6 +74,33 @@ namespace MudBlazor
         private string? GetPopupRole()
         {
             return GetPopupAriaLabelledBy() is not null || GetPopupAriaLabel() is not null ? "dialog" : null;
+        }
+
+        /// <summary>
+        /// Builds the input's attributes, adding combobox semantics that the caller's own attributes can override.
+        /// </summary>
+        /// <remarks>
+        /// Follows the APG date picker combobox: the input says that a dialog pops up, whether it is open, and which element it is.
+        /// </remarks>
+        private protected Dictionary<string, object?> GetInputUserAttributes()
+        {
+            // aria-haspopup has to match the popup's role, and the popup only has one when it has a name.
+            if (GetPopupRole() is null)
+            {
+                return UserAttributes;
+            }
+
+            var attributes = new Dictionary<string, object?>(UserAttributes, StringComparer.OrdinalIgnoreCase);
+            attributes.TryAdd("role", "combobox");
+            attributes.TryAdd("aria-haspopup", "dialog");
+            attributes.TryAdd("aria-expanded", Open ? "true" : "false");
+            if (Open)
+            {
+                // Only reference the popup while it is rendered; a dangling IDREF is an invalid aria-controls value.
+                attributes.TryAdd("aria-controls", _popupId);
+            }
+
+            return attributes;
         }
 
         [Inject]

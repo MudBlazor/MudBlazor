@@ -1838,6 +1838,71 @@ namespace MudBlazor.UnitTests.Components
             provider.FindAll(".mud-focus-trap").Should().BeEmpty();
         }
 
+        /// <summary>
+        /// A named picker's input is a combobox that reports whether its dialog is open and points at it while it is (#10568).
+        /// </summary>
+        [TestCase(PickerVariant.Inline)]
+        [TestCase(PickerVariant.Dialog)]
+        public async Task Input_ExposesComboboxForPopup(PickerVariant variant)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Label, "Delivery date")
+                .Add(x => x.PickerVariant, variant));
+
+            var input = comp.Find("input");
+            input.GetAttribute("role").Should().Be("combobox");
+            input.GetAttribute("aria-haspopup").Should().Be("dialog");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+            input.HasAttribute("aria-controls").Should().BeFalse("the closed popup is not rendered");
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+
+            input = comp.Find("input");
+            input.GetAttribute("aria-expanded").Should().Be("true");
+            var popupId = input.GetAttribute("aria-controls");
+            popupId.Should().NotBeNullOrEmpty();
+            // The inline popup renders in the popover provider, while the dialog variant's overlay renders in place.
+            await provider.WaitForAssertionAsync(() => provider.FindAll($"#{popupId}").Concat(comp.FindAll($"#{popupId}"))
+                .Should().ContainSingle().Which.GetAttribute("role").Should().Be("dialog"));
+
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync(false));
+
+            input = comp.Find("input");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+            input.HasAttribute("aria-controls").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Attributes the caller puts on the picker win over the generated combobox attributes (#10568).
+        /// </summary>
+        [Test]
+        public void Input_CallerAttributesOverrideCombobox()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Label, "Delivery date")
+                .AddUnmatched("role", "textbox")
+                .AddUnmatched("aria-haspopup", "grid"));
+
+            var input = comp.Find("input");
+            input.GetAttribute("role").Should().Be("textbox");
+            input.GetAttribute("aria-haspopup").Should().Be("grid");
+            input.GetAttribute("aria-expanded").Should().Be("false");
+        }
+
+        /// <summary>
+        /// A picker without a name has an unnamed popup with no role, so its input claims no popup (#10568).
+        /// </summary>
+        [Test]
+        public void Input_UnnamedPicker_HasNoCombobox()
+        {
+            var input = Context.Render<MudDatePicker>().Find("input");
+
+            input.HasAttribute("role").Should().BeFalse();
+            input.HasAttribute("aria-haspopup").Should().BeFalse();
+            input.HasAttribute("aria-expanded").Should().BeFalse();
+        }
+
         [Test]
         public async Task DatePicker_KeyboardNavigation()
         {

@@ -264,6 +264,34 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Both range inputs are comboboxes for the same dialog, and the start and end labels stay their own (#10568).
+        /// </summary>
+        [Test]
+        public async Task Inputs_ExposeComboboxForPopup()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Label, "Trip dates"));
+
+            var inputs = comp.FindAll("input");
+            inputs.Should().HaveCount(2);
+            inputs.Should().AllSatisfy(input =>
+            {
+                input.GetAttribute("role").Should().Be("combobox");
+                input.GetAttribute("aria-haspopup").Should().Be("dialog");
+                input.GetAttribute("aria-expanded").Should().Be("false");
+            });
+            inputs.Select(input => input.GetAttribute("aria-label")).Should().Equal("Start date", "End date");
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+
+            inputs = comp.FindAll("input");
+            inputs.Should().AllSatisfy(input => input.GetAttribute("aria-expanded").Should().Be("true"));
+            var popupId = inputs[0].GetAttribute("aria-controls");
+            inputs[1].GetAttribute("aria-controls").Should().Be(popupId);
+            await provider.WaitForAssertionAsync(() => provider.Find($"#{popupId}").GetAttribute("role").Should().Be("dialog"));
+        }
+
+        /// <summary>
         /// Opening the range picker with the mouse renders no focus trap, even after a keyboard user opened and closed it (#10568).
         /// </summary>
         [Test]
