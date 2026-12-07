@@ -12156,5 +12156,79 @@ namespace MudBlazor.UnitTests.Components
             var secondNullCall = () => column.PropertyFunc(populated);
             secondNullCall.Should().Throw<NullReferenceException>();
         }
+
+        private sealed record NonNullableFilterModel(int Count, DateTime CreatedAt, DateOnly CreatedOn, Severity Level, int? OptionalCount);
+
+        /// <summary>
+        /// Filtering non-nullable value-type columns with Empty matches no items while NotEmpty matches all items.
+        /// </summary>
+        [Test]
+        public void FilterExpression_EmptyAndNotEmptyOnNonNullableValueTypes()
+        {
+            var items = new[]
+            {
+                new NonNullableFilterModel(0, new DateTime(2024, 1, 1), new DateOnly(2024, 1, 1), Severity.Normal, null),
+                new NonNullableFilterModel(42, new DateTime(2025, 6, 15), new DateOnly(2025, 6, 15), Severity.Error, 10)
+            };
+
+#pragma warning disable BL0005
+            var countColumn = new PropertyColumn<NonNullableFilterModel, int> { Property = x => x.Count };
+            var dateTimeColumn = new PropertyColumn<NonNullableFilterModel, DateTime> { Property = x => x.CreatedAt };
+            var dateOnlyColumn = new PropertyColumn<NonNullableFilterModel, DateOnly> { Property = x => x.CreatedOn };
+            var enumColumn = new PropertyColumn<NonNullableFilterModel, Severity> { Property = x => x.Level };
+            var optionalCountColumn = new PropertyColumn<NonNullableFilterModel, int?> { Property = x => x.OptionalCount };
+#pragma warning restore BL0005
+
+            var numberEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = countColumn, Operator = FilterOperator.Number.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(numberEmpty).Should().BeEmpty();
+
+            var numberNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = countColumn, Operator = FilterOperator.Number.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(numberNotEmpty).Should().HaveCount(2);
+
+            var dateTimeEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateTimeColumn, Operator = FilterOperator.DateTime.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateTimeEmpty).Should().BeEmpty();
+
+            var dateTimeNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateTimeColumn, Operator = FilterOperator.DateTime.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateTimeNotEmpty).Should().HaveCount(2);
+
+            var dateOnlyEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateOnlyColumn, Operator = FilterOperator.DateOnly.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateOnlyEmpty).Should().BeEmpty();
+
+            var dateOnlyNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateOnlyColumn, Operator = FilterOperator.DateOnly.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateOnlyNotEmpty).Should().HaveCount(2);
+
+            var enumEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = enumColumn, Operator = FilterOperator.Enum.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(enumEmpty).Should().BeEmpty();
+
+            var enumNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = enumColumn, Operator = FilterOperator.Enum.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(enumNotEmpty).Should().HaveCount(2);
+
+            // Nullable value types continue to match null for Empty and non-null for NotEmpty.
+            var nullableEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = optionalCountColumn, Operator = FilterOperator.Number.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(nullableEmpty).Should().ContainSingle(x => x.OptionalCount == null);
+
+            var nullableNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = optionalCountColumn, Operator = FilterOperator.Number.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(nullableNotEmpty).Should().ContainSingle(x => x.OptionalCount == 10);
+        }
     }
 }

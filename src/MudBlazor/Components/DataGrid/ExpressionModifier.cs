@@ -46,8 +46,8 @@ namespace MudBlazor
             {
                 if (value is null)
                 {
-                    // We can short circuit here because the value to be compared is null and the property type is not nullable.
-                    return x => true;
+                    // A non-nullable value type is never null, so Equal is always false and NotEqual is always true.
+                    return Expression.Lambda<Func<T, bool>>(Expression.Constant(binaryOperation != ExpressionType.Equal), parameter);
                 }
 
                 binaryExpression = Expression.MakeBinary(binaryOperation, body, ConvertConstant(value, body.Type));
