@@ -33,6 +33,7 @@
                 {
                     // The month and year views open in the column whose header was clicked, so offsets are relative to that column.
                     int tempMonth = displayMonth - MonthViewColumn; //without local variable month names are wrong
+                    int column = displayMonth;
 
                     <div class="mud-picker-calendar-container">
                         @if (tempMonth == 0 && CurrentView == OpenTo.Year)
@@ -56,7 +57,8 @@
                                     @if (!FixYear.HasValue)
                                     {
                                         <MudIconButton aria-label="@Localizer[LanguageResource.MudBaseDatePicker_PrevYear, $"({calendarYear - 1})"]" Icon="@PreviousIcon" OnClick="OnPreviousYearClick" Class="mud-flip-x-rtl" />
-                                        <button type="button" class="mud-picker-slide-transition mud-picker-calendar-header-transition" @onclick="OnYearClick" @onclick:stopPropagation="true">
+                                        <button type="button" class="mud-picker-slide-transition mud-picker-calendar-header-transition" @ref="_viewTitleRefs[column]"
+                                                @onclick="@(args => SwitchViewAsync(args, column, OnYearClick))" @onclick:stopPropagation="true">
                                             <MudText Typo="Typo.body1" Align="Align.Center">@calendarYear</MudText>
                                         </button>
                                         <MudIconButton aria-label="@Localizer[LanguageResource.MudBaseDatePicker_NextYear, $"({calendarYear + 1})"]" Icon="@NextIcon" OnClick="OnNextYearClick" Class="mud-flip-x-rtl" />
@@ -71,7 +73,7 @@
                                 @foreach (var month in GetAllMonths())
                                 {
                                     <button type="button" aria-label="@GetMonthName(month)" disabled="@IsMonthDisabled(month)"
-                                    class="mud-picker-month mud-button-root" @onclick="@(async () => await OnMonthSelectedAsync(month))" @onclick:stopPropagation="true">
+                                    class="mud-picker-month mud-button-root" @onclick="@(args => SwitchViewAsync(args, column, () => OnMonthSelectedAsync(month)))" @onclick:stopPropagation="true">
                                         <MudText Typo="@GetMonthTypo(month)" Class="@GetMonthClasses(month)">@GetAbbreviatedMonthName(month)</MudText>
                                     </button>
                                 }
@@ -88,7 +90,8 @@
                                     @if (!FixMonth.HasValue)
                                     {
                                         <MudIconButton aria-label="@Localizer[LanguageResource.MudBaseDatePicker_PrevMonth, $"({GetMonthName((tempMonth - 1) % 12)})"]" Class="mud-picker-nav-button-prev mud-flip-x-rtl" Icon="@PreviousIcon" OnClick="@OnPreviousMonthClick" />
-                                        <button type="button" class="mud-picker-slide-transition mud-picker-calendar-header-transition mud-button-month" @onclick="(() => OnMonthClicked(tempMonth))" @onclick:stopPropagation="true">
+                                        <button type="button" class="mud-picker-slide-transition mud-picker-calendar-header-transition mud-button-month" @ref="_viewTitleRefs[column]"
+                                                @onclick="@(args => SwitchViewAsync(args, column, () => OnMonthClicked(tempMonth)))" @onclick:stopPropagation="true">
                                             <MudText Typo="Typo.body1" Align="Align.Center">@GetMonthName(tempMonth)</MudText>
                                         </button>
                                         <MudIconButton aria-label="@Localizer[LanguageResource.MudBaseDatePicker_NextMonth, $"({GetMonthName((tempMonth + 1) % 12)})"]" Class="mud-picker-nav-button-next mud-flip-x-rtl" Icon="@NextIcon" OnClick="@OnNextMonthClick" />

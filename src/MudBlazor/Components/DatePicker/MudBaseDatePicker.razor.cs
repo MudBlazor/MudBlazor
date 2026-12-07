@@ -1,5 +1,6 @@
 ﻿using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.State;
 using MudBlazor.Utilities;
@@ -752,6 +753,33 @@ namespace MudBlazor
             PickerMonth = GetMonthStart(0).AddYears(1);
         }
 
+        // The title button of each column's month or year header, which takes focus when a key press switches that column's view.
+        private readonly Dictionary<int, ElementReference> _viewTitleRefs = [];
+        private int? _focusViewTitleColumn;
+
+        private Task SwitchViewAsync(MouseEventArgs args, int column, Action switchView)
+        {
+            return SwitchViewAsync(args, column, () =>
+            {
+                switchView();
+                return Task.CompletedTask;
+            });
+        }
+
+        // A view switch replaces the pressed button, so focus would fall back to the page.
+        // A click without a press count comes from Enter, Space or a screen reader, and then the new view's title in the same column takes focus.
+        // Pointer clicks keep the browser's own focus handling.
+        private async Task SwitchViewAsync(MouseEventArgs args, int column, Func<Task> switchView)
+        {
+            var view = CurrentView;
+            await switchView();
+
+            if (args.Detail == 0 && CurrentView != view)
+            {
+                _focusViewTitleColumn = column;
+            }
+        }
+
         private void OnYearClick()
         {
             if (!FixYear.HasValue)
@@ -936,6 +964,17 @@ namespace MudBlazor
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             await base.OnAfterRenderAsync(firstRender);
+
+            if (_focusViewTitleColumn is { } column)
+            {
+                _focusViewTitleColumn = null;
+
+                // The year view has no title, and a picker closed by the switch shows no view.
+                if (CurrentView != OpenTo.Year && (Open || PickerVariant == PickerVariant.Static) && _viewTitleRefs.TryGetValue(column, out var title))
+                {
+                    await title.MudFocusFirstAsync();
+                }
+            }
 
             if (firstRender && CurrentView == OpenTo.Year)
             {
