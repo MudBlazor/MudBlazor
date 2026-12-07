@@ -1,6 +1,8 @@
 ﻿using System.Globalization;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
+using MudBlazor.Services;
 using MudBlazor.State;
 using MudBlazor.Utilities;
 
@@ -791,6 +793,96 @@ namespace MudBlazor
             await ScrollManager.ScrollToYearAsync(id);
         }
 
+        private readonly string _yearListId = Identifier.Create();
+        private ElementReference _yearListRef;
+        private ElementReference _calendarContentRef;
+
+        // The year the arrow keys moved to, which is the list's only Tab stop; null leaves the Tab stop on the selected year.
+        private int? _keyboardYear;
+        private bool _yearListKeysConnected;
+        private bool _focusYearAfterRender;
+        private bool _focusCalendarAfterRender;
+
+        private bool IsYearListShown => CurrentView == OpenTo.Year && (Open || PickerVariant == PickerVariant.Static);
+
+        private int GetYearTabStop()
+        {
+            var year = _keyboardYear ?? GetCulture().Calendar.GetYear(HighlightedDate ?? GetMonthStart(0));
+
+            // A selected year outside MinDate and MaxDate has no item, so the nearest year in the list takes the Tab stop.
+            return Math.Max(GetMinYear(), Math.Min(year, GetMaxYear()));
+        }
+
+        private async Task OnYearListKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (args.ShiftKey || args.CtrlKey || args.AltKey || args.MetaKey)
+            {
+                return;
+            }
+
+            var year = GetYearTabStop();
+            switch (args.Key)
+            {
+                case "ArrowUp":
+                    MoveYearTabStop(year - 1);
+                    break;
+                case "ArrowDown":
+                    MoveYearTabStop(year + 1);
+                    break;
+                case "Home":
+                    MoveYearTabStop(GetMinYear());
+                    break;
+                case "End":
+                    MoveYearTabStop(GetMaxYear());
+                    break;
+                case "Enter" or "NumpadEnter" or " ":
+                    // The next view replaces the focused year, which would leave focus on the page behind the popup.
+                    _focusCalendarAfterRender = true;
+                    await OnYearClickedAsync(year);
+                    break;
+            }
+        }
+
+        private void MoveYearTabStop(int year)
+        {
+            _keyboardYear = Math.Max(GetMinYear(), Math.Min(year, GetMaxYear()));
+            _focusYearAfterRender = true;
+        }
+
+        // The year list comes and goes with its view, so its interceptor is connected each time it renders and released when it leaves.
+        private async Task UpdateYearListKeysAsync()
+        {
+            var shown = IsYearListShown;
+            if (shown == _yearListKeysConnected)
+            {
+                return;
+            }
+
+            _yearListKeysConnected = shown;
+            if (shown)
+            {
+                // The keys reach OnYearListKeyDownAsync through onkeydown, and the interceptor stops their default actions.
+                // The arrows, Home, End and Space would scroll the list, and Enter would click the control that takes focus once a year is picked.
+                var options = new KeyInterceptorOptions(
+                    "mud-picker-year",
+                    [
+                        new("ArrowUp", preventDown: "key+none"),
+                        new("ArrowDown", preventDown: "key+none"),
+                        new("Home", preventDown: "key+none"),
+                        new("End", preventDown: "key+none"),
+                        new(" ", preventDown: "key+none"),
+                        new("Enter", preventDown: "key+none"),
+                        new("NumpadEnter", preventDown: "key+none")
+                    ]);
+                await KeyInterceptorService.SubscribeAsync(_yearListId, options, static _ => { });
+            }
+            else
+            {
+                _keyboardYear = null;
+                await KeyInterceptorService.UnsubscribeAsync(_yearListId);
+            }
+        }
+
         protected int GetMinYear()
         {
             var culture = GetCulture();
@@ -809,12 +901,11 @@ namespace MudBlazor
             return calendar.GetYear(TimeProvider.GetLocalNow().Date) + 100;
         }
 
+        private bool IsYearSelected(int year) => year == GetCulture().Calendar.GetYear(HighlightedDate ?? GetMonthStart(0));
+
         private string? GetYearClasses(int year)
         {
-            var selectedYear = HighlightedDate ?? GetMonthStart(0);
-            var culture = GetCulture();
-            var calendar = culture.Calendar;
-            if (year == calendar.GetYear(selectedYear))
+            if (IsYearSelected(year))
                 return $"mud-picker-year-selected mud-{Color.ToStringFast(true)}-text";
             return null;
         }
@@ -829,10 +920,7 @@ namespace MudBlazor
 
         private Typo GetYearTypo(int year)
         {
-            var selectedYear = HighlightedDate ?? GetMonthStart(0);
-            var culture = GetCulture();
-            var calendar = culture.Calendar;
-            if (year == calendar.GetYear(selectedYear))
+            if (IsYearSelected(year))
                 return Typo.h5;
 
             return Typo.subtitle1;
@@ -937,6 +1025,22 @@ namespace MudBlazor
         {
             await base.OnAfterRenderAsync(firstRender);
 
+            await UpdateYearListKeysAsync();
+
+            if (_focusYearAfterRender)
+            {
+                _focusYearAfterRender = false;
+
+                // Only the year the keyboard is on is tabbable, so it is the list's first focusable element.
+                await _yearListRef.MudFocusFirstAsync();
+            }
+
+            if (_focusCalendarAfterRender)
+            {
+                _focusCalendarAfterRender = false;
+                await _calendarContentRef.MudFocusFirstAsync();
+            }
+
             if (firstRender && CurrentView == OpenTo.Year)
             {
                 ScrollToYearAsync().CatchAndLog();
@@ -945,6 +1049,17 @@ namespace MudBlazor
 
             if (_scrollToYearAfterRender)
                 ScrollToYearAsync().CatchAndLog();
+        }
+
+        /// <inheritdoc />
+        protected override async ValueTask DisposeAsyncCore()
+        {
+            await base.DisposeAsyncCore();
+
+            if (_yearListKeysConnected && IsJSRuntimeAvailable)
+            {
+                await KeyInterceptorService.UnsubscribeAsync(_yearListId);
+            }
         }
 
         /// <inheritdoc />

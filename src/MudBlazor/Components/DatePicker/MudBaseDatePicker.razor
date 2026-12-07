@@ -18,7 +18,7 @@
                        tabindex="-1" aria-hidden="@(string.IsNullOrEmpty(titleDate) ? "true" : null)">@titleDate</MudButton>
         </MudPickerToolbar>
         <MudPickerContent @ref="_pickerContent">
-            <div id="@_mudPickerCalendarContentElementId" class="mud-picker-calendar-content @($"mud-picker-calendar-content-{MaxMonthColumns ?? DisplayMonths}")" @onmousedown:preventDefault="true">
+            <div id="@_mudPickerCalendarContentElementId" @ref="_calendarContentRef" class="mud-picker-calendar-content @($"mud-picker-calendar-content-{MaxMonthColumns ?? DisplayMonths}")" @onmousedown:preventDefault="true">
                 @{
                     int dayId = 0; 
                     var culture = GetCulture();
@@ -38,11 +38,15 @@
                     <div class="mud-picker-calendar-container">
                         @if (tempMonth == 0 && CurrentView == OpenTo.Year)
                         {
-                            <div id="pickerYears" class="mud-picker-year-container">
+                            var yearTabStop = GetYearTabStop();
+                            @* A radio group, so the list is one Tab stop and the arrow keys move through the years. *@
+                            <div id="@_yearListId" @ref="_yearListRef" class="mud-picker-year-container" role="radiogroup" aria-label="@Localizer[LanguageResource.MudBaseDatePicker_Year]"
+                                 @onkeydown="OnYearListKeyDownAsync">
                                 @for (int i = GetMinYear(); i <= GetMaxYear(); i++)
                                 {
                                     var year = i;
-                                    <div class="mud-picker-year" id="@(_componentId + year)" @onclick="@(async () => await OnYearClickedAsync(year))" @onclick:stopPropagation="true">
+                                    <div class="mud-picker-year" id="@(_componentId + year)" role="radio" aria-checked="@(IsYearSelected(year) ? "true" : "false")"
+                                         tabindex="@(year == yearTabStop ? "0" : "-1")" @onclick="@(async () => await OnYearClickedAsync(year))" @onclick:stopPropagation="true">
                                         @MudText.RenderText(GetYearTypo(year), GetYearClasses(year), year.ToString(System.Globalization.CultureInfo.InvariantCulture))
                                     </div>
                                 }

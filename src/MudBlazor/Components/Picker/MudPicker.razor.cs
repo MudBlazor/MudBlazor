@@ -112,7 +112,7 @@ namespace MudBlazor
         }
 
         [Inject]
-        private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
+        private protected IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
 
         [Inject]
         private IPopoverService PopoverService { get; set; } = null!;
