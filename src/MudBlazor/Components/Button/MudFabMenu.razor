@@ -1,6 +1,10 @@
 ﻿@namespace MudBlazor
 @inherits MudFab
 
+@{
+#pragma warning disable CS0618 // Type or member is obsolete
+}
+
 <div class="@Classname"
      style="@Style"
      @onmouseenter="@(() => OnMouseEnterLeaveAsync(true))"
