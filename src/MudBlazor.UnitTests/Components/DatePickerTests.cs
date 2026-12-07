@@ -2099,6 +2099,100 @@ namespace MudBlazor.UnitTests.Components
 
         }
 
+        /// <summary>
+        /// Delete or Backspace leaves a closed, non-editable Clearable picker in the state its clear button does, including the required error (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task DatePicker_DeleteKey_ClearsLikeClearButton(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var buttonChanges = new List<DateTime?>();
+            var keyChanges = new List<DateTime?>();
+            var byButton = RenderClearablePicker(buttonChanges);
+            var byKey = RenderClearablePicker(keyChanges);
+
+            await byButton.Find(".mud-input-clear-button").ClickAsync();
+            await byKey.InvokeAsync(() => keys.OnKeyDown(byKey.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            byKey.Instance.Date.Should().BeNull();
+            keyChanges.Should().ContainSingle().Which.Should().BeNull();
+            keyChanges.Should().Equal(buttonChanges);
+            byKey.Instance.Text.Should().Be(byButton.Instance.Text);
+            byKey.Instance.Touched.Should().Be(byButton.Instance.Touched);
+            byKey.Instance.ValidationErrors.Should().ContainSingle().And.Equal(byButton.Instance.ValidationErrors);
+            byKey.Find("input").GetAttribute("value").Should().BeNullOrEmpty();
+
+            IRenderedComponent<MudDatePicker> RenderClearablePicker(List<DateTime?> changes) => Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Required, true)
+                .Add(x => x.Date, new DateTime(2022, 12, 31))
+                .Add(x => x.DateChanged, date => changes.Add(date)));
+        }
+
+        /// <summary>
+        /// An editable picker keeps Delete and Backspace for editing its text, so they never clear the date (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task DatePicker_DeleteKey_KeepsEditableDate(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var date = new DateTime(2022, 12, 31);
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Editable, true)
+                .Add(x => x.Date, date));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            comp.Instance.Date.Should().Be(date);
+        }
+
+        /// <summary>
+        /// Backspace in the open calendar goes back a view and finally closes it, without clearing a Clearable picker on the way out (#10568).
+        /// </summary>
+        [Test]
+        public async Task DatePicker_BackspaceInOpenCalendar_DoesNotClear()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var date = new DateTime(2022, 12, 31);
+            var closedCount = 0;
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Date, date)
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await PressAsync("Enter");
+            // The date view steps back to the month view, then the year view, and the third press closes the calendar.
+            await PressAsync("Backspace");
+            await PressAsync("Backspace");
+            await PressAsync("Backspace");
+
+            closedCount.Should().Be(1);
+            comp.Instance.Date.Should().Be(date);
+
+            Task PressAsync(string key) => comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+        }
+
+        /// <summary>
+        /// Backspace while typing in a closed picker leaves the calendar alone instead of closing it again and raising PickerClosed (#10568).
+        /// </summary>
+        [Test]
+        public async Task DatePicker_BackspaceWhileClosed_DoesNotRaisePickerClosed()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Editable, true)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Backspace", Type = "keydown" }));
+
+            closedCount.Should().Be(0);
+        }
+
         [Test]
         public async Task DatePicker_KeyboardNavigation_MinMaxYearLimits()
         {

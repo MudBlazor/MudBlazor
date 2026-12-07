@@ -463,6 +463,9 @@ namespace MudBlazor
                     await ReturnDateBackUpAsync();
                     break;
                 case "Backspace":
+                    // A closed picker has no view to step back from, and closing it again would raise PickerClosed.
+                    if (!Open)
+                        break;
                     var previousView = GetPreviousView();
                     if (previousView != null)
                     {

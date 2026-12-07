@@ -959,6 +959,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Backspace clears a closed, non-editable Clearable range picker without raising PickerClosed for a calendar that never opened (#10568).
+        /// </summary>
+        [Test]
+        public async Task DateRangePicker_BackspaceKey_ClearsClosedClearablePicker()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var rangeChanges = new List<DateRange>();
+            var closedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.DateRange, new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29)))
+                .Add(x => x.DateRangeChanged, range => rangeChanges.Add(range))
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Backspace", Type = "keydown" }));
+
+            comp.Instance.DateRange.Should().BeNull();
+            rangeChanges.Should().ContainSingle().Which.Should().BeNull();
+            comp.FindAll("input").Should().AllSatisfy(input => input.GetAttribute("value").Should().BeNullOrEmpty());
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
         /// Two edits that overlap inside a yielding TextChanged handler still leave Text and DateRange describing the same edit.
         /// </summary>
         [Test]

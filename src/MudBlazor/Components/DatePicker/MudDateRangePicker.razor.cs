@@ -584,6 +584,10 @@ namespace MudBlazor
             await base.ClearAsync(close);
         }
 
+        // The range inputs show RangeText rather than Text, so emptying Text alone would leave both dates on screen.
+        // The range clear button closes nothing, so neither does this.
+        private protected override Task ClearFromKeyboardAsync() => ClearAsync(close: false);
+
         protected override string GetTitleDateString()
         {
             if (_firstDate != null)
