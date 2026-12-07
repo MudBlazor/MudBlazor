@@ -2402,6 +2402,41 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Removing a tab whose re-created header no layout round has handed to the observer yet unobserves the header the observer holds.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task RemovingATabWhoseReCreatedHeaderIsNotObservedYet_UnobservesTheHeaderTheObserverHolds()
+        {
+            var cancellation = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+            var containers = observer.CurrentlyObserved.Except(tabs.Panels.Select(panel => panel.PanelRef.Id)).ToList();
+
+            // Removing the first tab waits for the browser before it asks for a layout round
+            var browser = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            observer.HoldUnobserve = browser.Task;
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1).Add(p => p.PanelCount, 9))).WaitAsync(cancellation);
+
+            // Rendering again re-creates the headers after the removed tab, and no layout round hands them to the observer yet
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1))).WaitAsync(cancellation);
+            var next = tabs.Panels[0];
+            tabs._observedPanelHeaders[next].Id.Should().NotBe(next.PanelRef.Id, "the observer still holds the header that was re-created");
+
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 2).Add(p => p.PanelCount, 8))).WaitAsync(cancellation);
+            observer.HoldUnobserve = null;
+            browser.SetResult();
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+
+            var headers = tabs.Panels.Select(panel => panel.PanelRef.Id).ToList();
+            headers.Should().HaveCount(8);
+            observer.CurrentlyObserved.Should().BeEquivalentTo(containers.Concat(headers));
+        }
+
+        /// <summary>
         /// Disposing the tabs while a layout round waits for the browser leaves no observer call for afterwards, and the panels removed with the tabs make none either.
         /// </summary>
         [Test]
