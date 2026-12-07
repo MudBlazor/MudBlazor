@@ -316,6 +316,28 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The arrow key pointing toward the higher stars raises the rating, which in RTL is ArrowLeft.
+        /// </summary>
+        [TestCase(false, "ArrowRight", false, 3)]
+        [TestCase(false, "ArrowLeft", false, 1)]
+        [TestCase(false, "ArrowRight", true, 5)]
+        [TestCase(false, "ArrowLeft", true, 0)]
+        [TestCase(true, "ArrowRight", false, 1)]
+        [TestCase(true, "ArrowLeft", false, 3)]
+        [TestCase(true, "ArrowRight", true, 0)]
+        [TestCase(true, "ArrowLeft", true, 5)]
+        public async Task Rating_ArrowKeys_FollowLayoutDirection(bool rightToLeft, string key, bool shift, int expectedValue)
+        {
+            var comp = Context.Render<MudRating>(parameters => parameters
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.SelectedValue, 2));
+
+            await comp.Find("span[role=radiogroup]").KeyDownAsync(new KeyboardEventArgs { Key = key, ShiftKey = shift });
+
+            comp.Instance.GetState(x => x.SelectedValue).Should().Be(expectedValue);
+        }
+
+        /// <summary>
         /// The rating group is named and its radios drop the unsupported aria-readonly.
         /// </summary>
         [Test]
