@@ -658,6 +658,32 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A positive step smaller than decimal precision keeps the double thumb, so returning to it ends the drag.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DeferredReturnToTinyDoubleStepOrigin_EndsWithoutChange()
+        {
+            var value = 23.4;
+            var log = new List<string>();
+            var comp = Context.Render<MudSlider<double>>(p => p
+                .Add(x => x.Min, 0d)
+                .Add(x => x.Max, 100d)
+                .Add(x => x.Step, 1e-30d)
+                .Add(x => x.Value, value)
+                .Add(x => x.Immediate, false)
+                .Add(x => x.OnDragStart, () => log.Add($"DragStart({value})"))
+                .Add(x => x.OnDragEnd, () => log.Add($"DragEnd({value})")));
+
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "30" });
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "23.4" });
+            await comp.Find(SliderInput).PointerUpAsync(Release(0));
+
+            log.Should().Equal("DragStart(23.4)", "DragEnd(23.4)");
+        }
+
+        /// <summary>
         /// A step or value outside decimal range still starts and ends a press that does not move.
         /// </summary>
         [TestCase(1e-28d, 50d)]

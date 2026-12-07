@@ -554,6 +554,7 @@ namespace MudBlazor
 
         // A range input shows the closest step inside min and max, and a tie takes the larger step.
         // A non-positive step is invalid on a range input, so the browser's default step of 1 is used.
+        // A positive step that decimal cannot represent is aligned in double instead, because treating it as 1 moves the thumb.
         // A range that cannot be aligned keeps Value, because failing the arithmetic must not cancel the press.
         private T AlignedRangeValue(T value)
         {
@@ -570,7 +571,14 @@ namespace MudBlazor
             aligned = default;
             try
             {
-                if (!TryClosestStep(Num.ToDecimal(value), Num.ToDecimal(Min), Num.ToDecimal(Max), Num.ToDecimal(Step), out var chosen))
+                var step = Num.ToDecimal(Step);
+                // Decimal turns a tiny positive step into zero. That is not the invalid-step default of 1.
+                if (Step > T.Zero && step <= 0)
+                {
+                    return false;
+                }
+
+                if (!TryClosestStep(Num.ToDecimal(value), Num.ToDecimal(Min), Num.ToDecimal(Max), step, out var chosen))
                 {
                     return false;
                 }
