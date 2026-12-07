@@ -2748,6 +2748,26 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("inputmode").Should().Be("none");
         }
 
+        /// <summary>
+        /// An inline picker casts its shadow from the rounded paper, not the square popover around it, so the shadow follows the paper's corners (#12042).
+        /// </summary>
+        [TestCase(null, 8)]
+        [TestCase(3, 3)]
+        public async Task InlinePicker_CastsShadowFromPaper(int? elevation, int expectedElevation)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Elevation, elevation));
+
+            await comp.Find("input").ClickAsync();
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            var popover = provider.Find(".mud-picker-popover");
+            popover.ClassList.Should().NotContain(c => c.StartsWith("mud-elevation-"));
+            var paper = provider.Find(".mud-picker-paper");
+            paper.ClassList.Where(c => c.StartsWith("mud-elevation-")).Should().Equal($"mud-elevation-{expectedElevation}");
+        }
+
         private async Task<IRenderedComponent<SimpleMudDatePickerTest>> OpenPicker(Action<ComponentParameterCollectionBuilder<SimpleMudDatePickerTest>>? parameterBuilder = null)
         {
             IRenderedComponent<SimpleMudDatePickerTest> comp;

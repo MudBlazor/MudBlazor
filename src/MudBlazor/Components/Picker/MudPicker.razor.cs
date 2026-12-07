@@ -129,8 +129,6 @@ namespace MudBlazor
 
         protected string PopoverClassname =>
             new CssBuilder("mud-picker-popover")
-                // We can't use the Elevation parameter because it requires Paper=true; Instead we define the class explicitly.
-                .AddClass($"mud-elevation-{Elevation ?? 8}")
                 .Build();
 
         protected string ActionsClassname =>
