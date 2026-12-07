@@ -165,6 +165,15 @@ namespace MudBlazor
         public bool ReadOnly { get; set; }
 
         /// <summary>
+        /// Displays this rating using right-to-left layout.
+        /// </summary>
+        /// <remarks>
+        /// Controlled via the <see cref="MudRTLProvider"/> component.
+        /// </remarks>
+        [CascadingParameter(Name = "RightToLeft")]
+        public bool RightToLeft { get; set; }
+
+        /// <summary>
         /// Occurs when <see cref="SelectedValue"/> has changed.
         /// </summary>
         [Parameter]
@@ -245,7 +254,7 @@ namespace MudBlazor
         /// <param name="keyboardEventArgs">The pressed key information.</param>
         /// <remarks>
         /// Has no effect if <see cref="Disabled"/> or <see cref="ReadOnly"/> is <c>true</c>.  
-        /// The supported keyboard keys are: <c>ArrowRight</c> (increase value) and <c>ArrowLeft</c> (decrease value).
+        /// The supported keyboard keys are: <c>ArrowRight</c> (increase value) and <c>ArrowLeft</c> (decrease value), which swap when <see cref="RightToLeft"/> is <c>true</c>.
         /// </remarks>
         protected internal async Task HandleKeyDownAsync(KeyboardEventArgs keyboardEventArgs)
         {
@@ -254,7 +263,15 @@ namespace MudBlazor
                 return;
             }
 
-            switch (keyboardEventArgs.Key)
+            // The stars run right to left in RTL layouts, so ArrowLeft points toward the higher values there.
+            var key = keyboardEventArgs.Key switch
+            {
+                "ArrowLeft" when RightToLeft => "ArrowRight",
+                "ArrowRight" when RightToLeft => "ArrowLeft",
+                var other => other,
+            };
+
+            switch (key)
             {
                 case "ArrowRight" when keyboardEventArgs.ShiftKey:
                     await IncreaseValueAsync(MaxValue - _selectedValueState.Value);
