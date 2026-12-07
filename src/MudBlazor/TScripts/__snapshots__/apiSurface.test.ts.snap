@@ -27,6 +27,7 @@ exports[`window API surface is unchanged 1`] = `
     "eventListeners": {},
     "focus": "function(1)",
     "focusFirst": "function(1)",
+    "focusInitial": "function(1)",
     "focusLast": "function(1)",
     "getBoundingClientRect": "function(1)",
     "isFocusVisible": "function(0)",

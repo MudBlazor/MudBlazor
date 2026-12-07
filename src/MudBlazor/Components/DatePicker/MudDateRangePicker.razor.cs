@@ -433,6 +433,8 @@ namespace MudBlazor
                 && compareEnd(end.Date, day);
         }
 
+        private protected override DateTime? InitialFocusSelection => (_firstDate ?? _dateRange?.Start)?.Date;
+
         private protected override bool IsDaySelected(DateTime day)
         {
             // While a range is being picked, the pending dates replace the committed range, as they do on screen.

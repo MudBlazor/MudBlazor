@@ -672,6 +672,11 @@ namespace MudBlazor
         private bool _focusPopup;
 
         /// <summary>
+        /// Whether the keyboard opened the popup, which then holds focus until it closes.
+        /// </summary>
+        private protected bool PopupHoldsFocus => _focusPopup;
+
+        /// <summary>
         /// Opens or closes this picker.
         /// </summary>
         public Task ToggleOpenAsync()

@@ -163,6 +163,18 @@ export default class MudElementReference {
     }
 
     /**
+     * Focuses the descendant marked to take focus first, such as a calendar's selected day.
+     * Falls back to the first tabbable descendant when none is marked or the marked one can't take focus.
+     */
+    focusInitial (element: HTMLElement | null | undefined, skip = 0, min = 0) {
+        const marked = element?.querySelector<HTMLElement>("[data-mud-initial-focus]");
+        marked?.focus();
+        if (!marked || document.activeElement !== marked) {
+            this.focusFirst(element, skip, min);
+        }
+    }
+
+    /**
      * Focuses the last tabbable descendant, with optional reverse skipping.
      * Falls back to the container when not enough tabbable elements exist.
      */
