@@ -2325,6 +2325,112 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Removing the first and the last tab in one render keeps the active tab, also when the observer answers later.
+        /// </summary>
+        /// <remarks>
+        /// The panels removed in one render run their removal at the same time, and each reads the active index the other corrects.
+        /// </remarks>
+        [Test]
+        public async Task RemovingTheFirstAndLastTabInOneRender_KeepsTheActiveTab()
+        {
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(5));
+            (tabs.ActivePanel?.Text).Should().Be("Tab 5");
+
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1).Add(p => p.PanelCount, 8)));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+
+            tabs.Panels.Should().HaveCount(8);
+            (tabs.ActivePanel?.Text).Should().Be("Tab 5");
+        }
+
+        /// <summary>
+        /// Removing the active last tab together with the first one activates the tab before it, also when the observer answers later.
+        /// </summary>
+        [Test]
+        public async Task RemovingTheActiveLastTabAndTheFirstInOneRender_ActivatesTheTabBeforeIt()
+        {
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(9));
+
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1).Add(p => p.PanelCount, 8)));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+
+            (tabs.ActivePanel?.Text).Should().Be("Tab 8");
+        }
+
+        /// <summary>
+        /// A tab removed while a layout round waits for the browser leaves no header observed, also not the new header that round hands over.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task RemovingATabWhileTheLayoutRoundWaitsForTheBrowser_LeavesOnlyTheCurrentHeadersObserved()
+        {
+            var cancellation = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+            var containers = observer.CurrentlyObserved.Except(tabs.Panels.Select(panel => panel.PanelRef.Id)).ToList();
+
+            // Removing the first tab and adding one re-creates every header, and the layout round that follows waits while it unobserves the replaced ones
+            var browser = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            observer.HoldUnobserve = browser.Task;
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1))).WaitAsync(cancellation);
+            comp.WaitForAssertion(() => tabs.Panels.Should().OnlyContain(panel => tabs._observedPanelHeaders.ContainsKey(panel) && tabs._observedPanelHeaders[panel].Id == panel.PanelRef.Id));
+            tabs.HasRunningAfterRender.Should().BeTrue("the layout round waits for the browser");
+
+            // The new last tab goes while that round still waits
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.PanelCount, 9))).WaitAsync(cancellation);
+            observer.HoldUnobserve = null;
+            browser.SetResult();
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+
+            var headers = tabs.Panels.Select(panel => panel.PanelRef.Id).ToList();
+            headers.Should().HaveCount(9);
+            observer.CurrentlyObserved.Should().BeEquivalentTo(containers.Concat(headers));
+            tabs._observedPanelHeaders.Keys.Should().BeEquivalentTo(tabs.Panels);
+        }
+
+        /// <summary>
+        /// Disposing the tabs while a layout round waits for the browser leaves no observer call for afterwards, and the panels removed with the tabs make none either.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DisposingTheTabsWhileTheLayoutRoundWaitsForTheBrowser_MakesNoObserverCallAfterwards()
+        {
+            var cancellation = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var observer = new CountingResizeObserver { Asynchronous = true };
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
+            var comp = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 10));
+            await WaitUntilAllHeadersAreObservedAsync(comp, observer);
+            var tabs = comp.Instance.Tabs;
+
+            var browser = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            observer.HoldUnobserve = browser.Task;
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.FirstPanel, 1))).WaitAsync(cancellation);
+            tabs.HasRunningAfterRender.Should().BeTrue("the layout round waits for the browser");
+
+            await comp.InvokeAsync(() => comp.Render(parameters => parameters.Add(p => p.ShowTabs, false))).WaitAsync(cancellation);
+            observer.IsDisposed.Should().BeTrue("the tabs are disposed while the layout round still waits");
+            observer.HoldUnobserve = null;
+            browser.SetResult();
+            while (tabs.HasRunningAfterRender)
+                await tabs.AfterRendersFinished.WaitAsync(cancellation);
+
+            observer.CallsAfterDispose.Should().Be(0);
+        }
+
+        /// <summary>
         /// Waits until every observer call has returned and every layout round has finished, including the renders that follow it.
         /// </summary>
         private static async Task WaitUntilAllHeadersAreObservedAsync(IRenderedComponent<TabsHeaderObserveTest> comp, CountingResizeObserver observer)
@@ -2333,6 +2439,7 @@ namespace MudBlazor.UnitTests.Components
             comp.WaitForAssertion(() =>
             {
                 observer.CompletedCalls.Should().Be(observer.ObserveCalls);
+                observer.PendingUnobserves.Should().Be(0);
                 tabs.Panels.Should().OnlyContain(panel => observer.IsElementObserved(panel.PanelRef));
             });
 
@@ -2378,10 +2485,24 @@ namespace MudBlazor.UnitTests.Components
             /// <summary>The elements (ids) handed over and not unobserved since, like the browser's observer holds them.</summary>
             public HashSet<string> CurrentlyObserved { get; } = [];
 
+            /// <summary>When set, every unobserve call waits for this task, like a browser that answers late.</summary>
+            public Task HoldUnobserve { get; set; }
+
+            /// <summary>The unobserve calls that have not returned yet.</summary>
+            public int PendingUnobserves { get; private set; }
+
+            /// <summary>Whether the observer has been disposed.</summary>
+            public bool IsDisposed { get; private set; }
+
+            /// <summary>The observe and unobserve calls made after the observer was disposed (the real observer has disposed its link with the browser by then).</summary>
+            public int CallsAfterDispose { get; private set; }
+
             public async Task<BoundingClientRect> Observe(ElementReference element) => (await Observe([element])).FirstOrDefault();
 
             public async Task<IEnumerable<BoundingClientRect>> Observe(IEnumerable<ElementReference> elements)
             {
+                if (IsDisposed)
+                    CallsAfterDispose++;
                 var list = elements.ToList();
                 ObserveCalls++;
                 ObservedElements += list.Count;
@@ -2396,10 +2517,22 @@ namespace MudBlazor.UnitTests.Components
 
             public async Task Unobserve(ElementReference element)
             {
+                if (IsDisposed)
+                    CallsAfterDispose++;
                 CurrentlyObserved.Remove(element.Id);
-                if (Asynchronous)
-                    await Task.Yield();
-                await _inner.Unobserve(element);
+                PendingUnobserves++;
+                try
+                {
+                    if (HoldUnobserve is not null)
+                        await HoldUnobserve;
+                    if (Asynchronous)
+                        await Task.Yield();
+                    await _inner.Unobserve(element);
+                }
+                finally
+                {
+                    PendingUnobserves--;
+                }
             }
 
             public double GetWidth(ElementReference reference) => _inner.GetWidth(reference);
@@ -2410,7 +2543,11 @@ namespace MudBlazor.UnitTests.Components
 
             public bool IsElementObserved(ElementReference reference) => _inner.IsElementObserved(reference);
 
-            public ValueTask DisposeAsync() => _inner.DisposeAsync();
+            public ValueTask DisposeAsync()
+            {
+                IsDisposed = true;
+                return _inner.DisposeAsync();
+            }
         }
     }
 }

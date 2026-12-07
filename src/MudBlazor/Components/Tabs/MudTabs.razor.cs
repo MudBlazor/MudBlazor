@@ -691,12 +691,13 @@ namespace MudBlazor
                     references.Add(reference);
             }
 
-            // Interop calls keep their order, so the replaced headers are unobserved together instead of one round trip after another.
-            if (replaced.Count > 0)
-                await Task.WhenAll(replaced.Select(header => _resizeObserver!.Unobserve(header)));
-
+            // Send every call before waiting for the browser, because interop calls keep their order.
+            // A panel removed in the meantime then unobserves its new header after the observe call instead of before it, and disposing the tabs in the meantime leaves no call for the disposed observer.
+            var calls = replaced.Select(header => _resizeObserver!.Unobserve(header)).ToList();
             if (references.Count > 0)
-                await _resizeObserver!.Observe(references);
+                calls.Add(_resizeObserver!.Observe(references));
+
+            await Task.WhenAll(calls);
         }
 
         internal async Task RemovePanel(MudTabPanel tabPanel)
@@ -713,7 +714,6 @@ namespace MudBlazor
 
             // Remove the panel before waiting for the browser, so a layout round that runs in the meantime doesn't observe its header again.
             _panels.RemoveAt(index);
-            await _resizeObserver!.Unobserve(header);
 
             // no panels left that are visible and not disabled
             if (!_panels.Any(x => x.Visible && !IsPanelDisabled(x)))
@@ -733,6 +733,10 @@ namespace MudBlazor
             {
                 await _activePanelIndexState.SetValueAsync(_panels.IndexOf(activePanel));
             }
+
+            // Wait for the browser only once the active index matches the panels, because other panels removed in the same render run meanwhile and read it.
+            await _resizeObserver!.Unobserve(header);
+
             // queue a redraw if needed
             if (!_redraw)
             {
