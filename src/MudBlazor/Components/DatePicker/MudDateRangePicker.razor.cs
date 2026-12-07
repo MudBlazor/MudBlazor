@@ -106,6 +106,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when <see cref="DateRange"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="DateRange"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<DateRange?> DateRangeChanged { get; set; }
 
@@ -187,7 +190,11 @@ namespace MudBlazor
                     }
                 }
 
-                await DateRangeChanged.InvokeAsync(_dateRange);
+                // The parent already knows a range it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await DateRangeChanged.InvokeAsync(_dateRange);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {

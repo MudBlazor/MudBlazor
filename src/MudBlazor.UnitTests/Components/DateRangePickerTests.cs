@@ -478,7 +478,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(picker => picker.DateRange, range));
 
             comp.Instance.DateRange.Should().Be(range);
-            wasEventCallbackCalled.Should().BeTrue();
+            wasEventCallbackCalled.Should().BeFalse();
         }
 
         [Test]
@@ -544,6 +544,25 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Instance.DateRange.Should().Be(dr2);
             wasEventCallbackCalled.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A parent assigning DateRange shows the new range without raising DateRangeChanged (#10834).
+        /// </summary>
+        [Test]
+        public async Task DateRangeChanged_NotRaised_WhenParentSetsDateRange()
+        {
+            var changedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.DateRangeChanged, (DateRange _) => changedCount++)
+                .Add(x => x.DateRange, new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29))));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.DateRange, new DateRange(new DateTime(2021, 3, 1), new DateTime(2021, 3, 5))));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("03/01/2021", "03/05/2021");
+            changedCount.Should().Be(0);
         }
 
         // new DateRange() chains to new DateRange(null, null), so both produce an all-null range.
@@ -1349,7 +1368,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(picker => picker.DateRange, new DateRange(twoDaysAgo, today)));
 
             comp.Instance.DateRange.Should().Be(range);
-            wasEventCallbackCalled.Should().BeTrue();
+            wasEventCallbackCalled.Should().BeFalse();
         }
 
         [Test]
@@ -1969,58 +1988,49 @@ namespace MudBlazor.UnitTests.Components
             comp.Markup.Should().Contain(comp.Instance.ClearIcon);
         }
 
+        /// <summary>
+        /// Clearing with the clear button and then picking the same range in the calendar raises DateRangeChanged for both changes.
+        /// </summary>
         [Test]
         public async Task DateRangePicker_ClearAndReselectSameDateRange_ShouldFireDateRangeChanged()
         {
             var initialRange = new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29));
             var changedRanges = new List<DateRange>();
 
+            var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudDateRangePicker>(parameters => parameters
                 .Add(p => p.Clearable, true)
                 .Add(p => p.DateRange, initialRange)
                 .Add(p => p.DateRangeChanged, (DateRange range) => changedRanges.Add(range)));
 
-            var picker = comp.Instance;
-            picker.DateRange.Should().Be(initialRange);
-
-            // Clear the date range via the clearable X button
             await comp.Find("button").ClickAsync();
+            await comp.Find("input").ClickAsync();
+            await provider.SelectDateAsync("26");
+            await provider.SelectDateAsync("29");
 
-            // DateRangeChanged should fire on clear
-            changedRanges.Should().HaveCount(1);
-
-            // Reselect the exact same date range (simulating user reselecting after clearing)
-            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DateRange, initialRange));
-
-            // DateRangeChanged should fire again even when reselecting the same range after clearing
-            changedRanges.Should().HaveCount(2);
+            changedRanges.Should().Equal(null, initialRange);
         }
 
+        /// <summary>
+        /// Clearing with ClearAsync and then picking the same range in the calendar raises DateRangeChanged for both changes.
+        /// </summary>
         [Test]
         public async Task DateRangePicker_ClearViaClearAsync_ShouldFireDateRangeChanged()
         {
             var initialRange = new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29));
             var changedRanges = new List<DateRange>();
 
+            var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudDateRangePicker>(parameters => parameters
-                .Add(p => p.Clearable, true)
                 .Add(p => p.DateRange, initialRange)
                 .Add(p => p.DateRangeChanged, (DateRange range) => changedRanges.Add(range)));
 
-            var picker = comp.Instance;
-            picker.DateRange.Should().Be(initialRange);
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            await comp.Find("input").ClickAsync();
+            await provider.SelectDateAsync("26");
+            await provider.SelectDateAsync("29");
 
-            // Clear the date range via ClearAsync
-            await comp.InvokeAsync(() => picker.ClearAsync());
-
-            // DateRangeChanged should fire on clear
-            changedRanges.Should().HaveCount(1);
-
-            // Reselect the exact same date range after clearing via ClearAsync
-            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DateRange, initialRange));
-
-            // DateRangeChanged should fire again when reselecting the same range after clearing
-            changedRanges.Should().HaveCount(2);
+            changedRanges.Should().Equal(null, initialRange);
         }
 
         [Test]

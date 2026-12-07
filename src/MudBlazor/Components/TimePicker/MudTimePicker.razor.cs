@@ -148,6 +148,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when <see cref="Time"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="Time"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<TimeSpan?> TimeChanged { get; set; }
 
@@ -156,7 +159,7 @@ namespace MudBlazor
         /// </summary>
         /// <param name="time">The new value to set.</param>
         /// <param name="updateValue">When <c>true</c>, the <c>Text</c> will also be updated.</param>
-        /// <param name="suppressInteraction">When <c>true</c>, the change is treated as programmatic and does not mark the picker touched or fire <c>FieldChanged</c>.</param>
+        /// <param name="suppressInteraction">When <c>true</c>, the change is treated as programmatic and does not mark the picker touched, raise <see cref="TimeChanged"/>, or fire <c>FieldChanged</c>.</param>
         protected async Task SetTimeAsync(TimeSpan? time, bool updateValue, bool suppressInteraction = false)
         {
             // Text that fails to convert leaves the value null, so a null assignment looks like a no-op and the bad text would stick.
@@ -176,7 +179,11 @@ namespace MudBlazor
                 }
 
                 UpdateTimeSetFromTime();
-                await TimeChanged.InvokeAsync(_value);
+                // The parent already knows a time it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await TimeChanged.InvokeAsync(_value);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {
