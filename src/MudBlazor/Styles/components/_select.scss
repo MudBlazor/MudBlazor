@@ -9,14 +9,17 @@
     & .mud-select-input {
       cursor: text;
 
-      // Match the clear button offset of a select with a passive end adornment.
-      > .mud-input-clear-button + .mud-input-adornment-end > .mud-input-adornment-icon-button {
-        padding-inline-start: 0;
+      > .mud-input-clear-button:has(+ .mud-input-adornment-end > .mud-input-adornment-icon-button) {
+        // Give Clear precedence where the two button areas overlap.
+        z-index: 1;
 
-        &.mud-icon-button-size-small {
-          // Keep a 24px target without moving the icon.
-          padding-inline-end: 4px;
-          margin-inline-end: -4px;
+        // Overlap the padded edges to keep the dropdown background circular.
+        + .mud-input-adornment-end > .mud-input-adornment-icon-button {
+          margin-inline-start: -12px;
+
+          &.mud-icon-button-size-small {
+            margin-inline-start: -3px;
+          }
         }
       }
 
