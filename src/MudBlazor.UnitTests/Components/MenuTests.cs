@@ -1859,6 +1859,42 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Escape on the activator leaves the hidden menu mounted until the item action completes (#6349).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task MenuItem_PendingAction_IgnoresEscapeOnActivator()
+        {
+            var popovers = Context.Render<MudPopoverProvider>();
+            var action = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var menu = Context.Render<MudMenu>(parameters => parameters
+                .Add(p => p.Label, "Actions")
+                .Add(p => p.ChildContent, builder =>
+                {
+                    builder.OpenComponent<MudMenuItem>(0);
+                    builder.AddComponentParameter(1, nameof(MudMenuItem.Label), "Export");
+                    builder.AddComponentParameter(2, nameof(MudMenuItem.OnClick), EventCallback.Factory.Create<MouseEventArgs>(this, () => action.Task));
+                    builder.CloseComponent();
+                }));
+
+            await menu.Find(".mud-menu-button-activator").ClickAsync();
+            var click = popovers.Find(".mud-menu-item").ClickAsync();
+            try
+            {
+                await popovers.WaitForAssertionAsync(() => popovers.Find(".mud-popover-open").ClassList.Should().Contain("d-none"));
+                await menu.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+                popovers.Find(".mud-menu-item").TextContent.Should().Contain("Export");
+            }
+            finally
+            {
+                action.SetResult();
+                await click.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            }
+
+            popovers.FindAll(".mud-popover-open").Should().BeEmpty();
+        }
+
+        /// <summary>
         /// A custom activator spells out aria-expanded as an explicit true or false token.
         /// </summary>
         [Test]

@@ -1234,6 +1234,10 @@ namespace MudBlazor
         /// <param name="e"></param>
         private Task TrackKeyboardInteraction(KeyboardEventArgs e)
         {
+            // Escape would unmount the hidden item before its action completes.
+            if (IsItemClickPending)
+                return Task.CompletedTask;
+
             switch (e.Key)
             {
                 // The activator sits outside the popover, so its keys never reach HandleKeyDownAsync.
