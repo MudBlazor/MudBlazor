@@ -1228,7 +1228,25 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(picker => picker.Date, today));
 
             comp.Instance.Date.Should().Be(today);
-            wasEventCallbackCalled.Should().BeTrue();
+            wasEventCallbackCalled.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A parent assigning Date shows the new date without raising DateChanged (#10834).
+        /// </summary>
+        [Test]
+        public async Task DateChanged_NotRaised_WhenParentSetsDate()
+        {
+            var changedCount = 0;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.DateChanged, (DateTime? _) => changedCount++)
+                .Add(x => x.Date, new DateTime(2020, 10, 26)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Date, new DateTime(2021, 3, 1)));
+
+            comp.Find("input").GetAttribute("value").Should().Be("03/01/2021");
+            changedCount.Should().Be(0);
         }
 
         [Test]

@@ -17,6 +17,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when the <see cref="Date"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="Date"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<DateTime?> DateChanged { get; set; }
 
@@ -99,7 +102,11 @@ namespace MudBlazor
                     await SetTextAsync(ConvertSet(_value), false);
                 }
 
-                await DateChanged.InvokeAsync(_value);
+                // The parent already knows a date it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await DateChanged.InvokeAsync(_value);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {
