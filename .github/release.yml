@@ -3,12 +3,14 @@ changelog:
     labels:
       - skip changelog
   categories:
+    - title: New Components
+      labels:
+        - new component
     - title: Breaking Changes
       labels:
         - breaking change
     - title: New Features
       labels:
-        - new component
         - enhancement
     - title: Bug Fixes
       labels:
