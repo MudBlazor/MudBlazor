@@ -1571,6 +1571,94 @@ namespace MudBlazor.UnitTests.Components
             blurCount.Should().Be(1);
         }
 
+        /// <summary>
+        /// A keystroke does not change what the text field shows, so it does not render the text field; typing still does.
+        /// </summary>
+        /// <remarks>
+        /// A handler on OnKeyDown or OnKeyUp renders its own component, which renders the text field as before.
+        /// </remarks>
+        [Test]
+        public async Task TextField_KeyStrokes_DoNotRenderTheTextField()
+        {
+            // RenderCount of bUnit also counts the renders of the inner input, which handles the keystroke itself
+            var comp = Context.Render<RenderCountingTextField>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            comp.Instance.OwnRenders.Should().Be(renders);
+
+            await comp.Find("input").ChangeAsync("a");
+            comp.Instance.ReadText.Should().Be("a");
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        /// <summary>
+        /// A text field with a mask still renders on keystrokes.
+        /// </summary>
+        /// <remarks>
+        /// MudMask sets the caret on each render, so arrow, Home and End keys keep behaving as before.
+        /// </remarks>
+        [Test]
+        public async Task TextFieldWithMask_KeyStrokes_StillRenderTheTextField()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<RenderCountingTextField>(parameters => parameters
+                .Add(p => p.Mask, new PatternMask("(000) 000-0000")));
+            var mask = comp.FindComponent<MudMask>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(mask.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowLeft" }));
+            await comp.WaitForAssertionAsync(() => comp.Instance.OwnRenders.Should().BeGreaterThan(renders));
+
+            renders = comp.Instance.OwnRenders;
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "ArrowLeft", Type = "keyup" });
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        private sealed class RenderCountingTextField : MudTextField<string>
+        {
+            public int OwnRenders { get; private set; }
+
+            protected override void OnAfterRender(bool firstRender)
+            {
+                OwnRenders++;
+                base.OnAfterRender(firstRender);
+            }
+        }
+
+        /// <summary>
+        /// OnKeyDown and OnKeyUp still receive every keystroke.
+        /// </summary>
+        [Test]
+        public async Task TextField_KeyStrokes_ReachOnKeyDownAndOnKeyUp()
+        {
+            var keys = new List<string>();
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.OnKeyDown, (KeyboardEventArgs e) => keys.Add("down " + e.Key))
+                .Add(p => p.OnKeyUp, (KeyboardEventArgs e) => keys.Add("up " + e.Key)));
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            keys.Should().Equal("down a", "up a");
+        }
+
+        /// <summary>
+        /// A parent that changes its state in OnKeyDown still renders the text field, because the handler's component renders.
+        /// </summary>
+        [Test]
+        public async Task TextField_OnKeyDownHandler_StillRendersTheTextFieldThroughItsComponent()
+        {
+            var comp = Context.Render<TextFieldKeyDownStateTest>();
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 0");
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 1");
+        }
+
         [Test]
         public async Task OnKeyDownErrorContentCaughtException()
         {
