@@ -319,6 +319,16 @@ namespace MudBlazor
         public Func<ITreeItemData<T>, Task<bool>>? FilterFunc { get; set; }
 
         /// <summary>
+        /// Shows all children of an item that matches the <see cref="FilterFunc"/>, even when they don't match.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>. The children that don't match are shown collapsed.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.TreeView.Behavior)]
+        public bool FilterIncludesChildren { get; set; }
+
+        /// <summary>
         /// Shows a ripple effect when an item is clicked.
         /// </summary>
         /// <remarks>
@@ -554,65 +564,12 @@ namespace MudBlazor
                 return;
             }
 
-            if (IsVirtualized)
+            var changed = FilterFunc is null
+                ? TreeViewHierarchy<T>.ResetFilter(Items)
+                : await TreeViewHierarchy<T>.FilterAsync(Items, FilterFunc, FilterIncludesChildren);
+            if (changed && IsVirtualized)
             {
-                var changed = FilterFunc is null
-                    ? TreeViewHierarchy<T>.ResetFilter(Items)
-                    : await TreeViewHierarchy<T>.FilterAsync(Items, FilterFunc);
-                if (changed)
-                {
-                    RefreshProjection();
-                }
-                return;
-            }
-
-            if (FilterFunc is null)
-            {
-                ResetFilter(Items);
-                return;
-            }
-
-            await TraverseFilterAsync(Items);
-        }
-
-        /// <summary>
-        /// The internal filter logic that traverses the tree recursively and applies the <see cref="FilterFunc"/> to every item to set the <see cref="MudTreeViewItem{T}.Visible"/> property
-        /// </summary>
-        /// <param name="items">The hierarchical tree structure to traverse</param>
-        /// <returns>A task to represent the asynchronous operation.</returns>
-        private async Task TraverseFilterAsync(IEnumerable<ITreeItemData<T>> items)
-        {
-            foreach (var item in items)
-            {
-                if (item.HasChildren)
-                {
-                    /* Recursively traverse the tree. Since HasChildren performs the null check on the children we can use the null-forgiving operator here.
-                     * Same goes for the FilterFunc which is checked for null in the public Filter function that invokes this function.
-                     */
-                    await TraverseFilterAsync(item.Children);
-                    item.Expanded = item.Visible = await FilterFunc!(item) || item.Children.Any(c => c.Visible);
-                }
-                else
-                {
-                    item.Expanded = item.Visible = await FilterFunc!(item);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Resets the filter, so that all <see cref="MudTreeViewItem{T}.Visible"/> are set to true and the entire tree is visible.
-        /// </summary>
-        /// <param name="items">The items to reset</param>
-        private static void ResetFilter(IEnumerable<ITreeItemData<T>> items)
-        {
-            foreach (var item in items)
-            {
-                if (item.HasChildren)
-                {
-                    ResetFilter(item.Children);
-                }
-
-                item.Visible = true;
+                RefreshProjection();
             }
         }
 

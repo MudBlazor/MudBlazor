@@ -1,4 +1,4 @@
-﻿<MudTreeView T="string" @ref="_treeView" Items="@Items" FilterFunc="@FilterFunc">
+﻿<MudTreeView T="string" @ref="_treeView" Items="@Items" FilterFunc="@FilterFunc" FilterIncludesChildren="@FilterIncludesChildren">
     <ItemTemplate>
         <MudTreeViewItem @bind-Expanded="@context.Expanded" Items="@context.Children" Value="@context.Value"
                          Icon="@context.Icon" Text="@context.Text" Visible="@context.Visible" />
@@ -11,6 +11,9 @@
 
     [Parameter]
     public Func<ITreeItemData<string>, Task<bool>>? FilterFunc { get; set; }
+
+    [Parameter]
+    public bool FilterIncludesChildren { get; set; }
 
     [Parameter]
     public bool AreItemsPopulated { get; set; } = true;

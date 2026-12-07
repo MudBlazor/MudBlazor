@@ -86,10 +86,14 @@ internal static class TreeViewHierarchy<T>
     /// <summary>
     /// Filters the hierarchy in post-order: an item is visible and expanded when it or any descendant matches.
     /// </summary>
+    /// <param name="items">The items to filter.</param>
+    /// <param name="filter">Returns <c>true</c> for an item that matches.</param>
+    /// <param name="includeChildren">Whether all descendants of a matching item are visible too, without being expanded.</param>
     /// <returns>Whether any visibility or expansion changed.</returns>
     public static async Task<bool> FilterAsync(
         IReadOnlyCollection<ITreeItemData<T>>? items,
-        Func<ITreeItemData<T>, Task<bool>> filter)
+        Func<ITreeItemData<T>, Task<bool>> filter,
+        bool includeChildren = false)
     {
         ArgumentNullException.ThrowIfNull(filter);
 
@@ -97,39 +101,48 @@ internal static class TreeViewHierarchy<T>
         var visited = new HashSet<ITreeItemData<T>>(ReferenceEqualityComparer.Instance);
         foreach (var item in items ?? [])
         {
-            var result = await FilterItemAsync(item, filter, visited);
+            var result = await FilterItemAsync(item, filter, includeChildren, false, visited);
             changed = result.Changed || changed;
         }
 
         return changed;
 
-        static async Task<(bool Visible, bool Changed)> FilterItemAsync(
+        static async Task<(bool Visible, bool Expanded, bool Changed)> FilterItemAsync(
             ITreeItemData<T> item,
             Func<ITreeItemData<T>, Task<bool>> filter,
+            bool includeChildren,
+            bool ancestorMatches,
             HashSet<ITreeItemData<T>> visited)
         {
             if (!visited.Add(item))
             {
-                return (item.Visible, false);
+                return (item.Visible, item.Expanded, false);
             }
 
+            var matches = await filter(item);
+            var childrenIncluded = ancestorMatches || (includeChildren && matches);
             var hasVisibleChild = false;
+            var hasExpandedChild = false;
             var itemChanged = false;
             if (item.HasChildren)
             {
                 foreach (var child in item.Children)
                 {
-                    var childResult = await FilterItemAsync(child, filter, visited);
+                    var childResult = await FilterItemAsync(child, filter, includeChildren, childrenIncluded, visited);
                     hasVisibleChild = childResult.Visible || hasVisibleChild;
+                    hasExpandedChild = childResult.Expanded || hasExpandedChild;
                     itemChanged = childResult.Changed || itemChanged;
                 }
             }
 
-            var visible = await filter(item) || hasVisibleChild;
-            itemChanged = item.Visible != visible || item.Expanded != visible || itemChanged;
+            // Only the path to a match is expanded.
+            // An item shown only because an ancestor matches stays collapsed.
+            var expanded = matches || hasExpandedChild;
+            var visible = expanded || hasVisibleChild || ancestorMatches;
+            itemChanged = item.Visible != visible || item.Expanded != expanded || itemChanged;
             item.Visible = visible;
-            item.Expanded = visible;
-            return (visible, itemChanged);
+            item.Expanded = expanded;
+            return (visible, expanded, itemChanged);
         }
     }
 
