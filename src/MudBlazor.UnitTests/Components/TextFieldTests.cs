@@ -2293,9 +2293,31 @@ namespace MudBlazor.UnitTests.Components
             }
 
             var empty = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
                 .Add(p => p.AdornmentTooltip, "No content"));
             empty.FindComponents<MudTooltip>().Should().BeEmpty();
             empty.FindAll(".mud-input-adornment [tabindex='0']").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Text adornment labels take precedence when determining the tooltip description.
+        /// </summary>
+        [TestCase("Price in dollars", true)]
+        [TestCase("Currency", false)]
+        [TestCase("$", true)]
+        public void TextAdornmentTooltipUsesSuppliedAccessibleName(string tooltip, bool described)
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentText, "$")
+                .Add(p => p.AdornmentAriaLabel, "Currency")
+                .Add(p => p.AdornmentTooltip, tooltip));
+
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("aria-label").Should().Be("Currency");
+            trigger.HasAttribute("aria-describedby").Should().Be(described);
+            if (described)
+                comp.Find($"#{trigger.GetAttribute("aria-describedby")}").TextContent.Should().Be(tooltip);
         }
 
         /// <summary>

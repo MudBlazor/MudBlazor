@@ -17,9 +17,8 @@ public partial class MudInputAdornment
     private readonly string _tooltipDescriptionId = $"mud-adornment-tooltip-{Guid.NewGuid():N}";
     private bool HasTooltip => !string.IsNullOrWhiteSpace(Tooltip);
     private bool HasAdornmentContent => !string.IsNullOrWhiteSpace(Icon) || !string.IsNullOrWhiteSpace(Text);
-    private bool HasDistinctAccessibleName => !string.IsNullOrWhiteSpace(Text)
-        ? !string.Equals(Text, Tooltip, StringComparison.Ordinal)
-        : !string.IsNullOrWhiteSpace(AriaLabel) && !string.Equals(AriaLabel, Tooltip, StringComparison.Ordinal);
+    private string? AccessibleName => !string.IsNullOrWhiteSpace(AriaLabel) ? AriaLabel : !string.IsNullOrWhiteSpace(Text) ? Text : Tooltip;
+    private bool HasDistinctAccessibleName => !string.Equals(AccessibleName, Tooltip, StringComparison.Ordinal);
     private bool IsDisabledAction => Disabled && !string.IsNullOrWhiteSpace(Icon) && string.IsNullOrWhiteSpace(Text) && AdornmentClick.HasDelegate;
     private bool IsAction => !Disabled && !string.IsNullOrWhiteSpace(Icon) && string.IsNullOrWhiteSpace(Text) && AdornmentClick.HasDelegate;
 

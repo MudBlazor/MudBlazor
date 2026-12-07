@@ -4,7 +4,7 @@
 <div class="@Classname" @onclick:stopPropagation="@(Disabled && HasTooltip)" @onmousedown:stopPropagation="@(Disabled && HasTooltip)">
     @if (HasTooltip && HasAdornmentContent)
     {
-        <MudTooltip Text="@Tooltip" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction || !string.IsNullOrWhiteSpace(Text) ? null : string.IsNullOrWhiteSpace(AriaLabel) ? Tooltip : AriaLabel)" aria-disabled="@(IsDisabledAction ? "true" : null)" aria-describedby="@(IsAction || !HasDistinctAccessibleName ? null : _tooltipDescriptionId)">
+        <MudTooltip Text="@Tooltip" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction ? null : !string.IsNullOrWhiteSpace(AriaLabel) ? AriaLabel : !string.IsNullOrWhiteSpace(Text) ? null : Tooltip)" aria-disabled="@(IsDisabledAction ? "true" : null)" aria-describedby="@(IsAction || !HasDistinctAccessibleName ? null : _tooltipDescriptionId)">
             @AdornmentContent
         </MudTooltip>
         <span id="@_tooltipDescriptionId" class="mud-sr-only">@Tooltip</span>
