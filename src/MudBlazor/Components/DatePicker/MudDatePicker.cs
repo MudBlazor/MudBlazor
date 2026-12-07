@@ -549,7 +549,7 @@ namespace MudBlazor
             var month = calendar.GetMonth(currentMonth);
             var day = calendar.GetDayOfMonth(currentMonth);
             var monthsInYear = calendar.GetMonthsInYear(year, era);
-            var targetMonth = (((month - 1 + monthOffset) % monthsInYear) + monthsInYear) % monthsInYear + 1;
+            var targetMonth = ((((month - 1 + monthOffset) % monthsInYear) + monthsInYear) % monthsInYear) + 1;
             var daysInTargetMonth = calendar.GetDaysInMonth(year, targetMonth, era);
 
             HighlightedDate = _selectedDate = calendar.ToDateTime(year, targetMonth, Math.Min(day, daysInTargetMonth), 0, 0, 0, 0, era);
