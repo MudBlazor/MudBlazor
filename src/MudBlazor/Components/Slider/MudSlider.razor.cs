@@ -20,6 +20,7 @@ namespace MudBlazor
         private long _dragPointerId;
         private T? _pendingValue;
         private T? _committedInputValue;
+        private T _dragOriginValue;
         private Task _gestureQueue = Task.CompletedTask;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
@@ -526,6 +527,7 @@ namespace MudBlazor
             _dragReleased = false;
             _dragPointerId = args.PointerId;
             _pendingValue = null;
+            _dragOriginValue = _valueState.Value;
             await OnDragStart.InvokeAsync();
         }
 
@@ -536,10 +538,10 @@ namespace MudBlazor
                 return Task.CompletedTask;
             }
 
-            // The browser commits a deferred value with a change event after the release.
-            // It fires none when the value ends where it started, so only wait when the pending value differs.
-            // Immediate may have been turned on after that input, so the pending value decides, not the flag.
-            if (_pendingValue is { } pending && pending != _valueState.Value)
+            // The browser fires change only when the thumb differs from the value at the start of the gesture.
+            // A parent can change the component value while the thumb moves, so that origin is not the current value.
+            // Waiting on the current value leaves the drag stuck when the thumb returns to the start and no change follows.
+            if (_pendingValue is { } pending && pending != _dragOriginValue)
             {
                 _dragReleased = true;
                 return Task.CompletedTask;

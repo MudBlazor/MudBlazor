@@ -557,6 +557,44 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Returning the thumb to the gesture's start value ends the drag even when the component value differs and no change event follows.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DeferredReturnToOriginAfterExternalValue_EndsWithoutChange()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            _value = 75;
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, 75));
+            await InputAsync(comp, "20");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Immediate, true));
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(20)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// A drag that commits immediately, then returns to its start under deferred updates, ends on release without a change event.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ImmediateThenDeferredReturnToOrigin_EndsWithoutChange()
+        {
+            var comp = RenderSlider(immediate: true);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Immediate, false));
+            await InputAsync(comp, "20");
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
         /// Switching to deferred updates during an immediate drag ends it on release with the value already committed.
         /// </summary>
         [Test]
