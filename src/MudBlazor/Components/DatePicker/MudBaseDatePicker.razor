@@ -10,7 +10,12 @@
     protected override RenderFragment PickerContent =>
     @<text><MudPickerToolbar Class="mud-picker-datepicker-toolbar" ShowToolbar="@ShowToolbar" Orientation="@Orientation" PickerVariant="@PickerVariant" Color="@Color" @onmousedown:preventDefault="true">
             <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="mud-button-year" OnClick="GoToSelectedYear">@GetFormattedYearString()</MudButton>
-            <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="mud-button-date" OnClick="OnFormattedDateClick">@GetTitleDateString()</MudButton>
+            @{
+                var titleDate = GetTitleDateString();
+            }
+            @* Pressing it does nothing, so it is no Tab stop, and with no date it would be an unnamed button. *@
+            <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="mud-button-date" OnClick="OnFormattedDateClick"
+                       tabindex="-1" aria-hidden="@(string.IsNullOrEmpty(titleDate) ? "true" : null)">@titleDate</MudButton>
         </MudPickerToolbar>
         <MudPickerContent>
             <div id="@_mudPickerCalendarContentElementId" class="mud-picker-calendar-content @($"mud-picker-calendar-content-{MaxMonthColumns ?? DisplayMonths}")" @onmousedown:preventDefault="true">
