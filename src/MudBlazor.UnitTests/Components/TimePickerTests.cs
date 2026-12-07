@@ -822,6 +822,73 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("value").Should().Be("03:30 PM");
         }
 
+        /// <summary>
+        /// MinuteSelectionStep handles multiples of 60 without dividing by zero and wraps rounded values at or above 60 to 0.
+        /// </summary>
+        [Test]
+        [TestCase(60, 30, 0)]
+        [TestCase(120, 30, 0)]
+        [TestCase(35, 55, 0)]
+        [TestCase(35, 20, 35)]
+        public async Task MinuteSelectionStep_HandlesSixtyAndStepOverflow(int step, int rawMinute, int expectedMinute)
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Minutes)
+                .Add(x => x.Time, new TimeSpan(3, 0, 0))
+                .Add(x => x.MinuteSelectionStep, step));
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(rawMinute, false));
+
+            picker.Time.Should().Be(new TimeSpan(3, expectedMinute, 0));
+        }
+
+        /// <summary>
+        /// Clicking the PM toolbar button preserves 12:xx PM instead of flipping to midnight while still converting AM hours to PM.
+        /// </summary>
+        [Test]
+        [TestCase(12, 30, 12, 30)]
+        [TestCase(11, 30, 23, 30)]
+        [TestCase(0, 30, 12, 30)]
+        [TestCase(13, 30, 13, 30)]
+        public async Task Toolbar_PmButton_PreservesNoonAndConvertsAmHours(int startHour, int startMinute, int expectedHour, int expectedMinute)
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.AmPm, true)
+                .Add(x => x.Time, new TimeSpan(startHour, startMinute, 0)));
+            var picker = comp.Instance;
+
+            // Toolbar buttons are [0]=hours [1]=minutes [2]=AM [3]=PM.
+            await comp.FindAll("button.mud-timepicker-button")[3].ClickAsync();
+
+            picker.Time.Should().Be(new TimeSpan(expectedHour, expectedMinute, 0));
+        }
+
+        /// <summary>
+        /// Pressing Shift+ArrowRight advances the hour when the minute is 55 and keeps the hour when the minute is 54.
+        /// </summary>
+        [Test]
+        [TestCase(3, 55, 4, 0)]
+        [TestCase(3, 54, 3, 59)]
+        [TestCase(23, 55, 0, 0)]
+        public async Task KeyboardNavigation_ShiftArrowRight_AdvancesHourAtMinute55(int startHour, int startMinute, int expectedHour, int expectedMinute)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Time, new TimeSpan(startHour, startMinute, 0)));
+            var timePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => timePicker.OpenAsync());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(timePicker.ElementId, new KeyboardEventArgs { Key = "ArrowRight", ShiftKey = true, Type = "keydown" }));
+
+            timePicker.TimeIntermediate.Should().Be(new TimeSpan(expectedHour, expectedMinute, 0));
+        }
+
         private IEnumerable<KeyOptions> GetUpdatedSpaceKeyOptions(string elementId)
         {
             return Context.JSInterop.Invocations["mudKeyInterceptor.updatekey"]

@@ -1,5 +1,6 @@
 ﻿@namespace MudBlazor.Charts
 @using System.Globalization
+@using System.Net
 
 @inherits MudComponentBase
 
@@ -43,7 +44,7 @@
             // A label with no text draws nothing, so don't put a node in the document for it.
             if (!string.IsNullOrEmpty(horizontalLineValue.Value))
             {
-                @((MarkupString)$"<text x='{horizontalLineValue.X.ToStr()}' y='{horizontalLineValue.Y.ToStr()}' font-size='12px' text-anchor='end' dominant-baseline='auto'>{horizontalLineValue.Value}</text>")
+                @((MarkupString)$"<text x='{horizontalLineValue.X.ToStr()}' y='{horizontalLineValue.Y.ToStr()}' font-size='12px' text-anchor='end' dominant-baseline='auto'>{WebUtility.HtmlEncode(horizontalLineValue.Value)}</text>")
             }
         }
     </g>
@@ -73,7 +74,7 @@
                 -1 => "start",
                 _ => "middle"
             };
-            @((MarkupString)$"<text x='{x}' y='{y}' font-size='12px' text-anchor='{textAnchor}' dominant-baseline='middle' transform='rotate({rotation} {x} {y})'>{verticalLineValue.Value}</text>")
+            @((MarkupString)$"<text x='{x}' y='{y}' font-size='12px' text-anchor='{textAnchor}' dominant-baseline='middle' transform='rotate({rotation} {x} {y})'>{WebUtility.HtmlEncode(verticalLineValue.Value)}</text>")
         }
     </g>
     <g class="@($"mud-charts-{ChartType?.ToString().ToLower()}-series")">

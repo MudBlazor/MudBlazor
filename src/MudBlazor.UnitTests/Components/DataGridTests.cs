@@ -12044,5 +12044,117 @@ namespace MudBlazor.UnitTests.Components
             item.Price.Should().Be(19.99m);
             item.Discount.Should().Be(0.1m);
         }
+
+        private sealed class NestedOrder
+        {
+            public NestedCustomer Customer { get; set; }
+        }
+
+        private sealed class NestedCustomer
+        {
+            public string Name { get; set; }
+
+            public NestedAddress Address { get; set; }
+        }
+
+        private sealed class NestedAddress
+        {
+            public string City { get; set; }
+        }
+
+        /// <summary>
+        /// PropertyFunc guards intermediate nulls when reading nested properties for sorting and grouping.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_PropertyFunc_ReturnsDefaultWhenNestedPropertyIsNull()
+        {
+#pragma warning disable BL0005
+            var twoLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+            var threeLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Address.City };
+#pragma warning restore BL0005
+
+            var missingCustomer = new NestedOrder { Customer = null };
+            var missingAddress = new NestedOrder { Customer = new NestedCustomer { Name = "Alice", Address = null } };
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+
+            twoLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            twoLevelColumn.PropertyFunc(populated).Should().Be("Bob");
+            twoLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            twoLevelColumn.CellContent(populated).Should().Be("Bob");
+
+            threeLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            threeLevelColumn.PropertyFunc(missingAddress).Should().BeNull();
+            threeLevelColumn.PropertyFunc(populated).Should().Be("Hanoi");
+            threeLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            threeLevelColumn.CellContent(missingAddress).Should().BeNull();
+            threeLevelColumn.CellContent(populated).Should().Be("Hanoi");
+        }
+
+        private sealed class CountingParameterExpression : Expression
+        {
+            private readonly Expression _inner;
+
+            public CountingParameterExpression(Expression inner) => _inner = inner;
+
+            public int ReduceCount { get; private set; }
+
+            public override ExpressionType NodeType => ExpressionType.Extension;
+
+            public override Type Type => _inner.Type;
+
+            public override bool CanReduce => true;
+
+            public override Expression Reduce()
+            {
+                ReduceCount++;
+                return _inner;
+            }
+        }
+
+        private sealed class TestablePropertyColumn<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] TItem, TProp> : PropertyColumn<TItem, TProp>
+        {
+            public void TriggerParametersSet() => OnParametersSet();
+        }
+
+        /// <summary>
+        /// Reuses the expression compiled during OnParametersSet in CellContent and PropertyFunc, and recompiles when Property changes.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_ReusesCompiledDelegateAndRecompilesWhenPropertyChanges()
+        {
+            var parameter = Expression.Parameter(typeof(NestedOrder), "x");
+            var countingRoot = new CountingParameterExpression(parameter);
+            var customerAccess = Expression.Property(countingRoot, nameof(NestedOrder.Customer));
+            var nameAccess = Expression.Property(customerAccess, nameof(NestedCustomer.Name));
+            var trackedProperty = Expression.Lambda<Func<NestedOrder, string>>(nameAccess, parameter);
+
+#pragma warning disable BL0005
+            var column = new TestablePropertyColumn<NestedOrder, string> { Property = trackedProperty };
+#pragma warning restore BL0005
+
+            column.TriggerParametersSet();
+            var reductionsAfterParametersSet = countingRoot.ReduceCount;
+
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+            column.CellContent(populated).Should().Be("Bob");
+            column.PropertyFunc(populated).Should().Be("Bob");
+            countingRoot.ReduceCount.Should().Be(reductionsAfterParametersSet);
+
+#pragma warning disable BL0005
+            column.Property = x => x.Customer.Address.City;
+#pragma warning restore BL0005
+
+            column.PropertyFunc(populated).Should().Be("Hanoi");
+            column.CellContent(populated).Should().Be("Hanoi");
+
+#pragma warning disable BL0005
+            column.Property = null;
+#pragma warning restore BL0005
+
+            var firstNullCall = () => column.PropertyFunc(populated);
+            firstNullCall.Should().Throw<NullReferenceException>();
+            var secondNullCall = () => column.PropertyFunc(populated);
+            secondNullCall.Should().Throw<NullReferenceException>();
+        }
     }
 }
