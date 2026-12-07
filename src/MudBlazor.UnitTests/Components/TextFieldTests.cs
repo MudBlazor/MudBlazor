@@ -2272,7 +2272,25 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
                 .Add(p => p.AdornmentTooltip, "More information"));
 
-            comp.Find(".mud-input-adornment [tabindex='0']").GetAttribute("aria-label").Should().Be("More information");
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("aria-label").Should().Be("More information");
+            trigger.HasAttribute("aria-describedby").Should().BeFalse();
+
+            foreach (var clickable in new[] { false, true })
+            {
+                var fallback = Context.Render<MudTextField<string>>(parameters =>
+                {
+                    parameters.Add(p => p.Adornment, Adornment.End)
+                        .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                        .Add(p => p.AdornmentTooltip, "More information");
+                    if (clickable)
+                        parameters.Add(p => p.OnAdornmentClick, _ => { });
+                });
+
+                var fallbackTrigger = fallback.Find(".mud-input-adornment [tabindex='0']");
+                fallbackTrigger.GetAttribute("aria-label").Should().Be("More information");
+                fallbackTrigger.HasAttribute("aria-describedby").Should().BeFalse();
+            }
 
             var empty = Context.Render<MudTextField<string>>(parameters => parameters
                 .Add(p => p.AdornmentTooltip, "No content"));
