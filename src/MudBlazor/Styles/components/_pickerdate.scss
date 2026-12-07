@@ -304,6 +304,8 @@ $anchor-end: calc(50% * clamp(0, var(--day-id) - var(--selected-day) + 1, 1));
     &.mud-hidden {
       opacity: 0;
       pointer-events: none;
+      // Keeps invisible days out of the Tab order and away from screen readers.
+      visibility: hidden;
     }
 
     &.mud-current {
