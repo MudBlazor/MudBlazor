@@ -17,7 +17,7 @@
             <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="mud-button-date" OnClick="OnFormattedDateClick"
                        tabindex="-1" aria-hidden="@(string.IsNullOrEmpty(titleDate) ? "true" : null)">@titleDate</MudButton>
         </MudPickerToolbar>
-        <MudPickerContent>
+        <MudPickerContent @ref="_pickerContent">
             <div id="@_mudPickerCalendarContentElementId" class="mud-picker-calendar-content @($"mud-picker-calendar-content-{MaxMonthColumns ?? DisplayMonths}")" @onmousedown:preventDefault="true">
                 @{
                     int dayId = 0; 
