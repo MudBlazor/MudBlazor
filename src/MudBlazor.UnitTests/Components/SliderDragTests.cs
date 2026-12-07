@@ -595,6 +595,43 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A deferred drag that returns to the thumb the browser shows for an out-of-range value ends without a change event.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DeferredReturnToClampedOrigin_EndsWithoutChange()
+        {
+            _value = 150;
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "80");
+            await InputAsync(comp, "100");
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(150)", "DragEnd(150)");
+        }
+
+        /// <summary>
+        /// A deferred drag that returns to the step-aligned thumb ends without a change event.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DeferredReturnToSteppedOrigin_EndsWithoutChange()
+        {
+            _value = 23;
+            var comp = RenderSlider(immediate: false);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Step, 10));
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "30");
+            await InputAsync(comp, "20");
+            await PointerUpAsync(comp, 0);
+
+            _callbacks.Should().Equal("DragStart(23)", "DragEnd(23)");
+        }
+
+        /// <summary>
         /// Switching to deferred updates during an immediate drag ends it on release with the value already committed.
         /// </summary>
         [Test]

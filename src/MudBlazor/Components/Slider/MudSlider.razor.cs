@@ -527,7 +527,8 @@ namespace MudBlazor
             _dragReleased = false;
             _dragPointerId = args.PointerId;
             _pendingValue = null;
-            _dragOriginValue = _valueState.Value;
+            // The range input shows Value clamped to min and max and aligned to step, so that thumb can differ from Value.
+            _dragOriginValue = AlignedRangeValue(_valueState.Value);
             await OnDragStart.InvokeAsync();
         }
 
@@ -538,9 +539,9 @@ namespace MudBlazor
                 return Task.CompletedTask;
             }
 
-            // The browser fires change only when the thumb differs from the value at the start of the gesture.
-            // A parent can change the component value while the thumb moves, so that origin is not the current value.
-            // Waiting on the current value leaves the drag stuck when the thumb returns to the start and no change follows.
+            // The browser fires change only when the thumb differs from the value it showed when the gesture started.
+            // That shown value is the aligned range value, not a later parent update and not an out-of-range Value.
+            // Waiting for any other difference leaves the drag stuck, because no change event follows a return to that thumb.
             if (_pendingValue is { } pending && pending != _dragOriginValue)
             {
                 _dragReleased = true;
@@ -548,6 +549,49 @@ namespace MudBlazor
             }
 
             return EndDragAsync();
+        }
+
+        // A range input's shown value is the step-aligned number closest to Value inside min and max.
+        // A tie resolves to the larger one, and a step past max uses the last step that still fits.
+        private T AlignedRangeValue(T value)
+        {
+            var number = Num.ToDecimal(value);
+            var min = Num.ToDecimal(Min);
+            var max = Num.ToDecimal(Max);
+            var step = Num.ToDecimal(Step);
+            if (step <= 0 || max < min)
+            {
+                return value;
+            }
+
+            var stepsFromMin = (number - min) / step;
+            var lower = min + decimal.Floor(stepsFromMin) * step;
+            var upper = min + decimal.Ceiling(stepsFromMin) * step;
+            var lastInsideMax = min + decimal.Floor((max - min) / step) * step;
+            if (lower < min)
+            {
+                lower = min;
+            }
+
+            if (lower > max)
+            {
+                lower = lastInsideMax;
+            }
+
+            if (upper < min)
+            {
+                upper = min;
+            }
+
+            if (upper > max)
+            {
+                upper = lastInsideMax;
+            }
+
+            var lowerDistance = number >= lower ? number - lower : lower - number;
+            var upperDistance = upper >= number ? upper - number : number - upper;
+            var aligned = upperDistance < lowerDistance ? upper : lowerDistance < upperDistance ? lower : upper;
+            return T.CreateSaturating(aligned);
         }
 
         private Task CancelDragAsync(PointerEventArgs args)
