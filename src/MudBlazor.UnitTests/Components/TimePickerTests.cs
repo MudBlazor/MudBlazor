@@ -165,6 +165,24 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("value").Should().Be(expected);
         }
 
+        /// <summary>
+        /// A parent assigning Time shows the new time without raising TimeChanged (#10834).
+        /// </summary>
+        [Test]
+        public async Task TimeChanged_NotRaised_WhenParentSetsTime()
+        {
+            var changedCount = 0;
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.TimeChanged, (TimeSpan? _) => changedCount++)
+                .Add(x => x.Time, new TimeSpan(9, 15, 0)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Time, new TimeSpan(17, 45, 0)));
+
+            comp.Find("input").GetAttribute("value").Should().Be("17:45");
+            changedCount.Should().Be(0);
+        }
+
         [Test]
         [TestCase(OpenTo.Hours, "minute")]
         [TestCase(OpenTo.Minutes, "hour")]

@@ -17,6 +17,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when the <see cref="Date"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="Date"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<DateTime?> DateChanged { get; set; }
 
@@ -99,7 +102,11 @@ namespace MudBlazor
                     await SetTextAsync(ConvertSet(_value), false);
                 }
 
-                await DateChanged.InvokeAsync(_value);
+                // The parent already knows a date it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await DateChanged.InvokeAsync(_value);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {
@@ -534,46 +541,27 @@ namespace MudBlazor
             }
         }
 
-        private void MoveToNextMonth(int numberOfMonths = 1)
+        private void MoveToNextMonth(int numberOfMonths = 1) => MoveMonth(numberOfMonths);
+
+        private void MoveToPreviousMonth(int numberOfMonths = 1) => MoveMonth(-numberOfMonths);
+
+        private void MoveMonth(int monthOffset)
         {
             if (FixMonth != null)
                 return;
+            var calendar = GetCulture().Calendar;
             var currentMonth = HighlightedDate ?? GetMonthStart(0);
-            var newMonth = currentMonth.AddMonths(numberOfMonths);
-            // move to first month of current year when we overflow to next year
-            if (newMonth.Year != currentMonth.Year)
-            {
-                var daysInMonth =
-                    GetCulture().Calendar.GetDaysInMonth(currentMonth.Year, currentMonth.Month);
-                var monthsInYear = GetCulture().Calendar.GetMonthsInYear(currentMonth.Year);
-                newMonth = new DateTime(currentMonth.Year,
-                    numberOfMonths - (monthsInYear - currentMonth.Month),
-                    Math.Min(currentMonth.Day, daysInMonth), // handle different month lengths
-                    GetCulture().Calendar);
-            }
+            var era = calendar.GetEra(currentMonth);
+            var year = calendar.GetYear(currentMonth);
+            var month = calendar.GetMonth(currentMonth);
+            var day = calendar.GetDayOfMonth(currentMonth);
+            var monthsInYear = calendar.GetMonthsInYear(year, era);
+            var targetMonth = ((((month - 1 + monthOffset) % monthsInYear) + monthsInYear) % monthsInYear) + 1;
+            var daysInTargetMonth = calendar.GetDaysInMonth(year, targetMonth, era);
 
-            HighlightedDate = _selectedDate = newMonth;
-        }
-
-        private void MoveToPreviousMonth(int numberOfMonths = 1)
-        {
-            if (FixMonth != null)
-                return;
-            var currentMonth = HighlightedDate ?? GetMonthStart(0);
-            var newMonth = currentMonth.AddMonths(-numberOfMonths);
-            // move to last month of current year when we overflow to previous year
-            if (currentMonth.Year != newMonth.Year)
-            {
-                var daysInMonth =
-                    GetCulture().Calendar.GetDaysInMonth(currentMonth.Year, currentMonth.Month);
-                var monthsInYear = GetCulture().Calendar.GetMonthsInYear(currentMonth.Year);
-                newMonth = new DateTime(currentMonth.Year,
-                    monthsInYear - (numberOfMonths - currentMonth.Month),
-                    Math.Min(currentMonth.Day, daysInMonth), // handle different month lengths
-                    GetCulture().Calendar);
-            }
-
-            HighlightedDate = _selectedDate = newMonth;
+            // Keep the time and kind, as day and year navigation do.
+            var target = calendar.ToDateTime(year, targetMonth, Math.Min(day, daysInTargetMonth), 0, 0, 0, 0, era);
+            HighlightedDate = _selectedDate = DateTime.SpecifyKind(target + currentMonth.TimeOfDay, currentMonth.Kind);
         }
 
         private void MoveToNextYear()

@@ -1,7 +1,25 @@
 ﻿@namespace MudBlazor.Internal
 @using MudBlazor.Extensions
 
-<div class="@Classname">
+<div class="@Classname" @onclick:stopPropagation="@(Disabled && HasTooltip)" @onmousedown:stopPropagation="@(Disabled && HasTooltip)">
+    @if (HasTooltip && HasAdornmentContent)
+    {
+        <MudTooltip Text="@Tooltip" role="@(IsAction ? null : "group")" tabindex="@(IsAction ? null : "0")" aria-label="@(IsAction ? null : AccessibleName)" aria-disabled="@(IsDisabledAction ? "true" : null)" aria-describedby="@(IsAction || !HasDistinctAccessibleName ? null : _tooltipDescriptionId)">
+            @AdornmentContent
+        </MudTooltip>
+        @if (HasDistinctAccessibleName)
+        {
+            <span id="@_tooltipDescriptionId" class="mud-sr-only" hidden>@Tooltip</span>
+        }
+    }
+    else
+    {
+        @AdornmentContent
+    }
+</div>
+
+@code {
+    private RenderFragment AdornmentContent => @<text>
     @if (!string.IsNullOrWhiteSpace(Text))
     {
         <MudText Class="mud-input-adornment-text"
@@ -12,7 +30,16 @@
     }
     else if (!string.IsNullOrWhiteSpace(Icon))
     {
-        @if (AdornmentClick.HasDelegate)
+        @if (IsDisabledAction && HasTooltip)
+        {
+            <MudIcon Class="mud-input-adornment-icon"
+                     Icon="@Icon"
+                     Size="@Size"
+                     Color="@Color"
+                     Disabled="true"
+                     tabindex="-1" />
+        }
+        else if (AdornmentClick.HasDelegate)
         {
             <MudIconButton Class="mud-input-adornment-icon-button mud-no-activator"
                            Icon="@Icon"
@@ -21,8 +48,9 @@
                            Edge="@(Placement.ToEdge())"
                            Size="@Size"
                            Color="@Color"
-                           aria-label="@AriaLabel"
-                           tabindex="-1"
+                           aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) && HasTooltip ? Tooltip : AriaLabel)"
+                           tabindex="@(HasTooltip && IsAction ? "0" : "-1")"
+                           aria-describedby="@(HasTooltip && IsAction && HasDistinctAccessibleName ? _tooltipDescriptionId : null)"
                            @onmousedown:stopPropagation />
         }
         else
@@ -31,8 +59,9 @@
                      Icon="@Icon"
                      Size="@Size"
                      Color="@Color"
-                     aria-label="@AriaLabel"
+                     aria-label="@(HasTooltip ? null : AriaLabel)"
                      tabindex="-1" />
         }
     }
-</div>
+    </text>;
+}

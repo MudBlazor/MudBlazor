@@ -1295,9 +1295,14 @@ namespace MudBlazor
             }
             else
             {
+                // Enter can activate the button before its keyup follows focus to the input.
+                // Arm before awaiting the search so an input keydown during it can clear the suppression.
+                _skipNextEnterKeyUp = true;
                 await ToggleMenuAsync();
                 if (Open)
+                {
                     await FocusAsync();
+                }
             }
         }
 

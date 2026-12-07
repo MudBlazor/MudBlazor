@@ -27,6 +27,10 @@
     pointer-events: none;
   }
 
+  &.mud-disabled > .mud-input-adornment-tooltip {
+    pointer-events: auto;
+  }
+
   &.mud-input-underline {
     &:before {
       left: 0;
