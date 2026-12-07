@@ -3246,6 +3246,8 @@ namespace MudBlazor.UnitTests.Components
         /// </summary>
         [TestCase("ArrowRight", 1)]
         [TestCase("ArrowLeft", 30)]
+        [TestCase("ArrowDown", 1)]
+        [TestCase("ArrowUp", 29)]
         public async Task KeyboardNavigation_FirstArrowEntersEmptyMonth(string key, int expectedDay)
         {
             var timeProvider = Context.AddFakeTimeProvider();
@@ -3264,10 +3266,11 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Reopening after Escape starts the keyboard from the selected date, not from the day left highlighted before Escape.
+        /// Reopening after Escape starts the keyboard from the selected date and shows its month, not the day or month left highlighted before Escape.
         /// </summary>
-        [Test]
-        public async Task KeyboardNavigation_ReopenStartsFromSelectedDate()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task KeyboardNavigation_ReopenStartsFromSelectedDate(bool moveToNextMonth)
         {
             var keyInterceptorService = Context.AddKeyInterceptorService();
             var provider = Context.Render<MudPopoverProvider>();
@@ -3275,10 +3278,10 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.Date, new DateTime(2023, 6, 15))
                 .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
             var datePicker = comp.Instance;
-            Task PressAsync(string key) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            Task PressAsync(string key, bool shift = false) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
 
             await PressAsync("Enter");
-            await PressAsync("ArrowDown");
+            await PressAsync(moveToNextMonth ? "ArrowRight" : "ArrowDown", shift: moveToNextMonth);
             await PressAsync("Escape");
             await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
             await PressAsync("Enter");
@@ -3286,6 +3289,7 @@ namespace MudBlazor.UnitTests.Components
             await PressAsync("ArrowRight");
 
             datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, 16));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be("16");
         }
 
         /// <summary>

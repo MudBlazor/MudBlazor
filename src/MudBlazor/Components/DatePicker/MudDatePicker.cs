@@ -260,7 +260,12 @@ namespace MudBlazor
         {
             _selectedDate = null;
             // Start the keyboard from the selected date, not from a day left highlighted when the popup last closed without picking it.
-            HighlightedDate = Date ?? HighlightedDate;
+            // Show that date's month too, since Shift+Arrow may have left the calendar on another one.
+            if (Date is { } date && HighlightedDate != date)
+            {
+                HighlightedDate = date;
+                PickerMonth = date.StartOfMonth(GetCulture());
+            }
 
             return base.OnOpenedAsync();
         }
