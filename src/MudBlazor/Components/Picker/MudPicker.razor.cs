@@ -293,7 +293,8 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Defaults to <c>false</c>.<br />
-        /// When <c>true</c>, an icon is displayed which, when clicked, clears the Text and Value.  Use the <see cref="ClearIcon"/> property to control the Clear button icon.
+        /// When <c>true</c>, an icon is displayed which, when clicked, clears the Text and Value.  Use the <see cref="ClearIcon"/> property to control the Clear button icon.<br />
+        /// When <see cref="Editable"/> is <c>false</c>, pressing <c>Delete</c> or <c>Backspace</c> in the closed picker also clears them.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
@@ -770,6 +771,8 @@ namespace MudBlazor
                 ]);
 
             await KeyInterceptorService.SubscribeAsync(ElementId, options, keys => keys
+                // Hooks run in order, and OnHandleKeyDownAsync can close the popup on Backspace, so the clear sees whether it was open first.
+                .HookKeyDown(ClearOnDeleteKeyAsync)
                 .HookKeyDown(OnHandleKeyDownAsync)
                 .When(CanHandleKeys, builder => builder
                     .OnKeyDownLiteral("Backspace", HandleBackspaceAsync)
@@ -788,6 +791,29 @@ namespace MudBlazor
         }
 
         private bool CanHandleKeys() => !GetDisabledState() && !GetReadOnlyState();
+
+        private Task ClearOnDeleteKeyAsync(KeyboardEventArgs args)
+        {
+            // The clear button is not a tab stop, so these keys are how a keyboard user clears an input they cannot type into.
+            // An editable input keeps them for its text, and an open popup keeps them for its own navigation.
+            if (args.Key is not ("Delete" or "Backspace") || args.CtrlKey || args.AltKey || args.MetaKey
+                || !Clearable || Editable || Open || !CanHandleKeys() || string.IsNullOrWhiteSpace(ReadText))
+            {
+                return Task.CompletedTask;
+            }
+
+            return ClearFromKeyboardAsync();
+        }
+
+        /// <summary>
+        /// Clears the value the way the clear button does.
+        /// </summary>
+        private protected virtual async Task ClearFromKeyboardAsync()
+        {
+            // The clear button empties the input, which hands the picker empty text, and then calls ClearAsync.
+            await WriteTextAsync(string.Empty);
+            await ClearAsync();
+        }
 
         private async Task HandleBackspaceAsync(KeyboardEventArgs args)
         {

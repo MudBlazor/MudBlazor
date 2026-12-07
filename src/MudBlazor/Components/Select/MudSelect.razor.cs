@@ -425,7 +425,8 @@ namespace MudBlazor
         /// Shows a button for clearing any selected values.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>false</c>.  When <c>true</c>, the <see cref="ClearIcon"/> can be used to control the icon, and <see cref="OnClearButtonClick"/> occurs when the clear button is clicked.
+        /// Defaults to <c>false</c>.  When <c>true</c>, the <see cref="ClearIcon"/> can be used to control the icon, and <see cref="OnClearButtonClick"/> occurs when the clear button is clicked.<br />
+        /// Pressing <c>Delete</c> or <c>Backspace</c> while the drop-down is closed also clears the selection.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
@@ -448,7 +449,7 @@ namespace MudBlazor
         public EventCallback<IReadOnlyCollection<T?>?> SelectedValuesChanged { get; set; }
 
         /// <summary>
-        /// Occurs when the clear button is clicked.
+        /// Occurs when the clear button is clicked, or when <c>Delete</c> or <c>Backspace</c> clears the closed select.
         /// </summary>
         /// <remarks>
         /// Only occurs when <see cref="Clearable"/> is <c>true</c>.   This event occurs after the <c>Text</c> and <c>Value</c> have been cleared.
@@ -1405,6 +1406,19 @@ namespace MudBlazor
             }
         }
 
+        private async Task HandleDeleteKeyAsync(KeyboardEventArgs args)
+        {
+            // The clear button is not a tab stop, so these keys are how a keyboard user clears the select.
+            // The open menu keeps them, so they only clear the value the closed field shows.
+            if (!Clearable || _openState.Value || args.CtrlKey || args.AltKey || args.MetaKey || !HasClearableValue())
+            {
+                return;
+            }
+
+            // A button activated from the keyboard reports a click without pointer details, so OnClearButtonClick receives the same.
+            await SelectClearButtonClickHandlerAsync(new MouseEventArgs());
+        }
+
         private async Task HandleCharacterSearchAsync(KeyboardEventArgs args)
         {
             if (args.CtrlKey || args.ShiftKey || args.AltKey || args.MetaKey)
@@ -1488,6 +1502,7 @@ namespace MudBlazor
                         .OnKeyDownLiteral("End", SelectLastItem)
                         .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], HandleEnterAsync)
                         .OnKeyDownAnyLiteral(["a", "A"], HandleKeyAAsync)
+                        .OnKeyDownAnyLiteral(["Delete", "Backspace"], HandleDeleteKeyAsync)
                         .OnKeyDownWhere(KeyMapBuilder.IsSingleNonSpaceCharacter, HandleCharacterSearchAsync)));
             }
 
