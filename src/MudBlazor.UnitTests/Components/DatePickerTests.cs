@@ -3049,6 +3049,33 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// ArrowLeft and ArrowRight follow the direction the calendar is drawn in, which depends on whether MudPopoverProvider is inside the RTL cascade.
+        /// </summary>
+        [TestCase(false, false, "ArrowRight", false, 6, 1)]
+        [TestCase(true, true, "ArrowLeft", false, 6, 1)]
+        [TestCase(true, true, "ArrowRight", false, 6, 30)]
+        [TestCase(true, true, "ArrowLeft", true, 7, 15)]
+        [TestCase(true, true, "ArrowRight", true, 5, 15)]
+        [TestCase(true, false, "ArrowRight", false, 6, 1)]
+        public async Task KeyboardNavigation_ArrowKeys_FollowCalendarDirection(bool pickerRightToLeft, bool providerRightToLeft, string key, bool shift, int expectedMonth, int expectedDay)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>(parameters => parameters.AddCascadingValue("RightToLeft", providerRightToLeft));
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .AddCascadingValue("RightToLeft", pickerRightToLeft)
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, expectedMonth, expectedDay));
+        }
+
+        /// <summary>
         /// Keyboard month navigation keeps the time of day, as day and year navigation do.
         /// </summary>
         [Test]

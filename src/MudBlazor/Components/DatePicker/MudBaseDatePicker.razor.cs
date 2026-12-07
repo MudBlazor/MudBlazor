@@ -15,6 +15,10 @@ namespace MudBlazor
         private readonly ParameterState<string?> _dateFormatState;
         internal readonly ParameterState<DateTime?> MinDateState;
         internal readonly ParameterState<DateTime?> MaxDateState;
+        private MudPickerContent? _pickerContent;
+
+        // The calendar takes its direction from where it is drawn, which differs from this picker's when the popup renders outside the RightToLeft cascade.
+        internal bool CalendarRightToLeft => _pickerContent?.RightToLeft == true;
 
         protected MudBaseDatePicker()
         {

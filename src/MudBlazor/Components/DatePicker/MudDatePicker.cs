@@ -338,7 +338,15 @@ namespace MudBlazor
             if (GetDisabledState() || GetReadOnlyState())
                 return;
             await base.OnHandleKeyDownAsync(args);
-            switch (args.Key)
+            // The days and months run right to left in an RTL calendar, so ArrowLeft moves forward there.
+            var key = args.Key switch
+            {
+                "ArrowLeft" when CalendarRightToLeft => "ArrowRight",
+                "ArrowRight" when CalendarRightToLeft => "ArrowLeft",
+                var other => other,
+            };
+
+            switch (key)
             {
                 case "ArrowRight":
                     if (!Open)
