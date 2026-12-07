@@ -14,8 +14,8 @@ public class FocusTrapTests : BunitTest
         Context.Render<MudFocusTrap>();
 
         GetInvocationCount("mudElementRef.saveFocus").Should().Be(1);
-        Context.JSInterop.VerifyInvoke("mudElementRef.focusFirst", 1);
-        Context.JSInterop.Invocations["mudElementRef.focusFirst"].Single()
+        Context.JSInterop.VerifyInvoke("mudElementRef.focusInitial", 1);
+        Context.JSInterop.Invocations["mudElementRef.focusInitial"].Single()
             .Arguments
             .Should()
             .HaveCount(3)
@@ -38,7 +38,7 @@ public class FocusTrapTests : BunitTest
             .Arguments
             .Should()
             .HaveCount(2);
-        GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+        GetInvocationCount("mudElementRef.focusInitial").Should().Be(0);
         GetInvocationCount("mudElementRef.focusLast").Should().Be(0);
     }
 
@@ -57,7 +57,7 @@ public class FocusTrapTests : BunitTest
             .HaveElementAt(1, 2)
             .And
             .HaveElementAt(2, 4);
-        GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+        GetInvocationCount("mudElementRef.focusInitial").Should().Be(0);
     }
 
     [Test]
@@ -66,7 +66,7 @@ public class FocusTrapTests : BunitTest
         Context.Render<MudFocusTrap>(parameters => parameters.Add(x => x.DefaultFocus, DefaultFocus.None));
 
         GetInvocationCount("mudElementRef.saveFocus").Should().Be(1);
-        GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+        GetInvocationCount("mudElementRef.focusInitial").Should().Be(0);
         GetInvocationCount("mudElementRef.focusLast").Should().Be(0);
         GetInvocationCount("Blazor._internal.domWrapper.focus").Should().Be(0);
     }
@@ -93,14 +93,14 @@ public class FocusTrapTests : BunitTest
         try
         {
             Context.JSInterop.VerifyInvoke("mudElementRef.registerFocusTrap", 1);
-            GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+            GetInvocationCount("mudElementRef.focusInitial").Should().Be(0);
         }
         finally
         {
             saveFocus.SetVoidResult();
         }
 
-        await comp.WaitForAssertionAsync(() => Context.JSInterop.VerifyInvoke("mudElementRef.focusFirst", 1));
+        await comp.WaitForAssertionAsync(() => Context.JSInterop.VerifyInvoke("mudElementRef.focusInitial", 1));
     }
 
     [Test]
@@ -113,7 +113,7 @@ public class FocusTrapTests : BunitTest
         trapChildren[1].GetAttribute("tabindex").Should().Be("-1");
         trapChildren[4].GetAttribute("tabindex").Should().Be("-1");
         trapChildren[5].GetAttribute("tabindex").Should().Be("-1");
-        GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+        GetInvocationCount("mudElementRef.focusInitial").Should().Be(0);
         GetInvocationCount("mudElementRef.focusLast").Should().Be(0);
         GetInvocationCount("Blazor._internal.domWrapper.focus").Should().Be(0);
 
@@ -125,7 +125,7 @@ public class FocusTrapTests : BunitTest
         trapChildren[4].GetAttribute("tabindex").Should().Be("0");
         trapChildren[5].GetAttribute("tabindex").Should().Be("0");
 
-        await comp.WaitForAssertionAsync(() => Context.JSInterop.VerifyInvoke("mudElementRef.focusFirst", 1));
+        await comp.WaitForAssertionAsync(() => Context.JSInterop.VerifyInvoke("mudElementRef.focusInitial", 1));
     }
 
     [Test]

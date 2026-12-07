@@ -340,6 +340,70 @@ namespace MudBlazor.UnitTests.Components
             provider.FindAll(".mud-focus-trap").Should().BeEmpty();
         }
 
+        /// <summary>
+        /// Opening from the keyboard marks the range's start day, or today without a range, for the focus trap to focus first, as in the APG date picker dialog.
+        /// </summary>
+        [TestCase(true, "Friday, January 10, 2025")]
+        [TestCase(false, "Wednesday, January 15, 2025")]
+        public async Task KeyboardOpen_MarksStartDayOrTodayForFocus(bool withRange, string expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, withRange ? new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17)) : null));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("[data-mud-initial-focus]")
+                .Should().ContainSingle().Which.GetAttribute("aria-label").Should().Be(expectedDay));
+            Context.JSInterop.VerifyInvoke("mudElementRef.focusInitial");
+        }
+
+        /// <summary>
+        /// A range without a start day, or with a disabled one, marks today instead, and marks no day when today is disabled too, leaving the focus trap on its first button.
+        /// </summary>
+        [TestCase(false, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, true, null)]
+        public async Task KeyboardOpen_MarksTodayOrNoDayWithoutEnabledStart(bool disabledStart, bool disabledToday, string expectedDay)
+        {
+            var start = new DateTime(2025, 1, 10);
+            var today = new DateTime(2025, 1, 15);
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(today.AddHours(12), TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, new DateRange(disabledStart ? start : null, new DateTime(2025, 1, 17)))
+                .Add(x => x.IsDateDisabledFunc, date => date == start || (disabledToday && date == today)));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-focus-trap").Count.Should().Be(1));
+            var markedDays = provider.FindAll("[data-mud-initial-focus]").Select(day => day.GetAttribute("aria-label"));
+            markedDays.Should().BeEquivalentTo(expectedDay is null ? [] : [expectedDay]);
+        }
+
+        /// <summary>
+        /// Opening with the mouse marks no day, since focus stays where the user clicked.
+        /// </summary>
+        [Test]
+        public async Task MouseOpen_MarksNoDayForFocus()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17))));
+
+            await comp.Find("input").ClickAsync();
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll("[data-mud-initial-focus]").Should().BeEmpty();
+        }
+
         [Test]
         public async Task Open_CloseByClickingOutsidePicker_CheckClosed()
         {

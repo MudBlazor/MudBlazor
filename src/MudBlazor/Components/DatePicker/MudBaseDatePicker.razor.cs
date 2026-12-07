@@ -993,6 +993,11 @@ namespace MudBlazor
         private protected virtual bool IsDaySelected(DateTime day) => false;
 
         /// <summary>
+        /// The day that focus starts on when the popup opens from the keyboard, or <c>null</c> to start on the popup's first button.
+        /// </summary>
+        private protected virtual DateTime? GetInitialFocusDay(DateTime today) => null;
+
+        /// <summary>
         /// Converts gregorian date into whatever year it is in the provided culture
         /// </summary>
         /// <param name="yearDate">Gregorian Date</param>

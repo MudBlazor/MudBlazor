@@ -119,7 +119,8 @@ namespace MudBlazor
 
         private Task FocusFirstAsync()
         {
-            return _root.MudFocusFirstAsync(2, 4).AsTask();
+            // A component inside the trap can mark the element that should take focus first, as a date picker does with its selected day.
+            return _root.MudFocusInitialAsync(2, 4).AsTask();
         }
 
         private Task FocusLastAsync()
