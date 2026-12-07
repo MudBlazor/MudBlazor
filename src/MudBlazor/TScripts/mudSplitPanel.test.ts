@@ -135,6 +135,30 @@ test("arrow keys step the divider and Home/End jump to the limits", () => {
     expect(key(divider, "Enter").defaultPrevented).toBe(false);
 });
 
+test("in a right-to-left layout dragging and arrow keys follow the mirrored panels", () => {
+    const { first, divider } = build();
+    document.getElementById("split")!.style.direction = "rtl";
+
+    drag(divider, 700, 600);
+    expect(first.style.width).toBe("400px");
+
+    key(divider, "ArrowLeft");
+    expect(first.style.width).toBe("410px");
+    key(divider, "ArrowRight");
+    key(divider, "ArrowRight");
+    expect(first.style.width).toBe("390px");
+});
+
+test("a horizontal divider ignores a right-to-left layout", () => {
+    const { first, divider } = build(200, true);
+    document.getElementById("split")!.style.direction = "rtl";
+
+    drag(divider, 200, 250);
+    expect(first.style.height).toBe("250px");
+    key(divider, "ArrowDown");
+    expect(first.style.height).toBe("260px");
+});
+
 test("a horizontal divider steps with the up and down arrows", () => {
     const { first, divider } = build(200, true);
 

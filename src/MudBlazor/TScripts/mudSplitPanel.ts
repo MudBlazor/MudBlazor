@@ -9,6 +9,11 @@ function clientPosition(e: PointerLikeEvent) {
     return { clientX: touch.clientX, clientY: touch.clientY };
 }
 
+// 1 when moving right grows the first panel, and -1 in a right-to-left layout, where the first panel sits on the right.
+function inlineDirection(element: HTMLElement) {
+    return getComputedStyle(element).direction === "rtl" ? -1 : 1;
+}
+
 // noinspection JSUnusedGlobalSymbols
 /**
  * SplitPanel resize behavior for the MudSplitPanel component.
@@ -23,6 +28,7 @@ export default class MudSplitPanel {
     declare isDragging: boolean;
     declare dividerHasMoved: boolean;
     declare startPos: number;
+    declare startDirection: number;
     declare startFirstSize: number;
     declare lastTap: number;
     declare lastDragEndDate: number;
@@ -168,6 +174,7 @@ export default class MudSplitPanel {
             document.body.style.cursor = "n-resize";
         } else {
             this.startPos = clientX;
+            this.startDirection = inlineDirection(this.container!);
             this.startFirstSize = this.firstPanel.offsetWidth;
             document.body.style.cursor = "ew-resize";
         }
@@ -183,7 +190,7 @@ export default class MudSplitPanel {
         if (!this.isDragging) return;
 
         const { clientX, clientY } = clientPosition(e);
-        const delta = this.horizontal ? clientY - this.startPos : clientX - this.startPos;
+        const delta = this.horizontal ? clientY - this.startPos : (clientX - this.startPos) * this.startDirection;
         const newFirstSize = this.startFirstSize + delta;
 
         const containerSize = this._getContainerSize();
@@ -269,9 +276,9 @@ export default class MudSplitPanel {
                 this._setPanelSizes(containerSize - this.panelGap - this.minPanelSize, containerSize);
             }
         } else if (key === "ArrowLeft") {
-            delta = -this.keyboardStep;
+            delta = -this.keyboardStep * inlineDirection(this.container!);
         } else if (key === "ArrowRight") {
-            delta = this.keyboardStep;
+            delta = this.keyboardStep * inlineDirection(this.container!);
         } else if (key === "Home") {
             this._setPanelSizes(this.minPanelSize, containerSize);
         } else if (key === "End") {
