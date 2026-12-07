@@ -960,7 +960,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Line)
                 .Add(p => p.ChartLabels, [""])
-                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc })
+                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc, YAxisTicks = 20 })
                 .Add(p => p.ChartSeries, [new() { Data = new([YAxisTestValue]) }])
             );
 
@@ -1142,6 +1142,39 @@ namespace MudBlazor.UnitTests.Components
 
             yCoordinates.Count.Should().BeGreaterThan(0, "bar path should contain Y coordinates");
             yCoordinates.Distinct().Count().Should().BeGreaterThan(1, "small stacked segment should have non-zero height (different Y coordinates)");
+        }
+
+        /// <summary>
+        /// HeatMap row labels and formatted legend labels containing markup characters are HTML-encoded rather than parsed as raw SVG.
+        /// </summary>
+        [Test]
+        [TestCase(YAxisLabelPosition.Left, Position.Bottom)]
+        [TestCase(YAxisLabelPosition.Right, Position.Right)]
+        public void HeatMap_HtmlEncodesRowAndLegendLabels(YAxisLabelPosition yAxisPosition, Position legendPosition)
+        {
+            const string rowPayload = "Row</text><g data-injected='row'></g><text>";
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = rowPayload, Data = new double[] { 1, 2 } }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.LegendPosition, legendPosition)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions
+                {
+                    YAxisLabelPosition = yAxisPosition,
+                    ShowLegend = true,
+                    ShowLegendLabels = true,
+                    ValueFormatString = "<0&"
+                }));
+
+            comp.FindAll("g[data-injected]").Should().BeEmpty();
+            comp.Find("text.mud-charts-yaxis").TextContent.Should().Be(rowPayload);
+            var legendLabels = comp.FindAll("g.mud-chart-heatmap-legend text");
+            legendLabels.Should().NotBeEmpty();
+            legendLabels.Should().AllSatisfy(x => x.TextContent.Should().StartWith("<").And.EndWith("&"));
         }
     }
 }

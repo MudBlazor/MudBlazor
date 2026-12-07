@@ -126,8 +126,8 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
 
     private static ReadOnlySpan<double> RoundGridStepMultiples => [1, 2, 5, 10, 20];
 
-    // The step an axis takes when the chart has no options, the same one new options start with.
-    private protected const int DefaultGridStep = 20;
+    // The gridline limit an axis keeps to when the chart has no options, the same one new options start with.
+    private protected const int DefaultMaxGridLines = 20;
 
     /// <summary>
     /// The default width of the chart bounds.
@@ -352,14 +352,13 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     }
 
     /// <summary>
-    /// Gets the spacing between horizontal gridlines from the chart's options.
+    /// Gets the spacing between horizontal gridlines from the chart's options, or picks a round one when the chart has none.
     /// </summary>
     /// <param name="min">The lowest value the axis has to reach.</param>
     /// <param name="max">The highest value the axis has to reach.</param>
     /// <returns>The spacing between gridlines.</returns>
-    private protected T GetGridYUnits(T min, T max) => ChartOptions is { } options
-        ? GetGridUnits(options.YAxisTicks, options.MaxNumYAxisTicks, min, max)
-        : T.CreateSaturating(DefaultGridStep);
+    private protected T GetGridYUnits(T min, T max) =>
+        GetGridUnits(ChartOptions?.YAxisTicks ?? 0, ChartOptions?.MaxNumYAxisTicks ?? DefaultMaxGridLines, min, max);
 
     /// <summary>
     /// Gets the spacing between gridlines on an axis.

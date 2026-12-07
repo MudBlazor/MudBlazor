@@ -218,6 +218,42 @@ namespace MudBlazor.UnitTests.Components
             cells[18].TextContent.Should().Be("C"); cells[19].TextContent.Should().Be("55"); cells[20].TextContent.Should().Be("222222");
         }
 
+        /// <summary>
+        /// A virtualized grid keeps rendering when an edit makes a row's item equal to another row's item and the rows move.
+        /// </summary>
+        [Test]
+        public async Task DataGridVirtualize_RendersItemEditedToEqualAnother()
+        {
+            var ann = new EntityWithNameKey { Name = "Ann" };
+            var bob = new EntityWithNameKey { Name = "Bob" };
+            var comp = Context.Render<MudDataGrid<EntityWithNameKey>>(p => p
+                .Add(x => x.Items, new List<EntityWithNameKey> { ann, bob })
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<EntityWithNameKey, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<EntityWithNameKey, string>.Property), (Expression<Func<EntityWithNameKey, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            bob.Name = "Ann";
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new List<EntityWithNameKey> { new() { Name = "Cid" }, ann, bob }));
+
+            comp.FindAll("tbody tr.mud-table-row").Select(row => row.TextContent.Trim()).Should().Equal("Cid", "Ann", "Ann");
+        }
+
+        /// <summary>
+        /// An item whose equality reads a property that can change, like an entity compared by a business key.
+        /// </summary>
+        private sealed class EntityWithNameKey
+        {
+            public string Name { get; set; } = "";
+
+            public override bool Equals(object obj) => obj is EntityWithNameKey other && other.Name == Name;
+
+            public override int GetHashCode() => Name.GetHashCode();
+        }
+
         [Test]
         public void DataGridVirtualizeSpacerElementsAreTableRows()
         {
@@ -1335,6 +1371,101 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// With ScrollToTopOnPageChange, changing the page or the rows per page scrolls the grid's container to its top (#11212).
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChange()
+        {
+            var comp = Context.Render<DataGridPaginationTest>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            // The first render doesn't scroll.
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            // Next page.
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("10");
+            ResetScrollTopCalls().Should().ContainSingle()
+                .Which.Arguments[0].Should().BeOfType<ElementReference>()
+                .Which.Id.Should().NotBeNullOrEmpty();
+
+            // Programmatic navigation.
+            await comp.InvokeAsync(() => dataGrid.Instance.NavigateTo(Page.First));
+            ResetScrollTopCalls().Should().HaveCount(2);
+
+            // Rows per page.
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // A render without a page change doesn't scroll.
+            comp.Render();
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // Only the vertical position is reset: scrollTo, which also sets the horizontal position, isn't used.
+            Context.JSInterop.Invocations.Should().NotContain(x => x.Identifier == "mudScrollManager.scrollTo");
+        }
+
+        /// <summary>
+        /// With ServerData, the scroll waits for the render that shows the loaded page, not the loading render of the old rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWaitsForServerData()
+        {
+            var comp = Context.Render<DataGridServerScrollToTopTest>();
+            await comp.InvokeAsync(comp.Instance.Gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 0"));
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            var gate = comp.Instance.Gate;
+            await comp.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+
+            // The second page is still loading.
+            comp.FindComponent<MudDataGrid<DataGridServerScrollToTopTest.Item>>().Instance.Loading.Should().BeTrue();
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            await comp.InvokeAsync(gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 10"));
+            ResetScrollTopCalls().Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// Without Items or ServerData the grid renders no container, so a page change makes no scroll call.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWithoutContainer()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridPaginationTest.Item>>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            comp.FindAll(".mud-table-container").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(self => self.Add(x => x.CurrentPage, 1));
+
+            comp.Instance.CurrentPage.Should().Be(1);
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Without ScrollToTopOnPageChange, changing the page doesn't scroll the grid.
+        /// </summary>
+        [Test]
+        public async Task DataGridDoesNotScrollToTopOnPageChangeByDefault()
+        {
+            var comp = Context.Render<DataGridPaginationTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("0");
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Returns the calls made to the scroll manager's <c>resetScrollTop</c>, which the grid invokes to scroll its rows to the top.
+        /// </summary>
+        private List<Bunit.JSRuntimeInvocation> ResetScrollTopCalls()
+            => Context.JSInterop.Invocations.Where(x => x.Identifier == "mudScrollManager.resetScrollTop").ToList();
+
+        /// <summary>
         /// Tests that the "All" data grid pager option shows all items
         /// </summary>
         [Test]
@@ -1556,6 +1687,118 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td")[8].Html().Trim().Should().Be("snakex64");
 
             //if no crash occurs, we know the datagrid is properly filtering out the GetOnly property when calling set
+        }
+
+        /// <summary>
+        /// Closing the form edit dialog by clicking outside it raises CanceledEditingItem and ends the edit (#12856).
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_BackdropClick_RaisesCanceledEditingItem()
+        {
+            var canceled = new List<DataGridFormEditTest.Model>();
+            var committed = new List<DataGridFormEditTest.Model>();
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid(canceled, committed);
+
+            await dataGrid.FindAll("tbody tr")[1].ClickAsync();
+            await provider.Find(".mud-overlay").ClickAsync();
+
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+            // The inline dialog reports an outside close from a continuation of the dialog result, so wait for the grid's render.
+            await dataGrid.WaitForAssertionAsync(() => canceled.Select(x => x.Name).Should().Equal("Johanna"));
+            committed.Should().BeEmpty();
+            dataGrid.Instance._editingItem.Should().BeNull();
+            dataGrid.Instance._isEditFormOpen.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Closing the form edit dialog with Escape raises CanceledEditingItem (#12856).
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_EscapeKey_RaisesCanceledEditingItem()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var canceled = new List<DataGridFormEditTest.Model>();
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid(canceled, [], new DialogOptions { CloseOnEscapeKey = true });
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            var container = provider.FindComponent<MudDialogContainer>().Instance;
+            await provider.InvokeAsync(() => keyInterceptorService.OnKeyDown(container.ElementId, new KeyboardEventArgs { Key = "Escape", Type = "keydown" }));
+
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+            await dataGrid.WaitForAssertionAsync(() => canceled.Select(x => x.Name).Should().Equal("John"));
+        }
+
+        /// <summary>
+        /// The form edit dialog's Save and Cancel buttons raise CanceledEditingItem only for Cancel, and only once.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_SaveAndCancelButtons_RaiseCanceledEditingItemOnce()
+        {
+            var canceled = new List<DataGridFormEditTest.Model>();
+            var committed = new List<DataGridFormEditTest.Model>();
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid(canceled, committed);
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+            committed.Select(x => x.Name).Should().Equal("John");
+            canceled.Should().BeEmpty();
+
+            await dataGrid.FindAll("tbody tr")[1].ClickAsync();
+            await provider.Find(".mud-dialog-actions .mud-button-filled-default").ClickAsync();
+
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+            canceled.Select(x => x.Name).Should().Equal("Johanna");
+            committed.Should().HaveCount(1);
+        }
+
+        /// <summary>
+        /// The edit dialog reporting an open, or a close after the form already closed, doesn't cancel the edit again.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_DialogVisibleChanged_CancelsOnlyWhileFormOpen()
+        {
+            var canceled = new List<DataGridFormEditTest.Model>();
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid(canceled, []);
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            var dialog = dataGrid.FindComponent<MudDialog>().Instance;
+            await dataGrid.InvokeAsync(() => dialog.VisibleChanged.InvokeAsync(true));
+
+            canceled.Should().BeEmpty();
+            dataGrid.Instance._isEditFormOpen.Should().BeTrue();
+
+            await provider.Find(".mud-dialog-actions .mud-button-filled-default").ClickAsync();
+            await dataGrid.InvokeAsync(() => dialog.VisibleChanged.InvokeAsync(false));
+
+            canceled.Select(x => x.Name).Should().Equal("John");
+            dataGrid.Instance._isEditFormOpen.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Renders a form edit grid that opens its dialog on row click and records canceled and committed items.
+        /// </summary>
+        private IRenderedComponent<MudDataGrid<DataGridFormEditTest.Model>> RenderFormEditGrid(List<DataGridFormEditTest.Model> canceled, List<DataGridFormEditTest.Model> committed, DialogOptions editDialogOptions = null)
+        {
+            return Context.Render<MudDataGrid<DataGridFormEditTest.Model>>(parameters => parameters
+                .Add(x => x.Items, [new() { Name = "John", Age = 45 }, new() { Name = "Johanna", Age = 23 }])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Form)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.OnRowClick)
+                .Add(x => x.EditDialogOptions, editDialogOptions)
+                .Add(x => x.CanceledEditingItem, item => canceled.Add(item))
+                .Add(x => x.CommittedItemChanged, item => committed.Add(item))
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<DataGridFormEditTest.Model, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<DataGridFormEditTest.Model, string>.Property), (Expression<Func<DataGridFormEditTest.Model, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
         }
 
         [Theory]
@@ -2124,6 +2367,53 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".mud-table-body tr td")[0].ContextMenu();
 
             comp.Instance.RowContextMenuClicked.Should().BeTrue("without a CellContextMenuClick delegate the right-click bubbles to the tr @oncontextmenu");
+        }
+
+        /// <summary>
+        /// Editor focus selects the row only when enabled and does not render again for an already selected row (#11895).
+        /// </summary>
+        [TestCase(true, false, true, true)]
+        [TestCase(false, false, true, false)]
+        [TestCase(true, true, true, false)]
+        [TestCase(true, false, false, false)]
+        public async Task DataGridCellEditorFocus_SelectsRowWhenEnabled(bool selectOnFocus, bool multiSelection, bool selectOnRowClick, bool selectsRow)
+        {
+            var first = new TestModel1("A", null);
+            var second = new TestModel1("B", null);
+            var selected = first;
+            var comp = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(p => p.Items, new[] { first, second })
+                .Add(p => p.SelectedItem, first)
+                .Add(p => p.SelectedItemChanged, item => selected = item)
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, DataGridEditMode.Cell)
+                .Add(p => p.MultiSelection, multiSelection)
+                .Add(p => p.SelectOnRowClick, selectOnRowClick)
+                .Add(p => p.SelectOnCellEditFocus, selectOnFocus)
+                .Add(p => p.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(item => item.Name));
+                    builder.CloseComponent();
+                }));
+
+            var editor = comp.FindAll("tbody td input")[1];
+            if (selectsRow)
+            {
+                await editor.TriggerEventAsync("onfocusin", new FocusEventArgs());
+                selected.Should().Be(second);
+                var renderCount = comp.RenderCount;
+                await comp.FindAll("tbody td input")[1].TriggerEventAsync("onfocusin", new FocusEventArgs());
+                comp.RenderCount.Should().Be(renderCount);
+                await comp.FindAll("tbody td input")[1].ClickAsync();
+                selected.Should().Be(second);
+            }
+            else
+            {
+                var focus = async () => await editor.TriggerEventAsync("onfocusin", new FocusEventArgs());
+                await focus.Should().ThrowAsync<MissingEventHandlerException>();
+                selected.Should().Be(first);
+            }
         }
 
         /// <summary>
@@ -6757,6 +7047,53 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td input")[4].GetAttribute("value").Trim().Should().Be("2#1");
         }
 
+        /// <summary>
+        /// The date and time filter pickers show the filter value in the column's culture in every filter mode (#13955).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        [TestCase(DataGridFilterMode.ColumnFilterRow)]
+        public async Task DataGridDateFilterPickers_UseColumnCulture(DataGridFilterMode mode)
+        {
+            // Danish differs from the invariant test culture in both the date pattern and the time separator.
+            var danish = CultureInfo.GetCultureInfo("da-DK");
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, DatePropertyColumns(danish)));
+            var hiredOnFilter = comp.Instance.RenderedColumns[0].FilterContext.FilterDefinition!;
+            hiredOnFilter.Value = new DateTime(2011, 1, 2, 14, 30, 0);
+            var startDateFilter = comp.Instance.RenderedColumns[1].FilterContext.FilterDefinition!;
+            startDateFilter.Value = new DateOnly(2011, 1, 2);
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(hiredOnFilter));
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(startDateFilter));
+            // The filter row has no header filter buttons; the other modes open each column's filters from its header.
+            for (var i = 0; i < comp.FindAll(".filter-button.filtered").Count; i++)
+            {
+                await comp.FindAll(".filter-button.filtered")[i].ClickAsync();
+            }
+
+            IRenderedComponent<IComponent> pickerHost = mode == DataGridFilterMode.ColumnFilterRow ? comp : popoverProvider;
+            pickerHost.FindComponents<MudDatePicker>().Select(x => x.Find("input").GetAttribute("value")).Should().Equal("02.01.2011", "02.01.2011");
+            pickerHost.FindComponent<MudTimePicker>().Find("input").GetAttribute("value").Should().Be("14.30");
+        }
+
+        /// <summary>
+        /// Date cells without a <see cref="Column{T}.ContentFormat"/> show their value in the column's culture.
+        /// </summary>
+        [Test]
+        public void DataGridDateCells_UseColumnCulture()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Columns, DatePropertyColumns(CultureInfo.GetCultureInfo("da-DK"))));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("02.01.2011 14.30.00", "02.01.2011");
+        }
+
         [Test]
         public async Task DataGridSortIndicator()
         {
@@ -8062,6 +8399,69 @@ namespace MudBlazor.UnitTests.Components
             dragHandles.Should().AllSatisfy(handle => handle.GetAttribute("aria-label").Should().Be("Reorder column"));
         }
 
+        /// <summary>
+        /// Insert drop zones take pointer events only during a column drag, so header buttons stay clickable (#14132).
+        /// </summary>
+        [Test]
+        public async Task DataGridDragAndDrop_InsertMode_DropZonesActiveOnlyDuringDrag()
+        {
+            var comp = Context.Render<DataGridDragAndDropTest_InsertMode>(param => param
+                .Add(p => p.DragIndicatorIcon, null));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridDragAndDropTest_InsertMode.Model>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.DropContainerHasChanged());
+
+            // When no drag is in progress, insert drop zones remain inactive so pointer-events stay disabled
+            var idleZones = dataGrid.FindAll(".grid-dropzone");
+            idleZones.Should().HaveCount(6);
+            idleZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Header column options menu remains reachable with DragIndicatorIcon=null
+            await dataGrid.FindAll("th .mud-menu button")[4].ClickAsync();
+            comp.FindAll(".mud-menu-item").Should().NotBeEmpty();
+
+            // Starting a drag activates all insert drop zones
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var activeZones = dataGrid.FindAll(".grid-dropzone");
+            activeZones.Should().HaveCount(6);
+            activeZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            // Canceling the drag deactivates all insert drop zones again
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragEndAsync(new DragEventArgs());
+
+            var canceledZones = dataGrid.FindAll(".grid-dropzone");
+            canceledZones.Should().HaveCount(6);
+            canceledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Completing a drop onto an insert drop zone reorders columns and deactivates drop zones afterward
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var draggingZones = dataGrid.FindAll(".grid-dropzone");
+            draggingZones.Should().HaveCount(6);
+            draggingZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "__mud_dg_pre__:Status")
+                .Children[0]
+                .DropAsync(new DragEventArgs());
+
+            var reorderedHeaders = dataGrid.FindAll(".sortable-column-header");
+            reorderedHeaders.Select(header => header.InnerHtml).Should().Equal("Name", "Age", "HiredOn", "Status", "Hired");
+
+            var settledZones = dataGrid.FindAll(".grid-dropzone");
+            settledZones.Should().HaveCount(6);
+            settledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+        }
+
         [Test]
         [TestCase(true)]
         [TestCase(false)]
@@ -9319,6 +9719,18 @@ namespace MudBlazor.UnitTests.Components
         {
             builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, Severity?>>(0);
             builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, Severity?>.Property), (Expression<Func<DataGridFiltersTest.Model, Severity?>>)(x => x.Status));
+            builder.CloseComponent();
+        };
+
+        private static RenderFragment DatePropertyColumns(CultureInfo culture) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateTime?>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateTime?>>)(x => x.HiredOn));
+            builder.AddAttribute(2, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Culture), culture);
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateOnly?>>(3);
+            builder.AddAttribute(4, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateOnly?>>)(x => x.StartDate));
+            builder.AddAttribute(5, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Culture), culture);
             builder.CloseComponent();
         };
 

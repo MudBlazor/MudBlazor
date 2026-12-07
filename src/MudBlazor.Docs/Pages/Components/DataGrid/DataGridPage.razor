@@ -31,6 +31,11 @@
                     You would use TemplateColumns when you want to display a column without linking it directly to a property in the data source. For example, if you
                     wanted to show a column that has action buttons. TemplateColumn cannot infer things such as Title and SortBy like the PropertyColumn.
                     <br><br>
+                    A TemplateColumn has no property to sort or filter by, so its <CodeInline>Sortable</CodeInline> and <CodeInline>Filterable</CodeInline> default to <CodeInline>false</CodeInline> and it shows no filter UI, including its <CodeInline>FilterTemplate</CodeInline>.
+                    Its <CodeInline>ShowColumnOptions</CodeInline> also defaults to <CodeInline>false</CodeInline>, so its header has no column options menu even when <CodeInline>Sortable</CodeInline>, <CodeInline>Groupable</CodeInline> or <CodeInline>Hideable</CodeInline> is set.
+                    Set <CodeInline>ShowColumnOptions="true"</CodeInline> on the TemplateColumn to show the menu, and give it a <CodeInline>SortBy</CodeInline> or <CodeInline>GroupBy</CodeInline> function so sorting or grouping has a value to use.
+                    To show custom markup for a value that should stay sortable and filterable, use a PropertyColumn with a <CodeInline>CellTemplate</CodeInline> instead.
+                    <br><br>
                     You can pass a format string in the <CodeInline>Format</CodeInline> parameter on PropertyColumn to format the value for the cells.
                 </Description>
             </SectionHeader>
@@ -102,11 +107,29 @@
                     Editable cells use a matching input by default. Use an <CodeInline Tag>EditTemplate</CodeInline> for custom editors. In cell mode, standard columns commit automatically, but controls inside an <CodeInline Tag>EditTemplate</CodeInline> must handle commits in their value-changed callback.
                     <br /><br />
 
+                    Only <CodeInline>string</CodeInline> and number columns have a default input. For other types, see <MudLink Href="/components/datagrid#editors-for-other-types">Editors for Other Types</MudLink>.
+                    <br /><br />
+
                     To add and edit a new row programmatically, call <CodeInline>SetEditingItemAsync</CodeInline> with a new <CodeInline>T</CodeInline> instance in form mode. In cell mode, add the new item directly to <CodeInline>Items</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditingExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridEditingExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Editors for Other Types">
+                <Description>
+                    The default inputs are a text field for <CodeInline>string</CodeInline> columns and a numeric field for number columns.
+                    A column of any other type, such as <CodeInline>DateTime</CodeInline>, <CodeInline>bool</CodeInline> or an enum, can only be edited with an <CodeInline Tag>EditTemplate</CodeInline>.
+                    Without one, its cells stay read-only in cell and inline mode, and the dialog in form mode has no field for it.
+                    <br /><br />
+                    The controls in this example bind to the item directly. To also raise <CodeInline>CommittedItemChanges</CodeInline> in cell mode, handle the commit in their value-changed callback.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditOtherTypesExample)" Block="true" FullWidth="true">
+                <DataGridEditOtherTypesExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -195,6 +218,24 @@
                     <DataGridGroupingCustomizationExample />
                 </SectionContent>
             </DocsPageSection>
+
+            <DocsPageSection>
+                <SectionHeader Title="Expand a Single Group">
+                    <Description>
+                        Call <CodeInline>ToggleGroupExpand</CodeInline> to expand or collapse one group from code.
+                        Its first argument is the <CodeInline>Title</CodeInline> of the grouped column, which for a <CodeInline>PropertyColumn</CodeInline> defaults to the property name.
+                        Its second argument is a <CodeInline>GroupKeyPath</CodeInline> with the group's key at every level from the top down, the same value as the group's <CodeInline>KeyPath</CodeInline>, so the Platform team in the Engineering department is <CodeInline>new GroupKeyPath(["Engineering", "Platform"])</CodeInline>.
+                        Each key is the value the column groups by, which is what its <CodeInline>GroupBy</CodeInline> function returns when one is set.
+                        Passing a key on its own, such as <CodeInline>"Platform"</CodeInline>, matches no group.
+                        <br /><br />
+                        A nested group only shows while its parent groups are expanded, so this example expands the department before the team.
+                        <CodeInline>ExpandAllGroupsAsync</CodeInline> and <CodeInline>CollapseAllGroupsAsync</CodeInline> replace any state set this way.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridGroupExpandExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridGroupExpandExample />
+                </SectionContent>
+            </DocsPageSection>
         </DocsPageSection>
         <DocsPageSection>
             <SectionHeader Title="Sorting">
@@ -254,6 +295,10 @@
                     <br><br>
                     String filtering case sensitivity can be configured globally with <CodeInline>FilterCaseSensitivity</CodeInline>.
                     <br><br>
+                    Filters combine with AND: a row is shown only when it matches every filter and the <CodeInline>QuickFilter</CodeInline>, so two filters on the same column narrow the results instead of widening them.
+                    To match any of several values in one column, give the column a <CodeInline>FilterTemplate</CodeInline> that sets a custom <CodeInline>FilterFunction</CodeInline> on its filter definition, as the Category column does in <MudLink Href="/components/datagrid#filtering-simple-filtertemplate">Simple FilterTemplate</MudLink>.
+                    With <CodeInline>ServerData</CodeInline> or <CodeInline>VirtualizeServerData</CodeInline>, your function receives the filter definitions and decides how to combine them.
+                    <br><br>
                     For backend data scenarios, see <MudLink Href="/components/datagrid#server-side-filtering-sorting-and-pagination">Server Side Filtering, Sorting and Pagination</MudLink>.
                     <br /><br/>
                     QuickFilter is shown in <MudLink Href="/components/datagrid#advanced-data-grid">Advanced Data Grid</MudLink>.
@@ -304,6 +349,36 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Pagination">
+                <Description>
+                    Add a <CodeInline>MudDataGridPager</CodeInline> to <CodeInline>PagerContent</CodeInline> to split the rows into pages.
+                    To open a specific page, bind <CodeInline>CurrentPage</CodeInline> with <CodeInline>@@bind-CurrentPage</CodeInline> and set it from code, as the page field in this example does.
+                    <CodeInline>CurrentPage</CodeInline> is zero-based, so the first page is <CodeInline>0</CodeInline>.
+                    The pager's buttons update the bound value, and <CodeInline>NavigateTo</CodeInline> moves to the first, previous, next or last page.
+                    <br /><br />
+                    With <CodeInline>Items</CodeInline>, a page past the end shows the last page.
+                    With <CodeInline>ServerData</CodeInline>, a new <CodeInline>CurrentPage</CodeInline> loads that page, and a page past the end goes back to the first page.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridGoToPageExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridGoToPageExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Scroll to Top on Page Change">
+                <Description>
+                    When the rows scroll inside the grid, for instance with a <CodeInline>Height</CodeInline>, the scroll position stays where it was when another page is shown.
+                    Set <CodeInline>ScrollToTopOnPageChange</CodeInline> to <CodeInline>true</CodeInline> to start each page from its first row.
+                    The rows are also scrolled back when <CodeInline>RowsPerPage</CodeInline> changes.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridScrollToTopExample)" Block="true" FullWidth="true">
+                <DataGridScrollToTopExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Row Selection">
                 <Description>
                     The <CodeInline>&lt;MudDataGrid></CodeInline> component supports both single and multi-row selection.<br><br>
@@ -311,6 +386,9 @@
                     Row clicks are enabled by default via the <CodeInline>SelectOnRowClick</CodeInline> property (default: <CodeInline>true</CodeInline>). 
                     This allows users to select a row by clicking anywhere on it.
                     Set it to <CodeInline>false</CodeInline> to leave selection to the checkboxes; the <CodeInline>RowClick</CodeInline> event is raised either way.<br>
+                    In cell edit mode, editors such as autocompletes and selects keep their clicks from reaching the row, so clicking them doesn't select it.
+                    Set <CodeInline>SelectOnCellEditFocus</CodeInline> to select a row whenever focus enters one of its editors, by click or by Tab.
+                    It applies to single selection with <CodeInline>SelectOnRowClick</CodeInline> enabled.<br>
                     To provide visual feedback and explicit selection controls, add a <CodeInline>SelectColumn</CodeInline> in the <CodeInline>&lt;Columns></CodeInline> definition. 
                     This renders a checkbox for each row.<br><br>
                     When using <CodeInline>SelectColumn</CodeInline> checkboxes, built-in accessible labels are provided by default and can be overridden with <CodeInline>AriaLabelFunc</CodeInline>.
@@ -328,6 +406,37 @@
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridSelectionExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridSelectionExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Row Clicks and Highlighting">
+                <Description>
+                    <CodeInline>RowClick</CodeInline> is raised for every click on a row, and <CodeInline>DataGridRowClickEventArgs.MouseEventArgs.Detail</CodeInline> counts consecutive clicks, so a double click raises it a second time with a <CodeInline>Detail</CodeInline> of <CodeInline>2</CodeInline>.
+                    The first click of a double click still arrives as a single click, so this example selects a row on the first click and opens it on the second.
+                    While <CodeInline>CellClick</CodeInline> is set, a click on a cell raises <CodeInline>CellClick</CodeInline> instead of <CodeInline>RowClick</CodeInline>, with the same <CodeInline>MouseEventArgs</CodeInline>.
+                    <br /><br />
+                    To highlight the selected row, compare each item with the selection in <CodeInline>RowStyleFunc</CodeInline> or <CodeInline>RowClassFunc</CodeInline>.
+                    A row click toggles the selection when <CodeInline>SelectOnRowClick</CodeInline> is enabled, so the second click of a double click would clear it again.
+                    This example sets <CodeInline>SelectOnRowClick="false"</CodeInline> and keeps the selected row itself.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowClickHighlightExample)" ShowCode="false" Block="true" FullWidth="true">
+                <DataGridRowClickHighlightExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Buttons and Links in Rows">
+                <Description>
+                    Clicking a <CodeInline>MudButton</CodeInline> in a row doesn't raise <CodeInline>RowClick</CodeInline>, because the button keeps the click from reaching the row.
+                    With <CodeInline>Href</CodeInline> set, the button renders a link, and clicking it opens the link and also raises <CodeInline>RowClick</CodeInline>, or <CodeInline>CellClick</CodeInline> if that is set.
+                    The same goes for <CodeInline>MudLink</CodeInline>.
+                    To only open the link, wrap it in an element with <CodeInline>@("@onclick:stopPropagation")</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowLinkExample)" Block="true" FullWidth="true">
+                <DataGridRowLinkExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -433,6 +542,9 @@
                 <Description>
                     The <CodeInline>&lt;MudDataGrid></CodeInline> allows you to make a column stick to the left or right. Setting the <CodeInline>StickyLeft</CodeInline> or <CodeInline>StickyRight</CodeInline> properties
                     to <CodeInline>true</CodeInline> will make those columns "sticky". You must turn on <CodeInline>HorizontalScrollbar</CodeInline> to see the columns stick to either side.
+                    <br><br>
+                    <CodeInline>PropertyColumn</CodeInline>, <CodeInline>TemplateColumn</CodeInline> and <CodeInline>SelectColumn</CodeInline> all support these properties.
+                    For example, <CodeInline>&lt;SelectColumn StickyLeft="true" /></CodeInline> keeps the selection checkboxes visible while the grid scrolls.
                     <br><br>
                     There are a couple of things to keep in mind with sticky columns. First, if there are not enough columns and data to force the data grid to scroll, you will not see
                     the columns stick, and that is by design and simply how sticky works in CSS. Secondly, there is nothing stopping you from making multiple columns sticky, but it will
@@ -555,6 +667,19 @@
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridColumnsPanelExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridColumnsPanelExample />
             </SectionContent>
+
+            <DocsPageSection>
+                <SectionHeader Title="Custom Trigger">
+                    <Description>
+                        <CodeInline>ShowMenuIcon="true"</CodeInline> adds a settings menu to the toolbar, with a Columns item that opens the panel.
+                        To open the panel from your own control instead, such as a button at the start of the toolbar, leave <CodeInline>ShowMenuIcon</CodeInline> off and call <CodeInline>ShowColumnsPanel</CodeInline>.
+                        Pass it the click's <CodeInline>MouseEventArgs</CodeInline> to open the panel where the user clicked.
+                    </Description>
+                </SectionHeader>
+                <SectionContent DarkenBackground="true" Code="@nameof(DataGridColumnsPanelTriggerExample)" ShowCode="false" Block="true" FullWidth="true">
+                    <DataGridColumnsPanelTriggerExample />
+                </SectionContent>
+            </DocsPageSection>
         </DocsPageSection>
 
         <DocsPageSection>

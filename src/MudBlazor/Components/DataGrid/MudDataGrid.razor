@@ -283,7 +283,7 @@
                                 <MudDropZone T="Column<T>"
                                              Identifier="@($"{PrePrefix}{context.PropertyName}")"
                                              AllowReorder="@isPreZoneAllowed"
-                                             Class="grid-dropzone dropzone-pre"
+                                             Class="@GetInsertDropZoneClass("dropzone-pre")"
                                              CanDrop="@(item => isPreZoneAllowed)" />
                                 <div style="width: 100%">
                                     @context.HeaderCell.TableHeader()
@@ -293,7 +293,7 @@
                                     <MudDropZone T="Column<T>"
                                                  Identifier="@($"{PostPrefix}{context.PropertyName}")"
                                                  AllowReorder="@(context.DragAndDropEnabled ?? true)"
-                                                 Class="grid-dropzone dropzone-post"
+                                                 Class="@GetInsertDropZoneClass("dropzone-post")"
                                                  CanDrop="@(item => context.DragAndDropEnabled != false)" />
                                 }
                             </div>
@@ -314,7 +314,7 @@
         }
     </div>
     <CascadingValue Value="true" IsFixed Name="IsNested">
-        <MudDialog Options="EditDialogOptions" @bind-Visible="_isEditFormOpen" DefaultFocus="DefaultFocus.FirstChild">
+        <MudDialog Options="EditDialogOptions" Visible="_isEditFormOpen" VisibleChanged="OnEditFormVisibleChangedAsync" DefaultFocus="DefaultFocus.FirstChild">
             <DialogContent>
                 <MudForm @ref="_editForm" FieldChanged="FormFieldChanged">
                     @foreach (var column in RenderedColumns)
@@ -414,12 +414,15 @@
                  var showEditMode = column.Editable && !ReadOnly &&
                                     (EditMode == DataGridEditMode.Cell || isInlineEditing) &&
                                     hasEditableContent;
-                 var cellClickCallback = GetCellClickCallback(item, rowIndex, colIndex, column);
+                 var selectOnFocus = showEditMode && EditMode == DataGridEditMode.Cell && SelectOnCellEditFocus && SelectOnRowClick && !MultiSelection;
+                 var cellClickCallback = GetCellClickCallback(item, rowIndex, colIndex, column, selectOnFocus);
+                 var cellFocusCallback = selectOnFocus ? CreateCellEditFocusCallback(item) : default;
                  var cellContextMenuClickCallback = GetCellContextMenuClickCallback(item, rowIndex, colIndex, column);
              }
              <td data-label="@column.Title" class="@cell.ComputedClass" style="@cell.ComputedStyle"
                  @onclick="cellClickCallback"
-                 @onclick:stopPropagation="@CellClick.HasDelegate"
+                 @onclick:stopPropagation="@(CellClick.HasDelegate || selectOnFocus)"
+                 @onfocusin="cellFocusCallback"
                  @oncontextmenu="cellContextMenuClickCallback"
                  @oncontextmenu:stopPropagation="@CellContextMenuClick.HasDelegate"
                  @oncontextmenu:preventDefault="@CellContextMenuClick.HasDelegate">
@@ -461,6 +464,10 @@
                          if (column.ContentFormat is not null)
                          {
                              @(((IFormattable?)cell.ComputedValue)?.ToString(column.ContentFormat, column.Culture))
+                         }
+                         else if (column.Culture is not null && cell.ComputedValue is IFormattable formattable)
+                         {
+                             @formattable.ToString(null, column.Culture)
                          }
                          else
                          {
@@ -587,16 +594,16 @@
                             }
                             else if (fieldType.IsDateOnly && !(filterDefinition.Operator ?? "").EndsWith("empty"))
                             {
-                                <MudDatePicker Date="@filter._valueDateOnlyForPicker" DateChanged="@filter.DateOnlyValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
+                                <MudDatePicker Culture="@filter.DatePickerCulture" Date="@filter._valueDateOnlyForPicker" DateChanged="@filter.DateOnlyValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
                             }
                             else if (fieldType.IsDateTime && !(filterDefinition.Operator ?? "").EndsWith("empty"))
                             {
                                 <MudGrid Spacing="0">
                                     <MudItem xs="7">
-                                        <MudDatePicker Date="@filter._valueDateTimeForPicker" DateChanged="@filter.DateValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
+                                        <MudDatePicker Culture="@filter.DatePickerCulture" Date="@filter._valueDateTimeForPicker" DateChanged="@filter.DateValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
                                     </MudItem>
                                     <MudItem xs="5">
-                                        <MudTimePicker Time="@filter._valueTime" TimeChanged="@filter.TimeValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-time" />
+                                        <MudTimePicker Culture="@filter.TimePickerCulture" Time="@filter._valueTime" TimeChanged="@filter.TimeValueChanged" Label="@Localizer[LanguageResource.MudDataGrid_Value]" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-time" />
                                     </MudItem>
                                 </MudGrid>
                             }
@@ -664,16 +671,16 @@
                         }
                         else if (fieldType.IsDateOnly && !(filterDefinition.Operator ?? "").EndsWith("empty"))
                         {
-                            <MudDatePicker Date="@filter._valueDateOnlyForPicker" DateChanged="@filter.DateOnlyValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
+                            <MudDatePicker Culture="@filter.DatePickerCulture" Date="@filter._valueDateOnlyForPicker" DateChanged="@filter.DateOnlyValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
                         }
                         else if (fieldType.IsDateTime && !(filterDefinition.Operator ?? "").EndsWith("empty"))
                         {
                             <MudGrid Spacing="0">
                                 <MudItem xs="7">
-                                    <MudDatePicker Date="@filter._valueDateTimeForPicker" DateChanged="@filter.DateValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
+                                    <MudDatePicker Culture="@filter.DatePickerCulture" Date="@filter._valueDateTimeForPicker" DateChanged="@filter.DateValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-date"/>
                                 </MudItem>
                                 <MudItem xs="5">
-                                    <MudTimePicker Time="@filter._valueTime" TimeChanged="@filter.TimeValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-time"/>
+                                    <MudTimePicker Culture="@filter.TimePickerCulture" Time="@filter._valueTime" TimeChanged="@filter.TimeValueChanged" Placeholder="@Localizer[LanguageResource.MudDataGrid_FilterValue]" Margin="@Margin.Dense" Class="filter-input-time"/>
                                 </MudItem>
                             </MudGrid>
                         }

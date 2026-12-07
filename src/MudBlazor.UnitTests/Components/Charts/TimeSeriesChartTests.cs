@@ -62,6 +62,90 @@ namespace MudBlazor.UnitTests.Charts
             };
         }
 
+        /// <summary>
+        /// Local timestamps remain ordered and evenly spaced across clock changes (#12916).
+        /// </summary>
+        [NonParallelizable]
+        [TestCase(3, 29, "00:30,02:00,02:30,03:00")]
+        [TestCase(10, 25, "01:30,01:00,01:30,02:00")]
+        [TestCase(2, 1, "00:30,01:00,01:30,02:00")]
+        public void LocalTimeSeriesUsesElapsedTimeForPointSpacing(int month, int day, string labels)
+        {
+            InLondonTimeZone(() =>
+            {
+                var start = new DateTime(2026, month, day, 0, 30, 0, DateTimeKind.Utc);
+                var dates = Enumerable.Range(0, 4).Select(i => start.AddMinutes(30 * i).ToLocalTime());
+                // A different provider zone must not affect DateTimeKind.Local samples or labels.
+                Context.AddFakeTimeProvider().SetLocalTimeZone(TimeZoneInfo.Utc);
+                var chart = RenderLocalTimeSeries(dates, TimeSpan.FromMinutes(30), "HH:mm");
+
+                chart.Find("path.mud-chart-serie.mud-chart-line").GetAttribute("d").Should()
+                    .Be("M 38 320 L 248.6667 320 L 459.3333 320 L 670 320");
+                chart.FindAll("g.mud-charts-xaxis text").Select(t => t.TextContent).Should().Equal(labels.Split(','));
+            });
+        }
+
+        /// <summary>
+        /// Daily labels stay at midnight and align with their points across 23- and 25-hour days (#12916).
+        /// </summary>
+        [NonParallelizable]
+        [TestCase(3, 28, "03-28 00:00,03-29 00:00,03-30 00:00,03-31 00:00", "M 38 320 L 251.6338 320 L 456.3662 320 L 670 320")]
+        [TestCase(10, 24, "10-24 00:00,10-25 00:00,10-26 00:00,10-27 00:00", "M 38 320 L 245.7808 320 L 462.2192 320 L 670 320")]
+        public void LocalTimeSeriesDailyTicksFollowTheCalendar(int month, int day, string labels, string path)
+        {
+            InLondonTimeZone(() =>
+            {
+                var start = new DateTime(2026, month, day, 0, 0, 0, DateTimeKind.Local);
+                var dates = Enumerable.Range(0, 4).Select(i => start.AddDays(i));
+                var chart = RenderLocalTimeSeries(dates, TimeSpan.FromDays(1), "MM-dd HH:mm");
+
+                chart.Find("path.mud-chart-serie.mud-chart-line").GetAttribute("d").Should().Be(path);
+                var ticks = chart.FindAll("g.mud-charts-xaxis text");
+                ticks.Select(t => t.TextContent).Should().Equal(labels.Split(','));
+                ticks.Select(t => t.GetAttribute("x")).Should().Equal(path.Split(' ').Where((_, i) => i % 3 == 1));
+            });
+        }
+
+        private IRenderedComponent<MudChart<double>> RenderLocalTimeSeries(IEnumerable<DateTime> dates, TimeSpan spacing, string format)
+        {
+            SetupBBoxInterop();
+            return Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Timeseries)
+                .Add(p => p.ChartSeries, [new() { Name = "Readings", Data = dates.Select(date => new TimeValue<double>(date, 1000)).ToList() }])
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format, YAxisTicks = 20 }));
+        }
+
+        /// <summary>
+        /// Runs <paramref name="test"/> with London as the local time zone, or skips it on Windows unless the machine is already on London time.
+        /// </summary>
+        private static void InLondonTimeZone(Action test)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                // Windows does not honor the process TZ override used by Unix.
+                if (!TimeZoneInfo.Local.HasSameRules(TimeZoneInfo.FindSystemTimeZoneById("Europe/London")))
+                {
+                    Assert.Ignore("This test requires London local time on Windows.");
+                }
+
+                test();
+                return;
+            }
+
+            var original = Environment.GetEnvironmentVariable("TZ");
+            try
+            {
+                Environment.SetEnvironmentVariable("TZ", "Europe/London");
+                TimeZoneInfo.ClearCachedData();
+                test();
+            }
+            finally
+            {
+                Environment.SetEnvironmentVariable("TZ", original);
+                TimeZoneInfo.ClearCachedData();
+            }
+        }
+
         [Test]
         public void TimeSeriesChartBasicExample()
         {
@@ -79,7 +163,7 @@ namespace MudBlazor.UnitTests.Charts
                         Visible = true,
                     }
                 ])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1) }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1), YAxisTicks = 20 }));
 
             // check the line path
             comp.Markup.Should().ContainEquivalentOf("<path class=\"mud-chart-serie mud-chart-line\" blazor:onclick=\"1\" fill=\"none\" stroke=\"#2979FF\" stroke-opacity=\"1\" stroke-width=\"3\" d=\"M 38 320 L 248.6667 320 L 459.3333 320 L 670 320\"></path>");
@@ -107,7 +191,7 @@ namespace MudBlazor.UnitTests.Charts
                         Visible = true,
                     }
                 ])
-                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1) }));
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions() { TimeLabelSpacing = TimeSpan.FromHours(1), YAxisTicks = 20 }));
 
             // check the line path
             comp.Markup.Should().ContainEquivalentOf("<path class=\"mud-chart-serie mud-chart-line\" blazor:onclick=\"1\" fill=\"none\" stroke=\"#2979FF\" stroke-opacity=\"1\" stroke-width=\"3\" d=\"M 38 320 L 248.6667 320 L 459.3333 320 L 670 320\"></path>");
@@ -163,7 +247,8 @@ namespace MudBlazor.UnitTests.Charts
                 {
                     TimeLabelSpacing = TimeSpan.FromHours(1),
                     LineDisplayType = LineDisplayType.Line,
-                    TimeLabelSpacingRounding = true
+                    TimeLabelSpacingRounding = true,
+                    YAxisTicks = 20
                 }));
 
             // check the axis
@@ -191,7 +276,8 @@ namespace MudBlazor.UnitTests.Charts
                     TimeLabelSpacingRoundingPadSeries = true,
                     TimeLabelSpacing = TimeSpan.FromHours(1),
                     LineDisplayType = LineDisplayType.Line,
-                    TimeLabelSpacingRounding = true
+                    TimeLabelSpacingRounding = true,
+                    YAxisTicks = 20
                 }));
 
             // check the axis
@@ -552,6 +638,43 @@ namespace MudBlazor.UnitTests.Charts
 
             // Leaving the hovered marker out shifted the sequence numbers of every point drawn after it, so each hover rebuilt all of them.
             MarkerCount().Should().Be(4);
+        }
+
+        /// <summary>
+        /// A hover point has a fill only while it is hovered, set to its series color.
+        /// </summary>
+        [Test]
+        public async Task TimeSeriesChartHoverFillsOnlyTheHoveredPoint()
+        {
+            SetupBBoxInterop();
+            var time = new DateTime(2000, 1, 1);
+            var palette = new[] { "#2979FF" };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Timeseries)
+                .Add(p => p.ChartSeries, BuildSeries(time, count: 4))
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions
+                {
+                    TimeLabelSpacing = TimeSpan.FromHours(1),
+                    ChartPalette = palette,
+                    ShowToolTips = true,
+                }));
+
+            // Browsers parse SVG presentation attributes as CSS, and Firefox logs every empty fill as a parse error in the console.
+            // Leaving the attribute out keeps the same default fill, which "none" would not: the circle's inside would stop catching the mouse.
+            comp.FindAll("circle.mud-chart-hover-point").Should().HaveCount(4)
+                .And.OnlyContain(x => !x.HasAttribute("fill"), "no point is hovered yet");
+
+            await comp.FindAll("circle.mud-chart-hover-point")[1].MouseOverAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+            var points = comp.FindAll("circle.mud-chart-hover-point");
+            points[1].GetAttribute("fill").Should().Be(palette[0], "the hovered point is filled with its series color");
+            points.Where((_, i) => i != 1).Should().OnlyContain(x => !x.HasAttribute("fill"), "only the hovered point gets a fill");
+
+            await points[1].MouseOutAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs());
+
+            comp.FindAll("circle.mud-chart-hover-point").Should()
+                .OnlyContain(x => !x.HasAttribute("fill"), "mousing out takes the fill off again rather than leaving it empty");
         }
 
         /// <summary>

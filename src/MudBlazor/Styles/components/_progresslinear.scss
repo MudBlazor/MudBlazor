@@ -190,25 +190,54 @@
   &.mud-progress-indeterminate {
     &.horizontal {
       .mud-progress-linear-bar:first-child {
-        width: auto;
-        animation: mud-progress-linear-horizontal-keyframes-indeterminate1 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+        animation: mud-progress-linear-horizontal-keyframes-indeterminate1-transform 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
       }
 
+      // Holding the first keyframe through the delay keeps the bar off the track until it starts, as the zero-width bar did before.
       .mud-progress-linear-bar:last-child {
-        width: auto;
-        animation: mud-progress-linear-horizontal-keyframes-indeterminate2 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite;
+        animation: mud-progress-linear-horizontal-keyframes-indeterminate2-transform 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite backwards;
       }
     }
 
     &.vertical {
+      .mud-progress-linear-bar {
+        transform-origin: top;
+      }
+
       .mud-progress-linear-bar:first-child {
-        height: auto;
-        animation: mud-progress-linear-vertical-keyframes-indeterminate1 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+        animation: mud-progress-linear-vertical-keyframes-indeterminate1-transform 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
       }
 
       .mud-progress-linear-bar:last-child {
-        height: auto;
-        animation: mud-progress-linear-vertical-keyframes-indeterminate2 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite;
+        animation: mud-progress-linear-vertical-keyframes-indeterminate2-transform 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite;
+      }
+    }
+
+    // Scaling a bar would squash its rounded ends or stretch its stripes, so rounded and striped bars still move their edges.
+    &.mud-progress-linear-rounded,
+    &.mud-progress-linear-striped {
+      &.horizontal {
+        .mud-progress-linear-bar:first-child {
+          width: auto;
+          animation: mud-progress-linear-horizontal-keyframes-indeterminate1 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+        }
+
+        .mud-progress-linear-bar:last-child {
+          width: auto;
+          animation: mud-progress-linear-horizontal-keyframes-indeterminate2 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite;
+        }
+      }
+
+      &.vertical {
+        .mud-progress-linear-bar:first-child {
+          height: auto;
+          animation: mud-progress-linear-vertical-keyframes-indeterminate1 2.1s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
+        }
+
+        .mud-progress-linear-bar:last-child {
+          height: auto;
+          animation: mud-progress-linear-vertical-keyframes-indeterminate2 2.1s cubic-bezier(0.165, 0.84, 0.44, 1) 1.15s infinite;
+        }
       }
     }
   }

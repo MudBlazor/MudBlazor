@@ -23,6 +23,7 @@ namespace MudBlazor
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
         private readonly string _labelId = Identifier.Create("slider-label");
+        private bool _pressed;
 
         public MudSlider()
         {
@@ -47,6 +48,7 @@ namespace MudBlazor
                 .AddClass($"mud-slider-{Size.ToStringFast(true)}")
                 .AddClass($"mud-slider-{Color.ToStringFast(true)}")
                 .AddClass("mud-slider-vertical", Vertical)
+                .AddClass("mud-slider-pressed", _pressed)
                 .AddClass(Class)
                 .Build();
 
@@ -309,6 +311,29 @@ namespace MudBlazor
 
         private string GetValueText => _valueState.Value.ToString(null, CultureInfo.InvariantCulture);
 
+        // The value label is shown through :active, which doesn't match while a range input is dragged by touch.
+        // A mouse press is skipped because :active already covers it and its release can land outside the input.
+        private void OnPointerDown(PointerEventArgs args)
+        {
+            if (args.PointerType != "mouse")
+            {
+                SetPressed(true);
+            }
+        }
+
+        private void OnPointerRelease() => SetPressed(false);
+
+        private void SetPressed(bool pressed)
+        {
+            if (_pressed == pressed)
+            {
+                return;
+            }
+
+            _pressed = pressed;
+            StateHasChanged();
+        }
+
         // Blazor names MudSlider<T> only as a type argument, so Mono full AOT on iOS runs it as shared generic code, which can't call T.TryParse.
         // A range input's value is a JavaScript number, so a double holds anything the browser sends.
         // Other types try a decimal first, which keeps every digit of a long, ulong or decimal where a double keeps about 15.
@@ -440,11 +465,23 @@ namespace MudBlazor
             return _valueState.SetValueAsync(arg.Value.GetValueOrDefault(T.Zero));
         }
 
-        private Task OnPointerDownAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => StartDragAsync(args));
+        private Task OnPointerDownAsync(PointerEventArgs args)
+        {
+            OnPointerDown(args);
+            return EnqueueGestureStepAsync(() => StartDragAsync(args));
+        }
 
-        private Task OnPointerUpAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => ReleaseDragAsync(args));
+        private Task OnPointerUpAsync(PointerEventArgs args)
+        {
+            OnPointerRelease();
+            return EnqueueGestureStepAsync(() => ReleaseDragAsync(args));
+        }
 
-        private Task OnPointerCancelAsync(PointerEventArgs args) => EnqueueGestureStepAsync(() => CancelDragAsync(args));
+        private Task OnPointerCancelAsync(PointerEventArgs args)
+        {
+            OnPointerRelease();
+            return EnqueueGestureStepAsync(() => CancelDragAsync(args));
+        }
 
         private async Task StartDragAsync(PointerEventArgs args)
         {

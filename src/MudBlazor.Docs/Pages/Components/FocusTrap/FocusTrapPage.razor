@@ -26,5 +26,22 @@
             </SectionContent>
         </DocsPageSection>
 
+        <DocsPageSection>
+            <SectionHeader Title="Skipping Elements">
+                <Description>
+                    Tab moves through the content of the focus trap in the browser's normal tab order.
+                    To skip a control, such as a button between two form fields, set the HTML attribute <CodeInline>tabindex="-1"</CodeInline> on it.
+                    Components such as <CodeInline>MudButton</CodeInline> and <CodeInline>MudChip</CodeInline> pass the attribute on to the element they render.
+                    This also works in a dialog.
+                    <br /><br />
+                    A skipped control can still be clicked, but keyboard users can't reach it, so only skip one whose action they can perform another way.
+                    In this example, the name can also be cleared by deleting the text.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(FocusTrapSkipExample)" Block="true">
+                <FocusTrapSkipExample />
+            </SectionContent>
+        </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>
