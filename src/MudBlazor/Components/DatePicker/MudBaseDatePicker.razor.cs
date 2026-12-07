@@ -980,6 +980,14 @@ namespace MudBlazor
             return calendar.GetDayOfMonth(date);
         }
 
+        // The day number alone doesn't say which weekday or month a button is, so screen readers get the long date.
+        private string GetDayLabel(DateTime date) => date.ToString("D", GetCulture());
+
+        /// <summary>
+        /// Whether a day is selected or inside the selected range, which its button exposes as pressed.
+        /// </summary>
+        private protected virtual bool IsDaySelected(DateTime day) => false;
+
         /// <summary>
         /// Converts gregorian date into whatever year it is in the provided culture
         /// </summary>

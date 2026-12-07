@@ -23,6 +23,7 @@
                     int dayId = 0; 
                     var culture = GetCulture();
                     var calendar = culture.Calendar;
+                    var today = TimeProvider.GetLocalNow().Date;
                     @if (_picker_month.HasValue && calendar.GetYear(_picker_month.Value) == 1 && calendar.GetMonth(_picker_month.Value) == 1)
                     {
                         dayId = -1;
@@ -97,7 +98,8 @@
                                         <MudText Class="mud-picker-calendar-header-transition" Typo="Typo.body1" Align="Align.Center">@GetMonthName(tempMonth)</MudText>
                                     }
                                 </div>
-                                <div class="mud-picker-calendar-header-day">
+                                @* Each day button names its weekday, so the abbreviations would only be repeated. *@
+                                <div class="mud-picker-calendar-header-day" aria-hidden="true">
                                     @if (ShowWeekNumbers)
                                     {
                                         <div class="mud-picker-calendar-week">
@@ -136,7 +138,10 @@
                                                         @onclick="@(async () => { var d = selectedDay; await HandleDayButtonClickAsync(d, !firstMonthFirstYear ? tempId : tempId + 1); })"
                                                         @onclick:stopPropagation="true"
                                                         onpointerover="@(async () => await HandleMouseoverOnPickerCalendarDayButton(!firstMonthFirstYear ? tempId : tempId + 1))"
-                                                        disabled="@IsDayDisabled(selectedDay)">
+                                                        disabled="@IsDayDisabled(selectedDay)"
+                                                        aria-label="@GetDayLabel(selectedDay)"
+                                                        aria-pressed="@(IsDaySelected(selectedDay) ? "true" : "false")"
+                                                        aria-current="@(selectedDay == today ? "date" : null)">
                                                     <p class="mud-typography mud-typography-body2 mud-inherit-text">@GetCalendarDayOfMonth(selectedDay)</p>
                                                 </button>
                                             }

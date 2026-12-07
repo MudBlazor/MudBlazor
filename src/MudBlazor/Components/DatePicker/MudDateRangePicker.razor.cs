@@ -433,6 +433,19 @@ namespace MudBlazor
                 && compareEnd(end.Date, day);
         }
 
+        private protected override bool IsDaySelected(DateTime day)
+        {
+            // While a range is being picked, the pending dates replace the committed range, as they do on screen.
+            if (_firstDate is { } first)
+            {
+                return _secondDate is { } second
+                    ? first.Date <= day && day <= second.Date
+                    : first.Date == day;
+            }
+
+            return _dateRange is { Start: { } start, End: { } end } && start.Date <= day && day <= end.Date;
+        }
+
         protected override string GetDayClasses(int month, DateTime day)
         {
             var today = TimeProvider.GetLocalNow().Date;

@@ -376,6 +376,33 @@ namespace MudBlazor.UnitTests.Components
             button.HasAttribute("aria-hidden").Should().BeFalse();
         }
 
+        /// <summary>
+        /// Day buttons are named with their full date in the picker's culture, expose the selected day as pressed, and mark today.
+        /// </summary>
+        [Test]
+        public async Task DayButtons_ExposeFullDateSelectionAndToday()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.Date, new DateTime(2025, 1, 10)));
+
+            IElement Day(string label) => comp.Find($"button.mud-picker-calendar-day[aria-label='{label}']");
+
+            Day("Friday, January 10, 2025").GetAttribute("aria-pressed").Should().Be("true");
+            Day("Friday, January 10, 2025").HasAttribute("aria-current").Should().BeFalse();
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-pressed").Should().Be("false");
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-current").Should().Be("date");
+            Day("Saturday, January 11, 2025").GetAttribute("aria-pressed").Should().Be("false");
+            comp.Find(".mud-picker-calendar-header-day").GetAttribute("aria-hidden").Should().Be("true");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Culture, new CultureInfo("de-DE")));
+
+            Day("Freitag, 10. Januar 2025").GetAttribute("aria-pressed").Should().Be("true");
+        }
+
         [Test]
         public async Task Open_CloseByClickingOutsidePicker_CheckClosed()
         {
