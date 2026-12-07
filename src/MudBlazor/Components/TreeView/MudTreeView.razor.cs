@@ -322,7 +322,9 @@ namespace MudBlazor
         /// Shows all children of an item that matches the <see cref="FilterFunc"/>, even when they don't match.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>false</c>. The children that don't match are shown collapsed.
+        /// Defaults to <c>false</c>.
+        /// Only the path to a match is expanded, so the other children are shown collapsed.
+        /// A change takes effect the next time <see cref="FilterAsync"/> runs.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.TreeView.Behavior)]

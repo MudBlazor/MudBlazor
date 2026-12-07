@@ -84,7 +84,7 @@ internal static class TreeViewHierarchy<T>
     }
 
     /// <summary>
-    /// Filters the hierarchy in post-order: an item is visible and expanded when it or any descendant matches.
+    /// Filters the hierarchy: an item is visible and expanded when it or any descendant matches.
     /// </summary>
     /// <param name="items">The items to filter.</param>
     /// <param name="filter">Returns <c>true</c> for an item that matches.</param>
