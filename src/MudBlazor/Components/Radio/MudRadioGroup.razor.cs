@@ -115,8 +115,6 @@ namespace MudBlazor
 
         private readonly FormStateContext _radioState = new();
 
-        private protected override bool ListensToFormState => true;
-
         private protected override void OnFormStateChanged()
         {
             _radioState.Update(GetDisabledState(), GetReadOnlyState());

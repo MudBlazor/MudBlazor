@@ -317,8 +317,6 @@ namespace MudBlazor
 
         private readonly FormStateContext _customContentState = new();
 
-        private protected override bool ListensToFormState => true;
-
         private void UpdateCustomContentState() => _customContentState.Update(GetDisabledState(), ParentReadOnly ?? (FormState?.ReadOnly == true));
 
         private protected override void OnFormStateChanged()

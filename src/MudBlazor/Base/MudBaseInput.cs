@@ -68,8 +68,6 @@ namespace MudBlazor
         [CascadingParameter(Name = "ParentDisabled")]
         private bool? ParentDisabled { get; set; }
 
-        private protected override bool ListensToFormState => true;
-
         /// <summary>
         /// Prevents the input from being changed by the user.
         /// </summary>

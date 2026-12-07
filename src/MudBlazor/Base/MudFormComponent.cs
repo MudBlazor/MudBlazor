@@ -70,11 +70,6 @@ namespace MudBlazor
         [CascadingParameter]
         internal FormStateContext? FormState { get; set; }
 
-        /// <summary>
-        /// Whether this component re-renders when <see cref="FormState"/> changes.
-        /// </summary>
-        private protected virtual bool ListensToFormState => false;
-
         void IFormStateListener.OnFormStateChanged() => OnFormStateChanged();
 
         private protected virtual void OnFormStateChanged() => StateHasChanged();
@@ -991,10 +986,7 @@ namespace MudBlazor
         protected override Task OnInitializedAsync()
         {
             RegisterAsFormComponent();
-            if (ListensToFormState)
-            {
-                FormState?.Subscribe(this);
-            }
+            FormState?.Subscribe(this);
 
             return base.OnInitializedAsync();
         }

@@ -2660,22 +2660,57 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// MudBlazor inputs still follow <c>ParentDisabled</c> and <c>ParentReadOnly</c> cascading values that another library supplies.
+        /// A FormStateContext notifies its listeners and Changed handlers only when its state changes, and ignores a listener that never subscribed.
         /// </summary>
         [Test]
-        public void NamedParentState_StillAppliesToInputs()
+        public void FormStateContext_NotifiesOnlyWhenStateChanges()
         {
-            var disabled = Context.Render<CascadingValue<bool>>(parameters => parameters
-                .Add(p => p.Name, "ParentDisabled")
-                .Add(p => p.Value, true)
-                .AddChildContent<MudTextField<string>>());
-            disabled.Find("input").HasAttribute("disabled").Should().BeTrue();
+            var context = new FormStateContext();
+            var listener = new CountingFormStateListener();
+            var changed = 0;
+            context.Changed += () => changed++;
 
-            var readOnly = Context.Render<CascadingValue<bool>>(parameters => parameters
-                .Add(p => p.Name, "ParentReadOnly")
-                .Add(p => p.Value, true)
-                .AddChildContent<MudTextField<string>>());
-            readOnly.Find("input").HasAttribute("readonly").Should().BeTrue();
+            context.Unsubscribe(listener);
+            context.Update(disabled: true, readOnly: false);
+            changed.Should().Be(1);
+
+            context.Subscribe(listener);
+            context.Update(disabled: true, readOnly: false);
+            listener.Count.Should().Be(0);
+            changed.Should().Be(1);
+
+            context.Update(disabled: true, readOnly: true);
+            context.ReadOnly.Should().BeTrue();
+            listener.Count.Should().Be(1);
+            changed.Should().Be(2);
+
+            context.Unsubscribe(listener);
+            context.Update(disabled: false, readOnly: false);
+            listener.Count.Should().Be(1);
+            changed.Should().Be(3);
+        }
+
+        /// <summary>
+        /// MudBlazor inputs, checkboxes, pickers, radio groups, file uploads and forms still follow <c>ParentDisabled</c> and <c>ParentReadOnly</c> cascading values that another library supplies.
+        /// </summary>
+        [Test]
+        public void NamedParentState_StillAppliesToEveryReader()
+        {
+            var disabled = RenderInNamedParentState("ParentDisabled");
+            disabled.FindComponent<MudNumericField<int>>().Find("input").HasAttribute("disabled").Should().BeTrue();
+            disabled.FindComponent<MudCheckBox<bool>>().Find("input").HasAttribute("disabled").Should().BeTrue();
+            disabled.FindComponent<MudDatePicker>().Find(".mud-picker").ClassList.Should().Contain("mud-disabled");
+            disabled.FindComponent<MudRadio<string>>().Find("input").HasAttribute("disabled").Should().BeTrue();
+            disabled.FindComponent<MudFileUpload<IBrowserFile>>().Find("input[type=file]").HasAttribute("disabled").Should().BeTrue();
+            disabled.FindComponent<MudSwitch<bool>>().Find("input").HasAttribute("disabled").Should().BeTrue();
+
+            var readOnly = RenderInNamedParentState("ParentReadOnly");
+            readOnly.FindComponent<MudNumericField<int>>().Find("input").HasAttribute("readonly").Should().BeTrue();
+            readOnly.FindComponent<MudCheckBox<bool>>().FindAll(".mud-readonly").Should().NotBeEmpty();
+            readOnly.FindComponent<MudDatePicker>().Find("input").HasAttribute("readonly").Should().BeTrue();
+            readOnly.FindComponent<MudRadio<string>>().FindAll(".mud-readonly").Should().NotBeEmpty();
+            readOnly.FindComponent<MudFileUpload<IBrowserFile>>().Find("input[type=file]").HasAttribute("disabled").Should().BeTrue();
+            readOnly.FindComponent<MudSwitch<bool>>().Find("input").GetAttribute("aria-readonly").Should().Be("true");
         }
 
         /// <summary>
@@ -3178,6 +3213,29 @@ namespace MudBlazor.UnitTests.Components
                 .AddChildContent<MudTextField<string>>(field => field
                     .Add(x => x.ValueChanged, valueChanged ?? (_ => { }))
                     .Add(x => x.TextChanged, textChanged ?? (_ => Task.CompletedTask))));
+        }
+
+        /// <summary>
+        /// Renders one of each MudBlazor reader of the form state inside a <c>bool</c> cascading value named <paramref name="name"/> set to <c>true</c>, the way another library supplies it.
+        /// The switch sits inside a MudForm, so it sees the value through the form.
+        /// </summary>
+        private IRenderedComponent<CascadingValue<bool>> RenderInNamedParentState(string name) =>
+            Context.Render<CascadingValue<bool>>(parameters => parameters
+                .Add(p => p.Name, name)
+                .Add(p => p.Value, true)
+                .AddChildContent<MudNumericField<int>>()
+                .AddChildContent<MudCheckBox<bool>>()
+                .AddChildContent<MudDatePicker>(picker => picker.Add(p => p.Editable, true))
+                .AddChildContent<MudRadioGroup<string>>(group => group
+                    .AddChildContent<MudRadio<string>>(radio => radio.Add(p => p.Value, "a")))
+                .AddChildContent<MudFileUpload<IBrowserFile>>()
+                .AddChildContent<MudForm>(form => form.AddChildContent<MudSwitch<bool>>()));
+
+        private sealed class CountingFormStateListener : IFormStateListener
+        {
+            public int Count { get; private set; }
+
+            public void OnFormStateChanged() => Count++;
         }
 
         /// <summary>

@@ -144,8 +144,6 @@ namespace MudBlazor
         [CascadingParameter(Name = "ParentReadOnly")]
         private bool? ParentReadOnly { get; set; }
 
-        private protected override bool ListensToFormState => true;
-
         /// <summary>
         /// The color of the <see cref="AdornmentIcon"/>.
         /// </summary>

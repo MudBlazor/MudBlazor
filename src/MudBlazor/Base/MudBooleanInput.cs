@@ -42,8 +42,6 @@ namespace MudBlazor
         [CascadingParameter(Name = "ParentDisabled")]
         private bool? ParentDisabled { get; set; }
 
-        private protected override bool ListensToFormState => true;
-
         protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true));
 
         /// <summary>
