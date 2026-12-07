@@ -85,6 +85,14 @@ test("focus trap wraps immediately at either boundary and respects disabled sent
     firstBumper.focus();
     expect(document.activeElement).toBe(last);
 
+    last.blur();
+    lastBumper.focus();
+    expect(document.activeElement).toBe(first);
+
+    first.blur();
+    firstBumper.focus();
+    expect(document.activeElement).toBe(last);
+
     lastBumper.tabIndex = -1;
     lastBumper.focus();
     expect(document.activeElement).toBe(lastBumper);

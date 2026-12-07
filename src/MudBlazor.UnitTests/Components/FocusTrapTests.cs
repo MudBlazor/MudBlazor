@@ -83,6 +83,26 @@ public class FocusTrapTests : BunitTest
         Context.JSInterop.VerifyInvoke("mudElementRef.registerFocusTrap", 1);
     }
 
+    /// <summary>Registers focus wrapping while the save-focus call is still pending (#14007).</summary>
+    [Test]
+    public async Task FocusTrap_RegistersBrowserHandlers_BeforeSaveFocusCompletes()
+    {
+        var saveFocus = Context.JSInterop.SetupVoid("mudElementRef.saveFocus", _ => true);
+        var comp = Context.Render<MudFocusTrap>();
+
+        try
+        {
+            Context.JSInterop.VerifyInvoke("mudElementRef.registerFocusTrap", 1);
+            GetInvocationCount("mudElementRef.focusFirst").Should().Be(0);
+        }
+        finally
+        {
+            saveFocus.SetVoidResult();
+        }
+
+        await comp.WaitForAssertionAsync(() => Context.JSInterop.VerifyInvoke("mudElementRef.focusFirst", 1));
+    }
+
     [Test]
     public async Task FocusTrap_DisabledState_ShouldDisableTabStops_AndInitializeWhenReenabled()
     {

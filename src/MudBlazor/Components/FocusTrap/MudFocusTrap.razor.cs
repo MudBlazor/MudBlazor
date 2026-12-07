@@ -79,9 +79,8 @@ namespace MudBlazor
             if (_disposed) return;
             if (firstRender)
             {
-                await SaveFocusAsync();
-                if (_disposed) return;
-                await RegisterFocusTrapAsync();
+                // Send both calls before awaiting to avoid a second round trip before initial focus.
+                await Task.WhenAll(SaveFocusAsync(), RegisterFocusTrapAsync().AsTask());
             }
 
             // need to check _disposed again because it could have changed during the above await

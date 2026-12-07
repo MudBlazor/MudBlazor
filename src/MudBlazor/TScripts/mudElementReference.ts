@@ -191,12 +191,13 @@ export default class MudElementReference {
             });
         };
 
-        const cameFromInside = (event: FocusEvent) =>
-            event.relatedTarget instanceof Node && root.contains(event.relatedTarget);
+        // Focus leaving an iframe has no related target, so only a known outside element reverses a bumper.
+        const cameFromOutside = (event: FocusEvent) =>
+            event.relatedTarget instanceof Node && !root.contains(event.relatedTarget);
 
         focusBoundary(top, () => false);
-        focusBoundary(firstBumper, cameFromInside);
-        focusBoundary(lastBumper, event => !cameFromInside(event));
+        focusBoundary(firstBumper, event => !cameFromOutside(event));
+        focusBoundary(lastBumper, cameFromOutside);
         focusBoundary(bottom, () => true);
         root.addEventListener("focus", () => fallback.focus());
     }
