@@ -2261,6 +2261,20 @@ namespace MudBlazor.UnitTests.Components
             }
         }
 
+        [Test]
+        public void DisabledTooltipAdornment_IgnoresCustomColor()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentTooltip, "Explanation")
+                .Add(p => p.AdornmentColor, Color.Error)
+                .Add(p => p.Disabled, true)
+                .Add(p => p.OnAdornmentClick, _ => { }));
+
+            comp.Find(".mud-input-adornment-icon").ClassList.Should().NotContain("mud-error-text");
+        }
+
         /// <summary>
         /// An adornment tooltip supplies a fallback accessible name and is omitted when no adornment content exists.
         /// </summary>

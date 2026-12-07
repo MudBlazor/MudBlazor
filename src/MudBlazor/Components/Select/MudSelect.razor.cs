@@ -1454,7 +1454,7 @@ namespace MudBlazor
             if (firstRender)
             {
                 var options = new KeyInterceptorOptions(
-                    "mud-input-control",
+                    "mud-input-slot",
                     [
                         // prevent scrolling page, toggle open/close
                         new(" ", preventDown: "key+none"),

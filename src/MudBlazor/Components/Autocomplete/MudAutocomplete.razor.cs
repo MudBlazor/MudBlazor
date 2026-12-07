@@ -1297,7 +1297,11 @@ namespace MudBlazor
             {
                 await ToggleMenuAsync();
                 if (Open)
+                {
+                    // Enter can activate the button before its keyup follows focus to the input.
+                    _skipNextEnterKeyUp = true;
                     await FocusAsync();
+                }
             }
         }
 

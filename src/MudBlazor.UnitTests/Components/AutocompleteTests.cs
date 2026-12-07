@@ -3031,6 +3031,26 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.OpenedCount.Should().Be(1);
         }
 
+        [Test]
+        public async Task Autocomplete_AdornmentEnterKeyUp_DoesNotSelectHighlightedItem()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(p => p.AdornmentTooltip, "Show options")
+                .Add(p => p.DebounceInterval, 0)
+                .Add(p => p.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["One", "Two"])));
+
+            await comp.Find("button.mud-input-adornment-icon-button").ClickAsync();
+            await provider.WaitForAssertionAsync(() => provider.FindComponents<MudListItem<string>>().Should().HaveCount(2));
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+
+            comp.Instance.Open.Should().BeTrue();
+            comp.Instance.Value.Should().BeNull();
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            comp.Instance.Open.Should().BeFalse();
+        }
+
         /// <summary>
         /// The stray Enter keyup must stay suppressed even when it arrives while an asynchronous clear callback is still pending (follow-up to #13529).
         /// </summary>
