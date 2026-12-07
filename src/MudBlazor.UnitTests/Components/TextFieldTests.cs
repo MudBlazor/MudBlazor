@@ -2348,6 +2348,9 @@ namespace MudBlazor.UnitTests.Components
                 comp.FindAll(".mud-input-adornment .mud-sr-only").Should().BeEmpty();
         }
 
+        /// <summary>
+        /// Passive text provides the name while the distinct tooltip provides the description.
+        /// </summary>
         [Test]
         public void TextAdornmentTooltipNamesPassiveGroupFromText()
         {
@@ -2358,6 +2361,11 @@ namespace MudBlazor.UnitTests.Components
             var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
             trigger.GetAttribute("role").Should().Be("group");
             trigger.GetAttribute("aria-label").Should().Be("$");
+            var descriptionId = trigger.GetAttribute("aria-describedby");
+            descriptionId.Should().NotBeNullOrWhiteSpace();
+            var description = comp.Find($"#{descriptionId}");
+            description.TextContent.Should().Be("Price in dollars");
+            description.HasAttribute("hidden").Should().BeTrue();
         }
 
         /// <summary>
