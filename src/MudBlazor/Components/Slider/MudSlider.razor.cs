@@ -19,6 +19,7 @@ namespace MudBlazor
         private bool _dragReleased = false;
         private long _dragPointerId;
         private T? _pendingValue;
+        private T? _committedInputValue;
         private Task _gestureQueue = Task.CompletedTask;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
@@ -266,6 +267,7 @@ namespace MudBlazor
         /// <remarks>
         /// When <see cref="Immediate"/> is <c>false</c> and the released value differs from <see cref="Value"/>, occurs after <see cref="ValueChanged"/> completes.
         /// A new interaction that starts before then begins after this occurs.
+        /// A change event that repeats the value already applied from input does not replace a value written by this callback.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Slider.Behavior)]
@@ -379,6 +381,15 @@ namespace MudBlazor
 
         private async Task CommitChangeAsync(T value)
         {
+            // The browser fires change after the input that already committed this same value.
+            // Applying it again would undo a value written by a slow OnDragEnd.
+            if (_committedInputValue is { } committed && committed.Equals(value))
+            {
+                _committedInputValue = null;
+                return;
+            }
+
+            _committedInputValue = null;
             await CommitValueAsync(value);
 
             // A released deferred drag waits for this commit, so it ends only after ValueChanged completes.
@@ -421,8 +432,14 @@ namespace MudBlazor
         private Task OnImmediateInputAsync(ChangeEventArgs args)
         {
             return TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value)
-                ? EnqueueGestureStepAsync(() => CommitValueAsync(value))
+                ? EnqueueGestureStepAsync(() => CommitImmediateInputAsync(value))
                 : Task.CompletedTask;
+        }
+
+        private async Task CommitImmediateInputAsync(T value)
+        {
+            _committedInputValue = value;
+            await CommitValueAsync(value);
         }
 
         private Task OnDeferredInputAsync(ChangeEventArgs args)
@@ -434,6 +451,8 @@ namespace MudBlazor
 
             return EnqueueGestureStepAsync(() =>
             {
+                // A deferred change must still commit, even when it matches an earlier immediate input.
+                _committedInputValue = null;
                 _pendingValue = value;
                 return Task.CompletedTask;
             });
@@ -519,7 +538,8 @@ namespace MudBlazor
 
             // The browser commits a deferred value with a change event after the release.
             // It fires none when the value ends where it started, so only wait when the pending value differs.
-            if (!Immediate && _pendingValue is { } pending && pending != _valueState.Value)
+            // Immediate may have been turned on after that input, so the pending value decides, not the flag.
+            if (_pendingValue is { } pending && pending != _valueState.Value)
             {
                 _dragReleased = true;
                 return Task.CompletedTask;

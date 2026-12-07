@@ -3,6 +3,7 @@ using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using NUnit.Framework;
 
@@ -539,6 +540,23 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A deferred value remains pending when immediate updates are enabled before the pointer is released.
+        /// </summary>
+        [Test]
+        public async Task DeferredInputThenImmediateEnabled_EndsAfterChangeCommit()
+        {
+            var comp = RenderSlider(immediate: false);
+
+            await PointerDownAsync(comp, PrimaryPress);
+            await InputAsync(comp, "75");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Immediate, true));
+            await PointerUpAsync(comp, 0);
+            await ChangeAsync(comp, "75");
+
+            _callbacks.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
         /// Switching to deferred updates during an immediate drag ends it on release with the value already committed.
         /// </summary>
         [Test]
@@ -718,6 +736,66 @@ namespace MudBlazor.UnitTests.Components
             await Task.WhenAll(input, release).WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
             _callbacks.Should().Equal("DragStart(20)", "ValueChanged.Begin(75)", "ValueChanged.End(75)", "DragEnd(75)");
+        }
+
+        /// <summary>
+        /// An awaited OnDragEnd that writes a different value keeps that value when change repeats the thumb value.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task ImmediateDragEnd_AwaitedResetSurvivesChange()
+        {
+            var comp = Context.Render<AwaitedDragEndReset>();
+            var input = comp.Find(SliderInput);
+
+            await input.PointerDownAsync(PrimaryPress);
+            await input.InputAsync(new ChangeEventArgs { Value = "75" });
+            var release = input.PointerUpAsync(Release(0));
+            comp.Instance.Log.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)");
+
+            comp.Instance.Gate.SetResult();
+            await release.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            input = comp.Find(SliderInput);
+            await input.ChangeAsync(new ChangeEventArgs { Value = "75" });
+
+            comp.Instance.Log.Should().Equal("DragStart(20)", "ValueChanged(75)", "DragEnd(75)", "Reset(20)");
+            comp.Instance.Value.Should().Be(20);
+            input.GetAttribute("value").Should().Be("20");
+        }
+
+        /// <summary>
+        /// Parent that snaps the slider back to 20 after OnDragEnd has yielded.
+        /// </summary>
+        private sealed class AwaitedDragEndReset : ComponentBase
+        {
+            public int Value { get; private set; } = 20;
+
+            public List<string> Log { get; } = [];
+
+            public TaskCompletionSource Gate { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            protected override void BuildRenderTree(RenderTreeBuilder builder)
+            {
+                builder.OpenComponent<MudSlider<int>>(0);
+                builder.AddComponentParameter(1, nameof(MudSlider<int>.Value), Value);
+                builder.AddComponentParameter(2, nameof(MudSlider<int>.Min), 0);
+                builder.AddComponentParameter(3, nameof(MudSlider<int>.Max), 100);
+                builder.AddComponentParameter(4, nameof(MudSlider<int>.Immediate), true);
+                builder.AddComponentParameter(5, nameof(MudSlider<int>.ValueChanged), EventCallback.Factory.Create<int>(this, v =>
+                {
+                    Value = v;
+                    Log.Add($"ValueChanged({v})");
+                }));
+                builder.AddComponentParameter(6, nameof(MudSlider<int>.OnDragStart), EventCallback.Factory.Create(this, () => Log.Add($"DragStart({Value})")));
+                builder.AddComponentParameter(7, nameof(MudSlider<int>.OnDragEnd), EventCallback.Factory.Create(this, async () =>
+                {
+                    Log.Add($"DragEnd({Value})");
+                    await Gate.Task;
+                    Value = 20;
+                    Log.Add("Reset(20)");
+                }));
+                builder.CloseComponent();
+            }
         }
     }
 }
