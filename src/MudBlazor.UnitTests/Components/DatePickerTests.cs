@@ -2716,6 +2716,38 @@ namespace MudBlazor.UnitTests.Components
             comp.Find(".mud-button-month").TextContent.Trim().Should().Be(expectedMonthName);
         }
 
+        /// <summary>
+        /// An editable picker opened from its icon asks for no on-screen keyboard until it closes, so the keyboard doesn't cover it (#10336).
+        /// </summary>
+        [Test]
+        public async Task Editable_OpenFromIcon_SuppressesOnScreenKeyboardUntilClosed()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(p => p.Editable, true));
+
+            comp.Find("input").GetAttribute("inputmode").Should().Be("text");
+
+            await comp.Find(".mud-input-adornment button").ClickAsync();
+            provider.FindAll("div.mud-picker-open").Should().ContainSingle();
+            comp.Find("input").GetAttribute("inputmode").Should().Be("none");
+
+            await provider.Find("div.mud-overlay").ClickAsync();
+            provider.FindAll("div.mud-picker-open").Should().BeEmpty();
+            comp.Find("input").GetAttribute("inputmode").Should().Be("text");
+        }
+
+        /// <summary>
+        /// A non-editable picker never asks for an on-screen keyboard, since its value is only chosen from the picker.
+        /// </summary>
+        [Test]
+        public void NotEditable_SuppressesOnScreenKeyboard()
+        {
+            var comp = Context.Render<MudDatePicker>();
+
+            comp.Find("input").GetAttribute("inputmode").Should().Be("none");
+        }
+
         private async Task<IRenderedComponent<SimpleMudDatePickerTest>> OpenPicker(Action<ComponentParameterCollectionBuilder<SimpleMudDatePickerTest>>? parameterBuilder = null)
         {
             IRenderedComponent<SimpleMudDatePickerTest> comp;

@@ -594,6 +594,10 @@ namespace MudBlazor
 
         protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
 
+        // Opening moves focus into the input, and on touch devices the keyboard would then cover the picker.
+        // Only a closed, editable picker takes typed text, so it alone asks for a keyboard.
+        private protected InputMode GetInputMode() => Editable && !Open ? InputMode.text : InputMode.none;
+
         protected virtual async Task SetTextAsync(string? value, bool callback)
         {
             if (_text != value)
