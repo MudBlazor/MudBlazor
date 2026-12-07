@@ -2845,5 +2845,103 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("input").GetAttribute("value").Should().Be("12/15/2026");
         }
+
+        /// <summary>
+        /// Keyboard month navigation wraps within the year and clamps the day to the target month length.
+        /// </summary>
+        [Test]
+        [TestCase(2023, 11, 30, "ArrowDown", 2023, 2, 28)]
+        [TestCase(2024, 11, 30, "ArrowDown", 2024, 2, 29)]
+        [TestCase(2023, 12, 31, "ArrowDown", 2023, 3, 31)]
+        [TestCase(2023, 12, 31, "ArrowRight", 2023, 1, 31)]
+        [TestCase(2023, 1, 31, "ArrowUp", 2023, 10, 31)]
+        [TestCase(2023, 1, 31, "ArrowLeft", 2023, 12, 31)]
+        [TestCase(2023, 12, 31, "ArrowUp", 2023, 9, 30)]
+        [TestCase(2023, 1, 31, "ArrowRight", 2023, 2, 28)]
+        public async Task KeyboardNavigation_MonthViewWrapsAndClampsDayToTargetMonth(
+            int startYear, int startMonth, int startDay,
+            string key,
+            int expectedYear, int expectedMonth, int expectedDay)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(startYear, startMonth, startDay))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            datePicker.Date.Should().Be(new DateTime(expectedYear, expectedMonth, expectedDay));
+        }
+
+        /// <summary>
+        /// Keyboard month wrapping in non-Gregorian calendars uses the culture calendar year and month lengths.
+        /// </summary>
+        [Test]
+        [TestCase(1402, 12, 29, "ArrowRight", 1402, 1, 29)]
+        [TestCase(1402, 1, 31, "ArrowLeft", 1402, 12, 29)]
+        [TestCase(1402, 10, 10, "ArrowRight", 1402, 11, 10)]
+        [TestCase(1402, 10, 30, "ArrowDown", 1402, 1, 30)]
+        [TestCase(1402, 3, 31, "ArrowUp", 1402, 12, 29)]
+        public async Task KeyboardNavigation_MonthViewWrapsUsingCultureCalendar(
+            int startYear, int startMonth, int startDay,
+            string key,
+            int expectedYear, int expectedMonth, int expectedDay)
+        {
+            var persianCulture = CultureInfo.GetCultureInfo("fa-IR");
+            var calendar = persianCulture.Calendar;
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(startYear, startMonth, startDay, calendar))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, persianCulture));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            datePicker.Date.Should().Be(new DateTime(expectedYear, expectedMonth, expectedDay, calendar));
+        }
+
+        /// <summary>
+        /// Keyboard month navigation keeps the time of day, as day and year navigation do.
+        /// </summary>
+        [Test]
+        [TestCase("ArrowRight", 6)]
+        [TestCase("ArrowLeft", 4)]
+        public async Task KeyboardNavigation_MonthViewKeepsTimeOfDay(string key, int expectedMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 5, 15, 14, 30, 0))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            datePicker.Date.Should().Be(new DateTime(2023, expectedMonth, 15, 14, 30, 0));
+        }
     }
 }
