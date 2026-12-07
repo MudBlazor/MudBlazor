@@ -358,6 +358,9 @@ namespace MudBlazor
                 var other => other,
             };
 
+            if (Open && key is "ArrowRight" or "ArrowLeft" or "ArrowUp" or "ArrowDown")
+                MoveHighlightIntoView();
+
             switch (key)
             {
                 case "ArrowRight":
@@ -585,6 +588,45 @@ namespace MudBlazor
             // Keep the time and kind, as day and year navigation do.
             var target = calendar.ToDateTime(year, targetMonth, Math.Min(day, daysInTargetMonth), 0, 0, 0, 0, era);
             HighlightedDate = _selectedDate = DateTime.SpecifyKind(target + currentMonth.TimeOfDay, currentMonth.Kind);
+        }
+
+        // The header buttons change the shown month or year without moving the keyboard highlight.
+        // Without this, the next arrow key would step from a day or month that isn't on screen.
+        private void MoveHighlightIntoView()
+        {
+            if (HighlightedDate is not { } highlight)
+                return;
+            var culture = GetCulture();
+            var calendar = culture.Calendar;
+            var shownStart = GetMonthStart(0);
+            DateTime target;
+            switch (CurrentView)
+            {
+                case OpenTo.Date:
+                    var lastShownStart = GetMonthStart(DisplayMonths - 1);
+                    if (highlight.Date >= shownStart && highlight.Date <= lastShownStart.EndOfMonth(culture))
+                        return;
+                    // Take the same day in the nearest shown month, or that month's last day if it is shorter.
+                    var month = highlight.Date < shownStart ? shownStart : lastShownStart;
+                    var day = Math.Min(calendar.GetDayOfMonth(highlight), calendar.GetDaysInMonth(calendar.GetYear(month), calendar.GetMonth(month)));
+                    target = calendar.AddDays(month, day - 1);
+                    break;
+                case OpenTo.Month:
+                    var era = calendar.GetEra(shownStart);
+                    var year = calendar.GetYear(shownStart);
+                    if (calendar.GetYear(highlight) == year)
+                        return;
+                    // Take the same month and day in the shown year.
+                    var monthInYear = Math.Min(calendar.GetMonth(highlight), calendar.GetMonthsInYear(year, era));
+                    var dayInMonth = Math.Min(calendar.GetDayOfMonth(highlight), calendar.GetDaysInMonth(year, monthInYear, era));
+                    target = calendar.ToDateTime(year, monthInYear, dayInMonth, 0, 0, 0, 0, era);
+                    break;
+                default:
+                    return;
+            }
+
+            // Keep the time and kind, as the arrow keys do.
+            HighlightedDate = DateTime.SpecifyKind(target + highlight.TimeOfDay, highlight.Kind);
         }
 
         private void MoveToNextYear()

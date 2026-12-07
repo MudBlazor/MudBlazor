@@ -2075,8 +2075,10 @@ namespace MudBlazor.UnitTests.Components
             var expectedDate1 = new DateTime(2022, 1, 28, new CultureInfo("en-US").Calendar);
             var expectedDate2 = new DateTime(2023, 1, 28, new CultureInfo("en-US").Calendar);
 
+            // The harness binds PickerMonth, so pass the start date's month too, or the calendar keeps showing the month bound at first render.
             await comp.SetParametersAndRenderAsync(parameters => parameters
                 .Add(parameter => parameter.Date, startDate)
+                .Add(parameter => parameter.PickerMonth, new DateTime(2022, 12, 1))
                 .Add(parameter => parameter.OpenTo, OpenTo.Month));
             var datePickerComponent = comp.FindComponent<MudDatePicker>();
             var datePicker = datePickerComponent.Instance;
@@ -3290,6 +3292,59 @@ namespace MudBlazor.UnitTests.Components
 
             datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, 16));
             provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be("16");
+        }
+
+        /// <summary>
+        /// After the header's month buttons change the shown month, the first arrow key moves within that month instead of to a day that isn't on screen.
+        /// </summary>
+        [TestCase(true, "next", "ArrowRight", 7, 16)]
+        [TestCase(true, "next", "ArrowDown", 7, 22)]
+        [TestCase(true, "prev", "ArrowLeft", 5, 14)]
+        [TestCase(false, "next", "ArrowRight", 7, 1)]
+        [TestCase(false, "prev", "ArrowLeft", 5, 31)]
+        public async Task KeyboardNavigation_ArrowAfterHeaderMonthButtonStaysInShownMonth(bool hasDate, string button, string key, int expectedMonth, int expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, hasDate ? new DateTime(2023, 6, 15) : null)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string pressedKey) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = pressedKey, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await provider.Find($".mud-picker-nav-button-{button}").ClickAsync();
+            await PressAsync(key);
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2023, expectedMonth, expectedDay));
+            provider.Find(".mud-picker-calendar-day.mud-selected").TextContent.Trim().Should().Be($"{expectedDay}");
+        }
+
+        /// <summary>
+        /// In the month view, after the header's year buttons change the shown year, the arrow keys move within that year.
+        /// </summary>
+        [TestCase("Next year (2024)", "ArrowRight", 2024, 7)]
+        [TestCase("Previous year (2022)", "ArrowLeft", 2022, 5)]
+        public async Task KeyboardNavigation_ArrowAfterHeaderYearButtonStaysInShownYear(string buttonLabel, string key, int expectedYear, int expectedMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 6, 15))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+            Task PressAsync(string pressedKey) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = pressedKey, Type = "keydown" }));
+
+            await PressAsync("Enter");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await provider.Find($"button[aria-label='{buttonLabel}']").ClickAsync();
+            await PressAsync(key);
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(expectedYear, expectedMonth, 15));
         }
 
         /// <summary>
