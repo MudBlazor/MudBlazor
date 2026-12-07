@@ -119,8 +119,12 @@ namespace MudBlazor
 
                 await KeyInterceptorService.SubscribeAsync(ElementId, options, keys => keys
                     .When(CanHandleKeys, builder => builder
-                        .OnKeyDownAnyLiteral(["ArrowLeft", "Delete"], () => SetBoolValueAsync(false, true))
-                        .OnKeyDownAnyLiteral(["ArrowRight", "Enter", "NumpadEnter"], () => SetBoolValueAsync(true, true))
+                        .OnKeyDownLiteral("Delete", () => SetBoolValueAsync(false, true))
+                        .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], () => SetBoolValueAsync(true, true))
+                        // The thumb is mirrored in RTL, so the arrow keys follow it instead of a fixed on/off side.
+                        // RightToLeft is read when the key is pressed because the subscription is only created once.
+                        .OnKeyDownLiteral("ArrowLeft", () => SetBoolValueAsync(RightToLeft, true))
+                        .OnKeyDownLiteral("ArrowRight", () => SetBoolValueAsync(!RightToLeft, true))
                         .OnKeyDownLiteral(" ", () => SetBoolValueAsync(!BoolValue, true))));
             }
 
