@@ -77,6 +77,14 @@ namespace MudBlazor
         }
 
         /// <summary>
+        /// The dialog is modal only while the keyboard-opened focus trap holds it, so screen readers then keep their reading inside it too.
+        /// </summary>
+        private string? GetPopupAriaModal()
+        {
+            return _focusPopup && GetPopupRole() is not null ? "true" : null;
+        }
+
+        /// <summary>
         /// Builds the input's attributes, adding combobox semantics that the caller's own attributes can override.
         /// </summary>
         /// <remarks>

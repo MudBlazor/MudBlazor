@@ -65,7 +65,7 @@
                 @if (PickerVariant == PickerVariant.Inline)
                 {
                     <MudPopover Class="@PopoverClassname" Open="@Open" Fixed="true" AnchorOrigin="@(AnchorOrigin)" TransformOrigin="@(TransformOrigin)" RelativeWidth="@(RelativeWidth)" Paper="false">
-                        <div @ref="_pickerInlineRef" id="@_popupId" class="@PickerInlineClassname" role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()">
+                        <div @ref="_pickerInlineRef" id="@_popupId" class="@PickerInlineClassname" role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()">
                             <MudPaper @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
                                 @PopupBody
                             </MudPaper>
@@ -92,7 +92,7 @@
                 else if (Open && PickerVariant == PickerVariant.Dialog)
                 {
                     <MudOverlay Visible="@Open" OnClick="CloseOverlayAsync" DarkBackground="true" Class="mud-overlay-dialog">
-                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" @attributes="UserAttributes" id="@_popupId" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
+                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()" @attributes="UserAttributes" id="@_popupId" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
                             @PopupBody
                         </MudPaper>
                     </MudOverlay>
