@@ -103,6 +103,11 @@
       }
     }
 
+    // The years have no outline, so keyboard focus shows the way it does on buttons.
+    &:focus-visible {
+      background-color: var(--mud-palette-action-default-hover);
+    }
+
     & .mud-picker-year-selected {
       margin: 10px 0;
       font-weight: 500;

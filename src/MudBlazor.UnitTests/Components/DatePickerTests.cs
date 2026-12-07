@@ -3,6 +3,7 @@ using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.Services;
@@ -401,6 +402,116 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Culture, new CultureInfo("de-DE")));
 
             Day("Freitag, 10. Januar 2025").GetAttribute("aria-pressed").Should().Be("true");
+        }
+
+        /// <summary>
+        /// Renders a static picker on its year list, with today fixed to 15 January 2025.
+        /// </summary>
+        private IRenderedComponent<MudDatePicker> RenderYearList(DateTime? minDate = null)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+
+            return Context.Render<MudDatePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.MinDate, minDate)
+                .Add(x => x.Date, new DateTime(2025, 1, 10)));
+        }
+
+        private static string YearTabStop(IRenderedComponent<MudDatePicker> comp) => comp.Find("div.mud-picker-year[tabindex='0']").TextContent.Trim();
+
+        /// <summary>
+        /// The year list is a radio group whose selected year is checked and is its only Tab stop, and its keys don't run their default actions (#10568).
+        /// </summary>
+        [Test]
+        public void YearList_IsRadioGroupWithOneTabStop()
+        {
+            var comp = RenderYearList();
+
+            var list = comp.Find("div.mud-picker-year-container");
+            list.GetAttribute("role").Should().Be("radiogroup");
+            list.GetAttribute("aria-label").Should().Be("Year");
+            var years = comp.FindAll("div.mud-picker-year");
+            years.Should().OnlyContain(x => x.GetAttribute("role") == "radio");
+            years.Where(x => x.GetAttribute("aria-checked") == "true").Select(x => x.TextContent.Trim()).Should().Equal("2025");
+            years.Count(x => x.GetAttribute("aria-checked") == "false").Should().Be(years.Count - 1);
+            YearTabStop(comp).Should().Be("2025");
+            years.Count(x => x.GetAttribute("tabindex") == "-1").Should().Be(years.Count - 1);
+
+            var options = (KeyInterceptorOptions)Context.JSInterop.Invocations["mudKeyInterceptor.connect"]
+                .Single(x => Equals(x.Arguments[1], list.Id))
+                .Arguments[2]!;
+            options.TargetClass.Should().Be("mud-picker-year");
+            options.Keys.Select(x => x.Key).Should().BeEquivalentTo("ArrowUp", "ArrowDown", "Home", "End", " ", "Enter", "NumpadEnter");
+            options.Keys.Should().OnlyContain(x => x.PreventDown == "key+none");
+        }
+
+        /// <summary>
+        /// A selected year before MinDate has no item, so the first year in the list takes the Tab stop.
+        /// </summary>
+        [Test]
+        public void YearList_SelectedYearOutOfRange_TabStopOnNearestYear()
+        {
+            var comp = RenderYearList(minDate: new DateTime(2030, 1, 1));
+
+            YearTabStop(comp).Should().Be("2030");
+        }
+
+        /// <summary>
+        /// The arrow keys, Home and End move focus and the Tab stop through the years without changing the selected year (#10568).
+        /// </summary>
+        [Test]
+        public async Task YearList_KeysMoveTabStop()
+        {
+            var comp = RenderYearList();
+            // bUnit shows an element's reference id only in the render that captured it.
+            var listRef = comp.Find("div.mud-picker-year-container").GetAttribute("blazor:elementReference");
+
+            async Task<string> PressAsync(string key)
+            {
+                await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+                return YearTabStop(comp);
+            }
+
+            (await PressAsync("ArrowDown")).Should().Be("2026");
+            comp.Find("div.mud-picker-year[aria-checked='true']").TextContent.Trim().Should().Be("2025");
+            var focused = (ElementReference)Context.JSInterop.Invocations["mudElementRef.focusFirst"][^1].Arguments[0]!;
+            focused.Id.Should().Be(listRef);
+
+            (await PressAsync("ArrowUp")).Should().Be("2025");
+            (await PressAsync("End")).Should().Be("2125");
+            (await PressAsync("ArrowDown")).Should().Be("2125");
+            (await PressAsync("Home")).Should().Be("1925");
+            (await PressAsync("ArrowUp")).Should().Be("1925");
+        }
+
+        /// <summary>
+        /// Enter or Space picks the year the keyboard is on and moves focus into the month view that replaces the list (#10568).
+        /// </summary>
+        [TestCase("Enter")]
+        [TestCase(" ")]
+        public async Task YearList_EnterOrSpacePicksYear(string key)
+        {
+            var comp = RenderYearList();
+            var listId = comp.Find("div.mud-picker-year-container").Id;
+            // bUnit shows an element's reference id only in the render that captured it.
+            var contentRef = comp.Find("div.mud-picker-calendar-content").GetAttribute("blazor:elementReference");
+
+            await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            comp.FindAll("div.mud-picker-year-container").Should().BeEmpty();
+            comp.FindAll("div.mud-picker-month-container").Should().ContainSingle();
+            comp.Find("button.mud-picker-calendar-header-transition").TextContent.Trim().Should().Be("2026");
+            var focused = (ElementReference)Context.JSInterop.Invocations["mudElementRef.focusFirst"][^1].Arguments[0]!;
+            focused.Id.Should().Be(contentRef);
+            Context.JSInterop.Invocations["mudKeyInterceptor.disconnect"].Should().Contain(x => Equals(x.Arguments[0], listId));
+
+            // Coming back connects the new list and starts again from the selected year.
+            await comp.Find("button.mud-button-year").ClickAsync();
+            Context.JSInterop.Invocations["mudKeyInterceptor.connect"].Count(x => Equals(x.Arguments[1], listId)).Should().Be(2);
+            YearTabStop(comp).Should().Be("2025");
         }
 
         [Test]
