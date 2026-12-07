@@ -632,6 +632,79 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A non-positive step uses the range input's default step of 1, so returning to that thumb ends the drag.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DeferredReturnToDefaultStepOrigin_EndsWithoutChange()
+        {
+            var value = 23.4;
+            var log = new List<string>();
+            var comp = Context.Render<MudSlider<double>>(p => p
+                .Add(x => x.Min, 0d)
+                .Add(x => x.Max, 100d)
+                .Add(x => x.Step, 0d)
+                .Add(x => x.Value, value)
+                .Add(x => x.Immediate, false)
+                .Add(x => x.OnDragStart, () => log.Add($"DragStart({value})"))
+                .Add(x => x.OnDragEnd, () => log.Add($"DragEnd({value})")));
+
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "30" });
+            await comp.Find(SliderInput).InputAsync(new ChangeEventArgs { Value = "23" });
+            await comp.Find(SliderInput).PointerUpAsync(Release(0));
+
+            log.Should().Equal("DragStart(23.4)", "DragEnd(23.4)");
+        }
+
+        /// <summary>
+        /// A step or value outside decimal range still starts and ends a press that does not move.
+        /// </summary>
+        [TestCase(1e-28d, 50d)]
+        [TestCase(1d, 1e30d)]
+        [CancelAfter(10000)]
+        public async Task PressWithUnrepresentableRange_RaisesDragStart(double step, double value)
+        {
+            var log = new List<string>();
+            var comp = Context.Render<MudSlider<double>>(p => p
+                .Add(x => x.Min, 0d)
+                .Add(x => x.Max, value > 100d ? value : 100d)
+                .Add(x => x.Step, step)
+                .Add(x => x.Value, value)
+                .Add(x => x.Immediate, true)
+                .Add(x => x.OnDragStart, () => log.Add("DragStart"))
+                .Add(x => x.OnDragEnd, () => log.Add("DragEnd")));
+
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).PointerUpAsync(Release(0));
+
+            log.Should().Equal("DragStart", "DragEnd");
+        }
+
+        /// <summary>
+        /// A decimal step too small for decimal division still starts and ends a press that does not move.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task PressWithTinyDecimalStep_RaisesDragStart()
+        {
+            var log = new List<string>();
+            var comp = Context.Render<MudSlider<decimal>>(p => p
+                .Add(x => x.Min, 0m)
+                .Add(x => x.Max, 100m)
+                .Add(x => x.Step, 0.0000000000000000000000000001m)
+                .Add(x => x.Value, 100m)
+                .Add(x => x.Immediate, true)
+                .Add(x => x.OnDragStart, () => log.Add("DragStart"))
+                .Add(x => x.OnDragEnd, () => log.Add("DragEnd")));
+
+            await comp.Find(SliderInput).PointerDownAsync(PrimaryPress);
+            await comp.Find(SliderInput).PointerUpAsync(Release(0));
+
+            log.Should().Equal("DragStart", "DragEnd");
+        }
+
+        /// <summary>
         /// Switching to deferred updates during an immediate drag ends it on release with the value already committed.
         /// </summary>
         [Test]

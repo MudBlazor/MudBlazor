@@ -523,12 +523,13 @@ namespace MudBlazor
                 await EndDragAsync();
             }
 
+            // Resolve the shown thumb before any drag state changes, so a range that cannot be aligned cannot leave a drag open.
+            var origin = AlignedRangeValue(_valueState.Value);
             _dragging = true;
             _dragReleased = false;
             _dragPointerId = args.PointerId;
             _pendingValue = null;
-            // The range input shows Value clamped to min and max and aligned to step, so that thumb can differ from Value.
-            _dragOriginValue = AlignedRangeValue(_valueState.Value);
+            _dragOriginValue = origin;
             await OnDragStart.InvokeAsync();
         }
 
@@ -551,23 +552,112 @@ namespace MudBlazor
             return EndDragAsync();
         }
 
-        // A range input's shown value is the step-aligned number closest to Value inside min and max.
-        // A tie resolves to the larger one, and a step past max uses the last step that still fits.
+        // A range input shows the closest step inside min and max, and a tie takes the larger step.
+        // A non-positive step is invalid on a range input, so the browser's default step of 1 is used.
+        // A range that cannot be aligned keeps Value, because failing the arithmetic must not cancel the press.
         private T AlignedRangeValue(T value)
         {
-            var number = Num.ToDecimal(value);
-            var min = Num.ToDecimal(Min);
-            var max = Num.ToDecimal(Max);
-            var step = Num.ToDecimal(Step);
-            if (step <= 0 || max < min)
+            if (TryAlignDecimal(value, out var aligned) || TryAlignDouble(value, out aligned))
             {
-                return value;
+                return aligned;
+            }
+
+            return value;
+        }
+
+        private bool TryAlignDecimal(T value, out T aligned)
+        {
+            aligned = default;
+            try
+            {
+                if (!TryClosestStep(Num.ToDecimal(value), Num.ToDecimal(Min), Num.ToDecimal(Max), Num.ToDecimal(Step), out var chosen))
+                {
+                    return false;
+                }
+
+                aligned = T.CreateSaturating(chosen);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+        }
+
+        private bool TryAlignDouble(T value, out T aligned)
+        {
+            aligned = default;
+            try
+            {
+                if (!TryClosestStep(Convert.ToDouble(value), Convert.ToDouble(Min), Convert.ToDouble(Max), Convert.ToDouble(Step), out var chosen))
+                {
+                    return false;
+                }
+
+                aligned = T.CreateSaturating(chosen);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryClosestStep(decimal number, decimal min, decimal max, decimal step, out decimal chosen)
+        {
+            chosen = number;
+            if (step <= 0)
+            {
+                step = 1;
+            }
+
+            if (max < min)
+            {
+                return false;
             }
 
             var stepsFromMin = (number - min) / step;
             var lower = min + decimal.Floor(stepsFromMin) * step;
             var upper = min + decimal.Ceiling(stepsFromMin) * step;
             var lastInsideMax = min + decimal.Floor((max - min) / step) * step;
+            chosen = ClosestStep(number, min, max, lower, upper, lastInsideMax);
+            return true;
+        }
+
+        private static bool TryClosestStep(double number, double min, double max, double step, out double chosen)
+        {
+            chosen = number;
+            if (!double.IsFinite(number) || !double.IsFinite(min) || !double.IsFinite(max) || !double.IsFinite(step) || max < min)
+            {
+                return false;
+            }
+
+            if (step <= 0)
+            {
+                step = 1;
+            }
+
+            var stepsFromMin = (number - min) / step;
+            if (!double.IsFinite(stepsFromMin))
+            {
+                return false;
+            }
+
+            var lower = min + Math.Floor(stepsFromMin) * step;
+            var upper = min + Math.Ceiling(stepsFromMin) * step;
+            var lastInsideMax = min + Math.Floor((max - min) / step) * step;
+            if (!double.IsFinite(lower) || !double.IsFinite(upper) || !double.IsFinite(lastInsideMax))
+            {
+                return false;
+            }
+
+            chosen = ClosestStep(number, min, max, lower, upper, lastInsideMax);
+            return double.IsFinite(chosen);
+        }
+
+        private static TNumber ClosestStep<TNumber>(TNumber number, TNumber min, TNumber max, TNumber lower, TNumber upper, TNumber lastInsideMax)
+            where TNumber : INumber<TNumber>
+        {
             if (lower < min)
             {
                 lower = min;
@@ -590,8 +680,7 @@ namespace MudBlazor
 
             var lowerDistance = number >= lower ? number - lower : lower - number;
             var upperDistance = upper >= number ? upper - number : number - upper;
-            var aligned = upperDistance < lowerDistance ? upper : lowerDistance < upperDistance ? lower : upper;
-            return T.CreateSaturating(aligned);
+            return upperDistance < lowerDistance ? upper : lowerDistance < upperDistance ? lower : upper;
         }
 
         private Task CancelDragAsync(PointerEventArgs args)
