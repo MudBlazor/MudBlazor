@@ -2250,6 +2250,9 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".mud-input-adornment [tabindex='0']").Count.Should().Be(1);
             if (clickable && !disabled)
                 trigger.TagName.Should().Be("BUTTON");
+            else
+                trigger.GetAttribute("role").Should().Be("group");
+            comp.Find($"#{id}").HasAttribute("hidden").Should().BeTrue();
             if (disabled && clickable)
             {
                 trigger.TagName.Should().Be("DIV");
@@ -2304,6 +2307,11 @@ namespace MudBlazor.UnitTests.Components
                 var fallbackTrigger = fallback.Find(".mud-input-adornment [tabindex='0']");
                 fallbackTrigger.GetAttribute("aria-label").Should().Be("More information");
                 fallbackTrigger.HasAttribute("aria-describedby").Should().BeFalse();
+                fallback.FindAll(".mud-input-adornment .mud-sr-only").Should().BeEmpty();
+                if (clickable)
+                    fallbackTrigger.TagName.Should().Be("BUTTON");
+                else
+                    fallbackTrigger.GetAttribute("role").Should().Be("group");
             }
 
             var empty = Context.Render<MudTextField<string>>(parameters => parameters
@@ -2331,7 +2339,25 @@ namespace MudBlazor.UnitTests.Components
             trigger.GetAttribute("aria-label").Should().Be("Currency");
             trigger.HasAttribute("aria-describedby").Should().Be(described);
             if (described)
-                comp.Find($"#{trigger.GetAttribute("aria-describedby")}").TextContent.Should().Be(tooltip);
+            {
+                var description = comp.Find($"#{trigger.GetAttribute("aria-describedby")}");
+                description.TextContent.Should().Be(tooltip);
+                description.HasAttribute("hidden").Should().BeTrue();
+            }
+            else
+                comp.FindAll(".mud-input-adornment .mud-sr-only").Should().BeEmpty();
+        }
+
+        [Test]
+        public void TextAdornmentTooltipNamesPassiveGroupFromText()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentText, "$")
+                .Add(p => p.AdornmentTooltip, "Price in dollars"));
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("role").Should().Be("group");
+            trigger.GetAttribute("aria-label").Should().Be("$");
         }
 
         /// <summary>
