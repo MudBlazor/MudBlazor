@@ -1313,17 +1313,12 @@ namespace MudBlazor
                     await ActivatePanelClickAsync(panel, args);
                     break;
 
-                case "ArrowLeft":
+                case "ArrowLeft" or "ArrowRight":
                     if (!_isVerticalTabs)
                     {
-                        await MoveFocusToPreviousTab(panel);
-                    }
-                    break;
-
-                case "ArrowRight":
-                    if (!_isVerticalTabs)
-                    {
-                        await MoveFocusToNextTab(panel);
+                        // The tab bar runs right to left in RTL layouts, so the next tab is the one to the left.
+                        var towardNextTab = RightToLeft ? "ArrowLeft" : "ArrowRight";
+                        await (e.Key == towardNextTab ? MoveFocusToNextTab(panel) : MoveFocusToPreviousTab(panel));
                     }
                     break;
 
