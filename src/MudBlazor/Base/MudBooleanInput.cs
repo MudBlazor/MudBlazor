@@ -40,9 +40,11 @@ namespace MudBlazor
         public bool Disabled { get; set; }
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled;
+        private protected override bool ListensToFormState => true;
+
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true));
 
         /// <summary>
         /// Prevents the user from changing the input.
@@ -55,9 +57,9 @@ namespace MudBlazor
         public bool ReadOnly { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
 
-        protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
+        protected bool GetReadOnlyState() => ReadOnly || (ParentReadOnly ?? (FormState?.ReadOnly == true));
 
         /// <summary>
         /// The currently selected value.

@@ -29,10 +29,10 @@ namespace MudBlazor
                 .Build();
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
 
         /// <summary>
         /// The CSS classes for this button group.
@@ -109,9 +109,25 @@ namespace MudBlazor
         [Parameter]
         public EventCallback<T> ValueChanged { get; set; }
 
-        internal bool GetDisabledState() => Disabled || ParentDisabled; //internal because the MudRadio reads this value directly
+        internal bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true)); //internal because the MudRadio reads this value directly
 
-        internal bool GetReadOnlyState() => ReadOnly || ParentReadOnly; //internal because the MudRadio reads this value directly
+        internal bool GetReadOnlyState() => ReadOnly || (ParentReadOnly ?? (FormState?.ReadOnly == true)); //internal because the MudRadio reads this value directly
+
+        private readonly FormStateContext _radioState = new();
+
+        private protected override bool ListensToFormState => true;
+
+        private protected override void OnFormStateChanged()
+        {
+            _radioState.Update(GetDisabledState(), GetReadOnlyState());
+            base.OnFormStateChanged();
+        }
+
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+            _radioState.Update(GetDisabledState(), GetReadOnlyState());
+        }
 
         /// <summary>
         /// The id of the rendered error text, so each <see cref="MudRadio{T}"/> can reference it through <c>aria-describedby</c>.

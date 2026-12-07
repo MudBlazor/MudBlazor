@@ -1,11 +1,13 @@
 ﻿using System.Globalization;
 using System.Linq.Expressions;
+using System.Reflection;
 using AngleSharp.Dom;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
@@ -2575,6 +2577,142 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".mud-checkbox.mud-disabled").Count.Should().Be(0);
         }
 
+        /// <summary>
+        /// A link button inside a MudForm renders as a disabled button while the form is disabled and gets its link back when the form is enabled again.
+        /// </summary>
+        [Test]
+        public async Task FormDisabled_LinkButtonRestoresHref()
+        {
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .AddChildContent<MudButton>(button => button.Add(p => p.Href, "/docs")));
+            comp.Find("a").GetAttribute("href").Should().Be("/docs");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, true));
+            comp.FindAll("a").Should().BeEmpty();
+            comp.Find(".mud-button-root").HasAttribute("disabled").Should().BeTrue();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, false));
+            comp.Find("a").GetAttribute("href").Should().Be("/docs");
+        }
+
+        /// <summary>
+        /// The button in a MudFileUpload's custom content follows the disabled and read-only state of the form around the upload.
+        /// </summary>
+        [Test]
+        public async Task FormDisabled_DisablesFileUploadCustomContentButton()
+        {
+            var comp = Context.Render<FormReadOnlyDisabledTest>();
+            comp.Find(".mud-file-upload-custom-content button").HasAttribute("disabled").Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.FormDisabled, true));
+            comp.Find(".mud-file-upload-custom-content button").HasAttribute("disabled").Should().BeTrue();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.FormDisabled, false).Add(p => p.FormReadOnly, true));
+            comp.Find(".mud-file-upload-custom-content button").HasAttribute("disabled").Should().BeTrue();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.FormReadOnly, false));
+            comp.Find(".mud-file-upload-custom-content button").HasAttribute("disabled").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A component of your own that reads <see cref="FormStateContext"/> follows the disabled and read-only state of the forms around it.
+        /// </summary>
+        [Test]
+        public async Task FormStateContext_CustomReaderFollowsNestedForms()
+        {
+            var comp = Context.Render<MudForm>(form => form
+                .AddChildContent<MudForm>(nested => nested
+                    .AddChildContent<FormStateReader>()));
+            var nested = comp.FindComponents<MudForm>().Single(form => !ReferenceEquals(form.Instance, comp.Instance));
+            var reader = comp.FindComponent<FormStateReader>();
+            reader.Markup.Should().Be("disabled=False readonly=False");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, true));
+            reader.Markup.Should().Be("disabled=True readonly=False");
+
+            await nested.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ReadOnly, true));
+            reader.Markup.Should().Be("disabled=True readonly=True");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, false));
+            reader.Markup.Should().Be("disabled=False readonly=True");
+        }
+
+        /// <summary>
+        /// Inputs, pickers, buttons and nested forms stop listening to the form's state when they are removed from it.
+        /// </summary>
+        [Test]
+        public async Task FormStateContext_RemovedComponentsUnsubscribe()
+        {
+            var comp = Context.Render<MudForm>(form => form
+                .AddChildContent<MudTextField<string>>()
+                .AddChildContent<MudCheckBox<bool>>()
+                .AddChildContent<MudDatePicker>()
+                .AddChildContent<MudButton>()
+                .AddChildContent<MudIconButton>(button => button.Add(p => p.Icon, Icons.Material.Filled.Add))
+                .AddChildContent<MudForm>());
+            var state = (FormStateContext)typeof(MudForm).GetField("_formState", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(comp.Instance)!;
+            var listeners = (List<IFormStateListener>)typeof(FormStateContext).GetField("_listeners", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(state)!;
+            listeners.Should().HaveCountGreaterThanOrEqualTo(6);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChildContent, (RenderFragment)(_ => { })));
+
+            listeners.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// MudBlazor inputs still follow <c>ParentDisabled</c> and <c>ParentReadOnly</c> cascading values that another library supplies.
+        /// </summary>
+        [Test]
+        public void NamedParentState_StillAppliesToInputs()
+        {
+            var disabled = Context.Render<CascadingValue<bool>>(parameters => parameters
+                .Add(p => p.Name, "ParentDisabled")
+                .Add(p => p.Value, true)
+                .AddChildContent<MudTextField<string>>());
+            disabled.Find("input").HasAttribute("disabled").Should().BeTrue();
+
+            var readOnly = Context.Render<CascadingValue<bool>>(parameters => parameters
+                .Add(p => p.Name, "ParentReadOnly")
+                .Add(p => p.Value, true)
+                .AddChildContent<MudTextField<string>>());
+            readOnly.Find("input").HasAttribute("readonly").Should().BeTrue();
+        }
+
+        /// <summary>
+        /// A ParentDisabled value of false cascaded inside a disabled form keeps the controls inside it enabled, because the nearest value wins (discussion #13897).
+        /// </summary>
+        [Test]
+        public async Task NamedParentDisabled_InsideDisabledForm_KeepsControlEnabled()
+        {
+            var comp = Context.Render<MudForm>(form => form
+                .Add(p => p.Disabled, true)
+                .AddChildContent<MudTextField<string>>()
+                .AddChildContent<CascadingValue<bool>>(cascade => cascade
+                    .Add(p => p.Name, "ParentDisabled")
+                    .Add(p => p.Value, false)
+                    .Add(p => p.IsFixed, true)
+                    .AddChildContent<MudButton>(button => button.AddChildContent("Edit"))));
+            comp.Find("input").HasAttribute("disabled").Should().BeTrue();
+            comp.Find(".mud-button-root").HasAttribute("disabled").Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Disabled, false));
+            comp.Find("input").HasAttribute("disabled").Should().BeFalse();
+            comp.Find(".mud-button-root").HasAttribute("disabled").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A component that still reads ParentDisabled as a <c>bool</c> renders inside a disabled form without error, because the form cascades that name as a <c>bool?</c> it doesn't match.
+        /// </summary>
+        [Test]
+        public void NamedParentDisabledReader_InsideForm_RendersWithoutFormState()
+        {
+            var comp = Context.Render<MudForm>(form => form
+                .Add(p => p.Disabled, true)
+                .AddChildContent<NamedParentDisabledReader>());
+
+            comp.FindComponent<NamedParentDisabledReader>().Markup.Should().Be("disabled=False");
+        }
+
         [Test]
         public async Task FormWithChildForm()
         {
@@ -3040,6 +3178,50 @@ namespace MudBlazor.UnitTests.Components
                 .AddChildContent<MudTextField<string>>(field => field
                     .Add(x => x.ValueChanged, valueChanged ?? (_ => { }))
                     .Add(x => x.TextChanged, textChanged ?? (_ => Task.CompletedTask))));
+        }
+
+        /// <summary>
+        /// A component outside MudBlazor that reads the <c>ParentDisabled</c> cascading value the way MudForm supplied it before <see cref="FormStateContext"/>.
+        /// </summary>
+        private sealed class NamedParentDisabledReader : ComponentBase
+        {
+            [CascadingParameter(Name = "ParentDisabled")]
+            private bool ParentDisabled { get; set; }
+
+            protected override void BuildRenderTree(RenderTreeBuilder builder)
+            {
+                builder.AddContent(0, $"disabled={ParentDisabled}");
+            }
+        }
+
+        /// <summary>
+        /// A component outside MudBlazor that reads <see cref="FormStateContext"/> the way the Form docs show and renders its state as text.
+        /// </summary>
+        private sealed class FormStateReader : ComponentBase, IDisposable
+        {
+            [CascadingParameter]
+            private FormStateContext FormState { get; set; }
+
+            protected override void OnInitialized()
+            {
+                if (FormState is not null)
+                {
+                    FormState.Changed += StateHasChanged;
+                }
+            }
+
+            protected override void BuildRenderTree(RenderTreeBuilder builder)
+            {
+                builder.AddContent(0, $"disabled={FormState?.Disabled == true} readonly={FormState?.ReadOnly == true}");
+            }
+
+            public void Dispose()
+            {
+                if (FormState is not null)
+                {
+                    FormState.Changed -= StateHasChanged;
+                }
+            }
         }
     }
 }

@@ -2144,6 +2144,9 @@ namespace MudBlazor.UnitTests.Components
             var scrollButtons = comp.FindComponents<MudIconButton>();
             var initialPreviousDisabled = scrollButtons.First().Instance.Disabled;
             var initialNextDisabled = scrollButtons.Last().Instance.Disabled;
+            bool[] RenderedDisabled() => comp.FindAll(".mud-tabs-scroll-button button").Select(button => button.HasAttribute("disabled")).ToArray();
+            var initialRenderedDisabled = RenderedDisabled();
+            initialRenderedDisabled.Should().Contain(false, "at least one scroll button starts enabled, so a disabled form could visibly disable it");
 
             await comp.Find("button.mud-button-root:not(.mud-icon-button)").ClickAsync();
 
@@ -2154,6 +2157,7 @@ namespace MudBlazor.UnitTests.Components
                     "scroll button disabled state should not change when the parent form becomes disabled");
                 currentScrollButtons.Last().Instance.Disabled.Should().Be(initialNextDisabled,
                     "scroll button disabled state should not change when the parent form becomes disabled");
+                RenderedDisabled().Should().Equal(initialRenderedDisabled);
             });
 
             await comp.Find("button.mud-button-root:not(.mud-icon-button)").ClickAsync();
@@ -2165,6 +2169,7 @@ namespace MudBlazor.UnitTests.Components
                     "scroll button disabled state should remain unchanged when the parent form is re-enabled");
                 currentScrollButtons.Last().Instance.Disabled.Should().Be(initialNextDisabled,
                     "scroll button disabled state should remain unchanged when the parent form is re-enabled");
+                RenderedDisabled().Should().Equal(initialRenderedDisabled);
             });
         }
 

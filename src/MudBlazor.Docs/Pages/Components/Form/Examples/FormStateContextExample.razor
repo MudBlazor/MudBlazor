@@ -1,0 +1,15 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudForm Disabled="_disabled" ReadOnly="_readOnly" Spacing="2">
+    <MudTextField T="string" Label="Project name" />
+    <FormStateContextExample_Status />
+</MudForm>
+<MudStack Row Class="mt-4">
+    <MudSwitch @bind-Value="_disabled" Label="Disabled" Color="Color.Primary" />
+    <MudSwitch @bind-Value="_readOnly" Label="Read-only" Color="Color.Primary" />
+</MudStack>
+
+@code {
+    private bool _disabled;
+    private bool _readOnly;
+}

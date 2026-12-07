@@ -66,7 +66,9 @@ namespace MudBlazor
         public bool Disabled { get; set; }
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
+
+        private protected override bool ListensToFormState => true;
 
         /// <summary>
         /// Prevents the input from being changed by the user.
@@ -79,7 +81,7 @@ namespace MudBlazor
         public bool ReadOnly { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
 
         /// <summary>
         /// Fills the full width of the parent container.
@@ -441,9 +443,9 @@ namespace MudBlazor
         [Category(CategoryTypes.FormComponent.Behavior)]
         public string? InputId { get; set; }
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled;
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true));
 
-        protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
+        protected bool GetReadOnlyState() => ReadOnly || (ParentReadOnly ?? (FormState?.ReadOnly == true));
 
         /// <summary>
         /// Occurs when the value has changed internally.

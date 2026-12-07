@@ -9,7 +9,7 @@ namespace MudBlazor
     /// <summary>
     /// Base class for clickable button components such as <see cref="MudButton"/>, <see cref="MudFab"/>, and <see cref="MudIconButton"/>.
     /// </summary>
-    public abstract class MudBaseButton : MudComponentBase
+    public abstract class MudBaseButton : MudComponentBase, IDisposable, IFormStateListener
     {
         /// <summary>
         /// Stores the rendered element reference.
@@ -34,7 +34,16 @@ namespace MudBlazor
         protected IActivatable? Activatable { get; set; }
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
+
+        [CascadingParameter]
+        internal FormStateContext? FormState { get; set; }
+
+        // SetDefaultValues overwrites these parameters while disabled.
+        // The supplied values are kept to restore them when the form enables the button again.
+        private string _suppliedHtmlTag = "button";
+        private string? _suppliedHref;
+        private string? _suppliedTarget;
 
         /// <summary>
         /// The HTML tag rendered for this component.
@@ -133,7 +142,45 @@ namespace MudBlazor
         [Parameter]
         public EventCallback<MouseEventArgs> OnClick { get; set; }
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled;
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true));
+
+        /// <inheritdoc />
+        public override Task SetParametersAsync(ParameterView parameters)
+        {
+            _suppliedHtmlTag = parameters.TryGetValue<string>(nameof(HtmlTag), out var htmlTag) ? htmlTag : "button";
+            _suppliedHref = parameters.TryGetValue<string?>(nameof(Href), out var href) ? href : null;
+            _suppliedTarget = parameters.TryGetValue<string?>(nameof(Target), out var target) ? target : null;
+            return base.SetParametersAsync(parameters);
+        }
+
+        void IFormStateListener.OnFormStateChanged()
+        {
+            HtmlTag = _suppliedHtmlTag;
+            Href = _suppliedHref;
+            Target = _suppliedTarget;
+            SetDefaultValues();
+            StateHasChanged();
+        }
+
+        /// <summary>
+        /// Releases resources used by this button.
+        /// </summary>
+        public void Dispose()
+        {
+            Dispose(true);
+            GC.SuppressFinalize(this);
+        }
+
+        /// <summary>
+        /// Releases resources used by this button.
+        /// </summary>
+        protected virtual void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                FormState?.Unsubscribe(this);
+            }
+        }
 
         protected virtual async Task OnClickHandler(MouseEventArgs ev)
         {
@@ -146,6 +193,7 @@ namespace MudBlazor
         protected override void OnInitialized()
         {
             base.OnInitialized();
+            FormState?.Subscribe(this);
             SetDefaultValues();
         }
 

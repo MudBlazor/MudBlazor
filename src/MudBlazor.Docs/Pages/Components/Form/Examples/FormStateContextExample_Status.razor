@@ -1,0 +1,34 @@
+﻿@namespace MudBlazor.Docs.Examples
+@implements IDisposable
+
+<MudChip T="string" Color="@ChipColor">@Text</MudChip>
+
+@code {
+    [CascadingParameter]
+    private FormStateContext FormState { get; set; }
+
+    private string Text => FormState switch
+    {
+        { Disabled: true } => "Disabled",
+        { ReadOnly: true } => "Read-only",
+        _ => "Editable",
+    };
+
+    private Color ChipColor => Text == "Editable" ? Color.Success : Color.Default;
+
+    protected override void OnInitialized()
+    {
+        if (FormState is not null)
+        {
+            FormState.Changed += StateHasChanged;
+        }
+    }
+
+    public void Dispose()
+    {
+        if (FormState is not null)
+        {
+            FormState.Changed -= StateHasChanged;
+        }
+    }
+}

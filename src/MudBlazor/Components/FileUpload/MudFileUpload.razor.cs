@@ -287,10 +287,10 @@ namespace MudBlazor
         public EventCallback<IReadOnlyList<MudFileWithFolderPath>> OnFolderFilesChanged { get; set; }
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
 
         /// <summary>
         /// Returns the filenames for the selected files.
@@ -313,7 +313,25 @@ namespace MudBlazor
             };
         }
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled || ParentReadOnly;
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true)) || (ParentReadOnly ?? (FormState?.ReadOnly == true));
+
+        private readonly FormStateContext _customContentState = new();
+
+        private protected override bool ListensToFormState => true;
+
+        private void UpdateCustomContentState() => _customContentState.Update(GetDisabledState(), ParentReadOnly ?? (FormState?.ReadOnly == true));
+
+        private protected override void OnFormStateChanged()
+        {
+            UpdateCustomContentState();
+            base.OnFormStateChanged();
+        }
+
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+            UpdateCustomContentState();
+        }
 
         private async Task OnDragResetAsync()
         {

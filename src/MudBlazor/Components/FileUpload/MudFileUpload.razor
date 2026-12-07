@@ -56,10 +56,12 @@
         }
         else
         {
-            <CascadingValue Name="ParentDisabled" Value="GetDisabledState()">
-                <div class="mud-file-upload-custom-content">
-                    @CustomContent(this)
-                </div>
+            <CascadingValue Value="_customContentState" IsFixed="true">
+                <CascadingValue TValue="bool?" Name="ParentDisabled" Value="null" IsFixed="true">
+                    <div class="mud-file-upload-custom-content">
+                        @CustomContent(this)
+                    </div>
+                </CascadingValue>
             </CascadingValue>
         }
 

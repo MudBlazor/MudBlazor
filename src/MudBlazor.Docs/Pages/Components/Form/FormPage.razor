@@ -121,6 +121,20 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Following the Form in Your Own Components">
+                <Description>
+                    A MudForm, a MudRadioGroup and the custom content of a MudFileUpload pass their disabled and read-only state to the components inside them as a <CodeInline>FormStateContext</CodeInline>.
+                    A component of your own reads it with an unnamed <CodeInline>[CascadingParameter]</CodeInline>.
+                    The context is cascaded as fixed, so readers don't re-render on their own: subscribe to <CodeInline>Changed</CodeInline> to re-render, and unsubscribe when the component is disposed.
+                    A component that reads the <CodeInline>ParentDisabled</CodeInline> or <CodeInline>ParentReadOnly</CodeInline> cascading values doesn't see a form's state; read <CodeInline>FormStateContext</CodeInline> instead.
+                </Description>
+            </SectionHeader>
+            <SectionContent Codes="@(new[] { new CodeFile("Page.razor", nameof(FormStateContextExample)), new CodeFile("Status.razor", nameof(FormStateContextExample_Status)) })">
+                <FormStateContextExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Customization">
                 <Description>
                     You can control the gap between items with <CodeInline>Spacing</CodeInline>.

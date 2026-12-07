@@ -139,10 +139,12 @@ namespace MudBlazor
                 .Build();
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
+
+        private protected override bool ListensToFormState => true;
 
         /// <summary>
         /// The color of the <see cref="AdornmentIcon"/>.
@@ -590,9 +592,9 @@ namespace MudBlazor
 
         protected IMask? _mask = null;
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled;
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (FormState?.Disabled == true));
 
-        protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
+        protected bool GetReadOnlyState() => ReadOnly || (ParentReadOnly ?? (FormState?.ReadOnly == true));
 
         protected virtual async Task SetTextAsync(string? value, bool callback)
         {

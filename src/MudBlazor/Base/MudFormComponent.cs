@@ -25,7 +25,7 @@ namespace MudBlazor
     /// </summary>
     /// <typeparam name="T">The complex type managed by this input.</typeparam>
     /// <typeparam name="U">The value type managed by this input.</typeparam>
-    public abstract class MudFormComponent<T, U> : MudComponentBase, IFormComponent, IAsyncDisposable
+    public abstract class MudFormComponent<T, U> : MudComponentBase, IFormComponent, IAsyncDisposable, IFormStateListener
     {
         private IConverter<T?, U?>? _defaultConverter;
         private ConversionResult<T?>? _getConversionResult;
@@ -63,6 +63,21 @@ namespace MudBlazor
 
         [CascadingParameter]
         internal IForm? Form { get; set; }
+
+        /// <summary>
+        /// The disabled and read-only state of the form, radio group or file upload around this component.
+        /// </summary>
+        [CascadingParameter]
+        internal FormStateContext? FormState { get; set; }
+
+        /// <summary>
+        /// Whether this component re-renders when <see cref="FormState"/> changes.
+        /// </summary>
+        private protected virtual bool ListensToFormState => false;
+
+        void IFormStateListener.OnFormStateChanged() => OnFormStateChanged();
+
+        private protected virtual void OnFormStateChanged() => StateHasChanged();
 
         /// <summary>
         /// If true, this is a top-level form component. If false, this input is a sub-component of another input (i.e. TextField, Select, etc).
@@ -976,6 +991,11 @@ namespace MudBlazor
         protected override Task OnInitializedAsync()
         {
             RegisterAsFormComponent();
+            if (ListensToFormState)
+            {
+                FormState?.Subscribe(this);
+            }
+
             return base.OnInitializedAsync();
         }
 
@@ -1237,6 +1257,7 @@ namespace MudBlazor
             try
             {
                 Form?.Remove(this);
+                FormState?.Unsubscribe(this);
             }
             catch
             {

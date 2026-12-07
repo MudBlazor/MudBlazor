@@ -8,7 +8,7 @@ namespace MudBlazor
     /// <summary>
     /// Collects and validates user input, monitoring and validating every input derived from MudFormComponent within it.
     /// </summary>
-    public partial class MudForm : MudComponentBase, IDisposable, IForm
+    public partial class MudForm : MudComponentBase, IDisposable, IForm, IFormStateListener
     {
         // Note: w/o any children the form is automatically valid.
         // It stays valid, as long as non-required fields are added or
@@ -34,10 +34,15 @@ namespace MudBlazor
         private MudForm? ParentMudForm { get; set; }
 
         [CascadingParameter(Name = "ParentDisabled")]
-        private bool ParentDisabled { get; set; }
+        private bool? ParentDisabled { get; set; }
 
         [CascadingParameter(Name = "ParentReadOnly")]
-        private bool ParentReadOnly { get; set; }
+        private bool? ParentReadOnly { get; set; }
+
+        [CascadingParameter]
+        private FormStateContext? ParentFormState { get; set; }
+
+        private readonly FormStateContext _formState = new();
 
         /// <summary>
         /// The content within this form.
@@ -237,9 +242,11 @@ namespace MudBlazor
         protected HashSet<IFormComponent> _formControls = [];
         protected HashSet<string> _errors = [];
 
-        protected bool GetDisabledState() => Disabled || ParentDisabled;
+        protected bool GetDisabledState() => Disabled || (ParentDisabled ?? (ParentFormState?.Disabled == true));
 
-        protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
+        protected bool GetReadOnlyState() => ReadOnly || (ParentReadOnly ?? (ParentFormState?.ReadOnly == true));
+
+        void IFormStateListener.OnFormStateChanged() => _formState.Update(GetDisabledState(), GetReadOnlyState());
 
         protected HashSet<MudForm> ChildForms { get; } = [];
 
@@ -305,8 +312,15 @@ namespace MudBlazor
         protected override void OnInitialized()
         {
             ParentMudForm?.ChildForms.Add(this);
+            ParentFormState?.Subscribe(this);
 
             base.OnInitialized();
+        }
+
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+            _formState.Update(GetDisabledState(), GetReadOnlyState());
         }
 
         /// <summary>
@@ -527,6 +541,7 @@ namespace MudBlazor
             if (disposing)
             {
                 _timer?.Dispose();
+                ParentFormState?.Unsubscribe(this);
                 if (ParentMudForm != null)
                 {
                     ParentMudForm.ChildForms.Remove(this);

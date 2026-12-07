@@ -15,7 +15,7 @@ namespace MudBlazor
     /// <seealso cref="MudFab" />
     /// <seealso cref="MudIconButton" />
     /// <seealso cref="MudToggleIconButton" />
-    public partial class MudButton : MudBaseButton, IDisposable
+    public partial class MudButton : MudBaseButton
     {
         protected string Classname => new CssBuilder("mud-button-root mud-button")
             .AddClass($"mud-button-{Variant.ToStringFast(true)}")
@@ -148,21 +148,14 @@ namespace MudBlazor
         }
 
         /// <inheritdoc />
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
-        }
-
-        /// <summary>
-        /// Releases resources used by this button.
-        /// </summary>
-        protected virtual void Dispose(bool disposing)
+        protected override void Dispose(bool disposing)
         {
             if (disposing)
             {
                 ButtonGroup?.RemoveButton(this);
             }
+
+            base.Dispose(disposing);
         }
 
         internal bool GetRealFullWith()

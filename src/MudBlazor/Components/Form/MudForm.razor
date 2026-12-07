@@ -9,9 +9,13 @@
         <button type="submit" disabled style="display: none" aria-hidden="true"></button>
     }
     <CascadingValue Value="this" IsFixed="true">
-        <CascadingValue Value="GetDisabledState()" Name="ParentDisabled">
-            <CascadingValue Value="GetReadOnlyState()" Name="ParentReadOnly">
-                @ChildContent
+        <CascadingValue Value="_formState" IsFixed="true">
+            @* Null sends MudBlazor's readers to _formState, while a ParentDisabled or ParentReadOnly value cascaded inside this form still wins.
+               These are fixed, so the readers don't subscribe to them. *@
+            <CascadingValue TValue="bool?" Name="ParentDisabled" Value="null" IsFixed="true">
+                <CascadingValue TValue="bool?" Name="ParentReadOnly" Value="null" IsFixed="true">
+                    @ChildContent
+                </CascadingValue>
             </CascadingValue>
         </CascadingValue>
     </CascadingValue>
