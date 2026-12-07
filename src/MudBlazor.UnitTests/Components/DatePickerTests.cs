@@ -2916,5 +2916,32 @@ namespace MudBlazor.UnitTests.Components
             await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
             datePicker.Date.Should().Be(new DateTime(expectedYear, expectedMonth, expectedDay, calendar));
         }
+
+        /// <summary>
+        /// Keyboard month navigation keeps the time of day, as day and year navigation do.
+        /// </summary>
+        [Test]
+        [TestCase("ArrowRight", 6)]
+        [TestCase("ArrowLeft", 4)]
+        public async Task KeyboardNavigation_MonthViewKeepsTimeOfDay(string key, int expectedMonth)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Date, new DateTime(2023, 5, 15, 14, 30, 0))
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+            datePicker.Date.Should().Be(new DateTime(2023, expectedMonth, 15, 14, 30, 0));
+        }
     }
 }

@@ -552,7 +552,9 @@ namespace MudBlazor
             var targetMonth = ((((month - 1 + monthOffset) % monthsInYear) + monthsInYear) % monthsInYear) + 1;
             var daysInTargetMonth = calendar.GetDaysInMonth(year, targetMonth, era);
 
-            HighlightedDate = _selectedDate = calendar.ToDateTime(year, targetMonth, Math.Min(day, daysInTargetMonth), 0, 0, 0, 0, era);
+            // Keep the time and kind, as day and year navigation do.
+            var target = calendar.ToDateTime(year, targetMonth, Math.Min(day, daysInTargetMonth), 0, 0, 0, 0, era);
+            HighlightedDate = _selectedDate = DateTime.SpecifyKind(target + currentMonth.TimeOfDay, currentMonth.Kind);
         }
 
         private void MoveToNextYear()
