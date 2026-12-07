@@ -552,6 +552,9 @@ namespace MudBlazor
             return base.OnOpenedAsync();
         }
 
+        // The range calendar has no arrow-key navigation from the inputs, so a keyboard user works inside the popup.
+        private protected override bool FocusPopupOnKeyboardOpen => true;
+
         protected internal override async Task SubmitAsync()
         {
             if (GetReadOnlyState())
