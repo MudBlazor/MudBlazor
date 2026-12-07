@@ -139,6 +139,8 @@ namespace MudBlazor
             return SetDateAsync(date, false, forceUpdate: string.IsNullOrEmpty(value) && hadConversionError);
         }
 
+        private protected override bool IsDaySelected(DateTime day) => (_selectedDate ?? Date)?.Date == day;
+
         protected override string GetDayClasses(int month, DateTime day)
         {
             var b = new CssBuilder("mud-day");

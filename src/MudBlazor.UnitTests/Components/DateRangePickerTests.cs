@@ -1600,6 +1600,44 @@ namespace MudBlazor.UnitTests.Components
             button.HasAttribute("aria-hidden").Should().BeFalse();
         }
 
+        /// <summary>
+        /// Day buttons are named with their full date, expose every day of the committed or pending range as pressed, and mark today.
+        /// </summary>
+        [Test]
+        public async Task DayButtons_ExposeFullDateRangeAndToday()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17))));
+
+            IElement Day(string label) => comp.Find($"button.mud-picker-calendar-day[aria-label='{label}']");
+            string Pressed(string label) => Day(label).GetAttribute("aria-pressed");
+
+            Pressed("Thursday, January 9, 2025").Should().Be("false");
+            Pressed("Friday, January 10, 2025").Should().Be("true");
+            Pressed("Monday, January 13, 2025").Should().Be("true");
+            Pressed("Friday, January 17, 2025").Should().Be("true");
+            Pressed("Saturday, January 18, 2025").Should().Be("false");
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-current").Should().Be("date");
+            Day("Monday, January 13, 2025").HasAttribute("aria-current").Should().BeFalse();
+
+            // The first pick of a new range replaces the committed one, as it does on screen.
+            await Day("Monday, January 20, 2025").ClickAsync();
+
+            Pressed("Monday, January 20, 2025").Should().Be("true");
+            Pressed("Monday, January 13, 2025").Should().Be("false");
+
+            await Day("Wednesday, January 22, 2025").ClickAsync();
+
+            Pressed("Monday, January 20, 2025").Should().Be("true");
+            Pressed("Tuesday, January 21, 2025").Should().Be("true");
+            Pressed("Wednesday, January 22, 2025").Should().Be("true");
+            Pressed("Friday, January 17, 2025").Should().Be("false");
+        }
+
         [Test]
         public async Task DateRangePickerToolbar_UpdatesYear_WhenNoDateRangeIsSelected()
         {
