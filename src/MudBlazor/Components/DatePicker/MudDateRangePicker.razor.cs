@@ -433,7 +433,22 @@ namespace MudBlazor
                 && compareEnd(end.Date, day);
         }
 
-        private protected override DateTime? InitialFocusSelection => (_firstDate ?? _dateRange?.Start)?.Date;
+        // As in the APG date picker dialog, a popup opened from the keyboard starts on the range's first day, or on today without one.
+        // The focus trap focuses the day carrying the marker, so it is only rendered while the popup holds focus.
+        private protected override DateTime? GetInitialFocusDay(DateTime today)
+        {
+            if (!PopupHoldsFocus)
+            {
+                return null;
+            }
+
+            if (_dateRange?.Start?.Date is { } start && !IsDayDisabled(start))
+            {
+                return start;
+            }
+
+            return IsDayDisabled(today) ? null : today;
+        }
 
         private protected override bool IsDaySelected(DateTime day)
         {

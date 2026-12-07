@@ -335,6 +335,32 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A range without a start day, or with a disabled one, marks today instead, and marks no day when today is disabled too, leaving the focus trap on its first button.
+        /// </summary>
+        [TestCase(false, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, true, null)]
+        public async Task KeyboardOpen_MarksTodayOrNoDayWithoutEnabledStart(bool disabledStart, bool disabledToday, string expectedDay)
+        {
+            var start = new DateTime(2025, 1, 10);
+            var today = new DateTime(2025, 1, 15);
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(today.AddHours(12), TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, new DateRange(disabledStart ? start : null, new DateTime(2025, 1, 17)))
+                .Add(x => x.IsDateDisabledFunc, date => date == start || (disabledToday && date == today)));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-focus-trap").Count.Should().Be(1));
+            var markedDays = provider.FindAll("[data-mud-initial-focus]").Select(day => day.GetAttribute("aria-label"));
+            markedDays.Should().BeEquivalentTo(expectedDay is null ? [] : [expectedDay]);
+        }
+
+        /// <summary>
         /// Opening with the mouse marks no day, since focus stays where the user clicked.
         /// </summary>
         [Test]

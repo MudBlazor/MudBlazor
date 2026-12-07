@@ -993,26 +993,9 @@ namespace MudBlazor
         private protected virtual bool IsDaySelected(DateTime day) => false;
 
         /// <summary>
-        /// The selected day that focus starts on when the popup opens from the keyboard.
+        /// The day that focus starts on when the popup opens from the keyboard, or <c>null</c> to start on the popup's first button.
         /// </summary>
-        private protected virtual DateTime? InitialFocusSelection => null;
-
-        // As in the APG date picker dialog, a popup opened from the keyboard starts on the selected day, or on today when nothing is selected.
-        // The focus trap focuses the day carrying the marker, so it is only rendered while the popup holds focus.
-        private DateTime? GetInitialFocusDay(DateTime today)
-        {
-            if (!PopupHoldsFocus)
-            {
-                return null;
-            }
-
-            if (InitialFocusSelection is { } selected && !IsDayDisabled(selected))
-            {
-                return selected;
-            }
-
-            return IsDayDisabled(today) ? null : today;
-        }
+        private protected virtual DateTime? GetInitialFocusDay(DateTime today) => null;
 
         /// <summary>
         /// Converts gregorian date into whatever year it is in the provided culture
