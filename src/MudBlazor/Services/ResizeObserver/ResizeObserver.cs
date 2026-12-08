@@ -47,13 +47,25 @@ internal sealed class ResizeObserver : IResizeObserver
     /// <inheritdoc />
     public async Task<IEnumerable<BoundingClientRect>> Observe(IEnumerable<ElementReference> elements)
     {
-        var filteredElements = elements.Where(x => x.Context is not null && !_cachedValues.ContainsKey(x)).ToList();
+        if (_disposed)
+        {
+            return Array.Empty<BoundingClientRect>();
+        }
+
+        var pendingElements = _cachedValueIds.Count > _cachedValues.Count
+            ? new HashSet<ElementReference>(_cachedValueIds.Values, ElementReferenceComparer.Default)
+            : null;
+
+        var filteredElements = elements
+            .Where(x => x.Context is not null && !_cachedValues.ContainsKey(x) && (pendingElements is null || !pendingElements.Contains(x)))
+            .Distinct(ElementReferenceComparer.Default)
+            .ToList();
         if (filteredElements.Count == 0)
         {
             return Array.Empty<BoundingClientRect>();
         }
 
-        var elementIds = new List<Guid>();
+        var elementIds = new List<Guid>(filteredElements.Count);
 
         foreach (var item in filteredElements)
         {
@@ -63,12 +75,27 @@ internal sealed class ResizeObserver : IResizeObserver
         }
 
         var boundingRect = await _jsRuntime.InvokeAsyncWithErrorHandling<BoundingClientRect[]?>([], "mudResizeObserver.connect", _id, _dotNetRef, filteredElements, elementIds, _options);
-        var result = boundingRect.value ?? [];
-        var counter = 0;
-        foreach (var item in result)
+        if (_disposed)
         {
-            _cachedValues.Add(filteredElements[counter], item);
-            counter++;
+            return Array.Empty<BoundingClientRect>();
+        }
+
+        var result = boundingRect.value ?? [];
+        var count = Math.Min(result.Length, filteredElements.Count);
+        for (var i = 0; i < count; i++)
+        {
+            if (_cachedValueIds.ContainsKey(elementIds[i]))
+            {
+                _cachedValues.TryAdd(filteredElements[i], result[i]);
+            }
+        }
+
+        for (var i = count; i < elementIds.Count; i++)
+        {
+            if (_cachedValueIds.Remove(elementIds[i]))
+            {
+                _cachedValues.Remove(filteredElements[i]);
+            }
         }
 
         return result;
@@ -77,16 +104,21 @@ internal sealed class ResizeObserver : IResizeObserver
     /// <inheritdoc />
     public async Task Unobserve(ElementReference element)
     {
-        var elementId = _cachedValueIds.FirstOrDefault(x => x.Value.Id == element.Id).Key;
+        if (_disposed)
+        {
+            return;
+        }
+
+        var elementId = _cachedValueIds.FirstOrDefault(x => ElementReferenceComparer.Default.Equals(x.Value, element)).Key;
         if (elementId == Guid.Empty)
         {
             return;
         }
 
-        await _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudResizeObserver.disconnect", _id, elementId);
-
         _cachedValueIds.Remove(elementId);
         _cachedValues.Remove(element);
+
+        await _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudResizeObserver.disconnect", _id, elementId);
     }
 
     /// <inheritdoc />
@@ -108,13 +140,18 @@ internal sealed class ResizeObserver : IResizeObserver
     [JSInvokable]
     public void OnSizeChanged(IEnumerable<SizeChangeUpdateInfo> changes)
     {
+        if (_disposed)
+        {
+            return;
+        }
+
         var parsedChanges = new Dictionary<ElementReference, BoundingClientRect>(ElementReferenceComparer.Default);
         foreach (var item in changes)
         {
             if (_cachedValueIds.TryGetValue(item.Id, out var elementRef))
             {
                 _cachedValues[elementRef] = item.Size;
-                parsedChanges.Add(elementRef, item.Size);
+                parsedChanges[elementRef] = item.Size;
             }
         }
 
