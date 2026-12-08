@@ -126,6 +126,7 @@
                                 Static rendering is not supported: these providers must render in the same interactive render mode as the components that use them.
                                 With global interactivity (the render mode set on <CodeInline>&lt;Routes /&gt;</CodeInline> in <CodeInline>App.razor</CodeInline>) keep them here in <CodeInline>MainLayout.razor</CodeInline>.
                                 With per-page interactivity, <CodeInline>MainLayout.razor</CodeInline> renders statically, so add the providers to each interactive page instead.
+                                When Interactive Server and Interactive WebAssembly islands share a page with prerendering disabled, each island can render its own <CodeInline>MudPopoverProvider</CodeInline>.
                                 <MudLink Href="https://learn.microsoft.com/aspnet/core/blazor/components/render-modes" Target="_blank">Learn about render modes</MudLink>
                                 or
                                 <MudLink Href="https://github.com/MudBlazor/MudBlazor/discussions/7430" Target="_blank">view a related discussion</MudLink>.
