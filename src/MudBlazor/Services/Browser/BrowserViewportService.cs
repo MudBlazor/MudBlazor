@@ -21,12 +21,15 @@ namespace MudBlazor;
 /// </remarks>
 internal sealed class BrowserViewportService : IBrowserViewportService
 {
-    private bool _disposed;
+    private int _disposed;
     private readonly CancellationToken _cancellationToken;
     private readonly ResizeListenerInterop _resizeListenerInterop;
     private readonly CancellationTokenSource _cancellationTokenSource;
     private readonly Lazy<DotNetObjectReference<BrowserViewportService>> _dotNetReferenceLazy;
     private readonly ObserverManager<BrowserViewportSubscription, IBrowserViewportObserver> _observerManager;
+    private readonly SemaphoreSlim _semaphore = new(1, 1);
+
+    private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
     private BrowserWindowSize? _latestWindowSize;
     // ReSharper disable once NotAccessedField.Local
@@ -90,7 +93,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     {
         ArgumentNullException.ThrowIfNull(observer);
 
-        if (_disposed)
+        if (IsDisposed)
         {
             return;
         }
@@ -102,17 +105,51 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         // Safe to modify now
         optionsClone.BreakpointDefinitions = BreakpointGlobalOptions.GetDefaultOrUserDefinedBreakpointDefinition(optionsClone, ResizeOptions);
 
-        var subscription = await CreateJavaScriptListener(optionsClone, observer.Id);
+        BrowserViewportSubscription? subscription = null;
+        var shouldNotifyImmediately = false;
 
-        if (!_observerManager.TryGetOrAddSubscription(subscription, observer, out var newObserver))
+        try
         {
-            if (fireImmediately)
+            await _semaphore.WaitAsync(_cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (IsDisposed)
             {
-                // Not waiting for Browser Size to change and RaiseOnResized to fire and post event with current breakpoint and browser window size
-                var latestWindowSize = await GetCurrentBrowserWindowSizeAsync();
-                var latestBreakpoint = await GetCurrentBreakpointAsync();
+                return;
+            }
+
+            subscription = await CreateJavaScriptListener(optionsClone, observer.Id);
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            if (!_observerManager.TryGetOrAddSubscription(subscription, observer, out _))
+            {
+                shouldNotifyImmediately = fireImmediately;
+            }
+        }
+        finally
+        {
+            _semaphore.Release();
+        }
+
+        if (shouldNotifyImmediately && subscription is not null && !IsDisposed && _observerManager.IsSubscribed(subscription))
+        {
+            // Release the semaphore before notifying so callbacks that re-enter SubscribeAsync or UnsubscribeAsync cannot deadlock.
+            // Not waiting for Browser Size to change and RaiseOnResized to fire and post event with current breakpoint and browser window size
+            var latestWindowSize = await GetCurrentBrowserWindowSizeAsync();
+            var latestBreakpoint = await GetCurrentBreakpointAsync();
+            if (!IsDisposed && _observerManager.TryGetSubscription(subscription, out var activeObserver))
+            {
                 // Notify only current subscription
-                await newObserver.NotifyBrowserViewportChangeAsync(new BrowserViewportEventArgs(subscription.JavaScriptListenerId, latestWindowSize, latestBreakpoint, isImmediate: true));
+                await activeObserver.NotifyBrowserViewportChangeAsync(new BrowserViewportEventArgs(subscription.JavaScriptListenerId, latestWindowSize, latestBreakpoint, isImmediate: true));
             }
         }
     }
@@ -144,15 +181,48 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     /// <inheritdoc />
     public async Task UnsubscribeAsync(Guid observerId)
     {
-        if (_disposed)
+        if (IsDisposed)
         {
             return;
         }
 
-        var subscription = await RemoveJavaScriptListener(observerId);
-        if (subscription is not null)
+        try
         {
+            await _semaphore.WaitAsync(_cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+            if (IsDisposed)
+            {
+                return;
+            }
+
+            var subscription = GetInternalSubscription(observerId);
+            if (subscription is null)
+            {
+                return;
+            }
+
             _observerManager.Unsubscribe(subscription);
+
+            var hasRemainingObservers = _observerManager
+                .FindObserverIdentities((key, _) => key.JavaScriptListenerId == subscription.JavaScriptListenerId)
+                .Any();
+
+            if (!hasRemainingObservers)
+            {
+                // This is the last observer with such JavaScriptListenerId therefore we need to remove it on the JS side.
+                await _resizeListenerInterop.CancelListener(subscription.JavaScriptListenerId, _cancellationToken);
+            }
+        }
+        finally
+        {
+            _semaphore.Release();
         }
     }
 
@@ -243,15 +313,20 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        if (!_disposed)
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
         {
-            _disposed = true;
-            await _cancellationTokenSource.CancelAsync();
+            return;
+        }
+
+        await _cancellationTokenSource.CancelAsync();
+
+        await _semaphore.WaitAsync();
+        try
+        {
             _observerManager.Clear();
 
-            // Only tear down the JS listener if one was ever created. During prerendering the DI scope
-            // disposes this service before a circuit exists; skipping the call avoids a first-chance
-            // InvalidOperationException and cannot leak, since nothing was registered on the JS side.
+            // Only tear down the JS listener if one was ever created.
+            // During prerendering the DI scope disposes this service before a circuit exists; skipping the call avoids a first-chance InvalidOperationException and cannot leak, since nothing was registered on the JS side.
             if (_dotNetReferenceLazy.IsValueCreated)
             {
                 _dotNetReferenceLazy.Value.Dispose();
@@ -259,9 +334,14 @@ internal sealed class BrowserViewportService : IBrowserViewportService
                 // Do not send our CancellationTokenSource as it was cancelled.
                 await _resizeListenerInterop.DisposeAsync(CancellationToken.None);
             }
-
+        }
+        finally
+        {
+            _semaphore.Release();
             _cancellationTokenSource.Dispose();
         }
+
+        // Intentionally do not dispose _semaphore so concurrent waiters cannot observe ObjectDisposedException during teardown.
     }
 
     // ReSharper disable once UnusedMember.Global used in tests
@@ -302,25 +382,5 @@ internal sealed class BrowserViewportService : IBrowserViewportService
 
         // Reuse existing JS listener
         return new BrowserViewportSubscription(javaScriptListenerId, observerId, clonedOptions);
-    }
-
-    private async Task<BrowserViewportSubscription?> RemoveJavaScriptListener(Guid observerId)
-    {
-        var subscription = GetInternalSubscription(observerId);
-
-        if (subscription is null)
-        {
-            return null;
-        }
-
-        var observersWithSameJsListenerIdCount = _observerManager.FindObserverIdentities((key, _) => key.JavaScriptListenerId == subscription.JavaScriptListenerId).Count();
-
-        if (observersWithSameJsListenerIdCount == 1)
-        {
-            // This is the last observer with such JavaScriptListenerId therefore we need to remove it on the JS side.
-            await _resizeListenerInterop.CancelListener(subscription.JavaScriptListenerId, _cancellationToken);
-        }
-
-        return subscription;
     }
 }
