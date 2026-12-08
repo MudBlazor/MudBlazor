@@ -25,6 +25,103 @@
   }
 }
 
+// Reserve space for a fixed bottom app bar.
+// v10 breaking change: layouts that already reserve this space with a spacer or margin
+// must remove the workaround, otherwise the space is reserved twice.
+// A bottom bar explicitly hidden with .d-none, .d-{breakpoint}-none or [hidden] is skipped,
+// so no empty band is left behind. Responsive show-combos (e.g. d-none d-md-flex) are not
+// tracked: such a bar never reserves space.
+// The bar may be declared before or after MudMainContent, so use :has() on the layout as
+// well as the sibling selector. The sibling selector is the fallback for browsers without
+// :has() and must stay in its own rule: a browser without :has() drops the whole rule when
+// :has() is in the same selector list.
+// :where() keeps the specificity of .mud-main-content, so an app's own padding rule still wins.
+// Every width range is governed by exactly one bounded rule, so a bar hidden at the current
+// width can never inherit padding from a rule for another width.
+@media (max-width: $breakpoint-sm - 1px) and (orientation: portrait) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 8);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (max-width: $breakpoint-sm - 1px) and (orientation: landscape) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (min-width: $breakpoint-sm) and (max-width: $breakpoint-md - 1px) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (min-width: $breakpoint-md) and (max-width: $breakpoint-lg - 1px) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (min-width: $breakpoint-lg) and (max-width: $breakpoint-xl - 1px) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (min-width: $breakpoint-xl) and (max-width: $breakpoint-xxl - 1px) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
+@media (min-width: $breakpoint-xxl) {
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not(.d-xxl-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not(.d-xxl-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: var(--mud-appbar-height);
+  }
+
+  :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not(.d-xxl-none):not([hidden]))) > .mud-main-content,
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden])) ~ .mud-main-content {
+    padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
+  }
+}
+
 .mud-drawer-open {
   &-responsive {
     @each $breakpoint in map-keys($breakpoints) {
