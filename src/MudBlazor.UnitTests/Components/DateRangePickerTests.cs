@@ -226,16 +226,16 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// An editable range picker keeps Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
+        /// An editable range picker keeps Enter, Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
         /// </summary>
         [Test]
-        public async Task KeyboardOpen_Editable_OpensOnlyWithEnterOrAltDown()
+        public async Task KeyboardOpen_Editable_OpensOnlyWithAltDown()
         {
             var keyInterceptorService = Context.AddKeyInterceptorService();
             var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Editable, true));
 
-            foreach (var key in new[] { " ", "ArrowDown", "ArrowUp" })
+            foreach (var key in new[] { "Enter", "NumpadEnter", " ", "ArrowDown", "ArrowUp" })
             {
                 await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
                 provider.FindAll("div.mud-picker-open").Should().BeEmpty($"'{key}' types into an editable picker");

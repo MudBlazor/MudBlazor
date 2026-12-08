@@ -918,10 +918,10 @@ namespace MudBlazor
             return OnHandleKeyDownAsync(args);
         }
 
-        // The keys the APG combobox pattern opens a popup with; arrows and Space only open a picker that isn't typed into.
+        // The keys the APG combobox pattern opens a popup with; Enter, Space and plain arrows only open a picker that isn't typed into.
         private bool IsOpenKey(KeyboardEventArgs args) => args.Key switch
         {
-            "Enter" or "NumpadEnter" => true,
+            "Enter" or "NumpadEnter" => !Editable,
             "ArrowDown" => args.AltKey || !Editable,
             "ArrowUp" or " " => !Editable,
             _ => false,
