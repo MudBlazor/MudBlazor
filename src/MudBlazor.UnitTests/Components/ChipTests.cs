@@ -268,6 +268,24 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clicking the close icon of a disabled clickable chip does not close it, as the disabled close button did before #14343.
+        /// </summary>
+        [Test]
+        public async Task Chip_Clickable_Disabled_CloseIconDoesNotClose()
+        {
+            var closed = 0;
+            var comp = Context.Render<MudChip<string>>(parameters => parameters
+                .Add(p => p.Text, "Apples")
+                .Add(p => p.Disabled, true)
+                .Add(p => p.OnClick, () => { })
+                .Add(p => p.OnClose, () => closed++));
+
+            await comp.Find(".mud-chip-close-button").ClickAsync();
+
+            closed.Should().Be(0);
+        }
+
+        /// <summary>
         /// A read-only or disabled chip in a set keeps the button role, so its close icon is a hidden span as well (#12613).
         /// </summary>
         [TestCase(true, false)]

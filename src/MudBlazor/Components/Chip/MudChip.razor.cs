@@ -525,7 +525,7 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
 
     protected async Task OnCloseAsync(MouseEventArgs ev)
     {
-        if (GetReadOnly() || !IsClosable)
+        if (GetDisabled() || GetReadOnly() || !IsClosable)
         {
             return;
         }
