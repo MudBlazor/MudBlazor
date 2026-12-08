@@ -2046,6 +2046,23 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An editable date picker opens on Alt+ArrowDown, while a plain ArrowDown doesn't open it, as in the APG combobox pattern.
+        /// </summary>
+        [Test]
+        public async Task Editable_AltArrowDown_Opens()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters.Add(x => x.Editable, true));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", Type = "keydown" }));
+            provider.FindAll("div.mud-picker-open").Should().BeEmpty();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+        }
+
+        /// <summary>
         /// The date picker keeps focus in its input when opened from the keyboard, because the arrow keys drive its calendar from there (#10568).
         /// </summary>
         [Test]
