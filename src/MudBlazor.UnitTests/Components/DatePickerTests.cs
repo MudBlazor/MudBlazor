@@ -2046,6 +2046,23 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An editable date picker opens on Alt+ArrowDown, while a plain ArrowDown doesn't open it, as in the APG combobox pattern.
+        /// </summary>
+        [Test]
+        public async Task Editable_AltArrowDown_Opens()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters.Add(x => x.Editable, true));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", Type = "keydown" }));
+            provider.FindAll("div.mud-picker-open").Should().BeEmpty();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+        }
+
+        /// <summary>
         /// The date picker keeps focus in its input when opened from the keyboard, because the arrow keys drive its calendar from there (#10568).
         /// </summary>
         [Test]
@@ -2111,6 +2128,24 @@ namespace MudBlazor.UnitTests.Components
             input.GetAttribute("role").Should().Be("textbox");
             input.GetAttribute("aria-haspopup").Should().Be("grid");
             input.GetAttribute("aria-expanded").Should().Be("false");
+        }
+
+        /// <summary>
+        /// A caller's id stays on the input while the inline popup is open, and the popup's paper keeps the caller's other attributes.
+        /// </summary>
+        [Test]
+        public async Task CallerId_StaysUniqueWhileOpen()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .AddUnmatched("id", "delivery")
+                .AddUnmatched("data-test", "delivery-picker"));
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            comp.FindAll("#delivery").Concat(provider.FindAll("#delivery")).Should().ContainSingle().Which.TagName.Should().Be("INPUT");
+            provider.Find(".mud-picker-paper").GetAttribute("data-test").Should().Be("delivery-picker");
         }
 
         /// <summary>

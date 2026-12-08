@@ -148,6 +148,29 @@ namespace MudBlazor
                 .AddStyle(Style)
                 .Build();
 
+        /// <summary>
+        /// The caller's attributes for the inline popup's paper, without the <c>id</c> that the input already carries.
+        /// </summary>
+        private Dictionary<string, object?> GetInlinePaperUserAttributes()
+        {
+            // An id has to be unique in the document, and the input renders while the popup is open.
+            if (!UserAttributes.Keys.Any(key => string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)))
+            {
+                return UserAttributes;
+            }
+
+            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, value) in UserAttributes)
+            {
+                if (!string.Equals(key, "id", StringComparison.OrdinalIgnoreCase))
+                {
+                    attributes[key] = value;
+                }
+            }
+
+            return attributes;
+        }
+
         protected string PickerInlineClassname =>
             new CssBuilder("mud-picker-inline-paper")
                 .Build();
