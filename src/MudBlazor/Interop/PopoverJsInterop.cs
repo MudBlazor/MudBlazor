@@ -9,36 +9,34 @@ namespace MudBlazor.Interop;
 internal class PopoverJsInterop
 {
     private readonly IJSRuntime _jsRuntime;
-    private readonly string _providerId;
 
-    public PopoverJsInterop(IJSRuntime jsRuntime, string providerId)
+    public PopoverJsInterop(IJSRuntime jsRuntime)
     {
         _jsRuntime = jsRuntime;
-        _providerId = providerId;
     }
 
     public ValueTask<bool> Initialize(string containerClass, int flipMargin, int overflowPadding, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.initialize", cancellationToken, _providerId, containerClass, flipMargin, overflowPadding);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.initialize", cancellationToken, containerClass, flipMargin, overflowPadding);
     }
 
     public ValueTask<bool> Connect(Guid id, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.connect", cancellationToken, _providerId, id);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.connect", cancellationToken, id);
     }
 
     public ValueTask<bool> Disconnect(Guid id, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.disconnect", cancellationToken, _providerId, id);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.disconnect", cancellationToken, id);
     }
 
     public ValueTask<(bool success, int value)> CountProviders(CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeAsyncWithErrorHandling<int>("mudpopoverHelper.countProviders", cancellationToken, _providerId);
+        return _jsRuntime.InvokeAsyncWithErrorHandling<int>("mudpopoverHelper.countProviders", cancellationToken);
     }
 
     public ValueTask DisposeAsync(CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncIgnoreErrors("mudPopover.dispose", cancellationToken, _providerId);
+        return _jsRuntime.InvokeVoidAsyncIgnoreErrors("mudPopover.dispose", cancellationToken);
     }
 }
