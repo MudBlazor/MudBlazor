@@ -2131,6 +2131,24 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A caller's id stays on the input while the inline popup is open, and the popup's paper keeps the caller's other attributes.
+        /// </summary>
+        [Test]
+        public async Task CallerId_StaysUniqueWhileOpen()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .AddUnmatched("id", "delivery")
+                .AddUnmatched("data-test", "delivery-picker"));
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            comp.FindAll("#delivery").Concat(provider.FindAll("#delivery")).Should().ContainSingle().Which.TagName.Should().Be("INPUT");
+            provider.Find(".mud-picker-paper").GetAttribute("data-test").Should().Be("delivery-picker");
+        }
+
+        /// <summary>
         /// A picker without a name has an unnamed popup with no role, so its input claims no popup (#10568).
         /// </summary>
         [Test]
