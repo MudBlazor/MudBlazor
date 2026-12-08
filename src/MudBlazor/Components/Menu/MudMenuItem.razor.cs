@@ -187,35 +187,21 @@ namespace MudBlazor
                 return;
             }
 
-            var pendingMenu = AutoClose && OnClick.HasDelegate ? ParentMenu?.GetRootMenu() : null;
-            if (pendingMenu is not null && !pendingMenu.TryBeginItemClick())
-                return;
-
-            try
+            // Invoke the user's handler first, before navigating or closing the menu.
+            if (OnClick.HasDelegate)
             {
-                if (OnClick.HasDelegate)
-                {
-                    // Render the hidden menu before invoking the action, but keep its content mounted until the action completes (#6349).
-                    if (pendingMenu is not null)
-                        await Task.Yield();
-
-                    await OnClick.InvokeAsync(ev);
-                }
-
-                // Manual navigation is only required when the target is empty and a forced reload is necessary; all other scenarios are managed by the HTML anchor.
-                if (ForceLoad && !string.IsNullOrEmpty(Href) && string.IsNullOrEmpty(Target))
-                {
-                    UriHelper.NavigateTo(Href, forceLoad: ForceLoad);
-                }
-
-                if (AutoClose && ParentMenu is not null)
-                {
-                    await ParentMenu.CloseAllMenusAsync();
-                }
+                await OnClick.InvokeAsync(ev);
             }
-            finally
+
+            // Manual navigation is only required when the target is empty and a forced reload is necessary; all other scenarios are managed by the HTML anchor.
+            if (ForceLoad && !string.IsNullOrEmpty(Href) && string.IsNullOrEmpty(Target))
             {
-                pendingMenu?.EndItemClick();
+                UriHelper.NavigateTo(Href, forceLoad: ForceLoad);
+            }
+
+            if (AutoClose && ParentMenu is not null)
+            {
+                await ParentMenu.CloseAllMenusAsync();
             }
         }
 
