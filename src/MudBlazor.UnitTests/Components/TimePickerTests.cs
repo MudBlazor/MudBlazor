@@ -435,6 +435,24 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An editable time picker opens on Alt+ArrowDown, as in the APG combobox pattern, instead of turning its hour back.
+        /// </summary>
+        [Test]
+        public async Task Editable_AltArrowDown_OpensWithoutChangingHour()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Editable, true)
+                .Add(x => x.Time, new TimeSpan(10, 0, 0)));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(10, 0, 0));
+        }
+
+        /// <summary>
         /// A time picker with a label should auto-generate an id and use that id on the input element and the label's for attribute.
         /// </summary>
         [Test]

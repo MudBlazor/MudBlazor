@@ -732,7 +732,8 @@ namespace MudBlazor
 
                     break;
                 case "ArrowDown":
-                    if (!Open && !Editable)
+                    // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
+                    if (!Open && (!Editable || args.AltKey))
                     {
                         Open = true;
                     }
