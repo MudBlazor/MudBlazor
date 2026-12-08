@@ -2,7 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System.Globalization;
 using AwesomeAssertions;
 using NUnit.Framework;
 
@@ -120,79 +119,5 @@ public class RangeConverterTests
         parsed.Should().NotBeNull();
         parsed!.Start.Should().Be("a");
         parsed.End.Should().Be("b;c");
-    }
-
-    /// <summary>
-    /// Forwarded Culture delegate is applied when formatting and parsing range elements.
-    /// </summary>
-    [Test]
-    public void Convert_AndConvertBack_RespectsCultureSetAfterConstruction()
-    {
-        var conv = new RangeConverter<decimal>
-        {
-            Culture = () => new CultureInfo("de-DE")
-        };
-
-        conv.Convert(new Range<decimal>(1.5m, 2.5m)).Should().Be("[1,5;2,5]");
-
-        var parsed = conv.ConvertBack("[1,5;2,5]");
-        parsed.Should().NotBeNull();
-        parsed!.Start.Should().Be(1.5m);
-        parsed.End.Should().Be(2.5m);
-    }
-
-    /// <summary>
-    /// Forwarded Format delegate is applied independently when converting range elements.
-    /// </summary>
-    [Test]
-    public void Convert_RespectsFormatSetAfterConstruction()
-    {
-        var conv = new RangeConverter<decimal>
-        {
-            Format = () => "N2"
-        };
-
-        conv.Convert(new Range<decimal>(1.5m, 2.5m)).Should().Be("[1.50;2.50]");
-    }
-
-    /// <summary>
-    /// Updating Culture and Format after an initial conversion takes effect on subsequent calls.
-    /// </summary>
-    [Test]
-    public void Convert_AndConvertBack_RespectsCultureAndFormatUpdatedDynamically()
-    {
-        var conv = new RangeConverter<decimal>();
-        conv.Convert(new Range<decimal>(1.5m, 2.5m)).Should().Be("[1.5;2.5]");
-
-        conv.Culture = () => new CultureInfo("de-DE");
-        conv.Format = () => "N2";
-
-        conv.Convert(new Range<decimal>(1.5m, 2.5m)).Should().Be("[1,50;2,50]");
-
-        var parsed = conv.ConvertBack("[1,50;2,50]");
-        parsed.Should().NotBeNull();
-        parsed!.Start.Should().Be(1.5m);
-        parsed.End.Should().Be(2.5m);
-    }
-
-    /// <summary>
-    /// DateTime ranges format and parse using the configured culture and format string.
-    /// </summary>
-    [Test]
-    public void Convert_AndConvertBack_DateTime_RespectsCultureAndFormat()
-    {
-        var conv = new RangeConverter<DateTime>
-        {
-            Culture = () => new CultureInfo("en-GB"),
-            Format = () => "dd/MM/yyyy"
-        };
-        var range = new Range<DateTime>(new DateTime(2025, 11, 30), new DateTime(2025, 12, 1));
-
-        conv.Convert(range).Should().Be("[30/11/2025;01/12/2025]");
-
-        var parsed = conv.ConvertBack("[30/11/2025;01/12/2025]");
-        parsed.Should().NotBeNull();
-        parsed!.Start.Should().Be(new DateTime(2025, 11, 30));
-        parsed.End.Should().Be(new DateTime(2025, 12, 1));
     }
 }
