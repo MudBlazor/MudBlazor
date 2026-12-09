@@ -25,19 +25,11 @@
   }
 }
 
-// Reserve space for a fixed bottom app bar.
-// v10 breaking change: layouts that already reserve this space with a spacer or margin
-// must remove the workaround, otherwise the space is reserved twice.
-// A bottom bar explicitly hidden with .d-none, .d-{breakpoint}-none or [hidden] is skipped,
-// so no empty band is left behind. Responsive show-combos (e.g. d-none d-md-flex) are not
-// tracked: such a bar never reserves space.
-// The bar may be declared before or after MudMainContent, so use :has() on the layout as
-// well as the sibling selector. The sibling selector is the fallback for browsers without
-// :has() and must stay in its own rule: a browser without :has() drops the whole rule when
-// :has() is in the same selector list.
-// :where() keeps the specificity of .mud-main-content, so an app's own padding rule still wins.
-// Every width range is governed by exactly one bounded rule, so a bar hidden at the current
-// width can never inherit padding from a rule for another width.
+// Reserve space for a fixed bottom app bar, unless a display utility hides it at the current width.
+// Each width range has exactly one bounded rule, so a bar hidden at this width never gets padding from another range.
+// :has() on the layout covers a bar declared after MudMainContent, and the sibling selector covers one declared before it.
+// :has() sits inside :where(), whose forgiving selector list keeps the sibling selector working in browsers without :has().
+// :where() also keeps the specificity of .mud-main-content, so an app's own padding rule still wins.
 @media (max-width: $breakpoint-sm - 1px) and (orientation: portrait) {
   :where(.mud-layout:has(> .mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden]))) > .mud-main-content,
   :where(.mud-appbar-fixed-bottom:not(.mud-appbar-dense):not(.d-none):not([hidden])) ~ .mud-main-content {
