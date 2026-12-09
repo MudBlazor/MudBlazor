@@ -96,16 +96,21 @@ namespace MudBlazor
 
                 _value = date;
 
+                var textChanged = false;
                 if (updateValue)
                 {
                     ResetConverterErrors();
-                    await SetTextAsync(ConvertSet(_value), false);
+                    textChanged = StoreText(ConvertSet(_value));
                 }
 
                 // The parent already knows a date it assigned, so only changes made in the picker are reported back.
                 if (!suppressInteraction)
                 {
                     await DateChanged.InvokeAsync(_value);
+                }
+                if (textChanged)
+                {
+                    await TextChanged.InvokeAsync(Text);
                 }
                 await BeginValidateAsync();
                 if (!suppressInteraction)

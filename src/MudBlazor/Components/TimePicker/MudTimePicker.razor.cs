@@ -172,10 +172,11 @@ namespace MudBlazor
                 }
                 TimeIntermediate = time;
                 _value = time;
+                var textChanged = false;
                 if (updateValue)
                 {
                     ResetConverterErrors();
-                    await SetTextAsync(ConvertSet(_value), false);
+                    textChanged = StoreText(ConvertSet(_value));
                 }
 
                 UpdateTimeSetFromTime();
@@ -183,6 +184,10 @@ namespace MudBlazor
                 if (!suppressInteraction)
                 {
                     await TimeChanged.InvokeAsync(_value);
+                }
+                if (textChanged)
+                {
+                    await TextChanged.InvokeAsync(Text);
                 }
                 await BeginValidateAsync();
                 if (!suppressInteraction)

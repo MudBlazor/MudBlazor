@@ -1199,6 +1199,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clearing from code outside a render batch reaches the bound DateRange when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task ClearAsync_ClearsBoundDateRange_WhenParentHandlesTextChanged()
+        {
+            var comp = Context.Render<DateRangePickerTextChangedTest>();
+            var picker = comp.FindComponent<MudDateRangePicker>();
+            var input = comp.Instance.Inputs[0];
+            input.HasText.Should().BeTrue();
+
+            // Outside a render batch, as after an await in a parent's handler, the parent's TextChanged re-render runs at once.
+            // It runs before DateRangeChanged has updated the DateRange it hands back.
+            await comp.InvokeAsync(() => picker.Instance.ClearAsync());
+
+            input.DateRange.Should().BeNull();
+            input.HasText.Should().BeFalse();
+            picker.Instance.Text.Should().BeNull();
+        }
+
+        /// <summary>
         /// ResetAsync clears the range and moves the calendar off the cleared range's month back to the current month (#9692).
         /// </summary>
         [Test]
