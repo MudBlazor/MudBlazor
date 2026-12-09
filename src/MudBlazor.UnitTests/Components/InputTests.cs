@@ -59,7 +59,7 @@ public class InputTests : BunitTest
     }
 
     /// <summary>
-    /// With spin buttons and an end adornment, the clear button takes the same edge margin as any other input, so it no longer overlaps the adornment (#12884).
+    /// With spin buttons and an end adornment, the clear button takes the same edge margin as any other input (#12884).
     /// </summary>
     [Test]
     public void ClearButtonWithSpinButtonsAndEndAdornmentUsesEdgeMargin()
