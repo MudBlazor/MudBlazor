@@ -37,6 +37,37 @@ public sealed class ApiDocumentationBuilderTests
         documentedType.Methods.Values.Select(method => method.Name).Should().Equal("ProtectedMethod");
     }
 
+    /// <summary>
+    /// Documents protected internal members as protected, because subclasses outside MudBlazor can use and override them.
+    /// </summary>
+    [Test]
+    public void AddMembersToDocument_DocumentsProtectedInternalMembersAsProtected()
+    {
+        var builder = new ApiDocumentationBuilder();
+        var type = typeof(ProtectedInternalMembers);
+        var documentedType = new DocumentedType { Key = type.FullName, Name = type.Name, Type = type };
+
+        builder.AddPropertiesToDocument(type, documentedType);
+        builder.AddFieldsToDocument(type, documentedType);
+        builder.AddEventsToDocument(type, documentedType);
+        builder.AddMethodsToDocument(type, documentedType);
+
+        using var scope = new AssertionScope();
+        ShouldDocumentOnlyProtected(documentedType.Properties.Values, "ProtectedInternalProperty");
+        ShouldDocumentOnlyProtected(documentedType.Fields.Values, "ProtectedInternalField");
+        ShouldDocumentOnlyProtected(documentedType.Events.Values, "ProtectedInternalEvent");
+        ShouldDocumentOnlyProtected(documentedType.Methods.Values, "ProtectedInternalMethod");
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="members"/> holds only the member named <paramref name="name"/>, marked as protected.
+    /// </summary>
+    private static void ShouldDocumentOnlyProtected(IEnumerable<DocumentedMember> members, string name)
+    {
+        members.Select(member => member.Name).Should().Equal(name);
+        members.Should().OnlyContain(member => member.IsProtected);
+    }
+
     private abstract class MembersByAccess
     {
         protected int ProtectedField = 1;
@@ -54,5 +85,16 @@ public sealed class ApiDocumentationBuilderTests
         protected void ProtectedMethod() { }
 
         private protected void PrivateProtectedMethod() { }
+    }
+
+    private abstract class ProtectedInternalMembers
+    {
+        protected internal int ProtectedInternalField = 1;
+
+        protected internal int ProtectedInternalProperty { get; set; }
+
+        protected internal event Action ProtectedInternalEvent { add { } remove { } }
+
+        protected internal void ProtectedInternalMethod() { }
     }
 }

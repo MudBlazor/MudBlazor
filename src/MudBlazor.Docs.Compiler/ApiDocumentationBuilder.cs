@@ -231,6 +231,14 @@ public class ApiDocumentationBuilder
     }
 
     /// <summary>
+    /// Gets whether code outside MudBlazor sees the member as protected.
+    /// </summary>
+    /// <remarks>
+    /// A protected internal member is protected to consumers, so their subclasses can use and override it.
+    /// </remarks>
+    private static bool IsProtectedToConsumers(MethodBase? method) => method is not null && (method.IsFamily || method.IsFamilyOrAssembly);
+
+    /// <summary>
     /// Generates documentation for all types.
     /// </summary>
     public bool Execute()
@@ -358,7 +366,6 @@ public class ApiDocumentationBuilder
         properties.RemoveAll(property => property.GetMethod is not null
                                          && (property.GetMethod.IsPrivate // Remove private properties
                                              || property.GetMethod.IsAssembly // Remove internal properties
-                                             || property.GetMethod.IsFamilyOrAssembly // Remove overridden internal properties
                                              || property.GetMethod.IsFamilyAndAssembly // Remove private protected properties
                                              || IsExcluded(property)));                   // Remove properties from the manually maintained list
         // Remove duplicates
@@ -390,7 +397,7 @@ public class ApiDocumentationBuilder
                     {
                         Category = category?.Name,
                         DeclaringType = property.DeclaringType,
-                        IsProtected = property.GetMethod?.IsFamily ?? false,
+                        IsProtected = IsProtectedToConsumers(property.GetMethod),
                         IsParameter = blazorParameter != null,
                         Key = key,
                         Name = property.Name,
@@ -417,7 +424,7 @@ public class ApiDocumentationBuilder
                     {
                         Category = category?.Name,
                         DeclaringType = property.DeclaringType,
-                        IsProtected = property.GetMethod?.IsFamily ?? false,
+                        IsProtected = IsProtectedToConsumers(property.GetMethod),
                         IsParameter = blazorParameter is not null,
                         Key = key,
                         Name = property.Name,
@@ -452,7 +459,6 @@ public class ApiDocumentationBuilder
             || field.Name.StartsWith('_')
             || field.IsPrivate                        // Remove private fields            
             || field.IsAssembly                       // Remove internal fields
-            || field.IsFamilyOrAssembly               // Remove overridden internal fields
             || field.IsFamilyAndAssembly              // Remove private protected fields
             || IsExcluded(field));                    // Remove fields the team doesn't want shown
         // Remove duplicates
@@ -479,7 +485,7 @@ public class ApiDocumentationBuilder
                 {
                     Category = category?.Name,
                     DeclaringType = field.DeclaringType,
-                    IsProtected = field.IsFamily,
+                    IsProtected = field.IsFamily || field.IsFamilyOrAssembly,
                     Key = key,
                     Name = field.Name,
                     Order = category?.Order ?? int.MaxValue,
@@ -510,7 +516,6 @@ public class ApiDocumentationBuilder
             eventItem.AddMethod is not null
             && (eventItem.AddMethod.IsPrivate // Remove private events
                 || eventItem.AddMethod.IsAssembly // Remove internal events
-                || eventItem.AddMethod.IsFamilyOrAssembly // Remove overridden internal events
                 || eventItem.AddMethod.IsFamilyAndAssembly)); // Remove private protected events
         // Remove duplicates
         events = events.DistinctBy(property => property.Name).ToList();
@@ -529,6 +534,7 @@ public class ApiDocumentationBuilder
                 {
                     Category = category?.Name,
                     DeclaringType = eventItem.DeclaringType,
+                    IsProtected = IsProtectedToConsumers(eventItem.AddMethod),
                     Key = key,
                     Name = eventItem.Name,
                     Order = category?.Order ?? int.MaxValue,
@@ -704,7 +710,6 @@ public class ApiDocumentationBuilder
         // Remove methods we don't want on the site
         methods.RemoveAll(method => method.IsPrivate // Remove private methods
             || method.IsAssembly                     // Remove internal methods
-            || method.IsFamilyOrAssembly             // Remove overridden internal methods
             || method.IsFamilyAndAssembly            // Remove private protected methods
             || IsExcluded(method)                    // Remove some internal methods
             || method.Name.StartsWith("add_")        // Remove event subscribers
@@ -734,7 +739,7 @@ public class ApiDocumentationBuilder
                 documentedMethod = new DocumentedMethod
                 {
                     DeclaringType = method.DeclaringType,
-                    IsProtected = method.IsFamily,
+                    IsProtected = IsProtectedToConsumers(method),
                     Key = key,
                     Name = method.Name,
                     Returns = xmlDocs.Returns?.Replace("\r\n", "").Trim(),
