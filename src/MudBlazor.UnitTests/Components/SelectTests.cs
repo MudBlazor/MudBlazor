@@ -161,7 +161,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Content in ChildContent that is not a select item (a group header, a divider) shows only in the popover, never next to the input.
+        /// Content in ChildContent that is not a select item (a group header, a divider) shows only in the popover, never next to the input (#3229, #13000).
         /// </summary>
         [Test]
         public async Task Select_NonItemChildContent_IsNotVisibleOutsidePopover()
