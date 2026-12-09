@@ -137,12 +137,15 @@
             </InputContent>
         </MudInputControl>
     </div>
-    @*Shadow select items for IsValueInList and CanRenderValue*@
-    <CascadingValue Value="@((IMudShadowSelect)this)" IsFixed="true">
-        <CascadingValue Name="HideContent" Value="true" IsFixed="true">
-            <MudTooltipChildContainer ChildContent="@ChildContent" UpdateCount="@_parentUpdateCount" />
+    @*Shadow select items for IsValueInList and CanRenderValue.
+      Hidden so that other ChildContent, such as headers and dividers, does not show next to the input.*@
+    <div hidden>
+        <CascadingValue Value="@((IMudShadowSelect)this)" IsFixed="true">
+            <CascadingValue Name="HideContent" Value="true" IsFixed="true">
+                <MudTooltipChildContainer ChildContent="@ChildContent" UpdateCount="@_parentUpdateCount" />
+            </CascadingValue>
         </CascadingValue>
-    </CascadingValue>
+    </div>
 </CascadingValue>
 <!-- 
 pointerdown instead of click needed to close the menu before OnLostFocus runs

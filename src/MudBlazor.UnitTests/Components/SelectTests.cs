@@ -161,6 +161,36 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Content in ChildContent that is not a select item (a group header, a divider) shows only in the popover, never next to the input.
+        /// </summary>
+        [Test]
+        public async Task Select_NonItemChildContent_IsNotVisibleOutsidePopover()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Espresso")
+                .Add(x => x.ChildContent, builder =>
+                {
+                    builder.OpenElement(0, "div");
+                    builder.AddAttribute(1, "class", "select-group-header");
+                    builder.AddContent(2, "Coffee");
+                    builder.CloseElement();
+                    builder.OpenComponent<MudSelectItem<string>>(3);
+                    builder.AddComponentParameter(4, nameof(MudSelectItem<string>.Value), "Espresso");
+                    builder.AddComponentParameter(5, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(content => content.AddContent(0, "A short black")));
+                    builder.CloseComponent();
+                }));
+
+            comp.Find("div.mud-input-slot").TextContent.Should().Contain("A short black");
+            comp.FindAll(".select-group-header").Should().OnlyContain(header => header.Closest("[hidden]") != null);
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-list .select-group-header").Should().ContainSingle());
+            provider.Find(".mud-list .select-group-header").Closest("[hidden]").Should().BeNull();
+            comp.FindAll(".select-group-header").Should().OnlyContain(header => header.Closest("[hidden]") != null);
+        }
+
+        /// <summary>
         /// Each class parameter lands on the element it styles: the root, the input control, the input, the popover and the list.
         /// </summary>
         [Test]
