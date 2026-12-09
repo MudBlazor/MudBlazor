@@ -359,6 +359,7 @@ public class ApiDocumentationBuilder
                                          && (property.GetMethod.IsPrivate // Remove private properties
                                              || property.GetMethod.IsAssembly // Remove internal properties
                                              || property.GetMethod.IsFamilyOrAssembly // Remove overridden internal properties
+                                             || property.GetMethod.IsFamilyAndAssembly // Remove private protected properties
                                              || IsExcluded(property)));                   // Remove properties from the manually maintained list
         // Remove duplicates
         properties = properties.DistinctBy(property => property.Name).ToList();
@@ -452,6 +453,7 @@ public class ApiDocumentationBuilder
             || field.IsPrivate                        // Remove private fields            
             || field.IsAssembly                       // Remove internal fields
             || field.IsFamilyOrAssembly               // Remove overridden internal fields
+            || field.IsFamilyAndAssembly              // Remove private protected fields
             || IsExcluded(field));                    // Remove fields the team doesn't want shown
         // Remove duplicates
         fields = fields.DistinctBy(property => property.Name).ToList();
@@ -508,7 +510,8 @@ public class ApiDocumentationBuilder
             eventItem.AddMethod is not null
             && (eventItem.AddMethod.IsPrivate // Remove private events
                 || eventItem.AddMethod.IsAssembly // Remove internal events
-                || eventItem.AddMethod.IsFamilyOrAssembly)); // Remove overridden internal fields
+                || eventItem.AddMethod.IsFamilyOrAssembly // Remove overridden internal events
+                || eventItem.AddMethod.IsFamilyAndAssembly)); // Remove private protected events
         // Remove duplicates
         events = events.DistinctBy(property => property.Name).ToList();
         // Go through each property
@@ -702,6 +705,7 @@ public class ApiDocumentationBuilder
         methods.RemoveAll(method => method.IsPrivate // Remove private methods
             || method.IsAssembly                     // Remove internal methods
             || method.IsFamilyOrAssembly             // Remove overridden internal methods
+            || method.IsFamilyAndAssembly            // Remove private protected methods
             || IsExcluded(method)                    // Remove some internal methods
             || method.Name.StartsWith("add_")        // Remove event subscribers
             || method.Name.StartsWith("remove_")     // Remove event unsubscribers 
