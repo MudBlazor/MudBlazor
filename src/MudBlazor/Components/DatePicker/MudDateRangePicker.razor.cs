@@ -173,20 +173,21 @@ namespace MudBlazor
                 _value = range?.End;
                 HighlightedDate = range?.Start;
 
+                var textChanged = false;
                 if (updateValue)
                 {
                     ResetConverterErrors();
                     if (_dateRange == null || (_dateRange.Start == null && _dateRange.End == null))
                     {
                         _rangeText = null;
-                        await SetTextAsync(null, false);
+                        textChanged = StoreText(null);
                     }
                     else
                     {
                         _rangeText = new Range<string>(
                             ConvertSet(_dateRange.Start),
                             ConvertSet(_dateRange.End));
-                        await SetTextAsync(_dateRange.ToString(GetConverter()), false);
+                        textChanged = StoreText(_dateRange.ToString(GetConverter()));
                     }
                 }
 
@@ -194,6 +195,10 @@ namespace MudBlazor
                 if (!suppressInteraction)
                 {
                     await DateRangeChanged.InvokeAsync(_dateRange);
+                }
+                if (textChanged)
+                {
+                    await TextChanged.InvokeAsync(Text);
                 }
                 await BeginValidateAsync();
                 if (!suppressInteraction)

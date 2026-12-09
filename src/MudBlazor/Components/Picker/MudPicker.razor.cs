@@ -671,6 +671,25 @@ namespace MudBlazor
         }
 
         /// <summary>
+        /// Stores the text for a value the picker changed, without raising <see cref="TextChanged"/>.
+        /// </summary>
+        /// <remarks>
+        /// The caller raises the value's own changed event first and <see cref="TextChanged"/> after it.
+        /// A parent that handles <see cref="TextChanged"/> re-renders as soon as it runs, and until the new value has reached the parent, that render hands the old one back (#14423).
+        /// </remarks>
+        /// <returns><c>true</c> when the text changed, so the caller still has to raise <see cref="TextChanged"/>.</returns>
+        private protected bool StoreText(string? value)
+        {
+            if (_text == value)
+            {
+                return false;
+            }
+
+            _text = value;
+            return true;
+        }
+
+        /// <summary>
         /// Occurs when the string value has changed.
         /// </summary>
         protected virtual Task StringValueChangedAsync(string? value) => Task.CompletedTask;

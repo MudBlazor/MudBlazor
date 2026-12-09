@@ -1,0 +1,30 @@
+﻿@* Repro for #14423 on MudTimePicker: pickers bound to loop items lost every clock pick once the parent also handled TextChanged.
+   Binding to a loop item hands the picker a new TimeChanged on every parent render, so each of those renders reapplies the parent's Time. *@
+<MudPopoverProvider />
+
+@foreach (var input in Inputs)
+{
+    <MudTimePicker @key="input.Id"
+                   @bind-Time="input.Time"
+                   TextChanged="input.OnTextChanged"
+                   ClosingDelay="ClosingDelay" />
+    <MudText>Has text: @input.HasText</MudText>
+}
+
+@code {
+    [Parameter]
+    public int ClosingDelay { get; set; } = 200;
+
+    public List<TimeInput> Inputs { get; } = [new(0)];
+
+    public class TimeInput(int id)
+    {
+        public int Id { get; } = id;
+
+        public TimeSpan? Time { get; set; }
+
+        public bool HasText { get; private set; }
+
+        public void OnTextChanged(string? text) => HasText = !string.IsNullOrWhiteSpace(text);
+    }
+}
