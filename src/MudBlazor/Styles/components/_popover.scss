@@ -42,10 +42,10 @@
   }
 
   // Clip a list's rows and scrollbar to the popover's rounded corners.
-  // The list scrolls itself, so this trims only the corners.
+  // Auto rather than hidden, so content beside the list in a MaxHeight popover still scrolls into view.
   // Rounding the list instead would leave its own scrollbar unclipped.
   &:has(> .mud-list) {
-    overflow: hidden;
+    overflow: auto;
   }
 }
 
