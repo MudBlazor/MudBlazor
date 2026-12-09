@@ -19,6 +19,7 @@
     - [Example of a good Parameter definition](#example-of-a-good-parameter-definition)
     - [Can I share change handlers between parameters?](#can-i-share-change-handlers-between-parameters)
     - [Does the change handler run for the parameter's initial value?](#does-the-change-handler-run-for-the-parameters-initial-value)
+    - [What does `SetValueAsync` do?](#what-does-setvalueasync-do)
     - [What about the bad parameters all over the MudBlazor code base?](#what-about-the-bad-parameters-all-over-the-mudblazor-code-base)
   - [Avoid overwriting parameters in Blazor Components](#avoid-overwriting-parameters-in-blazor-components)
     - [Example of a bad code](#example-of-a-bad-code)
@@ -65,27 +66,23 @@ dotnet build src/MudBlazor -f net11.0
 - Your Pull Request (PR) must only consist of one topic. It is better to split Pull Requests with more than one feature or bug fix in separate Pull Requests
 - First fork the repository and clone your fork locally to make your changes. (The main repository is protected and does not accept direct commits.)
 - You should work on a separate branch with a descriptive name. The following naming convention can be used: `feature/my-new-feature` for new features and enhancements, `fix/my-bug-fix` for bug fixes. For example, `fix/button-hover-color` if your PR is about a bug involving the hover color of buttons
-- You should build, test and run one of the Docs projects locally to confirm your changes give the expected result. We generally suggest the MudBlazor.Docs.Server project for the best debugging experience.
+- You should build, test and run one of the Docs projects locally to confirm your changes give the expected result. We generally suggest the MudBlazor.Docs.Server project for the best debugging experience. `dotnet tools/watch.cs` runs it under `dotnet watch` and rebuilds MudBlazor's JS and CSS when you change them.
 - Choose `dev` as the target branch
-- All tests must pass, when you push, they will be executed on the CI server, and you'll receive a test report per email. But you can also execute them locally for quicker feedback.
+- All tests must pass. CI runs them on every push and shows the results as checks on the PR, but you can also run them locally for quicker feedback.
 - You must include tests when your Pull Requests alters any logic. This also ensures that your feature will not break in the future under changes from other contributors. For more information on testing, see the appropriate section below
 - Before working on a large change, it is recommended to first open an issue to discuss it with others
 - If your Pull Request is still in progress, convert it to a draft Pull Request
-- The PR Title should follow the following format: 
+- Title the PR `MudComponent: What changes for users`, as the PR template says. Keep it short and imperative, with no articles and no issue numbers. For changes that aren't about one component, use an area such as `Build`, `Docs`, `Core` or `Charts`. For example:
 ```
-<component name>: <short description of changes in imperative> (<linked issue>)
-```
-
-For example:
-
-```
- DateRangePicker: Fix initializing DateRange with null values (#1997)
+MudDateRangePicker: Fix initializing DateRange with null values
 ```
 - To keep your branch up to date with the `dev` branch simply merge the main repo's (upstream) `dev`. **Don't rebase** because if you rebase the wrong direction your PR will include tons of unrelated commits from dev.
 - Your Pull Request should not include any unnecessary refactoring
-- If there are visual changes, you should include a screenshot, gif or video
+- If anything a user can see changes, include a before and after video that you recorded yourself, by hand, in a local run of your branch. Recordings or screenshots in which an AI tool, agent or script operates the app are not accepted. Screenshots are enough only when nothing moves or responds to input
+- Describe every change existing users will notice, breaking or not, and what they need to do about it. Release notes are written from PR descriptions
+- If you used AI assistance, say how in the description, and have your tool follow [AGENTS.md](/AGENTS.md)
 - If there are any corresponding issues, link them to the Pull Request. Include `Fixes #<issue nr>` for bug fixes and `Closes #<issue nr>` for other issues in the description ([Link issues guide](https://docs.github.com/en/github/managing-your-work-on-github/linking-a-pull-request-to-an-issue#linking-a-pull-request-to-an-issue-using-a-keyword)) 
-- Your code should be formatted correctly ([Format documentation](https://docs.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/formatting-rules))
+- Your code should be formatted correctly ([Format documentation](https://docs.microsoft.com/dotnet/fundamentals/code-analysis/style-rules/formatting-rules)). CI checks the files you changed with `dotnet format src --no-restore --verify-no-changes --include <files>`; run the same command from the repository root without `--verify-no-changes` to fix them
 
 
 
@@ -273,6 +270,13 @@ protected override void OnInitialized()
 
 See `MudDebouncedInput<T>` and `MudColorPicker` for the pattern in practice.
 
+### What does `SetValueAsync` do?
+
+It stores the new value in the `ParameterState` and invokes the parameter's `EventCallback`, so a parent bound with `@bind-Expanded` receives it.
+It does not write the `[Parameter]` property, run the change handler, or render the component.
+Inside the component, read `_expandedState.Value`, not `Expanded`.
+In tests, `comp.Instance.Expanded` still holds the value the parent last passed, so assert with `comp.Instance.GetState(x => x.Expanded)` or the rendered markup.
+
 ### What about the bad parameters all over the MudBlazor code base?
 
 We are slowly but surely refactoring all of those, you can help if you like.
@@ -395,8 +399,8 @@ require a bUnit test that checks its logic.
 
 When you are making changes to any components and preparing a PR make sure you run the entire test suite to see if anything broke.
 
-Documentation changes should be reviewed by locally previewing with 
-MudBlazor.Docs.WasmHost as the startup project.
+Documentation changes should be reviewed by locally previewing with
+MudBlazor.Docs.Server as the startup project.
 
 Once your PR is merged into the dev branch, it can be viewed at https://dev.mudblazor.com/ even before the next release.
 
@@ -475,8 +479,8 @@ We don't need to test the complete rendered HTML of a component, or the appearan
 
 Two things.
 
--   It holds all the test components which are required by the bUnit tests.
--   You can run it and try your test components out if you need to debug them.
+-   It holds the test components that bUnit tests render when a scenario is too cumbersome to write inline in C#.
+-   You can run it and try components out in a real browser, which matters for layout, CSS, JavaScript and focus behavior that bUnit can't check.
 
 ### What are the auto-generated tests for?
 
@@ -492,9 +496,10 @@ the render logic. These tests are generated in CI, or locally with
 We have a GitHub action which runs against all Pull Requests.
 
 It performs the following checks.
-- Builds the project.
-- Runs the test suite.
-- Checks the code coverage.
+- Checks the formatting of the files you changed.
+- Builds MudBlazor for every target framework, plus both docs hosts.
+- Runs the unit, docs and analyzer tests on the primary framework (net11.0). The other frameworks are only compiled.
+- Checks the code coverage. Codecov expects about 85% of the lines you change to be covered, so test fallback branches too.
 - Checks the code quality.
 
 We generally require all these checks to pass before merging contributions.
