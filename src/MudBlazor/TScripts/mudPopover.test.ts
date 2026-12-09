@@ -208,6 +208,8 @@ describe("MudPopover lifecycle", () => {
     afterEach(() => {
         popover.dispose();
         document.body.replaceChildren();
+        mudpopoverHelper.flipMargin = 0;
+        mudpopoverHelper.overflowPadding = 24;
         mock.restore();
         jest.useRealTimers();
     });
@@ -392,8 +394,6 @@ describe("MudPopover lifecycle", () => {
 
         popover.dispose();
         expect(removeEventListener.mock.calls.map(call => call[0])).toEqual(["resize", "scroll"]);
-        mudpopoverHelper.flipMargin = 0;
-        mudpopoverHelper.overflowPadding = 24;
     });
 
     test("initialize reports a missing provider", () => {
@@ -407,7 +407,7 @@ describe("MudPopover lifecycle", () => {
     test("connect positions open popovers when their provider renders after initialization", () => {
         spyOn(console, "error").mockImplementation(() => { });
         const observe = spyOn(MutationObserver.prototype, "observe");
-        popover.initialize("late-scope", "mud-popover-provider", 8, 16);
+        popover.initialize("mud-popover-provider", 8, 16, "late-scope");
 
         document.body.innerHTML = `
             <div class="mud-popover-provider" data-mud-popover-provider-id="late-scope">
@@ -416,7 +416,7 @@ describe("MudPopover lifecycle", () => {
             <div class="mud-menu"><div id="popover-menu"></div></div>`;
         const content = document.getElementById("popovercontent-menu")!;
 
-        popover.connect("late-scope", "menu");
+        popover.connect("menu", "late-scope");
         runFrames();
 
         expect(observe.mock.calls.some(([target]) => target === content.parentElement)).toBe(true);
@@ -431,6 +431,17 @@ describe("MudPopover lifecycle", () => {
         expect(mudpopoverHelper.countProviders()).toBe(2);
     });
 
+    test("countProviders falls back to unscoped containers for a decorated service", () => {
+        document.body.innerHTML = `
+            <div class="mud-popover-provider"></div>
+            <div class="mud-popover-provider"></div>
+            <div class="mud-popover-provider" data-mud-popover-provider-id="server"></div>`;
+
+        expect(mudpopoverHelper.countProviders("decorated-scope", "mud-popover-provider")).toBe(2);
+        expect(mudpopoverHelper.countProviders("server", "mud-popover-provider")).toBe(1);
+        expect(mudpopoverHelper.countProviders("decorated-scope", "other-class")).toBe(0);
+    });
+
     test("separate render scopes coexist and dispose independently", () => {
         document.body.innerHTML = `
             <div class="mud-popover-provider" data-mud-popover-provider-id="server">
@@ -442,10 +453,10 @@ describe("MudPopover lifecycle", () => {
             </div>
             <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`;
 
-        popover.initialize("server", "mud-popover-provider", 0, 24);
-        popover.initialize("wasm", "mud-popover-provider", 0, 24);
-        popover.connect("server", "server-menu");
-        popover.connect("wasm", "wasm-menu");
+        popover.initialize("mud-popover-provider", 0, 24, "server");
+        popover.initialize("mud-popover-provider", 0, 24, "wasm");
+        popover.connect("server-menu", "server");
+        popover.connect("wasm-menu", "wasm");
 
         expect(mudpopoverHelper.countProviders("server")).toBe(1);
         expect(mudpopoverHelper.countProviders("wasm")).toBe(1);
@@ -464,22 +475,22 @@ describe("MudPopover lifecycle", () => {
             </div>
             <div class="mud-menu"><div id="popover-menu"></div></div>`;
 
-        popover.initialize("decorated-scope", "mud-popover-provider", 0, 24);
-        popover.connect("decorated-scope", "menu");
+        popover.initialize("mud-popover-provider", 0, 24, "decorated-scope");
+        popover.connect("menu", "decorated-scope");
 
         expect(popover.getAllObservedContainers()).toEqual(["menu"]);
         expect(popover.map["menu"]?.popoverContentNode?.parentElement?.id).toBe("decorated-provider");
     });
 
-    test("initializing a render scope removes disconnected providers", () => {
+    test("a popover can reopen after its provider is removed and re-added", () => {
         document.body.innerHTML = `
             <div id="server-provider" class="mud-popover-provider" data-mud-popover-provider-id="server">
                 <div id="popovercontent-server-menu" class="mud-popover"></div>
             </div>
             <div class="mud-menu"><div id="popover-server-menu"></div></div>`;
 
-        popover.initialize("server", "mud-popover-provider", 0, 24);
-        popover.connect("server", "server-menu");
+        popover.initialize("mud-popover-provider", 0, 24, "server");
+        popover.connect("server-menu", "server");
         document.getElementById("server-provider")!.remove();
 
         document.body.insertAdjacentHTML("beforeend", `
@@ -488,19 +499,27 @@ describe("MudPopover lifecycle", () => {
             </div>
             <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`);
 
-        popover.initialize("wasm", "mud-popover-provider", 0, 24);
-        popover.connect("wasm", "wasm-menu");
+        popover.initialize("mud-popover-provider", 0, 24, "wasm");
+        popover.connect("wasm-menu", "wasm");
 
-        expect(popover.getAllObservedContainers()).toEqual(["wasm-menu"]);
-        expect(popover.map["server-menu"]).toBeUndefined();
+        expect(popover.getAllObservedContainers().sort()).toEqual(["server-menu", "wasm-menu"]);
+        expect(popover.map["server-menu"]?.popoverContentNode).toBeNull();
 
         document.body.insertAdjacentHTML("beforeend", `
             <div class="mud-popover-provider" data-mud-popover-provider-id="server">
                 <div id="popovercontent-server-menu" class="mud-popover"></div>
-            </div>`);
-        popover.connect("server", "server-menu");
+                <div id="popovercontent-new-menu" class="mud-popover"></div>
+            </div>
+            <div class="mud-menu"><div id="popover-new-menu"></div></div>`);
+        popover.connect("new-menu", "server");
 
-        expect(popover.getAllObservedContainers().sort()).toEqual(["server-menu", "wasm-menu"]);
+        const content = document.getElementById("popovercontent-server-menu")!;
+        content.classList.add("mud-popover-open");
+        popover.callbackPopover(classMutation(content));
+        runFrames();
+
+        expect(popover.map["server-menu"]?.popoverContentNode).toBe(content);
+        expect(placePopover.mock.calls[0]?.[0]).toBe(document.getElementById("popover-server-menu"));
     });
 
     test("another scope's connect rebinds a replaced provider without dropping the scope", () => {
@@ -512,13 +531,13 @@ describe("MudPopover lifecycle", () => {
             <div class="mud-menu"><div id="popover-wasm-menu"></div></div>`;
         const observe = spyOn(MutationObserver.prototype, "observe");
 
-        popover.initialize("server", "mud-popover-provider", 0, 24);
-        popover.initialize("wasm", "mud-popover-provider", 0, 24);
+        popover.initialize("mud-popover-provider", 0, 24, "server");
+        popover.initialize("mud-popover-provider", 0, 24, "wasm");
         document.getElementById("old-server")!.remove();
         document.body.insertAdjacentHTML("afterbegin", `
             <div id="new-server" class="mud-popover-provider" data-mud-popover-provider-id="server"></div>`);
 
-        popover.connect("wasm", "wasm-menu");
+        popover.connect("wasm-menu", "wasm");
 
         const newServer = document.getElementById("new-server")!;
         expect(observe.mock.calls.some(call => call[0] === newServer)).toBe(true);
@@ -533,15 +552,15 @@ describe("MudPopover lifecycle", () => {
             <div class="mud-menu"><div id="popover-menu"></div></div>`;
         const observe = spyOn(MutationObserver.prototype, "observe");
 
-        popover.initialize("scope", "mud-popover-provider", 0, 24);
-        popover.connect("scope", "menu");
+        popover.initialize("mud-popover-provider", 0, 24, "scope");
+        popover.connect("menu", "scope");
         document.getElementById("old-provider")!.remove();
         document.body.insertAdjacentHTML("afterbegin", `
             <div id="new-provider" class="mud-popover-provider" data-mud-popover-provider-id="scope">
                 <div id="popovercontent-menu" class="mud-popover"></div>
             </div>`);
 
-        popover.connect("scope", "menu");
+        popover.connect("menu", "scope");
 
         const newProvider = document.getElementById("new-provider")!;
         expect(observe.mock.calls[observe.mock.calls.length - 1]?.[0]).toBe(newProvider);

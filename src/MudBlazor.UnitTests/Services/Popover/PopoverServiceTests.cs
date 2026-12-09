@@ -614,17 +614,17 @@ public class PopoverServiceTests
             .Callback(() => batchCompletion.TrySetResult());
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.initialize", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 4 && y[0] is string)))
+                It.Is<object[]>(y => y.Length == 4 && (string)y[0] == service.PopoverOptions.ContainerClass && (int)y[1] == service.PopoverOptions.FlipMargin && (int)y[2] == service.PopoverOptions.OverflowPadding && (string)y[3] == service.ProviderId)))
             .ReturnsAsync(Mock.Of<IJSVoidResult>())
             .Verifiable();
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.connect", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 2 && y[0] is string && (Guid)y[1] == popover.Id)))
+                It.Is<object[]>(y => y.Length == 2 && (Guid)y[0] == popover.Id && (string)y[1] == service.ProviderId)))
             .ReturnsAsync(Mock.Of<IJSVoidResult>())
             .Verifiable();
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.disconnect", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 2 && y[0] is string && (Guid)y[1] == popover.Id)))
+                It.Is<object[]>(y => y.Length == 2 && (Guid)y[0] == popover.Id && (string)y[1] == service.ProviderId)))
             .Returns(new ValueTask<IJSVoidResult>())
             .Verifiable();
 

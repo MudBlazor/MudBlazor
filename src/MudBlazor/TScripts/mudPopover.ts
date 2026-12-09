@@ -57,16 +57,27 @@ function getContainingBlock(node: HTMLElement): Element | null {
 }
 
 // The default parameter keeps the function's arity at 0, which apiSurface.test.ts pins.
-function countProviders(providerId: string | undefined = undefined): number {
+function countProviders(providerId: string | undefined = undefined, containerClass: string | undefined = undefined): number {
     if (providerId) {
-        return Array.from(document.querySelectorAll('[data-mud-popover-provider-id]'))
+        const scopedCount = Array.from(document.querySelectorAll('[data-mud-popover-provider-id]'))
             .filter(provider => provider.getAttribute('data-mud-popover-provider-id') === providerId)
             .length;
+        if (scopedCount > 0) {
+            return scopedCount;
+        }
     }
 
-    const containerClass = (globalThis as typeof globalThis & { mudpopoverHelper?: { mainContainerClass: string | null } })
+    const resolvedContainerClass = containerClass ?? (globalThis as typeof globalThis & { mudpopoverHelper?: { mainContainerClass: string | null } })
         .mudpopoverHelper?.mainContainerClass;
-    return containerClass ? document.querySelectorAll(`.${containerClass}`).length : 0;
+    if (!resolvedContainerClass) {
+        return 0;
+    }
+
+    const containers = document.getElementsByClassName(resolvedContainerClass);
+    // Decorated services share the container-class fallback, but must not count other scopes.
+    return providerId
+        ? Array.from(containers).filter(provider => !provider.hasAttribute('data-mud-popover-provider-id')).length
+        : containers.length;
 }
 
 // The default parameter keeps the function's arity at 0, which apiSurface.test.ts pins.
@@ -1007,7 +1018,7 @@ export default class MudPopover {
     }
 
     /**
-     * Removes render scopes whose provider element has left the document without disposing cleanly.
+     * Releases DOM references for scopes whose provider element has left the document.
      */
     #disposeDisconnectedProviders() {
         for (const [providerId, provider] of Array.from(this.#providers)) {
@@ -1027,10 +1038,14 @@ export default class MudPopover {
                 this.#observeMainContainer(providerId);
             }
 
+            // The service still considers these popovers connected. Opening one finds its content in the replacement provider.
             for (const id of Object.keys(this.map)) {
                 const entry = this.map[id]!;
-                if (entry.providerId === providerId && !entry.popoverContentNode?.isConnected) {
-                    this.disconnect(providerId, id);
+                if (entry.providerId === providerId && entry.popoverContentNode && !entry.popoverContentNode.isConnected) {
+                    this.clearCloseTimer(id);
+                    this.disposeObservers(id);
+                    this.pendingUpdateIds.delete(id);
+                    entry.popoverContentNode = null;
                 }
             }
         }
@@ -1557,16 +1572,8 @@ export default class MudPopover {
     /**
      * Initializes the popover runtime and global observers for the provider container.
      */
-    initialize(providerId: string, containerClass: string, flipMargin: number, overflowPadding: number): void;
-    initialize(containerClass: string, flipMargin: number, overflowPadding: number): void;
-    // The default parameter keeps the method's arity at 3, which apiSurface.test.ts pins.
-    initialize(providerIdOrContainerClass: string, containerClassOrFlipMargin: string | number, flipMarginOrOverflowPadding: number, overflowPadding: number | undefined = undefined) {
-        const isScoped = typeof containerClassOrFlipMargin === 'string';
-        const providerId = isScoped ? providerIdOrContainerClass : defaultProviderId;
-        const containerClass = isScoped ? containerClassOrFlipMargin as string : providerIdOrContainerClass;
-        const flipMargin = isScoped ? flipMarginOrOverflowPadding : containerClassOrFlipMargin as number;
-        const resolvedOverflowPadding = isScoped ? overflowPadding! : flipMarginOrOverflowPadding;
-
+    // Keep the legacy arguments first so existing JavaScript bundles can ignore the scope ID.
+    initialize(containerClass: string, flipMargin: number, overflowPadding: number, providerId = defaultProviderId) {
         this.#disposeDisconnectedProviders();
 
         if (this.#providers.has(providerId)) {
@@ -1575,14 +1582,14 @@ export default class MudPopover {
 
         // Keep the legacy helper defaults for direct helper calls and older integrations.
         window.mudpopoverHelper.mainContainerClass = containerClass;
-        window.mudpopoverHelper.overflowPadding = resolvedOverflowPadding;
+        window.mudpopoverHelper.overflowPadding = overflowPadding;
         window.mudpopoverHelper.flipMargin = flipMargin;
 
         // A provider can render after this scope's first popover initializes.
         const entry: PopoverProviderEntry = {
             containerClass,
             flipMargin,
-            overflowPadding: resolvedOverflowPadding,
+            overflowPadding,
             element: null,
             observer: null
         };
@@ -1697,17 +1704,11 @@ export default class MudPopover {
      * Connects a popover element to the system, setting up all necessary event listeners and observers
      * @param {string} id - The ID of the popover to connect
      */
-    connect(providerId: string, id: string): void;
-    connect(id: string): void;
-    // The default parameter keeps the method's arity at 1, which apiSurface.test.ts pins.
-    connect(providerIdOrId: string, scopedId: string | undefined = undefined) {
-        const providerId = scopedId ? providerIdOrId : defaultProviderId;
-        const id = scopedId ?? providerIdOrId;
-
+    connect(id: string, providerId = defaultProviderId) {
         this.#disposeDisconnectedProviders();
 
         if (this.map[id]) {
-            this.disconnect(this.map[id]!.providerId, id);
+            this.disconnect(id, this.map[id]!.providerId);
         }
 
         // Re-check the provider on each connect. This preserves behavior for scenarios where the app
@@ -1757,12 +1758,7 @@ export default class MudPopover {
      * Disconnects a popover element, properly cleaning up all event listeners and observers
      * @param {string} id - The ID of the popover to disconnect
      */
-    disconnect(providerId: string, id: string): void;
-    disconnect(id: string): void;
-    // The default parameter keeps the method's arity at 1, which apiSurface.test.ts pins.
-    disconnect(providerIdOrId: string, scopedId: string | undefined = undefined) {
-        const providerId = scopedId ? providerIdOrId : this.map[providerIdOrId]?.providerId ?? defaultProviderId;
-        const id = scopedId ?? providerIdOrId;
+    disconnect(id: string, providerId = this.map[id]?.providerId ?? defaultProviderId) {
         if (!this.map[id] || this.map[id]!.providerId !== providerId) {
             return; // Nothing to disconnect
         }
@@ -1795,7 +1791,7 @@ export default class MudPopover {
             const ids = Object.keys(this.map)
                 .filter(id => !providerId || this.map[id]?.providerId === providerId);
             for (const id of ids) {
-                this.disconnect(this.map[id]!.providerId, id);
+                this.disconnect(id, this.map[id]!.providerId);
             }
 
             if (providerId) {

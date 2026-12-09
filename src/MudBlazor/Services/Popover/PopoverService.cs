@@ -201,7 +201,7 @@ internal class PopoverService : IPopoverService, IBatchTimerHandler<MudPopoverHo
     /// <inheritdoc />
     public async ValueTask<int> GetProviderCountAsync()
     {
-        var (success, value) = await _popoverJsInterop.CountProviders(_cancellationToken);
+        var (success, value) = await _popoverJsInterop.CountProviders(PopoverOptions.ContainerClass, _cancellationToken);
 
         return success ? value : 0;
     }

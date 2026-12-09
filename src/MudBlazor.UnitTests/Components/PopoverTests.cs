@@ -384,14 +384,16 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public void MudPopoverProvider_UsesScopedProviderId()
         {
+            const string containerClass = "custom-popover-provider";
+            Context.Services.Configure<PopoverOptions>(options => options.ContainerClass = containerClass);
             Context.JSInterop.Setup<int>("mudpopoverHelper.countProviders", _ => true).SetResult(1);
 
             var comp = Context.Render<MudPopoverProvider>();
-            var providerId = comp.Find(".mud-popover-provider").GetAttribute("data-mud-popover-provider-id");
+            var providerId = comp.Find("." + containerClass).GetAttribute("data-mud-popover-provider-id");
             var invocation = Context.JSInterop.Invocations.Single(x => x.Identifier == "mudpopoverHelper.countProviders");
 
             providerId.Should().NotBeNullOrWhiteSpace();
-            invocation.Arguments.Should().ContainSingle().Which.Should().Be(providerId);
+            invocation.Arguments.Should().Equal(providerId, containerClass);
         }
 
         //[TestCase(false)] always blocks duplicate provider with latest change

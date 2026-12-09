@@ -19,22 +19,22 @@ internal class PopoverJsInterop
 
     public ValueTask<bool> Initialize(string containerClass, int flipMargin, int overflowPadding, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.initialize", cancellationToken, _providerId, containerClass, flipMargin, overflowPadding);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.initialize", cancellationToken, containerClass, flipMargin, overflowPadding, _providerId);
     }
 
     public ValueTask<bool> Connect(Guid id, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.connect", cancellationToken, _providerId, id);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.connect", cancellationToken, id, _providerId);
     }
 
     public ValueTask<bool> Disconnect(Guid id, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.disconnect", cancellationToken, _providerId, id);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPopover.disconnect", cancellationToken, id, _providerId);
     }
 
-    public ValueTask<(bool success, int value)> CountProviders(CancellationToken cancellationToken = default)
+    public ValueTask<(bool success, int value)> CountProviders(string containerClass, CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeAsyncWithErrorHandling<int>("mudpopoverHelper.countProviders", cancellationToken, _providerId);
+        return _jsRuntime.InvokeAsyncWithErrorHandling<int>("mudpopoverHelper.countProviders", cancellationToken, _providerId, containerClass);
     }
 
     public ValueTask DisposeAsync(CancellationToken cancellationToken = default)
