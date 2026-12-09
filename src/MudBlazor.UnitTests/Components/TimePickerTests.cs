@@ -616,6 +616,31 @@ namespace MudBlazor.UnitTests.Components
             });
         }
 
+        /// <summary>
+        /// A clock pick reaches the bound Time and the input when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task OnStickClick_KeepsPickedTime_WhenParentHandlesTextChanged()
+        {
+            var comp = Context.Render<TimePickerTextChangedTest>(parameters => parameters
+                .Add(x => x.ClosingDelay, 0));
+            var picker = comp.FindComponent<MudTimePicker>();
+            await comp.Find("input").ClickAsync();
+
+            // The clock reports picks through JS interop rather than a DOM event, so no render batch holds back the parent's TextChanged re-render.
+            // It runs at once, before TimeChanged has updated the Time it hands back.
+            await comp.InvokeAsync(() => picker.Instance.SelectTimeFromStick(9, false));
+            await comp.InvokeAsync(() => picker.Instance.OnStickClick(9));
+            await comp.InvokeAsync(() => picker.Instance.SelectTimeFromStick(20, false));
+            await comp.InvokeAsync(() => picker.Instance.OnStickClick(20));
+
+            var input = comp.Instance.Inputs[0];
+            input.Time.Should().Be(new TimeSpan(9, 20, 0));
+            input.HasText.Should().BeTrue();
+            picker.Instance.Text.Should().Be("09:20");
+            comp.Find("input").GetAttribute("value").Should().Be("09:20");
+        }
+
         [Test]
         public async Task LiteralText_WithBoundTime_DoesNotLoopOnSelection()
         {

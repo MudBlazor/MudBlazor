@@ -2603,6 +2603,33 @@ namespace MudBlazor.UnitTests.Components
                 .HaveElementAt(2, 5);
         }
 
+        /// <summary>
+        /// A calendar pick reaches the bound Date and the input when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task SelectDate_KeepsPickedDate_WhenParentHandlesTextChanged()
+        {
+            // Fake time puts the calendar on January 2000.
+            Context.AddFakeTimeProvider();
+            var comp = Context.Render<DatePickerTextChangedTest>(parameters => parameters
+                .Add(x => x.ClosingDelay, 0));
+            var picker = comp.FindComponent<MudDatePicker>();
+            await comp.Find(".mud-input-adornment button").ClickAsync();
+
+            // In a browser the day click awaits a focus round-trip, so the rest of the pick runs outside the click's render batch.
+            // There the parent's TextChanged re-render runs at once, before DateChanged has updated the Date it hands back.
+            var focus = Context.JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true);
+            var click = comp.FindAll("button.mud-picker-calendar-day").First(x => x.TrimmedText() == "23").ClickAsync();
+            await comp.InvokeAsync(focus.SetVoidResult);
+            await click;
+
+            var input = comp.Instance.Inputs[0];
+            input.Date.Should().Be(new DateTime(2000, 1, 23));
+            input.HasText.Should().BeTrue();
+            picker.Instance.Text.Should().Be("01/23/2000");
+            comp.Find("input").GetAttribute("value").Should().Be("01/23/2000");
+        }
+
         [Test]
         public async Task DatePicker_ImmediateText_Should_Callback_TextChanged()
         {
