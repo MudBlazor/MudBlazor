@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class SwipeTest : BunitTest
+    public class SwipeTests : BunitTest
     {
         [Test]
         public async Task Swipe_1()
