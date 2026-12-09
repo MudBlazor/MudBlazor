@@ -117,7 +117,7 @@
   }
 
   :where(.mud-layout:has(> .mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not(.d-xxl-none):not([hidden]))) > .mud-main-content,
-  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not([hidden])) ~ .mud-main-content {
+  :where(.mud-appbar-fixed-bottom.mud-appbar-dense:not(.d-none):not(.d-sm-none):not(.d-md-none):not(.d-lg-none):not(.d-xl-none):not(.d-xxl-none):not([hidden])) ~ .mud-main-content {
     padding-bottom: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
   }
 }
