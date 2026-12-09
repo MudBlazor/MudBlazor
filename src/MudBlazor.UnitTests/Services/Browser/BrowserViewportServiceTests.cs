@@ -747,6 +747,7 @@ public class BrowserViewportServiceTests
         await listenStarted.Task.WaitAsync(ct);
 
         var secondSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+        secondSubscribe.IsCompleted.Should().BeFalse();
         listenRelease.SetResult(Mock.Of<IJSVoidResult>());
 
         await Task.WhenAll(firstSubscribe, secondSubscribe).WaitAsync(ct);
@@ -791,6 +792,7 @@ public class BrowserViewportServiceTests
         await subscribeTask.WaitAsync(ct);
 
         service.ObserversCount.Should().Be(0);
+        service.GetInternalSubscription(observer).Should().BeNull();
         jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.dispose", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
     }
 
@@ -851,5 +853,331 @@ public class BrowserViewportServiceTests
 
         service.ObserversCount.Should().Be(0);
         observer.Notifications.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Concurrent subscriptions for the same observer identifier register once and still cancel the JavaScript listener when unsubscribed.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Subscribe_ConcurrentlyWithSameObserverId_RegistersOnceAndReleasesListenerOnUnsubscribe()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+
+        var firstSubscribe = service.SubscribeAsync(observer, fireImmediately: false);
+        await listenStarted.Task.WaitAsync(ct);
+
+        var secondSubscribe = service.SubscribeAsync(observer, fireImmediately: false);
+        listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+        await Task.WhenAll(firstSubscribe, secondSubscribe).WaitAsync(ct);
+
+        service.ObserversCount.Should().Be(1);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+
+        await service.UnsubscribeAsync(observer);
+
+        service.ObserversCount.Should().Be(0);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Many concurrent observers with identical options share a single JavaScript listener and cancel it once when all unsubscribe.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task SubscribeAndUnsubscribe_ManyConcurrentObserversWithSameOptions_ShareSingleListener()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observers = Enumerable.Range(0, 50).Select(_ => new BrowserViewportObserverMock()).ToArray();
+
+        var firstSubscribe = service.SubscribeAsync(observers[0], fireImmediately: false);
+        await listenStarted.Task.WaitAsync(ct);
+
+        var remainingSubscribes = observers.Skip(1).Select(o => service.SubscribeAsync(o, fireImmediately: false)).ToArray();
+        listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+        await Task.WhenAll(remainingSubscribes.Prepend(firstSubscribe)).WaitAsync(ct);
+
+        var sharedListenerId = service.GetInternalSubscription(observers[0])!.JavaScriptListenerId;
+        service.ObserversCount.Should().Be(observers.Length);
+        observers.Select(o => service.GetInternalSubscription(o)!.JavaScriptListenerId).Should().AllBeEquivalentTo(sharedListenerId);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+
+        await Task.WhenAll(observers.Select(o => service.UnsubscribeAsync(o))).WaitAsync(ct);
+
+        service.ObserversCount.Should().Be(0);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Calling DisposeAsync more than once and unsubscribing after disposal or for unknown observers are safe no-ops.
+    /// </summary>
+    [Test]
+    public async Task DisposeAsync_CalledTwiceAndUnsubscribeEdgeCases_AreNoOps()
+    {
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+
+        await service.UnsubscribeAsync(Guid.NewGuid());
+        await service.SubscribeAsync(observer, fireImmediately: false);
+
+        await service.DisposeAsync();
+        await service.DisposeAsync();
+        await service.UnsubscribeAsync(observer);
+
+        service.ObserversCount.Should().Be(0);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.dispose", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Unsubscribing while listenForResize is still in flight cancels the JavaScript listener after registration finishes without leaving the observer subscribed or notifying it.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Unsubscribe_WhileListenForResizeInFlight_CancelsListenerAndDoesNotSubscribeOrNotify()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelCalledBeforeListenCompleted = false;
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                cancelCalledBeforeListenCompleted = !listenRelease.Task.IsCompleted;
+                return new ValueTask<IJSVoidResult>(Mock.Of<IJSVoidResult>());
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+
+        var subscribeTask = service.SubscribeAsync(observer, fireImmediately: true);
+        await listenStarted.Task.WaitAsync(ct);
+
+        var unsubscribeTask = service.UnsubscribeAsync(observer);
+        unsubscribeTask.IsCompleted.Should().BeFalse();
+
+        listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+        await Task.WhenAll(subscribeTask, unsubscribeTask).WaitAsync(ct);
+
+        cancelCalledBeforeListenCompleted.Should().BeFalse();
+        service.ObserversCount.Should().Be(0);
+        service.GetInternalSubscription(observer).Should().BeNull();
+        observer.Notifications.Should().BeEmpty();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// When listenForResize throws, the failed listener is evicted so subsequent subscriptions with the same options succeed without cancelling an unstarted listener.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Subscribe_WhenListenForResizeThrows_EvictsFailedListenerAndAllowsRetry()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var firstListenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var firstListenFail = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callCount = 0;
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                if (Interlocked.Increment(ref callCount) == 1)
+                {
+                    firstListenStarted.TrySetResult();
+                    return new ValueTask<IJSVoidResult>(firstListenFail.Task);
+                }
+
+                return new ValueTask<IJSVoidResult>(Mock.Of<IJSVoidResult>());
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer1 = new BrowserViewportObserverMock();
+        var observer2 = new BrowserViewportObserverMock();
+        var observer3 = new BrowserViewportObserverMock();
+
+        var firstSubscribe = service.SubscribeAsync(observer1, fireImmediately: false);
+        await firstListenStarted.Task.WaitAsync(ct);
+
+        var secondSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+        firstListenFail.SetException(new InvalidOperationException("JS interop failed"));
+
+        var firstAction = () => firstSubscribe.WaitAsync(ct);
+        var secondAction = () => secondSubscribe.WaitAsync(ct);
+        await firstAction.Should().ThrowAsync<InvalidOperationException>();
+        await secondAction.Should().ThrowAsync<InvalidOperationException>();
+
+        service.ObserversCount.Should().Be(0);
+        service.GetInternalSubscription(observer1).Should().BeNull();
+        service.GetInternalSubscription(observer2).Should().BeNull();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+
+        await service.SubscribeAsync(observer3, fireImmediately: false).WaitAsync(ct);
+
+        service.ObserversCount.Should().Be(1);
+        service.GetInternalSubscription(observer3).Should().NotBeNull();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Exactly(2));
+    }
+
+    /// <summary>
+    /// Re-subscribing an observer that was previously removed as defunct restores it and honors fireImmediately.
+    /// </summary>
+    [Test]
+    public async Task Subscribe_WhenPreviouslyRemovedAsDefunct_RestoresObserverAndFiresImmediately()
+    {
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observerId = Guid.NewGuid();
+        var notifications = new List<BrowserViewportEventArgs>();
+
+        await service.SubscribeAsync(observerId, _ => throw new InvalidOperationException("Defunct observer"), fireImmediately: false);
+        var subscription = service.GetInternalSubscription(observerId)!;
+
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 800, Height = 600 }, Breakpoint.Sm, subscription.JavaScriptListenerId);
+        service.ObserversCount.Should().Be(0);
+
+        await service.SubscribeAsync(observerId, args => notifications.Add(args), fireImmediately: true);
+
+        service.ObserversCount.Should().Be(1);
+        notifications.Count.Should().Be(1);
+        notifications[0].IsImmediate.Should().BeTrue();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Unsubscribing while duplicate concurrent subscriptions for the same observer are awaiting listenForResize leaves no observer registered.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Unsubscribe_WhileDuplicateSubscribeForSameObserverInFlight_LeavesNoObserver()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+
+        var firstSubscribe = service.SubscribeAsync(observer, fireImmediately: true);
+        await listenStarted.Task.WaitAsync(ct);
+
+        var secondSubscribe = service.SubscribeAsync(observer, fireImmediately: true);
+        var unsubscribeTask = service.UnsubscribeAsync(observer);
+        listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+        await Task.WhenAll(firstSubscribe, secondSubscribe, unsubscribeTask).WaitAsync(ct);
+
+        service.ObserversCount.Should().Be(0);
+        service.GetInternalSubscription(observer).Should().BeNull();
+        observer.Notifications.Should().BeEmpty();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Exceptions thrown from JS interop during concurrent disposal are ignored cleanly for both subscribe and unsubscribe.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task DisposeAsync_WhenJsInteropThrowsDuringSubscribeOrUnsubscribe_CompletesCleanly()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+
+        // Subscribe path: listenForResize throws OperationCanceledException while service is disposing.
+        var listenJsMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenTcs = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        listenJsMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenTcs.Task);
+            });
+
+        var service1 = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, listenJsMock.Object);
+        var subscribeTask = service1.SubscribeAsync(new BrowserViewportObserverMock(), fireImmediately: false);
+        await listenStarted.Task.WaitAsync(ct);
+
+        await service1.DisposeAsync();
+        listenTcs.SetException(new OperationCanceledException("Service disposed"));
+        await subscribeTask.WaitAsync(ct);
+        service1.ObserversCount.Should().Be(0);
+
+        // Unsubscribe path: cancelListener throws OperationCanceledException while service is disposing.
+        var cancelJsMock = new Mock<IJSRuntime>();
+        var cancelStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelTcs = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        cancelJsMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                cancelStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(cancelTcs.Task);
+            });
+
+        var service2 = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, cancelJsMock.Object);
+        var observer2 = new BrowserViewportObserverMock();
+        await service2.SubscribeAsync(observer2, fireImmediately: false);
+
+        var unsubscribeTask = service2.UnsubscribeAsync(observer2);
+        await cancelStarted.Task.WaitAsync(ct);
+
+        await service2.DisposeAsync();
+        cancelTcs.SetException(new OperationCanceledException("Service disposed"));
+        await unsubscribeTask.WaitAsync(ct);
+        service2.ObserversCount.Should().Be(0);
     }
 }
