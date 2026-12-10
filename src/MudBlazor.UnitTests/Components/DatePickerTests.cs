@@ -3187,6 +3187,7 @@ namespace MudBlazor.UnitTests.Components
         /// An inline picker casts its shadow from the rounded paper, not the square popover around it, so the shadow follows the paper's corners (#12042).
         /// </summary>
         [TestCase(null, 8)]
+        [TestCase(0, 0)]
         [TestCase(3, 3)]
         public async Task InlinePicker_CastsShadowFromPaper(int? elevation, int expectedElevation)
         {
