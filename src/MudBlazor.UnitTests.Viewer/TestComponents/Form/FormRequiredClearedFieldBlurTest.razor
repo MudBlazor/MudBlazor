@@ -1,0 +1,14 @@
+@* Regression component for #14444: clearing a pre-filled Required field must still show the required error on blur. *@
+<MudForm @ref="Form" ValidationDelay="0">
+    <MudTextField @bind-Value="_value" Label="Reason" Required="true" RequiredError="Reason is required" />
+</MudForm>
+
+<MudText Class="mt-4">Value: <b>@(string.IsNullOrEmpty(_value) ? "(empty)" : _value)</b></MudText>
+
+@code {
+    public static string __description__ =
+        "Clearing a pre-filled Required field and blurring shows the required error (#14444).";
+
+    public MudForm Form = null!;
+    private string _value = "prefilled";
+}

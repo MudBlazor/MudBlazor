@@ -1,0 +1,22 @@
+@* Regression component for #14444: counts how often the validation func runs for a non-Immediate input. *@
+<MudForm @ref="Form" ValidationDelay="0">
+    <MudTextField @bind-Value="_value" Label="Name" Validation="@(new Func<string, bool>(Validate))" />
+</MudForm>
+
+<MudText Class="mt-4">Validation calls: <b>@ValidationCount</b></MudText>
+
+@code {
+    public static string __description__ =
+        "With a non-Immediate @bind-Value input, the validation func must run once for the change and not again on the blur that follows (#14444).";
+
+    public MudForm Form = null!;
+    private string _value = string.Empty;
+
+    public int ValidationCount { get; private set; }
+
+    private bool Validate(string value)
+    {
+        ValidationCount++;
+        return true;
+    }
+}

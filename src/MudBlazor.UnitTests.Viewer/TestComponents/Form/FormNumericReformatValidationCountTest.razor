@@ -1,0 +1,22 @@
+@* Regression component for #14444: a value reformatted on commit must not validate again on blur. *@
+<MudForm @ref="Form" ValidationDelay="0">
+    <MudNumericField @bind-Value="_value" Format="0.00" Label="Amount" Validation="@(new Func<int, bool>(Validate))" />
+</MudForm>
+
+<MudText Class="mt-4">Validation calls: <b>@ValidationCount</b></MudText>
+
+@code {
+    public static string __description__ =
+        "A numeric value reformatted on commit (5 to 5.00) must not validate a second time on blur (#14444).";
+
+    public MudForm Form = null!;
+    private int _value;
+
+    public int ValidationCount { get; private set; }
+
+    private bool Validate(int value)
+    {
+        ValidationCount++;
+        return true;
+    }
+}
