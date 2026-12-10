@@ -27,7 +27,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     private readonly ResizeListenerInterop _resizeListenerInterop;
     private readonly CancellationTokenSource _cancellationTokenSource;
     private readonly Lazy<DotNetObjectReference<BrowserViewportService>> _dotNetReferenceLazy;
-    private readonly ObserverManager<BrowserViewportSubscription, IBrowserViewportObserver> _observerManager;
+    private readonly ObserverManager<SubscriptionEntry, IBrowserViewportObserver> _observerManager;
     private readonly ConcurrentDictionary<ResizeOptions, JsListenerEntry> _listenersByOptions = new();
     private readonly ConcurrentDictionary<Guid, SubscriptionEntry> _subscriptionsByObserverId = new();
 
@@ -57,7 +57,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         // Cache the token to avoid passing the CancellationTokenSource itself because it will throw once you access it after it's disposed
         _cancellationToken = _cancellationTokenSource.Token;
         _resizeListenerInterop = new ResizeListenerInterop(jsRuntime);
-        _observerManager = new ObserverManager<BrowserViewportSubscription, IBrowserViewportObserver>(logger);
+        _observerManager = new ObserverManager<SubscriptionEntry, IBrowserViewportObserver>(logger);
         _dotNetReferenceLazy = new Lazy<DotNetObjectReference<BrowserViewportService>>(CreateDotNetObjectReference);
     }
 
@@ -87,7 +87,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
                         javaScriptListenerId,
                         browserWindowSize,
                         breakpoint)
-                ), predicate: (subscription, _) => subscription.JavaScriptListenerId == javaScriptListenerId);
+                ), predicate: (entry, _) => entry.Subscription.JavaScriptListenerId == javaScriptListenerId);
     }
 
     /// <inheritdoc />
@@ -161,7 +161,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
             return;
         }
 
-        _observerManager.Unsubscribe(entry.Subscription);
+        _observerManager.Unsubscribe(entry);
         await ReleaseListenerAsync(entry.Listener);
     }
 
@@ -284,6 +284,36 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     private bool IsCurrentSubscription(Guid observerId, SubscriptionEntry expected) =>
         !IsDisposed && _subscriptionsByObserverId.TryGetValue(observerId, out var current) && ReferenceEquals(current, expected);
 
+    private void CleanupIfDisposed(Guid observerId, SubscriptionEntry entry)
+    {
+        if (IsDisposed)
+        {
+            _subscriptionsByObserverId.TryRemove(new KeyValuePair<Guid, SubscriptionEntry>(observerId, entry));
+            _listenersByOptions.TryRemove(new KeyValuePair<ResizeOptions, JsListenerEntry>(entry.Listener.Options, entry.Listener));
+        }
+    }
+
+    private bool TryRegisterActiveObserver(IBrowserViewportObserver observer, SubscriptionEntry entry, out bool wasExisting)
+    {
+        // Skip registering if the service was disposed or the subscription was replaced while waiting.
+        if (!IsCurrentSubscription(observer.Id, entry))
+        {
+            CleanupIfDisposed(observer.Id, entry);
+            wasExisting = false;
+            return false;
+        }
+
+        wasExisting = _observerManager.TryGetOrAddSubscription(entry, observer, out _);
+        if (!IsCurrentSubscription(observer.Id, entry))
+        {
+            CleanupIfDisposed(observer.Id, entry);
+            _observerManager.Unsubscribe(entry);
+            return false;
+        }
+
+        return true;
+    }
+
     private async Task<bool> TryRefreshExistingSubscriptionAsync(IBrowserViewportObserver observer, bool fireImmediately)
     {
         if (IsDisposed || !_subscriptionsByObserverId.TryGetValue(observer.Id, out var existingEntry))
@@ -293,10 +323,8 @@ internal sealed class BrowserViewportService : IBrowserViewportService
 
         await existingEntry.Listener.ListenCompletedTask;
 
-        var wasExisting = _observerManager.TryGetOrAddSubscription(existingEntry.Subscription, observer, out _);
-        if (!IsCurrentSubscription(observer.Id, existingEntry))
+        if (!TryRegisterActiveObserver(observer, existingEntry, out var wasExisting))
         {
-            _observerManager.Unsubscribe(existingEntry.Subscription);
             return true;
         }
 
@@ -324,16 +352,8 @@ internal sealed class BrowserViewportService : IBrowserViewportService
             throw;
         }
 
-        var wasExisting = _observerManager.TryGetOrAddSubscription(entry.Subscription, observer, out _);
-        if (!IsCurrentSubscription(observer.Id, entry))
+        if (!TryRegisterActiveObserver(observer, entry, out var wasExisting))
         {
-            if (IsDisposed)
-            {
-                _subscriptionsByObserverId.TryRemove(new KeyValuePair<Guid, SubscriptionEntry>(observer.Id, entry));
-                _listenersByOptions.TryRemove(new KeyValuePair<ResizeOptions, JsListenerEntry>(entry.Listener.Options, entry.Listener));
-            }
-
-            _observerManager.Unsubscribe(entry.Subscription);
             return;
         }
 
@@ -348,7 +368,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         // Not waiting for Browser Size to change and RaiseOnResized to fire and post event with current breakpoint and browser window size
         var latestWindowSize = await GetCurrentBrowserWindowSizeAsync();
         var latestBreakpoint = await GetCurrentBreakpointAsync();
-        if (IsCurrentSubscription(observerId, entry) && _observerManager.TryGetSubscription(entry.Subscription, out var activeObserver))
+        if (IsCurrentSubscription(observerId, entry) && _observerManager.TryGetSubscription(entry, out var activeObserver))
         {
             // Notify only current subscription
             await activeObserver.NotifyBrowserViewportChangeAsync(new BrowserViewportEventArgs(entry.Subscription.JavaScriptListenerId, latestWindowSize, latestBreakpoint, isImmediate: true));

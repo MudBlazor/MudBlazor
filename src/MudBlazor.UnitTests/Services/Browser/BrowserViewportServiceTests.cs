@@ -1180,4 +1180,205 @@ public class BrowserViewportServiceTests
         await unsubscribeTask.WaitAsync(ct);
         service2.ObserversCount.Should().Be(0);
     }
+
+    /// <summary>
+    /// Subscribing, unsubscribing, and subscribing again while another observer's listenForResize for the same options is in flight keeps the newer subscription active.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Subscribe_UnsubscribeAndResubscribe_WhileSharedListenerInFlight_KeepsNewerSubscriptionActive()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer1 = new BrowserViewportObserverMock();
+        var observer2 = new BrowserViewportObserverMock();
+
+        Task firstObserverSubscribe;
+        Task staleSubscribe;
+        Task newerSubscribe;
+
+        var previousContext = SynchronizationContext.Current;
+        var lifoContext = new LifoSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(lifoContext);
+        try
+        {
+            firstObserverSubscribe = service.SubscribeAsync(observer1, fireImmediately: false);
+            listenStarted.Task.IsCompleted.Should().BeTrue();
+
+            staleSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+            var unsubscribeTask = service.UnsubscribeAsync(observer2);
+            unsubscribeTask.IsCompleted.Should().BeTrue();
+
+            newerSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+
+            listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+            lifoContext.Drain();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        firstObserverSubscribe.IsCompleted.Should().BeTrue();
+        staleSubscribe.IsCompleted.Should().BeTrue();
+        newerSubscribe.IsCompleted.Should().BeTrue();
+
+        await Task.WhenAll(firstObserverSubscribe, staleSubscribe, newerSubscribe).WaitAsync(ct);
+
+        var listenerId = service.GetInternalSubscription(observer1)!.JavaScriptListenerId;
+        service.ObserversCount.Should().Be(2);
+        service.GetInternalSubscription(observer2)!.JavaScriptListenerId.Should().Be(listenerId);
+
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 1280, Height = 720 }, Breakpoint.Md, listenerId);
+
+        observer1.Notifications.Should().ContainSingle();
+        observer2.Notifications.Should().ContainSingle();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+    }
+
+    /// <summary>
+    /// A stale refresh subscription waiting on an in-flight shared listener does not remove a newer subscription of the same observer on that listener.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Subscribe_StaleRefreshWhileObserverResubscribesOnSharedListener_KeepsNewerSubscriptionActive()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer1 = new BrowserViewportObserverMock();
+        var observer2 = new BrowserViewportObserverMock();
+
+        Task firstObserverSubscribe;
+        Task staleSubscribe;
+        Task staleRefreshSubscribe;
+        Task newerSubscribe;
+
+        var previousContext = SynchronizationContext.Current;
+        var lifoContext = new LifoSynchronizationContext();
+        SynchronizationContext.SetSynchronizationContext(lifoContext);
+        try
+        {
+            firstObserverSubscribe = service.SubscribeAsync(observer1, fireImmediately: false);
+            listenStarted.Task.IsCompleted.Should().BeTrue();
+
+            staleSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+            staleRefreshSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+            var unsubscribeTask = service.UnsubscribeAsync(observer2);
+            unsubscribeTask.IsCompleted.Should().BeTrue();
+
+            newerSubscribe = service.SubscribeAsync(observer2, fireImmediately: false);
+
+            listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+            lifoContext.Drain();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        firstObserverSubscribe.IsCompleted.Should().BeTrue();
+        staleSubscribe.IsCompleted.Should().BeTrue();
+        staleRefreshSubscribe.IsCompleted.Should().BeTrue();
+        newerSubscribe.IsCompleted.Should().BeTrue();
+
+        await Task.WhenAll(firstObserverSubscribe, staleSubscribe, staleRefreshSubscribe, newerSubscribe).WaitAsync(ct);
+
+        var listenerId = service.GetInternalSubscription(observer1)!.JavaScriptListenerId;
+        service.ObserversCount.Should().Be(2);
+        service.GetInternalSubscription(observer2)!.JavaScriptListenerId.Should().Be(listenerId);
+
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 1280, Height = 720 }, Breakpoint.Md, listenerId);
+
+        observer1.Notifications.Should().ContainSingle();
+        observer2.Notifications.Should().ContainSingle();
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+    }
+
+    /// <summary>
+    /// Removing a defunct observer whose notification failed after the same observer unsubscribed and resubscribed on a shared listener does not drop the newer subscription.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task RaiseOnResized_WhenOldCallbackFailsAfterResubscribeOnSharedListener_KeepsNewerSubscriptionActive()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer1 = new BrowserViewportObserverMock();
+        var observer2Id = Guid.NewGuid();
+        var notificationStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failNotification = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var newerNotifications = new List<BrowserViewportEventArgs>();
+
+        await service.SubscribeAsync(observer1, fireImmediately: false).WaitAsync(ct);
+        await service.SubscribeAsync(observer2Id, _ =>
+        {
+            notificationStarted.TrySetResult();
+            return failNotification.Task;
+        }, fireImmediately: false).WaitAsync(ct);
+
+        var listenerId = service.GetInternalSubscription(observer1)!.JavaScriptListenerId;
+        service.GetInternalSubscription(observer2Id)!.JavaScriptListenerId.Should().Be(listenerId);
+
+        var raiseTask = service.RaiseOnResized(new BrowserWindowSize { Width = 1024, Height = 768 }, Breakpoint.Md, listenerId);
+        await notificationStarted.Task.WaitAsync(ct);
+
+        await service.UnsubscribeAsync(observer2Id).WaitAsync(ct);
+        await service.SubscribeAsync(observer2Id, args => newerNotifications.Add(args), fireImmediately: false).WaitAsync(ct);
+        service.GetInternalSubscription(observer2Id)!.JavaScriptListenerId.Should().Be(listenerId);
+
+        failNotification.SetException(new InvalidOperationException("Old observer callback failed"));
+        await raiseTask.WaitAsync(ct);
+
+        service.ObserversCount.Should().Be(2);
+        newerNotifications.Clear();
+
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 1280, Height = 720 }, Breakpoint.Lg, listenerId).WaitAsync(ct);
+
+        newerNotifications.Should().ContainSingle().Which.Breakpoint.Should().Be(Breakpoint.Lg);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+    }
+
+    private sealed class LifoSynchronizationContext : SynchronizationContext
+    {
+        private readonly Stack<(SendOrPostCallback Callback, object? State)> _workItems = new();
+
+        public override void Post(SendOrPostCallback d, object? state) => _workItems.Push((d, state));
+
+        public void Drain()
+        {
+            while (_workItems.Count > 0)
+            {
+                var (callback, state) = _workItems.Pop();
+                callback(state);
+            }
+        }
+    }
 }
