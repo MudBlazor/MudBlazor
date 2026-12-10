@@ -597,21 +597,24 @@ namespace MudBlazor
         {
             foreach (var item in items)
             {
-                var matches = await FilterFunc!(item);
+                var matches = FilterIncludesChildren && await FilterFunc!(item);
                 if (item.HasChildren)
                 {
                     /* Recursively traverse the tree. Since HasChildren performs the null check on the children we can use the null-forgiving operator here.
                      * Same goes for the FilterFunc which is checked for null in the public Filter function that invokes this function.
                      */
-                    await TraverseFilterAsync(item.Children, ancestorMatches || (FilterIncludesChildren && matches));
-                    // Only the path to a match is expanded.
-                    // An item shown only because an ancestor matches stays collapsed.
-                    item.Expanded = matches || item.Children.Any(c => c.Expanded);
+                    await TraverseFilterAsync(item.Children, ancestorMatches || matches);
                 }
-                else
+
+                // Without FilterIncludesChildren the filter runs after the children, so it sees their new visibility
+                if (!FilterIncludesChildren)
                 {
-                    item.Expanded = matches;
+                    matches = await FilterFunc!(item);
                 }
+
+                // Only the path to a match is expanded.
+                // An item shown only because an ancestor matches stays collapsed.
+                item.Expanded = matches || (item.HasChildren && item.Children.Any(c => c.Expanded));
 
                 item.Visible = item.Expanded || ancestorMatches;
             }

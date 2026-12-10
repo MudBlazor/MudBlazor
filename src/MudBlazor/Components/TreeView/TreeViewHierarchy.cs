@@ -84,7 +84,7 @@ internal static class TreeViewHierarchy<T>
     }
 
     /// <summary>
-    /// Filters the hierarchy: an item is visible and expanded when it or any descendant matches.
+    /// Filters the hierarchy in post-order (pre-order with includeChildren): an item is visible and expanded when it or any descendant matches.
     /// </summary>
     /// <param name="items">The items to filter.</param>
     /// <param name="filter">Returns <c>true</c> for an item that matches.</param>
@@ -119,8 +119,8 @@ internal static class TreeViewHierarchy<T>
                 return (item.Visible, item.Expanded, false);
             }
 
-            var matches = await filter(item);
-            var childrenIncluded = ancestorMatches || (includeChildren && matches);
+            var matches = includeChildren && await filter(item);
+            var childrenIncluded = ancestorMatches || matches;
             var hasVisibleChild = false;
             var hasExpandedChild = false;
             var itemChanged = false;
@@ -133,6 +133,12 @@ internal static class TreeViewHierarchy<T>
                     hasExpandedChild = childResult.Expanded || hasExpandedChild;
                     itemChanged = childResult.Changed || itemChanged;
                 }
+            }
+
+            // Without includeChildren the filter runs after the children, so it sees their new visibility
+            if (!includeChildren)
+            {
+                matches = await filter(item);
             }
 
             // Only the path to a match is expanded.

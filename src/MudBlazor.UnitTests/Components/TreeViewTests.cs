@@ -699,6 +699,26 @@ namespace MudBlazor.UnitTests.Components
             categoriesNode.Children.Should().Contain(e => e.Text.Equals("Social") && e.Visible);
         }
 
+        /// <summary>
+        /// Verifies that without FilterIncludesChildren the children are filtered before their parent, so its filter sees their new visibility.
+        /// </summary>
+        [Test]
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TreeViewFilterFunc_FiltersChildrenBeforeParent(bool virtualize)
+        {
+            // "Categories" matches only when one of its children was hidden by the current filter
+            var comp = Context.Render<TreeViewFilterFuncTest>(element =>
+            {
+                element.Add(x => x.Virtualize, virtualize);
+                element.Add(x => x.FilterFunc, e => Task.FromResult(e.Text == "Categories" && e.Children!.Any(c => !c.Visible)));
+            });
+
+            var categoriesNode = comp.Instance.Items.ElementAt(1);
+            categoriesNode.Visible.Should().BeTrue();
+            categoriesNode.Children.Should().Contain(e => e.Text.Equals("Social") && !e.Visible);
+        }
+
         [Test]
         public void TreeViewFilterFunc_FindChildElement()
         {
