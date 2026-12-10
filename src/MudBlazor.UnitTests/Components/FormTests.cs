@@ -3120,7 +3120,7 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task FormValidationFuncRunsOncePerChangeAndNotAgainOnBlur()
         {
-            var comp = Context.Render<FormValidationFuncOncePerChangeAndBlurTest>();
+            var comp = Context.Render<FormValidateOnceOnBlurTest>();
             var input = comp.Find("input");
 
             await input.ChangeAsync(new ChangeEventArgs { Value = "A" });
@@ -3154,7 +3154,7 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task FormNumericFieldReformattedValueDoesNotValidateAgainOnBlur()
         {
-            var comp = Context.Render<FormNumericReformatValidationCountTest>();
+            var comp = Context.Render<FormNumericReformatBlurTest>();
             var input = comp.Find("input");
 
             await input.ChangeAsync(new ChangeEventArgs { Value = "5" });
