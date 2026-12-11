@@ -713,6 +713,7 @@ namespace MudBlazor
                 }
                 else if (HasPreEditSort && !IsInPreEditSort(item))
                 {
+                    // A row added since the last render is missing from the order frozen for editing, so rebuild it once to show that row (#3279).
                     _preEditSort = null;
                     _currentRenderFilteredItemsCached = false;
                 }
@@ -726,6 +727,7 @@ namespace MudBlazor
                 return false;
             }
 
+            // A new row can equal a saved one until it gets a key, such as an Id of 0, so reference types match by instance.
             if (!typeof(T).IsValueType)
             {
                 foreach (var candidate in _preEditSort)
