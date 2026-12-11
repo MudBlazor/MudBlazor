@@ -65,7 +65,13 @@ namespace MudBlazor
         /// </remarks>
         [Parameter(CaptureUnmatchedValues = true)]
         [Category(CategoryTypes.ComponentBase.Common)]
-        public Dictionary<string, object?> UserAttributes { get; set; } = new Dictionary<string, object?>();
+        public Dictionary<string, object?> UserAttributes
+        {
+            get;
+            // Blazor in .NET 12 assigns null when the parent passes no unmatched attributes (dotnet/aspnetcore#67663).
+            // Components read this dictionary without null checks, so keep it non-null.
+            set => field = value ?? new Dictionary<string, object?>();
+        } = new Dictionary<string, object?>();
 
         /// <summary>
         /// Whether the component has executed OnAfterRender at least once.
