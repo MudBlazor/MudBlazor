@@ -5238,5 +5238,109 @@
       "Mozilla/5.0 (compatible; ImagesiftBot; +imagesift.com)"
     ],
     "url": "https://imagesift.com"
+  },
+  {
+    "pattern": "OAI-SearchBot",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36; compatible; OAI-SearchBot/1.0; +https://openai.com/searchbot"
+    ],
+    "url": "https://platform.openai.com/docs/bots"
+  },
+  {
+    "pattern": "ChatGPT-User",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot"
+    ],
+    "url": "https://platform.openai.com/docs/bots"
+  },
+  {
+    "pattern": "ClaudeBot",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)"
+    ],
+    "url": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+  },
+  {
+    "pattern": "Claude-SearchBot",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-SearchBot/1.0; +searchbot@anthropic.com)"
+    ],
+    "url": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+  },
+  {
+    "pattern": "Claude-User",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)"
+    ],
+    "url": "https://support.anthropic.com/en/articles/8896518-does-anthropic-crawl-data-from-the-web-and-how-can-site-owners-block-the-crawler"
+  },
+  {
+    "pattern": "PerplexityBot",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)"
+    ],
+    "url": "https://docs.perplexity.ai/guides/bots"
+  },
+  {
+    "pattern": "Perplexity-User",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Perplexity-User/1.0; +https://perplexity.ai/perplexity-user)"
+    ],
+    "url": "https://docs.perplexity.ai/guides/bots"
+  },
+  {
+    "pattern": "DuckAssistBot",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "DuckAssistBot/1.0 (+https://duckduckgo.com/duckassistbot)"
+    ],
+    "url": "https://duckduckgo.com/duckassistbot"
+  },
+  {
+    "pattern": "MistralAI-User",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MistralAI-User/1.0; +https://mistral.ai/mistralai-user)"
+    ],
+    "url": "https://mistral.ai/mistralai-user"
+  },
+  {
+    "pattern": "meta-externalagent",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"
+    ],
+    "url": "https://developers.facebook.com/docs/sharing/webmasters/crawler"
+  },
+  {
+    "pattern": "meta-externalfetcher",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "meta-externalfetcher/1.1 (+https://developers.facebook.com/docs/sharing/webmasters/crawler)"
+    ],
+    "url": "https://developers.facebook.com/docs/sharing/webmasters/crawler"
+  },
+  {
+    "pattern": "Cardyb",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Bluesky Cardyb/1.1; +mailto:support@bsky.app)"
+    ],
+    "url": "https://bsky.app"
+  },
+  {
+    "pattern": "MicrosoftPreview",
+    "addition_date": "2026/12/06",
+    "instances": [
+      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; MicrosoftPreview/2.0; +https://aka.ms/MicrosoftPreview)"
+    ],
+    "url": "https://aka.ms/MicrosoftPreview"
   }
 ]
