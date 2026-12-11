@@ -3713,7 +3713,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// #3321 guard: programmatic Date updates with identical ticks but a different DateTimeKind take effect immediately, even inside the 100ms debounce window.
+        /// #3321 guard: a programmatic Date update to the same instant with another Utc or Local DateTimeKind takes effect immediately, even inside the 100ms debounce window.
         /// </summary>
         [Test]
         public async Task ProgrammaticSameDateDifferentKind_UpdatesDateKindImmediately()
@@ -3733,17 +3733,42 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc)));
             comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
 
-            // Switch to Unspecified on the same ticks, then verify subsequent UI picks stay Unspecified.
-            await comp.SetParametersAndRenderAsync(parameters => parameters
-                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Unspecified)));
-            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Unspecified);
-
             var dayButton = comp.FindAll("button.mud-picker-calendar-day")
                 .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
             await dayButton.ClickAsync();
 
             comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
-            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Unspecified);
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// #3321 guard: an Unspecified date the parent assigns takes the Kind of the current value, as before, and so does a later pick.
+        /// </summary>
+        [Test]
+        public async Task ParentAssignedUnspecifiedDate_TakesCurrentKind()
+        {
+            DateTime? emitted = null;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc))
+                .Add(x => x.DateChanged, d => emitted = d));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Date, new DateTime(2026, 4, 12)));
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 12));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+            emitted.Should().BeNull();
+
+            await comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"))
+                .ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+            emitted.Should().Be(new DateTime(2026, 4, 20));
+            emitted!.Value.Kind.Should().Be(DateTimeKind.Utc);
         }
 
         /// <summary>
