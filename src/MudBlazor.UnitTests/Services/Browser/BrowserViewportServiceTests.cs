@@ -1366,6 +1366,143 @@ public class BrowserViewportServiceTests
         jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
     }
 
+    /// <summary>
+    /// Unsubscribing while listenForResize is in flight resumes on the captured synchronization context before cancelling the JavaScript listener.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Unsubscribe_WhileListenForResizeInFlight_CancelsListenerOnCapturedSynchronizationContext()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var listenStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var unsubscribeContext = new CapturingSynchronizationContext();
+        SynchronizationContext? cancelSynchronizationContext = null;
+        var postCountAtCancel = 0;
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                listenStarted.TrySetResult();
+                return new ValueTask<IJSVoidResult>(listenRelease.Task);
+            });
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() =>
+            {
+                cancelSynchronizationContext = SynchronizationContext.Current;
+                postCountAtCancel = unsubscribeContext.PostCount;
+                return new ValueTask<IJSVoidResult>(Mock.Of<IJSVoidResult>());
+            });
+
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+        var previousContext = SynchronizationContext.Current;
+
+        Task subscribeTask;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            subscribeTask = service.SubscribeAsync(observer, fireImmediately: false);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        await listenStarted.Task.WaitAsync(ct);
+
+        Task unsubscribeTask;
+        SynchronizationContext.SetSynchronizationContext(unsubscribeContext);
+        try
+        {
+            unsubscribeTask = service.UnsubscribeAsync(observer);
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previousContext);
+        }
+
+        unsubscribeTask.IsCompleted.Should().BeFalse();
+        listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+        await Task.WhenAll(subscribeTask, unsubscribeTask).WaitAsync(ct);
+
+        cancelSynchronizationContext.Should().BeSameAs(unsubscribeContext);
+        postCountAtCancel.Should().BeGreaterThan(0);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    /// <summary>
+    /// Subscribing two observers with equal ResizeOptions whose breakpoints were added in different orders shares a single JavaScript listener.
+    /// </summary>
+    [Test]
+    public async Task Subscribe_WithEqualOptionsInDifferentBreakpointOrder_SharesSingleJsListener()
+    {
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer1 = new BrowserViewportObserverMock(new ResizeOptions
+        {
+            BreakpointDefinitions = new Dictionary<Breakpoint, int>
+            {
+                [Breakpoint.Sm] = 600,
+                [Breakpoint.Md] = 960,
+                [Breakpoint.Lg] = 1280,
+            }
+        });
+        var observer2 = new BrowserViewportObserverMock(new ResizeOptions
+        {
+            BreakpointDefinitions = new Dictionary<Breakpoint, int>
+            {
+                [Breakpoint.Lg] = 1280,
+                [Breakpoint.Md] = 960,
+                [Breakpoint.Sm] = 600,
+            }
+        });
+
+        await service.SubscribeAsync(observer1, fireImmediately: false);
+        await service.SubscribeAsync(observer2, fireImmediately: false);
+
+        var subscription1 = service.GetInternalSubscription(observer1);
+        var subscription2 = service.GetInternalSubscription(observer2);
+        service.ObserversCount.Should().Be(2);
+        subscription1.Should().NotBeNull();
+        subscription2.Should().NotBeNull();
+        subscription2!.JavaScriptListenerId.Should().Be(subscription1!.JavaScriptListenerId);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+
+        await service.UnsubscribeAsync(observer1);
+        await service.UnsubscribeAsync(observer2);
+
+        service.ObserversCount.Should().Be(0);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
+    }
+
+    private sealed class CapturingSynchronizationContext : SynchronizationContext
+    {
+        private int _postCount;
+
+        public int PostCount => Volatile.Read(ref _postCount);
+
+        public override void Post(SendOrPostCallback d, object? state)
+        {
+            Interlocked.Increment(ref _postCount);
+            var previous = Current;
+            SetSynchronizationContext(this);
+            try
+            {
+                d(state);
+            }
+            finally
+            {
+                SetSynchronizationContext(previous);
+            }
+        }
+    }
+
     private sealed class LifoSynchronizationContext : SynchronizationContext
     {
         private readonly Stack<(SendOrPostCallback Callback, object? State)> _workItems = new();

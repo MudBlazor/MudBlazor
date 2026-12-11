@@ -450,7 +450,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         }
 
         _listenersByOptions.TryRemove(new KeyValuePair<ResizeOptions, JsListenerEntry>(listener.Options, listener));
-        await listener.ListenCompletedTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await listener.ListenCompletedTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
         if (listener.IsStarted && !IsDisposed)
         {
