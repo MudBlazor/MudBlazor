@@ -55,6 +55,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task ActiveStep_ShouldScrollIntoView_WhenScrollableNavigation()
+        {
+            var stepper = Context.Render<MudStepper>(self =>
+            {
+                self.Add(x => x.ScrollableNavigation, true);
+                self.AddChildContent<MudStep>(step => step.Add(x => x.Title, "A"));
+                self.AddChildContent<MudStep>(step => step.Add(x => x.Title, "B"));
+            });
+
+            stepper.WaitForAssertion(() => Context.JSInterop.VerifyInvoke("mudScrollManager.scrollIntoViewNearest", 1));
+
+            await stepper.Find(".mud-stepper-button-next").ClickAsync();
+
+            stepper.WaitForAssertion(() => Context.JSInterop.VerifyInvoke("mudScrollManager.scrollIntoViewNearest", 2));
+            var selector = Context.JSInterop.Invocations["mudScrollManager.scrollIntoViewNearest"].Last().Arguments[0] as string;
+            var activeStep = (MudStep)stepper.Instance.ActiveStep!;
+            selector.Should().Be($"#{stepper.Instance.GetStepButtonId(activeStep)}");
+        }
+
+        [Test]
         public void ActionsClass_AppliesCustomClass_Issue13478()
         {
             var stepper = Context.Render<MudStepper>(self =>
