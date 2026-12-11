@@ -32,10 +32,35 @@ public sealed class DocumentedType
     /// </summary>
     public string NameFriendly { get; init; } = "";
 
+    private string? _apiUrl;
+
     /// <summary>
     /// The relative URL to this type's documentation.
     /// </summary>
-    public string ApiUrl => "/api/" + Name;
+    public string ApiUrl => _apiUrl ??= BuildApiUrl();
+
+    private string BuildApiUrl()
+    {
+        var tickIndex = Name.IndexOf('`');
+        var cleanName = (tickIndex >= 0 ? Name[..tickIndex] : Name).ToLowerInvariant();
+        if (ReferenceEquals(ApiDocumentation.GetType(cleanName), this))
+        {
+            return "/api/" + cleanName;
+        }
+
+        var lowerName = Name.ToLowerInvariant();
+        if (ReferenceEquals(ApiDocumentation.GetType(lowerName), this))
+        {
+            return "/api/" + lowerName;
+        }
+
+        if (ReferenceEquals(ApiDocumentation.GetType(Name), this))
+        {
+            return "/api/" + Name;
+        }
+
+        return "/api/" + Key;
+    }
 
     /// <summary>
     /// The link to examples related to this type.

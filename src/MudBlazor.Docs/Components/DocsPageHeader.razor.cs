@@ -145,12 +145,131 @@ public sealed partial class DocsPageHeader
         return string.Join(", ", keywords);
     }
 
+    private static Dictionary<string, string> _aliasRoutes;
+
+    private string GetMetaDescription()
+    {
+        if (!string.IsNullOrWhiteSpace(SubTitle))
+        {
+            return SubTitle.Trim();
+        }
+
+        return DocumentedType?.SummaryPlain?.Trim() ?? string.Empty;
+    }
+
     /// <summary>
     /// Gets the canonical URL for this page.
     /// </summary>
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        return NavigationManager.Uri.Replace(NavigationManager.BaseUri, "https://mudblazor.com/");
+        if (IsApi && DocumentedType != null)
+        {
+            return $"https://mudblazor.com{DocumentedType.ApiUrl}";
+        }
+
+        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+        var queryOrFragmentIndex = relativePath.IndexOfAny(['?', '#']);
+        if (queryOrFragmentIndex >= 0)
+        {
+            relativePath = relativePath[..queryOrFragmentIndex];
+        }
+
+        var normalized = relativePath.Trim('/').ToLowerInvariant();
+        if (string.IsNullOrEmpty(normalized))
+        {
+            return "https://mudblazor.com/";
+        }
+
+        var routePath = "/" + normalized;
+        if (MenuService != null && GetAliasRoutes(MenuService).TryGetValue(routePath, out var canonicalRoute))
+        {
+            routePath = canonicalRoute;
+        }
+
+        return $"https://mudblazor.com{routePath}";
+    }
+
+    private static Dictionary<string, string> GetAliasRoutes(IMenuService menuService)
+    {
+        if (_aliasRoutes != null)
+        {
+            return _aliasRoutes;
+        }
+
+        var preferred = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        void AddComponent(MudComponent component)
+        {
+            if (!string.IsNullOrWhiteSpace(component.Link))
+            {
+                preferred.Add($"/components/{component.Link.Trim('/').ToLowerInvariant()}");
+            }
+
+            if (component.GroupComponents != null)
+            {
+                foreach (var child in component.GroupComponents)
+                {
+                    AddComponent(child);
+                }
+            }
+        }
+
+        if (menuService.Components != null)
+        {
+            foreach (var component in menuService.Components)
+            {
+                AddComponent(component);
+            }
+        }
+
+        foreach (var links in new[] { menuService.Features, menuService.Customization, menuService.Utilities })
+        {
+            if (links == null)
+            {
+                continue;
+            }
+
+            foreach (var link in links)
+            {
+                if (!string.IsNullOrWhiteSpace(link.Href))
+                {
+                    preferred.Add($"/{link.Href.Trim('/').ToLowerInvariant()}");
+                }
+            }
+        }
+
+        var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var type in typeof(Pages.Index).Assembly.GetTypes())
+        {
+            if (type.Namespace?.Contains(".Examples", StringComparison.Ordinal) == true
+                || type.Name.EndsWith("Example", StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var routes = type.GetCustomAttributes(typeof(RouteAttribute), inherit: false)
+                .Cast<RouteAttribute>()
+                .Select(a => "/" + a.Template.Trim().Trim('/').ToLowerInvariant())
+                .Where(r => r != "/" && !r.Contains('{'))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (routes.Count <= 1)
+            {
+                continue;
+            }
+
+            var canonical = routes.FirstOrDefault(preferred.Contains)
+                ?? routes.OrderByDescending(r => r.Length).ThenBy(r => r, StringComparer.OrdinalIgnoreCase).First();
+
+            foreach (var route in routes)
+            {
+                map[route] = canonical;
+            }
+        }
+
+        _aliasRoutes = map;
+        return map;
     }
 }

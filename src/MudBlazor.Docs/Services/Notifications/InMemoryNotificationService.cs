@@ -42,7 +42,7 @@ public class InMemoryNotificationService(IBrowserStorage browserStorage) : INoti
     }
 
     public Task<NotificationMessage> GetMessageById(string id) =>
-        Task.FromResult(_messages.FirstOrDefault(x => x.Id == id));
+        Task.FromResult(_messages.FirstOrDefault(x => string.Equals(x.Id, id, StringComparison.OrdinalIgnoreCase)));
 
     public async Task<IDictionary<NotificationMessage, bool>> GetNotifications()
     {
