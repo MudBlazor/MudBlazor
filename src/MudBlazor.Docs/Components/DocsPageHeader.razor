@@ -46,7 +46,7 @@ else
                     @foreach (var childType in Example.ChildTypes)
                     {
                         <li>
-                            <MudLink Href="@(ApiDocumentation.GetType(childType.FullName)?.ApiUrl ?? $"/api/{childType.Name.ToLowerInvariant()}")" Class="ms-1">
+                            <MudLink Href="@(ApiDocumentation.GetType(childType.IsGenericType ? childType.GetGenericTypeDefinition().FullName : childType.FullName)?.ApiUrl ?? $"/api/{childType.Name.ToLowerInvariant()}")" Class="ms-1">
                                 - <CodeInline>@($"<{childType.Name.Replace("`1", "")}>")</CodeInline>
                             </MudLink>
                         </li>

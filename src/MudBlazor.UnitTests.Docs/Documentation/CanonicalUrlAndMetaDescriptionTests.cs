@@ -16,24 +16,42 @@ using NUnit.Framework;
 
 namespace MudBlazor.UnitTests.Docs.Documentation;
 
+/// <summary>
+/// Tests canonical URLs, API route generation, and plain-text meta descriptions in docs headers.
+/// </summary>
 [TestFixture]
 public sealed class CanonicalUrlAndMetaDescriptionTests : BunitTest
 {
+    /// <summary>
+    /// Verifies that every documented type produces a collision-safe API URL that round-trips back to the same type.
+    /// </summary>
     [Test]
-    public void DocumentedType_ApiUrl_IsLowercaseAndCollisionSafe()
+    public void DocumentedType_ApiUrl_RoundTripsEveryDocumentedType()
     {
         ApiDocumentation.GetType("MudBlazor.MudDataGrid`1").ApiUrl.Should().Be("/api/muddatagrid");
         ApiDocumentation.GetType("MudBlazor.MudAlert").ApiUrl.Should().Be("/api/mudalert");
         ApiDocumentation.GetType("MudBlazor.DialogParameters").ApiUrl.Should().Be("/api/dialogparameters");
         ApiDocumentation.GetType("MudBlazor.DialogParameters`1").ApiUrl.Should().Be("/api/dialogparameters`1");
+        ApiDocumentation.GetType("MudBlazor.Snackbar").ApiUrl.Should().Be("/api/Snackbar");
+        ApiDocumentation.GetType("MudBlazor.Position").ApiUrl.Should().Be("/api/Position");
 
         foreach (var type in ApiDocumentation.Types.Values)
         {
             type.ApiUrl.Should().StartWith("/api/");
-            type.ApiUrl.Should().Be(type.ApiUrl.ToLowerInvariant());
+
+            var slug = type.ApiUrl["/api/".Length..];
+            ApiDocumentation.GetType(slug).Should().BeSameAs(type);
+
+            if (ReferenceEquals(ApiDocumentation.GetType(slug.ToLowerInvariant()), type))
+            {
+                type.ApiUrl.Should().Be(type.ApiUrl.ToLowerInvariant());
+            }
         }
     }
 
+    /// <summary>
+    /// Verifies that canonical links normalize API aliases, route aliases, query strings, fragments, and trailing slashes.
+    /// </summary>
     [TestCase("api/MudDataGrid`1?x=1#top", true, "MudDataGrid`1", "https://mudblazor.com/api/muddatagrid")]
     [TestCase("components/HeatMap?foo=1", false, null, "https://mudblazor.com/components/heatmapchart")]
     [TestCase("features/spacing", false, null, "https://mudblazor.com/utilities/spacing")]
@@ -54,6 +72,9 @@ public sealed class CanonicalUrlAndMetaDescriptionTests : BunitTest
         headOutlet.Find("link[rel='canonical']").GetAttribute("href").Should().Be(expectedCanonical);
     }
 
+    /// <summary>
+    /// Verifies that meta descriptions strip XML doc tags while rendered header subtitles keep interactive API links.
+    /// </summary>
     [Test]
     public void DocsPageHeader_MetaDescriptions_StripXmlDocTagsWhileKeepingApiTextLinks()
     {
@@ -75,6 +96,31 @@ public sealed class CanonicalUrlAndMetaDescriptionTests : BunitTest
         comp.Markup.Should().Contain("href=\"/api/muddatagrid\"");
     }
 
+    /// <summary>
+    /// Verifies that component page headers link generic child types to their clean API URLs without backtick arity suffixes.
+    /// </summary>
+    [Test]
+    public void DocsPageHeader_ComponentChildTypes_UseCleanApiUrlsWithoutBackticks()
+    {
+        RegisterDocsPageServices();
+
+        var comp = Context.Render<DocsPage>(page => page.AddChildContent<DocsPageHeader>(parameters => parameters
+            .Add(x => x.Title, "DataGrid")
+            .Add(x => x.Component, "MudDataGrid")));
+
+        var apiLinks = comp.FindAll(".docs-page-apilinks a")
+            .Select(element => element.GetAttribute("href"))
+            .ToList();
+
+        apiLinks.Should().Contain("/api/muddatagrid");
+        apiLinks.Should().Contain("/api/column");
+        apiLinks.Should().Contain("/api/muddatagridpager");
+        apiLinks.Should().OnlyContain(href => !href.Contains('`'));
+    }
+
+    /// <summary>
+    /// Registers the services required to render <see cref="DocsPage"/> and <see cref="DocsPageHeader"/> in unit tests.
+    /// </summary>
     private void RegisterDocsPageServices()
     {
         var menuService = new MenuService();

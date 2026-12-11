@@ -41,13 +41,25 @@ public sealed class DocumentedType
 
     private string BuildApiUrl()
     {
-        var cleanName = Name.Replace("`1", string.Empty).Replace("`2", string.Empty).ToLowerInvariant();
+        var tickIndex = Name.IndexOf('`');
+        var cleanName = (tickIndex >= 0 ? Name[..tickIndex] : Name).ToLowerInvariant();
         if (ReferenceEquals(ApiDocumentation.GetType(cleanName), this))
         {
             return "/api/" + cleanName;
         }
 
-        return "/api/" + Name.ToLowerInvariant();
+        var lowerName = Name.ToLowerInvariant();
+        if (ReferenceEquals(ApiDocumentation.GetType(lowerName), this))
+        {
+            return "/api/" + lowerName;
+        }
+
+        if (ReferenceEquals(ApiDocumentation.GetType(Name), this))
+        {
+            return "/api/" + Name;
+        }
+
+        return "/api/" + Key;
     }
 
     /// <summary>
