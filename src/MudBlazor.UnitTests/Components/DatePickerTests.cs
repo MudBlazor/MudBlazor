@@ -3804,5 +3804,28 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
             comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
         }
+
+        /// <summary>
+        /// #3321 guard: a keyboard pick that steps from a rejected disabled date with a different DateTimeKind keeps the preserved DateTimeKind.
+        /// </summary>
+        [Test]
+        public async Task KeyboardPickFromRejectedDateWithDifferentKind_KeepsPreservedKind()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc))
+                .Add(x => x.IsDateDisabledFunc, d => d.Day == 15));
+            Task PressAsync(string key) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            // The rejected date stays highlighted with its own Kind, and the arrow keys step from it.
+            await comp.InvokeAsync(() => comp.Instance.GoToDate(new DateTime(2026, 4, 15, 0, 0, 0, DateTimeKind.Local)));
+            await PressAsync("ArrowRight");
+            await PressAsync("Enter");
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 16));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
     }
 }
