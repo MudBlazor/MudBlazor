@@ -3112,7 +3112,54 @@ namespace MudBlazor.UnitTests.Components
             userCalls.Should().Be(1);
         }
 
+        /// <summary>
+        /// A derived input can run a value sync through SuppressInteractionEffectsWhileAsync without firing FieldChanged on its form.
+        /// </summary>
+        [Test]
+        public async Task DerivedInputSyncInsideSuppressionDoesNotFireFieldChanged()
+        {
+            var changes = new List<FormFieldChangedEventArgs>();
+            var comp = Context.Render<MudForm>(p => p
+                .Add(x => x.FieldChanged, changes.Add)
+                .AddChildContent<CodeSyncTextField>());
+            var field = comp.FindComponent<CodeSyncTextField>().Instance;
+
+            await comp.InvokeAsync(() => field.SyncFromCodeAsync("Apple"));
+
+            using (new AssertionScope())
+            {
+                field.SuppressedDuringSync.Should().BeTrue();
+                field.IsSuppressed.Should().BeFalse();
+                field.CurrentValue.Should().Be("Apple");
+                changes.Should().BeEmpty();
+            }
+
+            await comp.InvokeAsync(() => field.SetFromUserAsync("Pear"));
+
+            changes.Should().ContainSingle().Which.NewValue.Should().Be("Pear");
+        }
+
         private delegate void KeyboardHandler(KeyboardEventArgs args);
+
+        /// <summary>
+        /// A text field that syncs its value the way a component outside the library would.
+        /// </summary>
+        private sealed class CodeSyncTextField : MudTextField<string>
+        {
+            public bool SuppressedDuringSync { get; private set; }
+
+            public bool IsSuppressed => InteractionEffectsSuppressed;
+
+            public string CurrentValue => ReadValue;
+
+            public Task SyncFromCodeAsync(string value) => SuppressInteractionEffectsWhileAsync(async () =>
+            {
+                SuppressedDuringSync = InteractionEffectsSuppressed;
+                await SetValueAndUpdateTextAsync(value);
+            });
+
+            public Task SetFromUserAsync(string value) => SetValueAndUpdateTextAsync(value);
+        }
 
         private IRenderedComponent<MudForm> RenderEnterForm(Action onEnterPressed, Action<string> valueChanged = null, Func<string, Task> textChanged = null)
         {
