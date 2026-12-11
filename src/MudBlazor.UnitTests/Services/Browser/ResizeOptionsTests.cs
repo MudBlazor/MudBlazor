@@ -432,5 +432,48 @@ namespace MudBlazor.UnitTests.Services.Browser
             // Assert
             hashCode1.Should().NotBe(hashCode2);
         }
+
+        /// <summary>
+        /// Equal resize options with identical breakpoints added in different orders produce the same hash code.
+        /// </summary>
+        [Test]
+        public void GetHashCode_WhenBreakpointDefinitionsOrderDiffers_ReturnsSameHashCode()
+        {
+            var options1 = new ResizeOptions
+            {
+                BreakpointDefinitions = new Dictionary<Breakpoint, int>
+                {
+                    [Breakpoint.Sm] = 600,
+                    [Breakpoint.Md] = 960,
+                    [Breakpoint.Lg] = 1280,
+                }
+            };
+            var options2 = new ResizeOptions
+            {
+                BreakpointDefinitions = new Dictionary<Breakpoint, int>
+                {
+                    [Breakpoint.Lg] = 1280,
+                    [Breakpoint.Md] = 960,
+                    [Breakpoint.Sm] = 600,
+                }
+            };
+
+            options1.Equals(options2).Should().BeTrue();
+            options1.GetHashCode().Should().Be(options2.GetHashCode());
+        }
+
+        /// <summary>
+        /// Resize options with null breakpoint definitions produce identical hash codes that differ from empty breakpoint definitions.
+        /// </summary>
+        [Test]
+        public void GetHashCode_WhenBreakpointDefinitionsIsNull_ReturnsConsistentAndDistinctHashCode()
+        {
+            var optionsWithNull1 = new ResizeOptions { BreakpointDefinitions = null };
+            var optionsWithNull2 = new ResizeOptions { BreakpointDefinitions = null };
+            var optionsWithEmpty = new ResizeOptions { BreakpointDefinitions = new Dictionary<Breakpoint, int>() };
+
+            optionsWithNull1.GetHashCode().Should().Be(optionsWithNull2.GetHashCode());
+            optionsWithNull1.GetHashCode().Should().NotBe(optionsWithEmpty.GetHashCode());
+        }
     }
 }
