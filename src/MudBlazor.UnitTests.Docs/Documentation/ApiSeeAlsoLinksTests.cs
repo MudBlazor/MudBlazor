@@ -28,7 +28,7 @@ public sealed class ApiSeeAlsoLinksTests : BunitTest
         var mudButton = ApiDocumentation.GetType("MudBlazor.MudButton");
         using var comp = Context.Render<ApiSeeAlsoLinks>(parameters => parameters.Add(x => x.Type, mudButton));
 
-        comp.Markup.Should().Contain("<a href=\"/api/MudButtonGroup\"", "There should be a see-also link to MudButtonGroup");
+        comp.Markup.Should().Contain("<a href=\"/api/mudbuttongroup\"", "There should be a see-also link to MudButtonGroup");
 
         comp.Markup.Should().Contain("class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">MudButtonGroup</a>", "There should be a see-also link to MudButtonGroup");
 

@@ -90,67 +90,100 @@ public abstract class DocumentedMember
     {
         var plaintext = "";
         // Convert XML documentation text, links, and HTML to MudBlazor equivalents
-        var reader = new XmlDocReader(text);
-        while (reader.Read())
+        try
         {
-            switch (reader.NodeType)
+            var reader = new XmlDocReader(text);
+            while (reader.Read())
             {
-                case XmlDocNodeType.Element:
+                switch (reader.NodeType)
+                {
+                    case XmlDocNodeType.Element:
 
-                    #region See Cref/Href Element
+                        #region See Cref/Href Element
 
-                    switch (reader.Name)
-                    {
-                        case "see":
-                            reader.MoveToFirstAttribute();
-                            var link = reader.Value;
-                            switch (reader.Name)
-                            {
-                                case "cref":
-                                    // Get the link type
-                                    var linkType = link.Substring(0, 1);
-                                    var linkRef = link.Substring(2);
-                                    if (linkType == "T") // Type
-                                    {
-                                        // Add a link to the type
-                                        var type = ApiDocumentation.GetType(linkRef);
-                                        if (type != null)
+                        var isEmptyElement = reader.IsEmptyElement;
+                        switch (reader.Name)
+                        {
+                            case "see":
+                                if (!reader.MoveToFirstAttribute())
+                                {
+                                    break;
+                                }
+
+                                var link = reader.Value;
+                                switch (reader.Name)
+                                {
+                                    case "cref":
+                                        if (link.Length > 2 && link[1] == ':')
                                         {
-                                            plaintext += type.NameFriendly;
+                                            // Get the link type
+                                            var linkType = link.Substring(0, 1);
+                                            var linkRef = link.Substring(2);
+                                            if (linkType == "T") // Type
+                                            {
+                                                // Add a link to the type
+                                                var type = ApiDocumentation.GetType(linkRef);
+                                                if (type != null)
+                                                {
+                                                    plaintext += type.NameFriendly;
+                                                }
+                                                else
+                                                {
+                                                    plaintext += linkRef;
+                                                }
+                                            }
+                                            else // Property, Method, Field, or Event
+                                            {
+                                                var member = ApiDocumentation.GetMember(linkRef);
+                                                if (member != null)
+                                                {
+                                                    plaintext += member.Name;
+                                                }
+                                                else
+                                                {
+                                                    plaintext += linkRef;
+                                                }
+                                            }
                                         }
                                         else
                                         {
-                                            plaintext += linkRef;
+                                            plaintext += link;
                                         }
-                                    }
-                                    else // Property, Method, Field, or Event
-                                    {
-                                        var member = ApiDocumentation.GetMember(linkRef);
-                                        if (member != null)
+                                        break;
+                                    case "href":
+                                        if (isEmptyElement)
                                         {
-                                            plaintext += member.Name;
+                                            plaintext += link;
                                         }
-                                        else
-                                        {
-                                            plaintext += linkRef;
-                                        }
-                                    }
-                                    break;
-                                case "href":
-                                    plaintext += link;
-                                    break;
-                            }
-                            break;
-                    }
+                                        break;
+                                    case "langword":
+                                        plaintext += link;
+                                        break;
+                                }
+                                break;
+                            case "paramref":
+                            case "typeparamref":
+                                if (reader.MoveToFirstAttribute())
+                                {
+                                    plaintext += reader.Value;
+                                }
+                                break;
+                        }
 
-                    #endregion
+                        #endregion
 
-                    break;
-                case XmlDocNodeType.Text:
-                    plaintext += reader.Value;
-                    break;
+                        break;
+                    case XmlDocNodeType.Text:
+                        plaintext += reader.Value;
+                        break;
+                }
             }
         }
+        catch (FormatException)
+        {
+            return text;
+        }
+
         return plaintext;
     }
 }

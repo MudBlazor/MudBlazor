@@ -109,7 +109,7 @@ public sealed class ApiTextTests : BunitTest
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\">Occurs when </span>", "There should be a text span");
 
-        comp.Markup.Should().Contain("<a href=\"/api/MudComponentBase#Class\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">Class</a>", "Then a link to /api/MudComponentBase#Class");
+        comp.Markup.Should().Contain("<a href=\"/api/mudcomponentbase#Class\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">Class</a>", "Then a link to /api/mudcomponentbase#Class");
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\"> has changed.</span>", "Ending with another text span");
     }
@@ -139,7 +139,7 @@ public sealed class ApiTextTests : BunitTest
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\">When set, calls </span>", "There should be a text span");
 
-        comp.Markup.Should().Contain("<a href=\"/api/AggregateDefinition`1#SimpleAvg\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">SimpleAvg</a>", "Then a link to /api/AggregateDefinition`1#SimpleAvg");
+        comp.Markup.Should().Contain("<a href=\"/api/aggregatedefinition#SimpleAvg\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">SimpleAvg</a>", "Then a link to /api/aggregatedefinition#SimpleAvg");
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\"> to receive viewport changes.</span>", "Ending with another text span");
     }
@@ -169,7 +169,7 @@ public sealed class ApiTextTests : BunitTest
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\">Shows when set to </span>", "There should be a text span");
 
-        comp.Markup.Should().Contain("<a href=\"/api/Adornment#End", "There should be a link to /api/Adornment");
+        comp.Markup.Should().Contain("<a href=\"/api/adornment#End", "There should be a link to /api/adornment");
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\">.</span>", "There should be a text span");
     }
@@ -199,7 +199,7 @@ public sealed class ApiTextTests : BunitTest
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\">Gets set when the </span>", "There should be a text span");
 
-        comp.Markup.Should().Contain("<a href=\"/api/MudAlert#OnClick\"", "There should be a link to /api/MudAlert#OnClick");
+        comp.Markup.Should().Contain("<a href=\"/api/mudalert#OnClick\"", "There should be a link to /api/mudalert#OnClick");
 
         comp.Markup.Should().Contain("<span class=\"mud-typography mud-typography-caption\"> event occurs.</span>", "There should be a text span");
     }

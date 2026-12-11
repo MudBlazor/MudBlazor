@@ -187,7 +187,7 @@ public sealed class ApiTypeLinkTests : BunitTest
     {
         var comp = Context.Render<ApiTypeLink>(parameters => parameters.Add(x => x.TypeName, "MudBlazor.MudAlert"));
 
-        comp.Markup.Should().Contain("<a href=\"/api/MudAlert\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">MudAlert</a>", "There should be a link to MudAlert");
+        comp.Markup.Should().Contain("<a href=\"/api/mudalert\" blazor:onclick=\"6\" class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">MudAlert</a>", "There should be a link to MudAlert");
     }
 
     /// <summary>
@@ -210,7 +210,7 @@ public sealed class ApiTypeLinkTests : BunitTest
         var comp = Context.Render<ApiTypeLink>(parameters => parameters.Add(x => x.TypeName, "MudBlazor.MudAlert").Add(x => x.ShowTooltip, false));
 
         comp.Markup.Should().NotContain("mud-tooltip-root", "There should be no tooltip");
-        comp.Markup.Should().Contain("<a href=\"/api/MudAlert\"", "There should still be a link to MudAlert");
+        comp.Markup.Should().Contain("<a href=\"/api/mudalert\"", "There should still be a link to MudAlert");
     }
 
     /// <summary>
@@ -221,7 +221,7 @@ public sealed class ApiTypeLinkTests : BunitTest
     {
         var comp = Context.Render<ApiTypeLink>(parameters => parameters.Add(x => x.TypeName, "MudBlazor.Adornment"));
 
-        comp.Markup.Should().Contain("<a href=\"/api/Adornment\"", "There should be a link to Adornment");
+        comp.Markup.Should().Contain("<a href=\"/api/adornment\"", "There should be a link to Adornment");
 
         comp.Markup.Should().Contain("class=\"mud-typography mud-link mud-primary-text mud-link-underline-hover mud-typography-caption docs-link docs-code docs-code-primary\">Adornment</a>", "There should be a link to Adornment");
     }
