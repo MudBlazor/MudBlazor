@@ -319,6 +319,18 @@ namespace MudBlazor
         public Func<ITreeItemData<T>, Task<bool>>? FilterFunc { get; set; }
 
         /// <summary>
+        /// Shows all children of an item that matches the <see cref="FilterFunc"/>, even when they don't match.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>.
+        /// Only the path to a match is expanded, so the other children are shown collapsed.
+        /// A change takes effect the next time <see cref="FilterAsync"/> runs.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.TreeView.Behavior)]
+        public bool FilterIncludesChildren { get; set; }
+
+        /// <summary>
         /// Shows a ripple effect when an item is clicked.
         /// </summary>
         /// <remarks>
@@ -558,7 +570,7 @@ namespace MudBlazor
             {
                 var changed = FilterFunc is null
                     ? TreeViewHierarchy<T>.ResetFilter(Items)
-                    : await TreeViewHierarchy<T>.FilterAsync(Items, FilterFunc);
+                    : await TreeViewHierarchy<T>.FilterAsync(Items, FilterFunc, FilterIncludesChildren);
                 if (changed)
                 {
                     RefreshProjection();
@@ -579,23 +591,32 @@ namespace MudBlazor
         /// The internal filter logic that traverses the tree recursively and applies the <see cref="FilterFunc"/> to every item to set the <see cref="MudTreeViewItem{T}.Visible"/> property
         /// </summary>
         /// <param name="items">The hierarchical tree structure to traverse</param>
+        /// <param name="ancestorMatches">Whether an ancestor matches and <see cref="FilterIncludesChildren"/> is set, so the items are shown.</param>
         /// <returns>A task to represent the asynchronous operation.</returns>
-        private async Task TraverseFilterAsync(IEnumerable<ITreeItemData<T>> items)
+        private async Task TraverseFilterAsync(IEnumerable<ITreeItemData<T>> items, bool ancestorMatches = false)
         {
             foreach (var item in items)
             {
+                var matches = FilterIncludesChildren && await FilterFunc!(item);
                 if (item.HasChildren)
                 {
                     /* Recursively traverse the tree. Since HasChildren performs the null check on the children we can use the null-forgiving operator here.
                      * Same goes for the FilterFunc which is checked for null in the public Filter function that invokes this function.
                      */
-                    await TraverseFilterAsync(item.Children);
-                    item.Expanded = item.Visible = await FilterFunc!(item) || item.Children.Any(c => c.Visible);
+                    await TraverseFilterAsync(item.Children, ancestorMatches || matches);
                 }
-                else
+
+                // Without FilterIncludesChildren the filter runs after the children, so it sees their new visibility
+                if (!FilterIncludesChildren)
                 {
-                    item.Expanded = item.Visible = await FilterFunc!(item);
+                    matches = await FilterFunc!(item);
                 }
+
+                // Only the path to a match is expanded.
+                // An item shown only because an ancestor matches stays collapsed.
+                item.Expanded = matches || (item.HasChildren && item.Children.Any(c => c.Expanded));
+
+                item.Visible = item.Expanded || ancestorMatches;
             }
         }
 
