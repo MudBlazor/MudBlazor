@@ -113,7 +113,22 @@ public sealed partial class DocsPageHeader
     /// <summary>
     /// Gets the title for this page.
     /// </summary>
-    private string GetTitle() => $"{Title} - MudBlazor";
+    private string GetTitle()
+    {
+        if (IsApi)
+        {
+            return $"{Title} API - MudBlazor";
+        }
+
+        if (DocumentedType != null && !Title.Contains("Blazor", StringComparison.OrdinalIgnoreCase))
+        {
+            return DocumentedType.IsComponent
+                ? $"Blazor {Title} Component - MudBlazor"
+                : $"Blazor {Title} - MudBlazor";
+        }
+
+        return $"{Title} - MudBlazor";
+    }
 
     /// <summary>
     /// Gets the subtitle for this page.
