@@ -4741,6 +4741,38 @@ namespace MudBlazor.UnitTests.Components
                 .Should().Equal("1", "2");
         }
 
+        private readonly record struct KeyedRow(int Id, string Name);
+
+        private sealed class KeyedRowComparer : IEqualityComparer<KeyedRow>
+        {
+            public bool Equals(KeyedRow x, KeyedRow y) => x.Id == y.Id;
+
+            public int GetHashCode(KeyedRow obj) => obj.Id;
+        }
+
+        /// <summary>
+        /// #3279: a replaced value-type row opens in edit mode even when the table's Comparer matches it to the row it replaced.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_ValueTypeRowReplacedWithKeyComparer_RendersReplacementInEditMode()
+        {
+            var items = new List<KeyedRow> { new(1, "Alpha"), new(2, "Beta") };
+            var comp = Context.Render<MudTable<KeyedRow>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.Comparer, new KeyedRowComparer())
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>")
+                .Add(x => x.RowEditingTemplate, item => $"<td><input value=\"{item.Name}\" /></td>"));
+
+            var replacement = new KeyedRow(1, "Alpha edited");
+            items[0] = replacement;
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(replacement));
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row input")
+                .Select(input => input.GetAttribute("value"))
+                .Should().Equal("Alpha edited");
+        }
+
         /// <summary>
         /// A header cell that sorts rows by <paramref name="sortBy"/>, ascending from the first render.
         /// </summary>

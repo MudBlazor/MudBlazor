@@ -741,12 +741,12 @@ namespace MudBlazor
                 return false;
             }
 
+            // Value-type rows match by Equals, as the row picked to render in edit mode does, so a custom Comparer does not apply.
             if (item is T typedItem)
             {
-                var comparer = _comparer ?? EqualityComparer<T>.Default;
                 foreach (var candidate in _preEditSort)
                 {
-                    if (comparer.Equals(candidate, typedItem))
+                    if (EqualityComparer<T>.Default.Equals(candidate, typedItem))
                     {
                         return true;
                     }
