@@ -4571,5 +4571,237 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("tbody tr td.mud-table-cell .mud-table-cell-checkbox").Count.Should().Be(3);
         }
 
+        private sealed class EditableRowItem
+        {
+            public string Name { get; set; } = string.Empty;
+        }
+
+        /// <summary>
+        /// #3279: adding a new item to the bound collection and immediately calling SetEditingItem renders the new row in edit mode.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_AddItemAndSetEditingItem_RendersNewRowInEditMode()
+        {
+            var items = new List<EditableRowItem>
+            {
+                new() { Name = "Alpha" },
+                new() { Name = "Beta" }
+            };
+
+            RenderFragment<EditableRowItem> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, item.Name)));
+                builder.CloseComponent();
+            };
+
+            RenderFragment<EditableRowItem> rowEditingTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell =>
+                {
+                    cell.OpenElement(0, "input");
+                    cell.AddAttribute(1, "class", "editing-row-input");
+                    cell.AddAttribute(2, "value", item.Name);
+                    cell.CloseElement();
+                }));
+                builder.CloseComponent();
+            };
+
+            var comp = Context.Render<MudTable<EditableRowItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.RowTemplate, rowTemplate)
+                .Add(x => x.RowEditingTemplate, rowEditingTemplate));
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(2);
+
+            var added = new EditableRowItem { Name = "Gamma" };
+            items.Add(added);
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(added));
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(3);
+            comp.Find("input.editing-row-input").GetAttribute("value").Should().Be("Gamma");
+        }
+
+        /// <summary>
+        /// #3279 guard: editing an existing row via EditButton (no intermediate MudTable render) still freezes its sort position until editing finishes.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_EditingExistingRow_KeepsPreEditSortOrderUntilExit()
+        {
+            var alpha = new EditableRowItem { Name = "Alpha" };
+            var beta = new EditableRowItem { Name = "Beta" };
+            var items = new List<EditableRowItem> { beta, alpha };
+
+            RenderFragment headerContent = builder =>
+            {
+                builder.OpenComponent<MudTh>(0);
+                builder.AddComponentParameter(1, nameof(MudTh.ChildContent), (RenderFragment)(th =>
+                {
+                    th.OpenComponent<MudTableSortLabel<EditableRowItem>>(0);
+                    th.AddComponentParameter(1, nameof(MudTableSortLabel<EditableRowItem>.InitialDirection), SortDirection.Ascending);
+                    th.AddComponentParameter(2, nameof(MudTableSortLabel<EditableRowItem>.SortBy), (Func<EditableRowItem, object>)(x => x.Name));
+                    th.AddComponentParameter(3, nameof(MudTableSortLabel<EditableRowItem>.ChildContent), (RenderFragment)(c => c.AddContent(0, "Name")));
+                    th.CloseComponent();
+                }));
+                builder.CloseComponent();
+            };
+
+            RenderFragment<EditableRowItem> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, item.Name)));
+                builder.CloseComponent();
+            };
+
+            RenderFragment<EditableRowItem> rowEditingTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, $"Edit:{item.Name}")));
+                builder.CloseComponent();
+            };
+
+            var comp = Context.Render<MudTable<EditableRowItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.EditTrigger, TableEditTrigger.EditButton)
+                .Add(x => x.HeaderContent, headerContent)
+                .Add(x => x.RowTemplate, rowTemplate)
+                .Add(x => x.RowEditingTemplate, rowEditingTemplate));
+
+            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Alpha", "Beta");
+            var runCountBeforeEdit = comp.Instance.FilteringRunCount;
+
+            // Enter edit mode via the row's EditButton (MudTable itself does not re-render before the first field mutation).
+            await comp.FindAll("tbody tr button.mud-icon-button")[0].ClickAsync();
+
+            // Mutate sort key immediately without an intermediate MudTable render: row order must remain frozen.
+            alpha.Name = "Zulu";
+            comp.Render();
+            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Zulu", "Beta");
+            comp.Instance.FilteringRunCount.Should().Be(runCountBeforeEdit);
+
+            // Exiting edit mode re-sorts the table immediately.
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(null));
+            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Beta", "Zulu");
+        }
+
+        /// <summary>
+        /// #3279 guard: editing a filtered property in EditButton mode must not hide the editing row mid-edit.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_ActiveFilterWithEditButton_DoesNotHideRowMidEdit()
+        {
+            var alpha = new EditableRowItem { Name = "Alpha" };
+            var items = new List<EditableRowItem> { alpha };
+
+            RenderFragment<EditableRowItem> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, item.Name)));
+                builder.CloseComponent();
+            };
+
+            RenderFragment<EditableRowItem> rowEditingTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell =>
+                {
+                    cell.OpenElement(0, "input");
+                    cell.AddAttribute(1, "class", "editing-row-input");
+                    cell.AddAttribute(2, "value", item.Name);
+                    cell.CloseElement();
+                }));
+                builder.CloseComponent();
+            };
+
+            var comp = Context.Render<MudTable<EditableRowItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.EditTrigger, TableEditTrigger.EditButton)
+                .Add(x => x.Filter, x => x.Name.StartsWith('A'))
+                .Add(x => x.RowTemplate, rowTemplate)
+                .Add(x => x.RowEditingTemplate, rowEditingTemplate));
+
+            await comp.Find("tbody tr button.mud-icon-button").ClickAsync();
+
+            // Mutate the filtered column so it no longer matches Filter, then re-render mid-edit.
+            alpha.Name = "Zulu";
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(1);
+            comp.Find("input.editing-row-input").GetAttribute("value").Should().Be("Zulu");
+
+            // After exiting edit mode, the filter applies again.
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(null));
+            comp.Render();
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(0);
+        }
+
+        private sealed class KeyedEditableRowItem
+        {
+            public int Id { get; set; }
+
+            public string Name { get; set; } = string.Empty;
+
+            public override bool Equals(object obj) => obj is KeyedEditableRowItem other && Id == other.Id;
+
+            public override int GetHashCode() => Id.GetHashCode();
+        }
+
+        /// <summary>
+        /// #3279 guard: adding to an empty table or adding a second unsaved item with equal key (Id == 0) still refreshes FilteredItems and enters edit mode.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_EmptyTableAddAndEqualUnsavedItems_RendersEachNewRowInEditMode()
+        {
+            var items = new List<KeyedEditableRowItem>();
+
+            RenderFragment<KeyedEditableRowItem> rowTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell => cell.AddContent(0, item.Name)));
+                builder.CloseComponent();
+            };
+
+            RenderFragment<KeyedEditableRowItem> rowEditingTemplate = item => builder =>
+            {
+                builder.OpenComponent<MudTd>(0);
+                builder.AddComponentParameter(1, nameof(MudTd.ChildContent), (RenderFragment)(cell =>
+                {
+                    cell.OpenElement(0, "input");
+                    cell.AddAttribute(1, "class", "editing-row-input");
+                    cell.AddAttribute(2, "value", item.Name);
+                    cell.CloseElement();
+                }));
+                builder.CloseComponent();
+            };
+
+            var comp = Context.Render<MudTable<KeyedEditableRowItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.RowTemplate, rowTemplate)
+                .Add(x => x.RowEditingTemplate, rowEditingTemplate));
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(0);
+
+            var first = new KeyedEditableRowItem { Id = 0, Name = "First" };
+            items.Add(first);
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(first));
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(1);
+            comp.Find("input.editing-row-input").GetAttribute("value").Should().Be("First");
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(null));
+            comp.Render();
+
+            // Second unsaved item has the same default key (Id == 0) so Equals(first, second) is true, but it is a new instance.
+            var second = new KeyedEditableRowItem { Id = 0, Name = "Second" };
+            items.Add(second);
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(second));
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(2);
+            comp.FindAll("input.editing-row-input").Select(i => i.GetAttribute("value")).Should().Contain("Second");
+        }
     }
 }

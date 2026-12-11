@@ -707,7 +707,51 @@ namespace MudBlazor
             if (!ReferenceEquals(_editingItem, item))
             {
                 _editingItem = item;
+                if (item is null)
+                {
+                    _currentRenderFilteredItemsCached = false;
+                }
+                else if (HasPreEditSort && !IsInPreEditSort(item))
+                {
+                    _preEditSort = null;
+                    _currentRenderFilteredItemsCached = false;
+                }
             }
+        }
+
+        private bool IsInPreEditSort(object item)
+        {
+            if (_preEditSort is null)
+            {
+                return false;
+            }
+
+            if (!typeof(T).IsValueType)
+            {
+                foreach (var candidate in _preEditSort)
+                {
+                    if (ReferenceEquals(candidate, item))
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+
+            if (item is T typedItem)
+            {
+                var comparer = _comparer ?? EqualityComparer<T>.Default;
+                foreach (var candidate in _preEditSort)
+                {
+                    if (comparer.Equals(candidate, typedItem))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
