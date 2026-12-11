@@ -46,6 +46,8 @@ namespace MudBlazor
 
         protected async Task SetDateAsync(DateTime? date, bool updateValue, bool forceUpdate, bool suppressInteraction = false)
         {
+            // A clicked or typed date comes back Unspecified, so it takes the Kind of the last accepted date, which outlives a clear (#3321).
+            // A date the parent assigns keeps its own Kind, so the parent can change it.
             if (!suppressInteraction && date is { Kind: DateTimeKind.Unspecified } && _dateKind is { } kind)
             {
                 date = DateTime.SpecifyKind(date.Value, kind);
