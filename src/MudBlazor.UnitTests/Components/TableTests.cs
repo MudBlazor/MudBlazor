@@ -4618,6 +4618,11 @@ namespace MudBlazor.UnitTests.Components
             var added = new EditableRowItem { Name = "Gamma" };
             items.Add(added);
             await comp.InvokeAsync(() => comp.Instance.SetEditingItem(added));
+
+            // Code that reads the table before it renders again, such as ScrollToItemAsync, already sees the new row.
+            var filteredNames = await comp.InvokeAsync(() => comp.Instance.FilteredItems.Select(x => x.Name).ToList());
+            filteredNames.Should().Equal("Alpha", "Beta", "Gamma");
+
             comp.Render();
 
             comp.FindAll("tbody tr.mud-table-row").Count.Should().Be(3);
@@ -4669,7 +4674,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.RowTemplate, rowTemplate)
                 .Add(x => x.RowEditingTemplate, rowEditingTemplate));
 
-            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Alpha", "Beta");
+            (await FilteredNames()).Should().Equal("Alpha", "Beta");
             var runCountBeforeEdit = comp.Instance.FilteringRunCount;
 
             // Enter edit mode via the row's EditButton (MudTable itself does not re-render before the first field mutation).
@@ -4678,13 +4683,79 @@ namespace MudBlazor.UnitTests.Components
             // Mutate sort key immediately without an intermediate MudTable render: row order must remain frozen.
             alpha.Name = "Zulu";
             comp.Render();
-            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Zulu", "Beta");
+            (await FilteredNames()).Should().Equal("Zulu", "Beta");
             comp.Instance.FilteringRunCount.Should().Be(runCountBeforeEdit);
 
             // Exiting edit mode re-sorts the table immediately.
             await comp.InvokeAsync(() => comp.Instance.SetEditingItem(null));
-            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Beta", "Zulu");
+            (await FilteredNames()).Should().Equal("Beta", "Zulu");
+
+            Task<List<string>> FilteredNames() => comp.InvokeAsync(() => comp.Instance.FilteredItems.Select(x => x.Name).ToList());
         }
+
+        /// <summary>
+        /// #3279 guard: leaving edit mode refreshes FilteredItems before the table renders again.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_ExitEditMode_RefreshesFilteredItemsBeforeRender()
+        {
+            var alpha = new EditableRowItem { Name = "Alpha" };
+            var items = new List<EditableRowItem> { new() { Name = "Beta" }, alpha };
+            var comp = Context.Render<MudTable<EditableRowItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.EditTrigger, TableEditTrigger.EditButton)
+                .Add(x => x.HeaderContent, AscendingSortHeader<EditableRowItem>(x => x.Name))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>")
+                .Add(x => x.RowEditingTemplate, item => $"<td><input value=\"{item.Name}\" /></td>"));
+
+            // The edit button re-renders only its row, so the table still holds the list it cached when it last rendered.
+            await comp.FindAll("tbody tr button.mud-icon-button")[0].ClickAsync();
+            alpha.Name = "Zulu";
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItem(null));
+
+            var filteredNames = await comp.InvokeAsync(() => comp.Instance.FilteredItems.Select(x => x.Name).ToList());
+            filteredNames.Should().Equal("Beta", "Zulu");
+        }
+
+        /// <summary>
+        /// #3279 guard: a table of value-type rows keeps its order while an existing row is edited.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_ValueTypeRows_KeepPreEditSortOrder()
+        {
+            var items = new List<int> { 2, 1 };
+            var comp = Context.Render<MudTable<int>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.HeaderContent, AscendingSortHeader<int>(x => x))
+                .Add(x => x.RowTemplate, item => $"<td>{item}</td>")
+                .Add(x => x.RowEditingTemplate, item => $"<td><input value=\"{item}\" /></td>"));
+
+            await comp.FindAll("tbody tr.mud-table-row")[0].ClickAsync();
+
+            // Value-type rows are edited by replacing them in Items, which must not re-sort the rows until editing ends.
+            items[0] = 0;
+            comp.Render();
+
+            comp.FindAll("tbody tr.mud-table-row")
+                .Select(row => row.QuerySelector("input")?.GetAttribute("value") ?? row.TextContent.Trim())
+                .Should().Equal("1", "2");
+        }
+
+        /// <summary>
+        /// A header cell that sorts rows by <paramref name="sortBy"/>, ascending from the first render.
+        /// </summary>
+        private static RenderFragment AscendingSortHeader<TItem>(Func<TItem, object> sortBy) => builder =>
+        {
+            builder.OpenComponent<MudTh>(0);
+            builder.AddComponentParameter(1, nameof(MudTh.ChildContent), (RenderFragment)(th =>
+            {
+                th.OpenComponent<MudTableSortLabel<TItem>>(0);
+                th.AddComponentParameter(1, nameof(MudTableSortLabel<TItem>.InitialDirection), SortDirection.Ascending);
+                th.AddComponentParameter(2, nameof(MudTableSortLabel<TItem>.SortBy), sortBy);
+                th.CloseComponent();
+            }));
+            builder.CloseComponent();
+        };
 
         /// <summary>
         /// #3279 guard: editing a filtered property in EditButton mode must not hide the editing row mid-edit.
