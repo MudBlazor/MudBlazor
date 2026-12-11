@@ -573,12 +573,19 @@ namespace MudBlazor
         {
             _validated = false;
             var wasTouched = Touched;
+            var hadConversionError = false;
 
             // When Value changes from parent, update Text from Value
             // But only if Text is not also being set in the same parameter update
             // Check ParameterView to see if Text is also present
             if (!arg.ParameterView.Contains<string?>(nameof(Text)))
             {
+                if (!arg.IsChildOriginatedChange)
+                {
+                    hadConversionError = ConversionError;
+                    ResetConverterErrors();
+                }
+
                 var forceTextUpdate = _forceTextUpdate;
                 _forceTextUpdate = false;
                 // Do not reformat the displayed text from Value on this input's own live ValueChanged echo, the @bind round-trip mid-typing.
@@ -598,9 +605,13 @@ namespace MudBlazor
             // would run the validation func twice for every keystroke on Immediate + @bind-Value inputs
             // (#13174). Genuine external programmatic value changes are not child-originated and still
             // re-validate, preserving the #12012 fix.
-            if (wasTouched && !arg.IsChildOriginatedChange)
+            if ((wasTouched || hadConversionError) && !arg.IsChildOriginatedChange)
             {
-                FieldChanged(arg.Value);
+                if (wasTouched)
+                {
+                    FieldChanged(arg.Value);
+                }
+
                 await BeginValidateAsync();
             }
         }

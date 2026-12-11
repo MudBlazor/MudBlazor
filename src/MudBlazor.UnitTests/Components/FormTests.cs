@@ -2948,6 +2948,108 @@ namespace MudBlazor.UnitTests.Components
             form.Errors.Should().BeEmpty();
         }
 
+        /// <summary>
+        /// #11704: setting a new Value programmatically from the parent clears a stale conversion error and re-validates the form.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ConversionError_ProgrammaticValueUpdate_ClearsError(bool startWithNonEmptyGuid)
+        {
+            var initial = startWithNonEmptyGuid ? new Guid("11111111-1111-1111-1111-111111111111") : Guid.Empty;
+            var boundValue = initial;
+            var comp = Context.Render<MudForm>(p => p
+                .Add(x => x.ValidationDelay, 0)
+                .AddChildContent<MudTextField<Guid>>(tf => tf
+                    .Bind(x => x.Value, boundValue, v => boundValue = v)));
+
+            var form = comp.Instance;
+            var fieldComp = comp.FindComponent<MudTextField<Guid>>();
+            var field = fieldComp.Instance;
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
+            await comp.Find("input").BlurAsync();
+
+            field.ConversionError.Should().BeTrue();
+            field.HasErrors.Should().BeTrue();
+            form.IsValid.Should().BeFalse();
+            form.Errors.Should().NotBeEmpty();
+
+            var validGuid = new Guid("22222222-2222-2222-2222-222222222222");
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, validGuid));
+
+            field.ConversionError.Should().BeFalse();
+            field.ConversionErrorMessage.Should().BeNull();
+            field.HasErrors.Should().BeFalse();
+            field.GetErrorText().Should().BeNull();
+            comp.Find("input").GetAttribute("value").Should().Be(validGuid.ToString());
+            form.IsValid.Should().BeTrue();
+            form.Errors.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// #11704 guard: a child-originated two-way binding echo back from invalid input must not clear the conversion error.
+        /// </summary>
+        [Test]
+        public async Task ConversionError_ChildOriginatedBindEcho_DoesNotClearError()
+        {
+            var boundValue = new Guid("11111111-1111-1111-1111-111111111111");
+            var comp = Context.Render<MudForm>(p => p
+                .Add(x => x.ValidationDelay, 0)
+                .AddChildContent<MudTextField<Guid>>(tf => tf
+                    .Bind(x => x.Value, boundValue, v => boundValue = v)));
+
+            var fieldComp = comp.FindComponent<MudTextField<Guid>>();
+            var field = fieldComp.Instance;
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
+
+            boundValue.Should().Be(Guid.Empty);
+
+            // bUnit's Bind only updates the local, so hand the committed value back as the parent's two-way binding would.
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
+            field.ConversionError.Should().BeTrue();
+            field.HasErrors.Should().BeTrue();
+            field.GetErrorText().Should().NotBeNullOrEmpty();
+        }
+
+        /// <summary>
+        /// #11704: setting a new Value programmatically clears a staged conversion error from EditContext inside an EditForm.
+        /// </summary>
+        [Test]
+        public async Task ConversionError_ProgrammaticValueUpdate_InEditForm_ClearsStagedMessage()
+        {
+            var model = new GuidEditModel();
+            var editContext = new EditContext(model);
+            var comp = Context.Render<EditForm>(p => p
+                .Add(x => x.EditContext, editContext)
+                .Add<MudTextField<Guid>, EditContext>(x => x.ChildContent, _ => tf => tf
+                    .Bind(x => x.Value, model.Id, v => model.Id = v)
+                    .Add(x => x.For, () => model.Id)));
+
+            var fieldComp = comp.FindComponent<MudTextField<Guid>>();
+            var field = fieldComp.Instance;
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
+            await comp.Find("input").BlurAsync();
+
+            field.ConversionError.Should().BeTrue();
+            editContext.GetValidationMessages().Should().NotBeEmpty();
+
+            var validGuid = new Guid("22222222-2222-2222-2222-222222222222");
+            model.Id = validGuid;
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, validGuid));
+
+            field.ConversionError.Should().BeFalse();
+            field.HasErrors.Should().BeFalse();
+            editContext.GetValidationMessages().Should().BeEmpty();
+        }
+
+        private sealed class GuidEditModel
+        {
+            public Guid Id { get; set; }
+        }
+
         private (MudForm Form, IRenderedComponent<MudForm> Comp, MudTextField<int?> Field) RenderNumberForm()
         {
             var comp = Context.Render<MudForm>(p => p
