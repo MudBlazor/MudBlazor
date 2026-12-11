@@ -20,6 +20,8 @@ public record struct AxisGridData<T>(int LowestHorizontalLine, int HorizontalLin
     where T : struct, INumber<T>, IMinMaxValue<T>, IFormattable
 {
     internal double? HorizontalStartSpace { get; init; }
+
+    internal double? VerticalStartSpace { get; init; }
 }
 
 /// <summary>
