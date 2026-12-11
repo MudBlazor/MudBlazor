@@ -1725,7 +1725,6 @@ namespace MudBlazor.UnitTests.Components
                 "mud-popover-anchor-bottom-left",
                 "mud-popover-overflow-flip-always",
                 "mud-picker-popover",
-                "mud-elevation-8",
             ]);
         }
 
