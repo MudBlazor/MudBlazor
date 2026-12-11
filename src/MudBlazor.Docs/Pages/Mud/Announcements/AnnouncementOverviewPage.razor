@@ -22,7 +22,7 @@
                 @foreach (var (message, _) in _messages)
                 {
                     <MudItem xs="12" sm="6" md="4">
-                        <a href="@($"/mud/announcements/{message.Id}")">
+                        <a href="@($"/mud/announcements/{message.Id.ToLowerInvariant()}")">
                             <MudCard Class="announcement-card rounded-lg">
                                 <MudCardMedia Image="@message.ImgUrl" Height="175"/>
                                 <MudCardContent Class="pa-4">

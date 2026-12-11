@@ -11,6 +11,7 @@ using Moq;
 using MudBlazor.Docs.Components;
 using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
+using MudBlazor.Docs.Services.Notifications;
 using MudBlazor.UnitTests.Mocks;
 using NUnit.Framework;
 
@@ -57,6 +58,7 @@ public sealed class CanonicalUrlAndMetaDescriptionTests : BunitTest
     [TestCase("features/spacing", false, null, "https://mudblazor.com/utilities/spacing")]
     [TestCase("docs", false, null, "https://mudblazor.com/docs/overview")]
     [TestCase("components/snackbar/", false, null, "https://mudblazor.com/components/snackbar")]
+    [TestCase("mud/announcements/Announcement_v9_GA", false, null, "https://mudblazor.com/mud/announcements/announcement_v9_ga")]
     public void DocsPageHeader_CanonicalUri_NormalizesApiAliasAndQueryVariants(string path, bool isApi, string component, string expectedCanonical)
     {
         RegisterDocsPageServices();
@@ -116,6 +118,25 @@ public sealed class CanonicalUrlAndMetaDescriptionTests : BunitTest
         apiLinks.Should().Contain("/api/column");
         apiLinks.Should().Contain("/api/muddatagridpager");
         apiLinks.Should().OnlyContain(href => !href.Contains('`'));
+    }
+
+    /// <summary>
+    /// Verifies that every preloaded announcement resolves by its lowercase canonical URL slug as well as its original ID.
+    /// </summary>
+    [Test]
+    public async Task InMemoryNotificationService_GetMessageById_MatchesLowercaseCanonicalSlug()
+    {
+        var notificationService = new InMemoryNotificationService(new Mock<IBrowserStorage>().Object);
+        notificationService.Preload();
+
+        var notifications = await notificationService.GetNotifications();
+        notifications.Should().NotBeEmpty();
+
+        foreach (var message in notifications.Keys)
+        {
+            (await notificationService.GetMessageById(message.Id)).Should().BeSameAs(message);
+            (await notificationService.GetMessageById(message.Id.ToLowerInvariant())).Should().BeSameAs(message);
+        }
     }
 
     /// <summary>
