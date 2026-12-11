@@ -2955,7 +2955,7 @@ namespace MudBlazor.UnitTests.Components
         [TestCase(true)]
         public async Task ConversionError_ProgrammaticValueUpdate_ClearsError(bool startWithNonEmptyGuid)
         {
-            var initial = startWithNonEmptyGuid ? Guid.NewGuid() : Guid.Empty;
+            var initial = startWithNonEmptyGuid ? new Guid("11111111-1111-1111-1111-111111111111") : Guid.Empty;
             var boundValue = initial;
             var comp = Context.Render<MudForm>(p => p
                 .Add(x => x.ValidationDelay, 0)
@@ -2974,7 +2974,7 @@ namespace MudBlazor.UnitTests.Components
             form.IsValid.Should().BeFalse();
             form.Errors.Should().NotBeEmpty();
 
-            var validGuid = Guid.NewGuid();
+            var validGuid = new Guid("22222222-2222-2222-2222-222222222222");
             await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, validGuid));
 
             field.ConversionError.Should().BeFalse();
@@ -2992,17 +2992,22 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task ConversionError_ChildOriginatedBindEcho_DoesNotClearError()
         {
-            var boundValue = Guid.NewGuid();
+            var boundValue = new Guid("11111111-1111-1111-1111-111111111111");
             var comp = Context.Render<MudForm>(p => p
                 .Add(x => x.ValidationDelay, 0)
                 .AddChildContent<MudTextField<Guid>>(tf => tf
                     .Bind(x => x.Value, boundValue, v => boundValue = v)));
 
-            var field = comp.FindComponent<MudTextField<Guid>>().Instance;
+            var fieldComp = comp.FindComponent<MudTextField<Guid>>();
+            var field = fieldComp.Instance;
 
             await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
 
             boundValue.Should().Be(Guid.Empty);
+
+            // bUnit's Bind only updates the local, so hand the committed value back as the parent's two-way binding would.
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
             field.ConversionError.Should().BeTrue();
             field.HasErrors.Should().BeTrue();
             field.GetErrorText().Should().NotBeNullOrEmpty();
@@ -3031,7 +3036,7 @@ namespace MudBlazor.UnitTests.Components
             field.ConversionError.Should().BeTrue();
             editContext.GetValidationMessages().Should().NotBeEmpty();
 
-            var validGuid = Guid.NewGuid();
+            var validGuid = new Guid("22222222-2222-2222-2222-222222222222");
             model.Id = validGuid;
             await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, validGuid));
 
