@@ -503,8 +503,12 @@ namespace MudBlazor
 
             if (!OnlyValidateIfDirty || _isDirty)
             {
+                // The value may have been validated while the field was still untouched: clearing a pre-filled
+                // Required field leaves Touched false during the change, so the required error is skipped there
+                // and has to be produced on the first blur (#14444).
+                var wasTouched = Touched;
                 Touched = true;
-                if (_validated)
+                if (_validated && wasTouched)
                 {
                     await OnBlur.InvokeAsync(obj);
                 }
@@ -571,7 +575,15 @@ namespace MudBlazor
 
         private async Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T?> arg)
         {
-            _validated = false;
+            // An echo of this input's own ValueChanged (the parent's @bind round-trip) was already validated in
+            // SetValueAndUpdateTextAsync. Clearing the flag here, or in the text refresh below, would make the
+            // blur that follows validate the same value a second time (#14444).
+            var keepValidated = _validated && arg.IsChildOriginatedChange;
+            if (!arg.IsChildOriginatedChange)
+            {
+                _validated = false;
+            }
+
             var wasTouched = Touched;
 
             // When Value changes from parent, update Text from Value
@@ -589,6 +601,11 @@ namespace MudBlazor
                 {
                     await SuppressInteractionEffectsWhileAsync(() => UpdateTextPropertyAsync(false));
                 }
+            }
+
+            if (keepValidated)
+            {
+                _validated = true;
             }
 
             // Notify the form that the field has changed and trigger re-validation

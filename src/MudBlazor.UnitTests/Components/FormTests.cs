@@ -3112,6 +3112,58 @@ namespace MudBlazor.UnitTests.Components
             userCalls.Should().Be(1);
         }
 
+        /// <summary>
+        /// Regression test for https://github.com/MudBlazor/MudBlazor/issues/14444.
+        /// With a non-Immediate input and @bind-Value, the validation func must run once for the change and
+        /// must not run again on the blur that follows.
+        /// </summary>
+        [Test]
+        public async Task FormValidationFuncRunsOncePerChangeAndNotAgainOnBlur()
+        {
+            var comp = Context.Render<FormValidateOnceOnBlurTest>();
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = "A" });
+            await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
+
+            await input.BlurAsync(new FocusEventArgs());
+            comp.Instance.ValidationCount.Should().Be(1, "the blur must reuse the validation the change already produced");
+        }
+
+        /// <summary>
+        /// Regression test for https://github.com/MudBlazor/MudBlazor/issues/14444.
+        /// A pre-filled Required field that is cleared and blurred must still show the required error: the change
+        /// validates while the field is still untouched, so the blur has to validate again.
+        /// </summary>
+        [Test]
+        public async Task FormRequiredFieldClearedThenBlurredShowsRequiredError()
+        {
+            var comp = Context.Render<FormRequiredClearedFieldBlurTest>();
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = "" });
+            await input.BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() => comp.FindComponent<MudTextField<string>>().Instance.ValidationErrors.Should().BeEquivalentTo(new[] { "Reason is required" }));
+        }
+
+        /// <summary>
+        /// Regression test for https://github.com/MudBlazor/MudBlazor/issues/14444.
+        /// A value reformatted on commit (5 -> 5.00) refreshes the text but must not validate a second time on blur.
+        /// </summary>
+        [Test]
+        public async Task FormNumericFieldReformattedValueDoesNotValidateAgainOnBlur()
+        {
+            var comp = Context.Render<FormNumericReformatBlurTest>();
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = "5" });
+            await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
+
+            await input.BlurAsync(new FocusEventArgs());
+            comp.Instance.ValidationCount.Should().Be(1, "reformatting the text does not change the value that was already validated");
+        }
+
         private delegate void KeyboardHandler(KeyboardEventArgs args);
 
         private IRenderedComponent<MudForm> RenderEnterForm(Action onEnterPressed, Action<string> valueChanged = null, Func<string, Task> textChanged = null)
