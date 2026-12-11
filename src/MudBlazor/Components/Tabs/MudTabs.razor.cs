@@ -22,6 +22,8 @@ namespace MudBlazor
     public partial class MudTabs : MudComponentBase, IAsyncDisposable
     {
         internal List<MudTabPanel> _panels;
+        // The header of each panel handed to the resize observer, also while that call is still running
+        internal readonly Dictionary<MudTabPanel, ElementReference> _observedPanelHeaders = [];
         private bool _isDisposed;
         private string? _prevIcon;
         private string? _nextIcon;
@@ -575,6 +577,7 @@ namespace MudBlazor
             else if (_redraw)
             {
                 _redraw = false;
+                await ObserveNewPanelHeadersAsync();
                 await CalculateLayoutAsync();
                 await UpdateVisualStateAsync();
             }
@@ -647,13 +650,54 @@ namespace MudBlazor
             await InvokeAsync(StateHasChanged);
         }
 
-        internal async Task SetPanelRefAsync(ElementReference reference)
+        internal Task SetPanelRefAsync(ElementReference reference)
         {
-            if (HasRendered && !_resizeObserver!.IsElementObserved(reference))
-                await _resizeObserver!.Observe(reference);
+            // The tabs render the panel headers themselves and observe new ones together in the layout round that follows (ObserveNewPanelHeadersAsync).
+            // Only ask for that round when none is pending yet: every panel of a render batch calls this, and a round (with its own observer call and layout measurement) per panel is what made the tabs render once per panel.
+            if (HasRendered && !_redraw && !_observedPanelHeaders.Values.Any(header => header.Id == reference.Id) && !_resizeObserver!.IsElementObserved(reference))
+            {
+                _redraw = true;
+                return InvokeAsync(StateHasChanged);
+            }
 
-            _redraw = true;
-            await InvokeAsync(StateHasChanged);
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Observes the headers that were rendered since the last layout round in one observer call, and stops observing the headers they replace.
+        /// </summary>
+        private async Task ObserveNewPanelHeadersAsync()
+        {
+            // Claim each header before the observer call: a layout round can start while the previous one still waits for the browser, and the observer only knows an element once that call has returned.
+            // Removing or moving a panel makes Blazor re-create the headers after it, so a panel can have a new header while the observer still holds the old one.
+            var references = new List<ElementReference>();
+            var replaced = new List<ElementReference>();
+            foreach (var panel in _panels)
+            {
+                var reference = panel.PanelRef;
+                if (string.IsNullOrEmpty(reference.Id))
+                    continue;
+
+                if (_observedPanelHeaders.TryGetValue(panel, out var observed))
+                {
+                    if (observed.Id == reference.Id)
+                        continue;
+
+                    replaced.Add(observed);
+                }
+
+                _observedPanelHeaders[panel] = reference;
+                if (!_resizeObserver!.IsElementObserved(reference))
+                    references.Add(reference);
+            }
+
+            // Send every call before waiting for the browser, because interop calls keep their order.
+            // A panel removed in the meantime then unobserves its new header after the observe call instead of before it, and disposing the tabs in the meantime leaves no call for the disposed observer.
+            var calls = replaced.Select(header => _resizeObserver!.Unobserve(header)).ToList();
+            if (references.Count > 0)
+                calls.Add(_resizeObserver!.Observe(references));
+
+            await Task.WhenAll(calls);
         }
 
         internal async Task RemovePanel(MudTabPanel tabPanel)
@@ -661,12 +705,14 @@ namespace MudBlazor
             if (_isDisposed)
                 return;
 
-            await _resizeObserver!.Unobserve(tabPanel.PanelRef);
+            // The observer holds the header that was handed to it, which is not always the panel's current one.
+            var header = _observedPanelHeaders.Remove(tabPanel, out var observed) ? observed : tabPanel.PanelRef;
 
             var index = _panels.IndexOf(tabPanel);
             var wasActive = _activePanelIndexState.Value == index;
             var activePanel = ActivePanel;
 
+            // Remove the panel before waiting for the browser, so a layout round that runs in the meantime doesn't observe its header again.
             _panels.RemoveAt(index);
 
             // no panels left that are visible and not disabled
@@ -687,6 +733,10 @@ namespace MudBlazor
             {
                 await _activePanelIndexState.SetValueAsync(_panels.IndexOf(activePanel));
             }
+
+            // Wait for the browser only once the active index matches the panels, because other panels removed in the same render run meanwhile and read it.
+            await _resizeObserver!.Unobserve(header);
+
             // queue a redraw if needed
             if (!_redraw)
             {
