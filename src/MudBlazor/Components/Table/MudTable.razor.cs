@@ -711,7 +711,7 @@ namespace MudBlazor
                 {
                     _currentRenderFilteredItemsCached = false;
                 }
-                else if (HasPreEditSort && !IsInPreEditSort(item))
+                else if (HasPreEditSort && !IsInPreEditSort(_preEditSort, item))
                 {
                     // A row added since the last render is missing from the order frozen for editing, so rebuild it once to show that row (#3279).
                     _preEditSort = null;
@@ -720,17 +720,12 @@ namespace MudBlazor
             }
         }
 
-        private bool IsInPreEditSort(object item)
+        private static bool IsInPreEditSort(IEnumerable<T> preEditSort, object item)
         {
-            if (_preEditSort is null)
-            {
-                return false;
-            }
-
             // A new row can equal a saved one until it gets a key, such as an Id of 0, so reference types match by instance.
             if (!typeof(T).IsValueType)
             {
-                foreach (var candidate in _preEditSort)
+                foreach (var candidate in preEditSort)
                 {
                     if (ReferenceEquals(candidate, item))
                     {
@@ -744,7 +739,7 @@ namespace MudBlazor
             // Value-type rows match by Equals, as the row picked to render in edit mode does, so a custom Comparer does not apply.
             if (item is T typedItem)
             {
-                foreach (var candidate in _preEditSort)
+                foreach (var candidate in preEditSort)
                 {
                     if (EqualityComparer<T>.Default.Equals(candidate, typedItem))
                     {
