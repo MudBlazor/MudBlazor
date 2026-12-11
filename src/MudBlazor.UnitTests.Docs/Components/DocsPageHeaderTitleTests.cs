@@ -14,9 +14,15 @@ using NUnit.Framework;
 
 namespace MudBlazor.UnitTests.Docs.Components;
 
+/// <summary>
+/// Tests page titles and heading markup rendered by <see cref="DocsPageHeader"/>.
+/// </summary>
 [TestFixture]
 public sealed class DocsPageHeaderTitleTests : BunitTest
 {
+    /// <summary>
+    /// Verifies that component pages include Blazor and Component in the page title and render the header title as an h1 element.
+    /// </summary>
     [Test]
     public void ComponentPage_IncludesBlazorAndComponentInTitleAndRendersH1()
     {
@@ -32,6 +38,9 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
         comp.Find(".docs-page-header h1.mud-typography-h4").TextContent.Should().Be("DataGrid");
     }
 
+    /// <summary>
+    /// Verifies that non-component documented pages include Blazor in the title without appending Component.
+    /// </summary>
     [Test]
     public void NonComponentDocumentedType_IncludesBlazorWithoutComponentSuffix()
     {
@@ -45,6 +54,9 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
         headOutlet.Find("meta[property='og:title']").GetAttribute("content").Should().Be("Blazor Snackbar - MudBlazor");
     }
 
+    /// <summary>
+    /// Verifies that API documentation pages append API to the rendered page title.
+    /// </summary>
     [Test]
     public void ApiPage_AppendsApiSuffixToTitle()
     {
@@ -59,6 +71,9 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
         headOutlet.Find("meta[property='og:title']").GetAttribute("content").Should().Be("MudDataGrid<T> Component API - MudBlazor");
     }
 
+    /// <summary>
+    /// Verifies that general documentation pages without an associated component keep the plain title format.
+    /// </summary>
     [Test]
     public void GeneralDocsPage_PreservesPlainTitleFormat()
     {
@@ -71,6 +86,9 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
         headOutlet.Find("meta[property='og:title']").GetAttribute("content").Should().Be("Installation - MudBlazor");
     }
 
+    /// <summary>
+    /// Registers the services required to render <see cref="DocsPage"/> and <see cref="DocsPageHeader"/> in unit tests.
+    /// </summary>
     private void RegisterDocsPageServices()
     {
         var menuService = new MenuService();
