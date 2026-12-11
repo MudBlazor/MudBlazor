@@ -16,6 +16,7 @@ namespace MudBlazor
     internal sealed class ScrollSpy : IScrollSpy
     {
         private bool _disposed;
+        private readonly Guid _listenerId = Guid.NewGuid();
         private readonly IJSRuntime _js;
         private readonly DotNetObjectReference<ScrollSpy> _dotNetRef;
 
@@ -37,8 +38,20 @@ namespace MudBlazor
         }
 
         /// <inheritdoc />
-        public async Task StartSpying(string containerSelector, string sectionClassSelector) =>
-            await _js.InvokeVoidAsyncIgnoreDisconnected("mudScrollSpy.spying", _dotNetRef, containerSelector, sectionClassSelector);
+        public async Task StartSpying(string containerSelector, string sectionClassSelector)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            await _js.InvokeVoidAsyncIgnoreDisconnected("mudScrollSpy.spying", _dotNetRef, containerSelector, sectionClassSelector, _listenerId);
+
+            if (_disposed)
+            {
+                await _js.InvokeVoidAsyncWithErrorHandling("mudScrollSpy.unspy", _listenerId);
+            }
+        }
 
         /// <inheritdoc />
         public async Task ScrollToSection(string id)
@@ -51,7 +64,7 @@ namespace MudBlazor
         public async Task SetSectionAsActive(string id)
         {
             CenteredSection = id;
-            await _js.InvokeVoidAsyncWithErrorHandling("mudScrollSpy.activateSection", id.Trim('#'));
+            await _js.InvokeVoidAsyncWithErrorHandling("mudScrollSpy.activateSection", id.Trim('#'), _listenerId);
         }
 
         /// <inheritdoc />
@@ -64,6 +77,11 @@ namespace MudBlazor
         [JSInvokable]
         public void SectionChangeOccured(string id)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
             CenteredSection = id;
             ScrollSectionSectionCentered?.Invoke(this, new ScrollSectionCenteredEventArgs(id));
         }
@@ -75,8 +93,14 @@ namespace MudBlazor
             {
                 _disposed = true;
 
-                await _js.InvokeVoidAsyncWithErrorHandling("mudScrollSpy.unspy");
-                _dotNetRef.Dispose();
+                try
+                {
+                    await _js.InvokeVoidAsyncWithErrorHandling("mudScrollSpy.unspy", _listenerId);
+                }
+                finally
+                {
+                    _dotNetRef.Dispose();
+                }
             }
         }
     }

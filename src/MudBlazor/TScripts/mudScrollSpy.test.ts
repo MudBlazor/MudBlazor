@@ -120,6 +120,199 @@ test("unspy stops tracking", () => {
 
     scrollSpy.unspy();
     scroll();
+    window.dispatchEvent(new Event("resize"));
 
     expect(invokeMethodAsync).not.toHaveBeenCalled();
+});
+
+test("spying again without listenerId removes the previous listener", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const firstInvoke = mock(async (_method: string, _id: string) => { });
+    const secondInvoke = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+    spies.push(scrollSpy);
+
+    scrollSpy.spying({ invokeMethodAsync: firstInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section");
+    scrollSpy.spying({ invokeMethodAsync: secondInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section");
+    scroll();
+    window.dispatchEvent(new Event("resize"));
+
+    expect(firstInvoke).not.toHaveBeenCalled();
+    expect(secondInvoke.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+});
+
+test("unspy with listenerId removes only that listener and keeps newer page listeners active", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const pageAInvoke = mock(async (_method: string, _id: string) => { });
+    const pageBInvoke = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: pageAInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        // Page B starts spying before Page A disposes during navigation.
+        scrollSpy.spying({ invokeMethodAsync: pageBInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-b");
+        scrollSpy.unspy("page-a");
+        scroll();
+        window.dispatchEvent(new Event("resize"));
+
+        expect(pageAInvoke).not.toHaveBeenCalled();
+        expect(pageBInvoke.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("page-a");
+        scrollSpy.unspy("page-b");
+    }
+});
+
+test("scroll during page transition overlap still notifies the newer page listener", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const pageAInvoke = mock(async (_method: string, _id: string) => { });
+    const pageBInvoke = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: pageAInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        scrollSpy.spying({ invokeMethodAsync: pageBInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-b");
+        // A scroll fires before Page A unspies, so handlerA runs first and must not suppress handlerB.
+        scroll();
+
+        expect(pageBInvoke.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("page-a");
+        scrollSpy.unspy("page-b");
+    }
+});
+
+test("concurrent keyed listeners track their own last known section without re-firing on repeated scrolls", () => {
+    document.body.innerHTML = `<div id="pane-a"></div><div id="pane-b"></div>`;
+    const paneA = document.getElementById("pane-a")!;
+    const paneB = document.getElementById("pane-b")!;
+    paneA.getBoundingClientRect = () => new DOMRect(0, 0, 400, 400);
+    paneB.getBoundingClientRect = () => new DOMRect(400, 0, 400, 400);
+    Object.defineProperty(paneA, "clientHeight", { get: () => 400 });
+    Object.defineProperty(paneB, "clientHeight", { get: () => 400 });
+
+    const sectionA = document.createElement("section");
+    sectionA.id = "section-a1";
+    sectionA.className = "pane-a-section";
+    sectionA.getBoundingClientRect = () => new DOMRect(0, 100, 400, 100);
+    paneA.append(sectionA);
+
+    const sectionB = document.createElement("section");
+    sectionB.id = "section-b1";
+    sectionB.className = "pane-b-section";
+    sectionB.getBoundingClientRect = () => new DOMRect(400, 100, 400, 100);
+    paneB.append(sectionB);
+
+    spyOn(history, "replaceState");
+    const invokeA = mock(async (_method: string, _id: string) => { });
+    const invokeB = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: invokeA } as unknown as DotNet.DotNetObject, "#pane-a", "pane-a-section", "pane-a");
+        scrollSpy.spying({ invokeMethodAsync: invokeB } as unknown as DotNet.DotNetObject, "#pane-b", "pane-b-section", "pane-b");
+
+        scroll();
+        scroll();
+        scroll();
+
+        expect(invokeA.mock.calls).toEqual([["SectionChangeOccured", "section-a1"]]);
+        expect(invokeB.mock.calls).toEqual([["SectionChangeOccured", "section-b1"]]);
+    }
+    finally {
+        scrollSpy.unspy("pane-a");
+        scrollSpy.unspy("pane-b");
+    }
+});
+
+test("activateSection with listenerId suppresses matching scroll only for that listener", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const pageAInvoke = mock(async (_method: string, _id: string) => { });
+    const pageBInvoke = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: pageAInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        scrollSpy.spying({ invokeMethodAsync: pageBInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-b");
+        scrollSpy.activateSection("intro", "page-a");
+        scroll();
+
+        expect(pageAInvoke).not.toHaveBeenCalled();
+        expect(pageBInvoke.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("page-a");
+        scrollSpy.unspy("page-b");
+    }
+});
+
+test("spying again with the same listenerId replaces only that listener", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const firstA = mock(async (_method: string, _id: string) => { });
+    const secondA = mock(async (_method: string, _id: string) => { });
+    const pageB = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: firstA } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        scrollSpy.spying({ invokeMethodAsync: pageB } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-b");
+        scrollSpy.spying({ invokeMethodAsync: secondA } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+
+        // Unspy page-a: page-b must remain active while neither page-a handler fires.
+        scrollSpy.unspy("page-a");
+        scroll();
+
+        expect(firstA).not.toHaveBeenCalled();
+        expect(secondA).not.toHaveBeenCalled();
+        expect(pageB.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("page-a");
+        scrollSpy.unspy("page-b");
+    }
+});
+
+test("spying again with the same listenerId removes the prior handler for that id", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const firstA = mock(async (_method: string, _id: string) => { });
+    const secondA = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: firstA } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        scrollSpy.spying({ invokeMethodAsync: secondA } as unknown as DotNet.DotNetObject, "#content", "docs-section", "page-a");
+        scroll();
+
+        expect(firstA).not.toHaveBeenCalled();
+        expect(secondA.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("page-a");
+    }
+});
+
+test("unspy with an unknown listenerId leaves active listeners intact", () => {
+    renderPage({ intro: 0 });
+    spyOn(history, "replaceState");
+    const activeInvoke = mock(async (_method: string, _id: string) => { });
+    const scrollSpy = new MudScrollSpy();
+
+    try {
+        scrollSpy.spying({ invokeMethodAsync: activeInvoke } as unknown as DotNet.DotNetObject, "#content", "docs-section", "active");
+        scrollSpy.unspy("unused");
+        scroll();
+
+        expect(activeInvoke.mock.calls).toEqual([["SectionChangeOccured", "intro"]]);
+    }
+    finally {
+        scrollSpy.unspy("active");
+    }
 });
