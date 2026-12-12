@@ -1398,6 +1398,50 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Blurring a debounced numeric field with OnlyValidateIfDirty flushes the value via UpdateValuePropertyAsync(true), cancelling the pending debounce so the text formats on blur and no stale commit fires later (#14077).
+        /// </summary>
+        [Test]
+        public async Task DebouncedNumericField_OnlyValidateIfDirty_BlurFlushesAndCancelsPendingDebounce()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnlyValidateIfDirty, true)
+                .Add(p => p.Format, "F2")
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+            var numericField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("42");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                var syncContext = SynchronizationContext.Current;
+                SynchronizationContext.SetSynchronizationContext(null);
+                try
+                {
+                    timeProvider.Advance(TimeSpan.FromMilliseconds(300));
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(syncContext);
+                }
+
+                return comp.Find("input").BlurAsync();
+            });
+
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            numericField.ReadValue.Should().Be(42d);
+            numericField.ReadText.Should().Be("42.00");
+            elapsedTexts.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// A numeric field with a label should auto-generate an id and use that id on the input element and the label's for attribute.
         /// </summary>
         [Test]
