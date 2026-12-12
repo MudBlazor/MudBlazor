@@ -3,6 +3,7 @@
 
 using AngleSharp.Dom;
 using AwesomeAssertions;
+using AwesomeAssertions.Execution;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -69,7 +70,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.DebounceInterval, 0)
                 .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["one", "two", "three"])));
 
-            await comp.Find("input").InputAsync(new ChangeEventArgs { Value = "o" });
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
             await provider.WaitForAssertionAsync(() => provider.FindComponents<MudListItem<string>>().Should().HaveCount(3));
 
             provider.FindComponents<MudListItem<string>>().Should().OnlyContain(x => !x.Instance.KeyboardEnabled);
@@ -94,6 +95,7 @@ namespace MudBlazor.UnitTests.Components
             await autocomplete.Find(".mud-input-adornment-icon-button").ClickAsync();
             await comp.WaitForAssertionAsync(() => Popover().ClassList.Should().NotContain("mud-popover-open"));
 
+            await autocomplete.Find("input").FocusAsync();
             await autocomplete.Find("input").InputAsync("he");
             await comp.WaitForAssertionAsync(() => Popover().ClassList.Should().Contain("mud-popover-open"));
             comp.FindComponents<MudListItem<AutocompleteConverterStrictTest.ConverterElement>>().Should().HaveCount(4);
@@ -136,6 +138,7 @@ namespace MudBlazor.UnitTests.Components
             autocomplete.ReadValue.Should().Be("Alabama");
             autocomplete.ReadText.Should().Be("Alabama");
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
             comp.Find("div.mud-popover").ClassList.Should().Contain("autocomplete-popover-class");
@@ -154,8 +157,9 @@ namespace MudBlazor.UnitTests.Components
         public async Task Autocomplete_ModelessOverlay_IgnoresActivatorRootForAutoCloseHitTesting()
         {
             var comp = Context.Render<AutocompleteTest1>();
+            var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
-            await comp.Find("input").InputAsync("Calif");
+            await comp.InvokeAsync(autocomplete.OpenMenuAsync);
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
             var overlay = comp.Find("div.mud-overlay");
@@ -202,6 +206,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteTest8>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>();
 
+            await autocomplete.Find("input").FocusAsync();
             await autocomplete.Find("input").InputAsync("Cal");
             timeProvider.Advance(TimeSpan.FromMilliseconds(autocomplete.Instance.DebounceInterval));
             comp.Instance.HasBeenDisposed.Should().BeFalse();
@@ -236,6 +241,7 @@ namespace MudBlazor.UnitTests.Components
             autocomplete.ReadText.Should().Be("Alabama");
 
             // The search finds nothing for this text, so the menu stays closed.
+            await comp.Find("input").FocusAsync();
             await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(a => a.Text, "Austria"));
             autocomplete.Open.Should().BeFalse();
 
@@ -337,6 +343,7 @@ namespace MudBlazor.UnitTests.Components
             autocomplete.ReadText.Should().BeNull();
             comp.Instance.SearchFuncCallCount.Should().Be(0);
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Al");
 
             autocomplete.Open.Should().BeTrue();
@@ -364,6 +371,7 @@ namespace MudBlazor.UnitTests.Components
             });
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Al");
 
             autocomplete.Open.Should().BeFalse();
@@ -395,6 +403,7 @@ namespace MudBlazor.UnitTests.Components
             });
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Al");
             debouncedTexts.Should().BeEmpty();
 
@@ -615,17 +624,30 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Autocomplete_Should_TolerateNullFromSearchFunc()
         {
+            var firstSearchCount = 0;
+            var secondSearchCount = 0;
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
                 .Add(x => x.DebounceInterval, 0)
-                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(null)));
+                .Add(x => x.SearchFunc, (_, _) =>
+                {
+                    firstSearchCount++;
+                    return Task.FromResult<IEnumerable<string>>(null);
+                }));
 
+            await comp.Find("input").FocusAsync();
             var setText1 = async () => await comp.SetParametersAndRenderAsync(parameters => parameters.Add(a => a.Text, "Do not throw"));
-            var setSearchFunc = async () => await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SearchFunc, new Func<string, CancellationToken, Task<IEnumerable<string>>>((_, _) => null)));
+            var setSearchFunc = async () => await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SearchFunc, new Func<string, CancellationToken, Task<IEnumerable<string>>>((_, _) =>
+            {
+                secondSearchCount++;
+                return null;
+            })));
             var setText2 = async () => await comp.SetParametersAndRenderAsync(parameters => parameters.Add(a => a.Text, "Don't throw here neither"));
 
             await setText1.Should().NotThrowAsync();
+            firstSearchCount.Should().BeGreaterThan(0);
             await setSearchFunc.Should().NotThrowAsync();
             await setText2.Should().NotThrowAsync();
+            secondSearchCount.Should().BeGreaterThan(0);
         }
 
         /// <summary>
@@ -699,6 +721,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteTest1>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
 
@@ -900,6 +923,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteTest1>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
 
@@ -920,6 +944,7 @@ namespace MudBlazor.UnitTests.Components
             await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectValueOnTab, true));
             var autocomplete = autocompleteComponent.Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
 
@@ -940,6 +965,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<AutocompleteTest1>();
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
@@ -968,6 +994,7 @@ namespace MudBlazor.UnitTests.Components
             autocomplete.ReadValue.Should().BeNull();
             autocomplete.ReadText.Should().BeEmpty();
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-list-item").Should().ContainSingle());
             await ClearOrResetAsync();
@@ -1078,6 +1105,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.SearchFunc, (value, _) => Task.FromResult<IEnumerable<string>>(
                     value == "empty" ? [] : value == "second" ? secondResults : firstResults)));
 
+            await autocomplete.Find("input").FocusAsync();
             await autocomplete.Find("input").InputAsync("first");
             await provider.WaitForAssertionAsync(() =>
             {
@@ -1121,6 +1149,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => autocomplete.Instance.Value.Should().Be("Alaska"));
 
             // Emptying the text lists every state again, with the first one highlighted.
+            await autocomplete.Find("input").FocusAsync();
             await autocomplete.Find("input").InputAsync(string.Empty);
             await comp.WaitForAssertionAsync(() => HighlightedText(comp).Should().StartWith("Alabama"));
 
@@ -1154,6 +1183,7 @@ namespace MudBlazor.UnitTests.Components
             Input().GetAttribute("value").Should().Be("Florida");
             await ToggleBoundObjectAsync("Georgia");
 
+            await Input().FocusAsync();
             await Input().InputAsync("Alabam");
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
             await Input().KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -1280,6 +1310,7 @@ namespace MudBlazor.UnitTests.Components
             var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
             await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SearchFunc, searchFunc));
 
+            await autocompleteComponent.Find("input").FocusAsync();
             var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
             await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
@@ -1305,6 +1336,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.ShowProgressIndicator, true));
             comp.FindAll(".progress-indicator-circular").Should().BeEmpty();
 
+            await autocompleteComponent.Find("input").FocusAsync();
             var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
             await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
@@ -1333,6 +1365,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.AdornmentIcon, Icons.Material.Filled.Info)
                 .Add(x => x.Adornment, Adornment.End));
 
+            await autocompleteComponent.Find("input").FocusAsync();
             var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
             await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
@@ -1359,6 +1392,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.ProgressIndicatorTemplate, builder => builder.AddContent(0, "Loading...")));
             comp.Markup.Should().NotContain("Loading...");
 
+            await autocompleteComponent.Find("input").FocusAsync();
             var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
             await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
@@ -1386,6 +1420,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.ProgressIndicatorInPopoverTemplate, builder => builder.AddContent(0, "Loading...")));
             comp.Markup.Should().NotContain("Loading...");
 
+            await autocompleteComponent.Find("input").FocusAsync();
             var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
             await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
@@ -1417,6 +1452,7 @@ namespace MudBlazor.UnitTests.Components
                     return tokens.Count == 1 ? first.Task : second.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Foo");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => tokens.Should().ContainSingle());
@@ -1448,6 +1484,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.DebounceInterval, 100)
                 .Add(x => x.SearchFunc, (_, _) => ++searches == 1 ? first.Task : second.Task));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searches.Should().Be(1));
@@ -1484,6 +1521,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searchStarted.Should().BeTrue());
@@ -1514,6 +1552,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.ShowProgressIndicator, true)
                 .Add(x => x.SearchFunc, (_, _) => search.Task));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
@@ -1559,6 +1598,7 @@ namespace MudBlazor.UnitTests.Components
                     await releaseFirstCount.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searches.Should().HaveCount(1));
@@ -1596,6 +1636,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searchStarted.Should().BeTrue());
@@ -1643,6 +1684,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searchStarted.Should().BeTrue());
@@ -1674,6 +1716,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searches.Should().ContainSingle());
@@ -1832,6 +1875,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.ShowProgressIndicator, true)
                 .Add(x => x.SearchFunc, (_, _) => search.Task));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => comp.FindAll(".progress-indicator-circular").Should().ContainSingle());
@@ -1861,6 +1905,7 @@ namespace MudBlazor.UnitTests.Components
                     return await search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searchStarted.Should().BeTrue());
@@ -1892,6 +1937,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Ap");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searches.Should().ContainSingle());
@@ -1939,6 +1985,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("App");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searchStarted.Should().BeTrue());
@@ -1982,6 +2029,7 @@ namespace MudBlazor.UnitTests.Components
                     return search.Task;
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Ap");
             timeProvider.Advance(TimeSpan.FromMilliseconds(100));
             await comp.WaitForAssertionAsync(() => searches.Should().ContainSingle());
@@ -2056,6 +2104,7 @@ namespace MudBlazor.UnitTests.Components
 
             async Task SelectAndReopenAsync(string state)
             {
+                await autocompleteComponent.Find("input").FocusAsync();
                 await autocompleteComponent.Find("input").InputAsync(state);
                 await comp.WaitForAssertionAsync(() => Popover().ClassList.Should().Contain("mud-popover-open"));
                 await autocompleteComponent.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -2092,6 +2141,7 @@ namespace MudBlazor.UnitTests.Components
             var autocomplete = autocompleteComponent.Instance;
 
             // Select Third (2), which is not the default First (0).
+            await autocompleteComponent.Find("input").FocusAsync();
             await autocompleteComponent.Find("input").InputAsync("Third");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
             await autocompleteComponent.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -2115,6 +2165,7 @@ namespace MudBlazor.UnitTests.Components
             var autocompleteComponent = comp.FindComponent<MudAutocomplete<AutocompleteEnumStrictFalseTest.TestEnum>>();
             var autocomplete = autocompleteComponent.Instance;
 
+            await autocompleteComponent.Find("input").FocusAsync();
             await autocompleteComponent.Find("input").InputAsync("Third");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
             await autocompleteComponent.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -2161,6 +2212,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters.Add(x => x.DebounceInterval, 0));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Foo");
 
             comp.Instance.Open.Should().BeFalse();
@@ -2219,6 +2271,7 @@ namespace MudBlazor.UnitTests.Components
             var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
             var autocomplete = autocompleteComponent.Instance;
 
+            await autocompleteComponent.Find("input").FocusAsync();
             await autocompleteComponent.Find("input").InputAsync("peach");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
             await autocompleteComponent.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
@@ -2308,6 +2361,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteTest1>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Calif");
             await comp.WaitForAssertionAsync(() => autocomplete.Open.Should().BeTrue());
 
@@ -2328,6 +2382,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.DebounceInterval, 0)
                 .Add(x => x.SearchFunc, SearchStatesAsync));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("xyz");
             comp.Instance.Open.Should().BeFalse();
 
@@ -2352,6 +2407,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.CoerceValue, true)
                 .Add(x => x.Immediate, false));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Austria");
             autocomplete.Open.Should().BeFalse();
 
@@ -2423,6 +2479,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.DebounceInterval, 0)
                 .Add(x => x.ReturnedItemsCountChanged, value => count = value));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("Lorem");
             count.Should().Be(1);
 
@@ -2588,6 +2645,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteItemTemplateDisplayTest>();
 
             // Any state with an 'l' is disabled, and American Samoa is the selected state.
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("a");
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
 
@@ -2721,6 +2779,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteResetValueOnEmptyText>();
             var autocomplete = comp.FindComponent<MudAutocomplete<string>>().Instance;
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("");
 
             autocomplete.ReadValue.Should().BeNull();
@@ -2977,6 +3036,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<AutocompleteHandleClearButtonAsyncTest>(parameters => parameters
                 .Add(x => x.DebounceInterval, 0));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("button.mud-input-clear-button").ClickAsync(new());
 
             comp.Instance.Autocomplete.Open.Should().BeFalse();
@@ -3316,6 +3376,7 @@ namespace MudBlazor.UnitTests.Components
                     return Task.FromResult<IEnumerable<string>>(States);
                 }));
 
+            await comp.Find("input").FocusAsync();
             await comp.Find("input").InputAsync("A");
             timeProvider.Advance(TimeSpan.FromMilliseconds(300));
             await comp.Find("input").InputAsync("Al");
@@ -3342,6 +3403,109 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").FocusAsync();
 
             Context.JSInterop.Invocations["mudElementRef.select"].Should().HaveCount(selectOnActivation ? 1 : 0);
+        }
+
+        /// <summary>
+        /// #12401: Browser autofill fires input events on an unfocused autocomplete;
+        /// text and coerced value still sync, but no search starts and the menu stays closed.
+        /// </summary>
+        [TestCase(0)]
+        [TestCase(200)]
+        public async Task Autocomplete_UnfocusedInput_DoesNotSearchOrOpenMenu(int debounceInterval)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var searchCount = 0;
+            var debounceElapsedCount = 0;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, debounceInterval)
+                .Add(x => x.CoerceValue, true)
+                .Add(x => x.OnDebounceIntervalElapsed, _ => debounceElapsedCount++)
+                .Add(x => x.SearchFunc, (text, _) =>
+                {
+                    searchCount++;
+                    return SearchStatesAsync(text, CancellationToken.None);
+                }));
+
+            await comp.Find("input").InputAsync("Alabama");
+            if (debounceInterval > 0)
+            {
+                timeProvider.Advance(TimeSpan.FromMilliseconds(debounceInterval));
+                await comp.InvokeAsync(() => { });
+            }
+
+            using (new AssertionScope())
+            {
+                comp.Instance.ReadText.Should().Be("Alabama");
+                comp.Instance.ReadValue.Should().Be("Alabama");
+                comp.Instance.Open.Should().BeFalse();
+                searchCount.Should().Be(0);
+                debounceElapsedCount.Should().Be(0);
+                provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            }
+        }
+
+        /// <summary>
+        /// #12401: Programmatic Text updates while unfocused keep the menu closed,
+        /// whereas an explicit OpenMenuAsync call still opens the menu.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_UnfocusedProgrammaticText_DoesNotOpenMenu_WhileExplicitOpenMenuStillOpens()
+        {
+            var searchCount = 0;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.SearchFunc, (text, _) =>
+                {
+                    searchCount++;
+                    return SearchStatesAsync(text, CancellationToken.None);
+                }));
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Text, "Ala"));
+            using (new AssertionScope())
+            {
+                comp.Instance.ReadText.Should().Be("Ala");
+                comp.Instance.Open.Should().BeFalse();
+                searchCount.Should().Be(0);
+            }
+
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
+            comp.Instance.Open.Should().BeTrue();
+            searchCount.Should().Be(1);
+        }
+
+        /// <summary>
+        /// #12401: Clicking the clear button on an unfocused autocomplete focuses the input during clearing
+        /// without opening the menu, and records focus so typing immediately afterward opens results.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_ClearButtonWhenUnfocused_PreservesFocusForSubsequentTyping()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Value, "Alabama")
+                .Add(x => x.Clearable, true)
+                .Add(x => x.OpenOnFocus, true)
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.SearchFunc, SearchStatesAsync));
+
+            // Simulate the real browser clear sequence on an unfocused input:
+            // mousedown sets IsClearing = true, click focuses the input (firing onfocus while IsClearing == true), then finishes clearing.
+            var clearButton = comp.Find("button.mud-input-clear-button");
+            await clearButton.MouseDownAsync(new MouseEventArgs());
+            await comp.Find("input").FocusAsync();
+            await clearButton.ClickAsync(new MouseEventArgs());
+
+            comp.Instance.Open.Should().BeFalse("clearing must not open the menu even when OpenOnFocus is true");
+            comp.Instance.ReadText.Should().BeNullOrEmpty();
+
+            // Typing immediately into the now-focused input must open the menu.
+            await comp.Find("input").InputAsync("Alas");
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
+            comp.Instance.Open.Should().BeTrue();
+            provider.FindAll("div.mud-list-item").Select(x => x.TextContent.Trim()).Should().Equal("Alaska");
         }
 
         /// <summary>

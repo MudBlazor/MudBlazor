@@ -666,7 +666,7 @@ namespace MudBlazor
             else if (Immediate)
                 await CoerceValueToTextAsync();
 
-            if (_elementReference?.IsClearing == true)
+            if (_elementReference?.IsClearing == true || !_isFocused)
                 return;
 
             if (DebounceInterval <= 0)
@@ -1223,14 +1223,14 @@ namespace MudBlazor
                 return;
             }
 
+            var wasFocused = _isFocused;
+            _isFocused = true;
+
             if (_elementReference.IsClearing)
             {
                 // To avoid reacting to the clicking of the clear button, we have to disable focus features while the clearing event chain is happening.
                 return;
             }
-
-            var wasFocused = _isFocused;
-            _isFocused = true;
 
             // Skip features that are not meant for internal focus events.
             if (_handleNextFocus)
