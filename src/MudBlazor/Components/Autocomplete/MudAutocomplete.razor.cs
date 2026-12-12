@@ -1469,10 +1469,20 @@ namespace MudBlazor
             await SetTextAndUpdateValueAsync(text, true);
         }
 
+        // Prevents mousedown on an option from moving DOM focus off the text input before click selects the item (#12114).
+        private static readonly Dictionary<string, object> _listItemAttributes = new(1)
+        {
+            ["__internal_preventDefault_onmousedown"] = true,
+        };
+
         private async Task ListItemOnClickAsync(T item)
         {
-            _handleNextFocus = true; // Let the event handler know it doesn't need to do anything.
-            await FocusAsync();
+            if (!_isFocused)
+            {
+                // Suppress activation side effects only when focus actually needs to move back to the input.
+                _handleNextFocus = true;
+                await FocusAsync();
+            }
 
             await SelectOptionAsync(item);
         }
