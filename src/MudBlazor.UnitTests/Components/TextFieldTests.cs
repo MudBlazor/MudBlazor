@@ -1941,12 +1941,12 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Disabling DebounceInterval before an already-queued debounce commit runs cancels that stale commit (#14077).
+        /// Disabling DebounceInterval before an already-queued debounce commit runs commits the pending text immediately and suppresses the stale elapsed callback (#14077).
         /// </summary>
         [Test]
         // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
         [NonParallelizable]
-        public async Task DebouncedTextField_DisableDebounceBeforeQueuedCommitRuns_CancelsQueuedCommit()
+        public async Task DebouncedTextField_DisableDebounceBeforeQueuedCommitRuns_CommitsPendingText()
         {
             var timeProvider = Context.AddFakeTimeProvider();
             var elapsedTexts = new List<string>();
@@ -1968,7 +1968,8 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.InvokeAsync(() => Task.CompletedTask);
 
-            textField.ReadValue.Should().BeNull();
+            textField.ReadValue.Should().Be("pending");
+            textField.ReadText.Should().Be("pending");
             elapsedTexts.Should().BeEmpty();
         }
 

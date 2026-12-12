@@ -119,10 +119,17 @@ namespace MudBlazor
             if (args.Value <= 0)
             {
                 // not debounced, dispose debouncer if any
+                var hasPendingUpdate = _pendingDebouncer is not null;
                 _pendingDebouncer = null;
                 _debounceGeneration++;
                 _debouncer?.Dispose();
                 _debouncer = null;
+
+                if (hasPendingUpdate)
+                {
+                    await base.UpdateValuePropertyAsync(false);
+                }
+
                 return;
             }
 
