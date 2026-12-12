@@ -2921,6 +2921,175 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Dynamically adding and removing nested group levels updates rendered rows without showing the missing-definition fallback (#10094).
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_DynamicNestedGroupChanges_RefreshesRowsCleanly()
+        {
+            var rows = new (string Col1, string Col2, int Col3)[]
+            {
+                ("Apple", "Red", 10),
+                ("Banana", "Yellow", 5),
+                ("Apple", "Green", 8),
+                ("Orange", "Orange", 9),
+                ("Apple", "Red", 15),
+            };
+
+            static TableGroupDefinition<(string Col1, string Col2, int Col3)> BuildGroupDefinition(params string[] columns)
+            {
+                TableGroupDefinition<(string Col1, string Col2, int Col3)> head = null;
+                for (var i = columns.Length - 1; i >= 0; i--)
+                {
+                    var name = columns[i];
+                    Func<(string Col1, string Col2, int Col3), object> selector = name switch
+                    {
+                        "Col1" => r => r.Col1,
+                        "Col2" => r => r.Col2,
+                        _ => r => r.Col3,
+                    };
+                    head = new TableGroupDefinition<(string Col1, string Col2, int Col3)>
+                    {
+                        GroupName = name,
+                        Indentation = true,
+                        Expandable = true,
+                        IsInitiallyExpanded = false,
+                        Selector = selector,
+                        InnerGroup = head,
+                    };
+                }
+
+                return head;
+            }
+
+            var comp = Context.Render<MudTable<(string Col1, string Col2, int Col3)>>(parameters => parameters
+                .Add(p => p.Items, rows)
+                .Add(p => p.GroupBy, BuildGroupDefinition("Col1", "Col2"))
+                .Add(p => p.HeaderContent, builder =>
+                {
+                    builder.OpenComponent<MudTh>(0);
+                    builder.AddAttribute(1, nameof(MudTh.ChildContent), (RenderFragment)(b => b.AddContent(0, "Value")));
+                    builder.CloseComponent();
+                })
+                .Add(p => p.GroupHeaderTemplate, context => builder =>
+                {
+                    builder.OpenComponent<MudTh>(0);
+                    builder.AddAttribute(1, nameof(MudTh.ChildContent), (RenderFragment)(b => b.AddContent(0, $"{context.GroupName}: {context.Key}")));
+                    builder.CloseComponent();
+                })
+                .Add(p => p.RowTemplate, row => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, nameof(MudTd.ChildContent), (RenderFragment)(b => b.AddContent(0, $"{row.Col1}-{row.Col2}-{row.Col3}")));
+                    builder.CloseComponent();
+                }));
+
+            // Expand "Col1: Apple" while grouped by Col1 -> Col2
+            await comp.FindAll("button.mud-table-row-expander")[0].ClickAsync();
+            comp.Markup.Should().Contain("Col2: Red");
+            comp.Markup.Should().Contain("Col2: Green");
+            comp.Markup.Should().NotContain("There aren't any group definition");
+
+            // Remove inner group (Col2) so only Col1 remains: Apple stays expanded and renders leaf rows, not missing-definition errors
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.GroupBy, BuildGroupDefinition("Col1")));
+            comp.Markup.Should().NotContain("There aren't any group definition");
+            comp.Markup.Should().NotContain("Col2: Red");
+            comp.Markup.Should().Contain("Apple-Red-10");
+            comp.Markup.Should().Contain("Apple-Green-8");
+            comp.Markup.Should().Contain("Apple-Red-15");
+
+            // Re-add Col2 and Col3 while Apple is already expanded: nested Col2 groups must appear immediately
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.GroupBy, BuildGroupDefinition("Col1", "Col2", "Col3")));
+            comp.Markup.Should().NotContain("There aren't any group definition");
+            comp.Markup.Should().Contain("Col2: Red");
+            comp.Markup.Should().Contain("Col2: Green");
+
+            // Expand Col2: Red and verify level-3 Col3 groups render cleanly
+            await comp.FindAll("button.mud-table-row-expander")[1].ClickAsync();
+            comp.Markup.Should().NotContain("There aren't any group definition");
+            comp.Markup.Should().Contain("Col3: 10");
+            comp.Markup.Should().Contain("Col3: 15");
+
+            // Expand "Col1: Orange" before switching root group to Col2 only (Orange key collides across Col1 and Col2)
+            await comp.FindAll("button.mud-table-row-expander").Last().ClickAsync();
+            comp.Markup.Should().Contain("Col2: Orange");
+
+            // Switch root group to Col2 only while Orange is expanded: reused Orange row renders leaf rows, not missing-definition errors
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.GroupBy, BuildGroupDefinition("Col2")));
+            comp.Markup.Should().NotContain("There aren't any group definition");
+            comp.Markup.Should().Contain("Col2: Red");
+            comp.Markup.Should().Contain("Col2: Orange");
+            comp.Markup.Should().Contain("Orange-Orange-9");
+        }
+
+        /// <summary>
+        /// Rendering <see cref="MudTableGroupRow{T}"/> without a group definition or without a parent table handles null context cleanly (#10094).
+        /// </summary>
+        [Test]
+        public void TableGroupRow_NullGroupDefinitionOrTable_HandlesMissingContextGracefully()
+        {
+            var missingDef = Context.Render<MudTableGroupRow<string>>();
+            missingDef.Markup.Should().Contain("There aren't any group definition");
+
+            var innerGroup = new TableGroupDefinition<string>(s => s) { GroupName = "Inner" };
+            var rootGroup = new TableGroupDefinition<string>(s => s) { GroupName = "Root", InnerGroup = innerGroup };
+            var withoutTable = Context.Render<MudTableGroupRow<string>>(parameters => parameters
+                .Add(p => p.GroupDefinition, rootGroup)
+                .Add(p => p.HeaderTemplate, _ => _ => { }));
+
+            withoutTable.Markup.Should().NotContain("There aren't any group definition");
+        }
+
+        /// <summary>
+        /// Mutating <see cref="TableGroupDefinition{T}.InnerGroup"/> in place and re-rendering refreshes nested groups (#10094).
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_InPlaceInnerGroupMutation_UpdatesNestedGroups()
+        {
+            var comp = Context.Render<TableGroupingTest>();
+            var tableComponent = comp.FindComponent<MudTable<TableGroupingTest.RacingCar>>();
+            var rootGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(rc => rc.Category)
+            {
+                GroupName = "Category"
+            };
+
+            await tableComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.GroupBy, rootGroup));
+            tableComponent.Instance.Context.GroupRows.Count.Should().Be(4);
+            comp.Markup.Should().NotContain("Brand:");
+
+            rootGroup.InnerGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(rc => rc.Brand)
+            {
+                GroupName = "Brand"
+            };
+            await comp.InvokeAsync(() => tableComponent.Render());
+
+            tableComponent.Instance.Context.GroupRows.Count.Should().Be(13);
+            comp.Markup.Should().Contain("Brand: Porsche");
+            comp.Markup.Should().NotContain("There aren't any group definition");
+
+            rootGroup.InnerGroup = null;
+            await comp.InvokeAsync(() => tableComponent.Render());
+
+            tableComponent.Instance.Context.GroupRows.Count.Should().Be(4);
+            comp.Markup.Should().NotContain("Brand: Porsche");
+            comp.Markup.Should().NotContain("There aren't any group definition");
+
+            // Updating GroupDefinition directly on a MudTableGroupRow without changing Items still refreshes nested groups via OnParametersSet
+            var firstGroupRow = comp.FindComponents<MudTableGroupRow<TableGroupingTest.RacingCar>>()[0];
+            var withInnerGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(rc => rc.Category)
+            {
+                GroupName = "Category",
+                InnerGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(rc => rc.Brand) { GroupName = "Brand" }
+            };
+            await firstGroupRow.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.GroupDefinition, withInnerGroup));
+            firstGroupRow.Markup.Should().Contain("Brand:");
+            firstGroupRow.Markup.Should().NotContain("There aren't any group definition");
+
+            await firstGroupRow.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.GroupDefinition, rootGroup));
+            firstGroupRow.Markup.Should().NotContain("Brand:");
+            firstGroupRow.Markup.Should().NotContain("There aren't any group definition");
+        }
+
+        /// <summary>
         /// A table with 3 unexpanded groups. The first group is expanded, next removed.
         /// The other groups remain unexpanded.
         /// </summary>
