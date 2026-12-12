@@ -12248,12 +12248,10 @@ namespace MudBlazor.UnitTests.Components
         {
             private string? _writeOnlySink;
 
-            public static int StaticSetterCalls { get; set; }
-
             public static string StaticTrackedProp
             {
                 get => "static";
-                set => StaticSetterCalls++;
+                set => throw new InvalidOperationException("Static properties must not be copied.");
             }
 
             public JsonIgnoreEditModel()
@@ -12368,8 +12366,6 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task DataGrid_InlineEdit_PreservesJsonIgnoreAndPrivateSetProperties()
         {
-            JsonIgnoreEditModel.StaticSetterCalls = 0;
-
             var department = new JsonIgnoreNavigationInfo { Title = "Engineering" };
             var includedPrivateNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivate" };
             var includedPrivateGetterNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivateGetter" };
@@ -12445,7 +12441,6 @@ namespace MudBlazor.UnitTests.Components
                 editingCopy.AlwaysIncludedNav?.Title.Should().Be("AlwaysIncluded");
                 editingCopy.OverriddenNav.Should().NotBeSameAs(overriddenNav);
                 editingCopy.OverriddenNav?.Title.Should().Be("DerivedOverride");
-                JsonIgnoreEditModel.StaticSetterCalls.Should().Be(0);
                 comp.Markup.Should().Contain("Engineering");
                 comp.Markup.Should().NotContain("MISSING");
             }
@@ -12492,7 +12487,6 @@ namespace MudBlazor.UnitTests.Components
                 item.ReadIncludedPrivateGetterNav()?.Title.Should().Be("IncludedPrivateGetter");
                 item.OverriddenNav?.Title.Should().Be("DerivedOverride");
                 item.ReadWriteOnlySink().Should().BeNull();
-                JsonIgnoreEditModel.StaticSetterCalls.Should().Be(0);
             }
         }
 
