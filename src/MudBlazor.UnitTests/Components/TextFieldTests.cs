@@ -1823,6 +1823,8 @@ namespace MudBlazor.UnitTests.Components
         /// When a busy Interactive Server circuit runs blur after the debounce timer elapses but before the queued commit runs on the dispatcher, blur flushes the pending text instead of validating stale Value and clearing the input (#14077).
         /// </summary>
         [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
         public async Task DebouncedTextField_BlurBeforeQueuedCommitRuns_PreservesTypedTextAndValidates()
         {
             var timeProvider = Context.AddFakeTimeProvider();
@@ -1859,6 +1861,8 @@ namespace MudBlazor.UnitTests.Components
         /// When a parent re-render runs on a busy circuit after the debounce timer elapses but before the queued commit executes on the dispatcher, the pending text is preserved until the queued commit runs (#14077).
         /// </summary>
         [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
         public async Task DebouncedTextField_RerenderBeforeQueuedCommitRuns_PreservesTypedTextAndCommits()
         {
             var timeProvider = Context.AddFakeTimeProvider();
@@ -1897,6 +1901,8 @@ namespace MudBlazor.UnitTests.Components
         /// A new keystroke arriving before an already-queued debounce commit runs on the dispatcher supersedes the stale commit without clearing the new pending debounce state (#14077).
         /// </summary>
         [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
         public async Task DebouncedTextField_NewInputBeforeQueuedCommitRuns_IgnoresStaleQueuedCommit()
         {
             var timeProvider = Context.AddFakeTimeProvider();
@@ -1938,6 +1944,8 @@ namespace MudBlazor.UnitTests.Components
         /// Disabling DebounceInterval before an already-queued debounce commit runs cancels that stale commit (#14077).
         /// </summary>
         [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
         public async Task DebouncedTextField_DisableDebounceBeforeQueuedCommitRuns_CancelsQueuedCommit()
         {
             var timeProvider = Context.AddFakeTimeProvider();

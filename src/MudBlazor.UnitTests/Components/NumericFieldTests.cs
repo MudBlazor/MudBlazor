@@ -1401,6 +1401,8 @@ namespace MudBlazor.UnitTests.Components
         /// Blurring a debounced numeric field with OnlyValidateIfDirty flushes the value via UpdateValuePropertyAsync(true), cancelling the pending debounce so the text formats on blur and no stale commit fires later (#14077).
         /// </summary>
         [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
         public async Task DebouncedNumericField_OnlyValidateIfDirty_BlurFlushesAndCancelsPendingDebounce()
         {
             var timeProvider = Context.AddFakeTimeProvider();
