@@ -588,6 +588,58 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Deselecting all options in an open multi-select preserves the highlighted option and aria-activedescendant.
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_DeselectAllWhileOpen_PreservesKeyboardHighlight()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.SelectAll, true)
+                .Add(p => p.ChildContent, builder =>
+                {
+                    builder.OpenComponent<MudSelectItem<string>>(0);
+                    builder.AddAttribute(1, nameof(MudSelectItem<string>.Value), "Alpha");
+                    builder.AddAttribute(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Alpha")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(3);
+                    builder.AddAttribute(4, nameof(MudSelectItem<string>.Value), "Bravo");
+                    builder.AddAttribute(5, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Bravo")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(6);
+                    builder.AddAttribute(7, nameof(MudSelectItem<string>.Value), "Charlie");
+                    builder.AddAttribute(8, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Charlie")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(9);
+                    builder.AddAttribute(10, nameof(MudSelectItem<string>.Value), "Delta");
+                    builder.AddAttribute(11, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Delta")));
+                    builder.CloseComponent();
+                }));
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            await PressAsync(comp, keys, "ArrowDown");
+            await PressAsync(comp, keys, "ArrowDown");
+
+            var charlieId = comp.Instance.Items[2].ItemId;
+            var deltaId = comp.Instance.Items[3].ItemId;
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(charlieId);
+
+            // Ctrl+A selects all options, and a second Ctrl+A deselects all via ClearAsync while keeping the open highlight intact.
+            await PressAsync(comp, keys, "a", ctrlKey: true);
+            comp.Instance.GetState(x => x.SelectedValues).Should().HaveCount(4);
+
+            await PressAsync(comp, keys, "a", ctrlKey: true);
+            comp.Instance.GetState(x => x.SelectedValues).Should().BeEmpty();
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(charlieId);
+
+            // Next ArrowDown continues from Charlie to Delta instead of restarting at Alpha.
+            await PressAsync(comp, keys, "ArrowDown");
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(deltaId);
+        }
+
+        /// <summary>
         /// Clicking options in a multi-select toggles them in the text and keeps the menu open.
         /// </summary>
         [Test]

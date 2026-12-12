@@ -1623,7 +1623,11 @@ namespace MudBlazor
 
         private void ResetQuickSearchState()
         {
-            _activeItemId = null;
+            if (!_openState.Value)
+            {
+                _activeItemId = null;
+            }
+
             _lastSearchTime = DateTimeOffset.MinValue;
         }
 
