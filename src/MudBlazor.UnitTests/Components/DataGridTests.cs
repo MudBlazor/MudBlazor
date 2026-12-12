@@ -7,6 +7,7 @@ using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
@@ -12230,5 +12231,396 @@ namespace MudBlazor.UnitTests.Components
                 FilterOptions.Default);
             items.AsQueryable().Where(nullableNotEmpty).Should().ContainSingle(x => x.OptionalCount == 10);
         }
+
+#nullable enable
+        private sealed class JsonIgnoreNavigationInfo
+        {
+            public string Title { get; set; } = string.Empty;
+        }
+
+        private class JsonIgnoreEditBase
+        {
+            [JsonIgnore]
+            public virtual JsonIgnoreNavigationInfo? OverriddenNav { get; set; }
+        }
+
+        private sealed class JsonIgnoreEditModel : JsonIgnoreEditBase
+        {
+            private string? _writeOnlySink;
+
+            public static int StaticSetterCalls { get; set; }
+
+            public static string StaticTrackedProp
+            {
+                get => "static";
+                set => StaticSetterCalls++;
+            }
+
+            public JsonIgnoreEditModel()
+            {
+            }
+
+            public JsonIgnoreEditModel(
+                int internalId,
+                JsonIgnoreNavigationInfo? includedPrivateNav,
+                string privateGetterSecret,
+                JsonIgnoreNavigationInfo? includedPrivateGetterNav)
+            {
+                InternalId = internalId;
+                IncludedPrivateNav = includedPrivateNav;
+                PrivateGetterSecret = privateGetterSecret;
+                IncludedPrivateGetterNav = includedPrivateGetterNav;
+            }
+
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public JsonIgnoreNavigationInfo? Department { get; set; }
+
+            [JsonIgnore]
+            public int TokenWithDefault { get; set; } = 999;
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? OptionalTag { get; set; } = "default-tag";
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public JsonIgnoreNavigationInfo? ConditionalNullNav { get; set; } = new() { Title = "DefaultNullNav" };
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public int RetryCount { get; set; } = 3;
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public JsonIgnoreNavigationInfo? ConditionalDefaultNav { get; set; } = new() { Title = "DefaultNav" };
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+            public JsonIgnoreNavigationInfo? AlwaysIncludedNav { get; set; }
+
+            public int InternalId { get; private set; }
+
+            [JsonInclude]
+            public JsonIgnoreNavigationInfo? IncludedPrivateNav { get; private set; }
+
+            public string PrivateGetterSecret { private get; set; } = "default-secret";
+
+            [JsonInclude]
+            public JsonIgnoreNavigationInfo? IncludedPrivateGetterNav { private get; set; }
+
+            // Overrides a base [JsonIgnore] property without [JsonIgnore], so System.Text.Json serializes and deep-clones it.
+            public override JsonIgnoreNavigationInfo? OverriddenNav { get; set; }
+
+            public string Summary => $"{Name}:{InternalId}";
+
+            [JsonIgnore]
+            public string WriteOnlySink
+            {
+                set => _writeOnlySink = value;
+            }
+
+            public string this[int index]
+            {
+                get => Name;
+                set => _writeOnlySink = value;
+            }
+
+            public string ReadPrivateGetterSecret() => PrivateGetterSecret;
+
+            public JsonIgnoreNavigationInfo? ReadIncludedPrivateGetterNav() => IncludedPrivateGetterNav;
+
+            public string? ReadWriteOnlySink() => _writeOnlySink;
+        }
+
+        private struct JsonIgnoreStructModel
+        {
+            public JsonIgnoreStructModel()
+            {
+            }
+
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public int SecretToken { get; set; } = 999;
+        }
+
+        private sealed class DeepCloneDepartmentStrategy : ICloneStrategy<JsonIgnoreEditModel>
+        {
+            public JsonIgnoreEditModel CloneObject(JsonIgnoreEditModel item) => new(
+                item.InternalId,
+                item.IncludedPrivateNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.IncludedPrivateNav.Title },
+                item.ReadPrivateGetterSecret(),
+                item.ReadIncludedPrivateGetterNav() is { } nav ? new JsonIgnoreNavigationInfo { Title = nav.Title } : null)
+            {
+                Name = item.Name,
+                Department = item.Department is null ? null : new JsonIgnoreNavigationInfo { Title = item.Department.Title },
+                TokenWithDefault = item.TokenWithDefault,
+                OptionalTag = item.OptionalTag,
+                ConditionalNullNav = item.ConditionalNullNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.ConditionalNullNav.Title },
+                RetryCount = item.RetryCount,
+                ConditionalDefaultNav = item.ConditionalDefaultNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.ConditionalDefaultNav.Title },
+                OverriddenNav = item.OverriddenNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.OverriddenNav.Title }
+            };
+        }
+
+        /// <summary>
+        /// #6327: Inline row editing with the default System.Text.Json clone strategy must preserve
+        /// [JsonIgnore] (Always, WhenWritingNull, WhenWritingDefault) and non-public accessor properties
+        /// without clobbering deep-cloned [JsonInclude] or overridden properties or invoking static setters.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_PreservesJsonIgnoreAndPrivateSetProperties()
+        {
+            JsonIgnoreEditModel.StaticSetterCalls = 0;
+
+            var department = new JsonIgnoreNavigationInfo { Title = "Engineering" };
+            var includedPrivateNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivate" };
+            var includedPrivateGetterNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivateGetter" };
+            var conditionalNullNav = new JsonIgnoreNavigationInfo { Title = "CustomNullNav" };
+            var conditionalDefaultNav = new JsonIgnoreNavigationInfo { Title = "CustomDefaultNav" };
+            var alwaysIncludedNav = new JsonIgnoreNavigationInfo { Title = "AlwaysIncluded" };
+            var overriddenNav = new JsonIgnoreNavigationInfo { Title = "DerivedOverride" };
+
+            var item = new JsonIgnoreEditModel(
+                internalId: 7,
+                includedPrivateNav: includedPrivateNav,
+                privateGetterSecret: "top-secret",
+                includedPrivateGetterNav: includedPrivateGetterNav)
+            {
+                Name = "Alice",
+                Department = department,
+                TokenWithDefault = 42,
+                OptionalTag = null,
+                ConditionalNullNav = conditionalNullNav,
+                RetryCount = 0,
+                ConditionalDefaultNav = conditionalDefaultNav,
+                AlwaysIncludedNav = alwaysIncludedNav,
+                OverriddenNav = overriddenNav
+            };
+            var items = new List<JsonIgnoreEditModel> { item };
+
+            var comp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.Manual)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<JsonIgnoreEditModel, string>.Property), (Expression<Func<JsonIgnoreEditModel, string>>)(x => x.Name));
+                    builder.CloseComponent();
+
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, int>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<JsonIgnoreEditModel, int>.Property), (Expression<Func<JsonIgnoreEditModel, int>>)(x => x.RetryCount));
+                    builder.CloseComponent();
+
+                    builder.OpenComponent<TemplateColumn<JsonIgnoreEditModel>>(4);
+                    builder.AddAttribute(5, nameof(TemplateColumn<JsonIgnoreEditModel>.Title), "Department");
+                    builder.AddAttribute(6, nameof(TemplateColumn<JsonIgnoreEditModel>.Editable), false);
+                    builder.AddAttribute(7, nameof(TemplateColumn<JsonIgnoreEditModel>.CellTemplate), (RenderFragment<CellContext<JsonIgnoreEditModel>>)(ctx => b => b.AddContent(0, ctx.Item.Department?.Title ?? "MISSING")));
+                    builder.CloseComponent();
+                }));
+
+            var grid = comp.Instance;
+
+            // Start inline editing and verify omitted properties are preserved while STJ-serialized ones remain deep-cloned.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            var editingCopy = grid.GetEditingItemOrSource(item);
+            using (new AssertionScope())
+            {
+                editingCopy.Should().NotBeSameAs(item);
+                editingCopy.Department.Should().BeSameAs(department);
+                editingCopy.TokenWithDefault.Should().Be(42);
+                editingCopy.InternalId.Should().Be(7);
+                editingCopy.ReadPrivateGetterSecret().Should().Be("top-secret");
+                editingCopy.OptionalTag.Should().BeNull();
+                editingCopy.RetryCount.Should().Be(0);
+                editingCopy.IncludedPrivateNav.Should().NotBeSameAs(includedPrivateNav);
+                editingCopy.IncludedPrivateNav?.Title.Should().Be("IncludedPrivate");
+                editingCopy.ReadIncludedPrivateGetterNav().Should().NotBeSameAs(includedPrivateGetterNav);
+                editingCopy.ReadIncludedPrivateGetterNav()?.Title.Should().Be("IncludedPrivateGetter");
+                editingCopy.ConditionalNullNav.Should().NotBeSameAs(conditionalNullNav);
+                editingCopy.ConditionalNullNav?.Title.Should().Be("CustomNullNav");
+                editingCopy.ConditionalDefaultNav.Should().NotBeSameAs(conditionalDefaultNav);
+                editingCopy.ConditionalDefaultNav?.Title.Should().Be("CustomDefaultNav");
+                editingCopy.AlwaysIncludedNav.Should().NotBeSameAs(alwaysIncludedNav);
+                editingCopy.AlwaysIncludedNav?.Title.Should().Be("AlwaysIncluded");
+                editingCopy.OverriddenNav.Should().NotBeSameAs(overriddenNav);
+                editingCopy.OverriddenNav?.Title.Should().Be("DerivedOverride");
+                JsonIgnoreEditModel.StaticSetterCalls.Should().Be(0);
+                comp.Markup.Should().Contain("Engineering");
+                comp.Markup.Should().NotContain("MISSING");
+            }
+
+            // Cancelling leaves the source item untouched.
+            await comp.FindAll("tbody input")[0].ChangeAsync("Temporary");
+            await comp.InvokeAsync(() => grid.CancelEditingItemAsync());
+            comp.Render();
+            item.Name.Should().Be("Alice");
+            item.Department.Should().BeSameAs(department);
+            item.TokenWithDefault.Should().Be(42);
+            item.InternalId.Should().Be(7);
+            item.ReadPrivateGetterSecret().Should().Be("top-secret");
+            item.OptionalTag.Should().BeNull();
+            item.RetryCount.Should().Be(0);
+
+            // Also verify WhenWritingDefault with non-default int (5) and null reference property (stays null, not initializer).
+            item.RetryCount = 5;
+            item.ConditionalDefaultNav = null;
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            var secondEditingCopy = grid.GetEditingItemOrSource(item);
+            using (new AssertionScope())
+            {
+                secondEditingCopy.RetryCount.Should().Be(5);
+                secondEditingCopy.ConditionalDefaultNav.Should().BeNull();
+            }
+
+            await comp.FindAll("tbody input")[0].ChangeAsync("Bob");
+            await comp.InvokeAsync(() => grid.CommitInlineEditAsync());
+            comp.Render();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Bob");
+                item.Department.Should().BeSameAs(department);
+                item.TokenWithDefault.Should().Be(42);
+                item.InternalId.Should().Be(7);
+                item.ReadPrivateGetterSecret().Should().Be("top-secret");
+                item.OptionalTag.Should().BeNull();
+                item.RetryCount.Should().Be(5);
+                item.ConditionalDefaultNav.Should().BeNull();
+                item.IncludedPrivateNav?.Title.Should().Be("IncludedPrivate");
+                item.ReadIncludedPrivateGetterNav()?.Title.Should().Be("IncludedPrivateGetter");
+                item.OverriddenNav?.Title.Should().Be("DerivedOverride");
+                item.ReadWriteOnlySink().Should().BeNull();
+                JsonIgnoreEditModel.StaticSetterCalls.Should().Be(0);
+            }
+        }
+
+        /// <summary>
+        /// #6327: Form row editing preserves unedited [JsonIgnore] and non-public-accessor properties on save,
+        /// and still persists intentional edits made to a [JsonIgnore] property during editing or commit.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_FormEdit_PreservesAndCommitsJsonIgnoreProperties()
+        {
+            var originalDepartment = new JsonIgnoreNavigationInfo { Title = "Platform" };
+            var updatedDepartment = new JsonIgnoreNavigationInfo { Title = "Security" };
+            var item = new JsonIgnoreEditModel(
+                internalId: 19,
+                includedPrivateNav: new JsonIgnoreNavigationInfo { Title = "FormPrivate" },
+                privateGetterSecret: "form-secret",
+                includedPrivateGetterNav: null)
+            {
+                Name = "Cara",
+                Department = originalDepartment,
+                TokenWithDefault = 55,
+                OptionalTag = "staff",
+                RetryCount = 0
+            };
+            var items = new List<JsonIgnoreEditModel> { item };
+            var mutateDepartmentOnCommit = false;
+
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var comp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Form)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.Manual)
+                .Add(x => x.CommittedItemChanges, (Func<JsonIgnoreEditModel, Task<DataGridEditFormAction>>)(editing =>
+                {
+                    if (mutateDepartmentOnCommit)
+                    {
+                        editing.Department = updatedDepartment;
+                    }
+
+                    return Task.FromResult(DataGridEditFormAction.Close);
+                }))
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<JsonIgnoreEditModel, string>.Property), (Expression<Func<JsonIgnoreEditModel, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            var grid = comp.Instance;
+
+            // First save: edit Name only; [JsonIgnore] & non-public-accessor properties remain intact.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            await dialogProvider.Find("div.mud-dialog input").ChangeAsync("Dana");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Dana");
+                item.Department.Should().BeSameAs(originalDepartment);
+                item.TokenWithDefault.Should().Be(55);
+                item.InternalId.Should().Be(19);
+                item.ReadPrivateGetterSecret().Should().Be("form-secret");
+                item.OptionalTag.Should().Be("staff");
+                item.RetryCount.Should().Be(0);
+            }
+
+            // Second save: intentionally modify [JsonIgnore] property during commit and confirm it persists.
+            mutateDepartmentOnCommit = true;
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            await dialogProvider.Find("div.mud-dialog input").ChangeAsync("Eve");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Eve");
+                item.Department.Should().BeSameAs(updatedDepartment);
+                item.TokenWithDefault.Should().Be(55);
+                item.InternalId.Should().Be(19);
+                item.ReadPrivateGetterSecret().Should().Be("form-secret");
+            }
+
+            // Passing a null item does not throw when CloneStrategy returns null.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(null!));
+        }
+
+        /// <summary>
+        /// #6327: Custom ICloneStrategy deep-cloning [JsonIgnore] properties is not overwritten with shallow references,
+        /// and value-type (struct) rows preserve [JsonIgnore] properties on the returned editing copy without losing mutations to boxing.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_EditClone_RespectsCustomCloneStrategyAndValueTypes()
+        {
+            var department = new JsonIgnoreNavigationInfo { Title = "CustomStrategy" };
+            var item = new JsonIgnoreEditModel(1, null, "secret", null)
+            {
+                Name = "Frank",
+                Department = department
+            };
+
+            JsonIgnoreEditModel? startedRefCopy = null;
+            var customComp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.CloneStrategy, new DeepCloneDepartmentStrategy())
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<JsonIgnoreEditModel>(this, x => startedRefCopy = x)));
+
+            await customComp.InvokeAsync(() => customComp.Instance.SetEditingItemAsync(item));
+            startedRefCopy.Should().NotBeNull();
+            startedRefCopy!.Department.Should().NotBeSameAs(department);
+            startedRefCopy.Department?.Title.Should().Be("CustomStrategy");
+
+            var structItem = new JsonIgnoreStructModel { Name = "Grace", SecretToken = 42 };
+            JsonIgnoreStructModel? startedStructCopy = null;
+            var structComp = Context.Render<MudDataGrid<JsonIgnoreStructModel>>(p => p
+                .Add(x => x.Items, [structItem])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<JsonIgnoreStructModel>(this, x => startedStructCopy = x)));
+
+            await structComp.InvokeAsync(() => structComp.Instance.SetEditingItemAsync(structItem));
+            startedStructCopy.Should().NotBeNull();
+            startedStructCopy!.Value.Name.Should().Be("Grace");
+            startedStructCopy.Value.SecretToken.Should().Be(42);
+        }
+#nullable restore
     }
 }

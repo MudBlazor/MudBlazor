@@ -7,6 +7,7 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.Web.Virtualization;
@@ -54,7 +55,7 @@ namespace MudBlazor
         private string _columnsPanelSearch = string.Empty;
         private MudDropContainer<Column<T>>? _dropContainer;
         private MudDropContainer<Column<T>>? _columnsPanelDropContainer;
-        private readonly PropertyInfo[] _properties = typeof(T).GetProperties();
+        private readonly PropertyInfo[] _properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance);
         private CancellationTokenSource? _serverDataCancellationTokenSource;
         private INotifyCollectionChanged? _trackedCollection;
         private IEnumerable<T>? _currentRenderFilteredItemsCache = null;
@@ -2609,8 +2610,7 @@ namespace MudBlazor
                         return;
                 }
 
-                foreach (var property in _properties.Where(p => p.CanWrite))
-                    property.SetValue(_editingSourceItem, property.GetValue(_editingItem));
+                CopyProperties(_editingItem, _editingSourceItem);
 
                 await CommittedItemChanged.InvokeAsync(_editingSourceItem);
 
@@ -2689,8 +2689,7 @@ namespace MudBlazor
             }
 
             // Copy values from editing copy back to source
-            foreach (var property in _properties.Where(p => p.CanWrite))
-                property.SetValue(editingSourceItem, property.GetValue(editingItem));
+            CopyProperties(editingItem, editingSourceItem);
 
             await CommittedItemChanged.InvokeAsync(editingSourceItem);
 
@@ -3000,7 +2999,7 @@ namespace MudBlazor
                 return;
             }
 
-            _editingItem = CloneStrategy.CloneObject(item);
+            _editingItem = CloneItemForEditing(item);
             StartedEditingItemEvent?.Invoke();
             await StartedEditingItem.InvokeAsync(_editingItem);
 
@@ -3010,6 +3009,77 @@ namespace MudBlazor
                 _isEditFormOpen = true;
             }
         }
+
+        private T? CloneItemForEditing(T item)
+        {
+            var clone = CloneStrategy.CloneObject(item);
+            if (CloneStrategy is SystemTextJsonDeepCloneStrategy<T> && clone is not null)
+            {
+                // Box value types once so PropertyInfo.SetValue mutates the returned copy rather than a discarded temporary box.
+                object boxedClone = clone;
+
+                // System.Text.Json omits properties with non-public accessors (without [JsonInclude]) and [JsonIgnore] properties when their condition matches.
+                // Restore those omitted properties onto the working clone so read-only columns render them during editing and committing does not overwrite them with defaults (#6327).
+                foreach (var property in _properties)
+                {
+                    if (IsCopyableProperty(property) && TryGetOmittedSystemTextJsonValue(property, item, out var value))
+                    {
+                        property.SetValue(boxedClone, value);
+                    }
+                }
+
+                return (T)boxedClone;
+            }
+
+            return clone;
+        }
+
+        private void CopyProperties(T source, T target)
+        {
+            foreach (var property in _properties)
+            {
+                if (IsCopyableProperty(property))
+                {
+                    property.SetValue(target, property.GetValue(source));
+                }
+            }
+        }
+
+        private static bool IsCopyableProperty(PropertyInfo property)
+            => property.CanRead && property.CanWrite && property.GetIndexParameters().Length == 0;
+
+        private static bool TryGetOmittedSystemTextJsonValue(PropertyInfo property, T item, out object? value)
+        {
+            // Check [JsonIgnore] with inherit: false to match System.Text.Json (an override without [JsonIgnore] is serialized).
+            var ignoreCondition = property.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition;
+            if (ignoreCondition == JsonIgnoreCondition.Always)
+            {
+                value = property.GetValue(item);
+                return true;
+            }
+
+            // IsCopyableProperty guarantees both GetMethod and SetMethod are non-null.
+            if ((!property.GetMethod!.IsPublic || !property.SetMethod!.IsPublic) && !property.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+            {
+                value = property.GetValue(item);
+                return true;
+            }
+
+            if (ignoreCondition is JsonIgnoreCondition conditionalIgnore and (JsonIgnoreCondition.WhenWritingNull or JsonIgnoreCondition.WhenWritingDefault))
+            {
+                value = property.GetValue(item);
+                if (value is null || (conditionalIgnore == JsonIgnoreCondition.WhenWritingDefault && IsDefaultValueType(property.PropertyType, value)))
+                {
+                    return true;
+                }
+            }
+
+            value = null;
+            return false;
+        }
+
+        private static bool IsDefaultValueType(Type propertyType, object value)
+            => propertyType.IsValueType && Equals(value, Array.CreateInstance(propertyType, 1).GetValue(0));
 
         /// <summary>
         /// Raises <see cref="StartedEditingItem"/> when cell editing begins for an item, without re-raising it for subsequent cell changes on the same item.
