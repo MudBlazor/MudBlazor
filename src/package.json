@@ -4,8 +4,8 @@
     "@microsoft/dotnet-js-interop": "11.0.0",
     "@types/bun": "1.4.5",
     "@types/node": "26.6.11",
-    "oxlint": "1.96.0",
-    "sass": "1.108.2",
+    "oxlint": "1.97.0",
+    "sass": "1.109.0",
     "typescript": "7.0.2"
   },
   "trustedDependencies": ["sass"]
