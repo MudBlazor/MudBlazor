@@ -608,7 +608,10 @@ namespace MudBlazor
 
         #endregion
 
-        internal int SortIndex { get; set; } = -1;
+        internal int SortIndex =>
+            sortable && !string.IsNullOrWhiteSpace(PropertyName) && DataGrid?.SortDefinitions.TryGetValue(PropertyName, out var sortDefinition) == true
+                ? sortDefinition.Index
+                : -1;
         internal HeaderCell<T> HeaderCell { get; set; } = null!;
 
         private Func<T, object?>? _sortBy;
