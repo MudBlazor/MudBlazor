@@ -1778,13 +1778,27 @@ namespace MudBlazor.UnitTests.Components
             // while typing after the format change, the uncommitted text is retained
             textField.ReadText.Should().Be(currentText);
 
-            // once the final debounce occurs, both value and text are reset because the typed text
-            // defines an invalid DateTime, now rendered with the new Format
+            // once the final debounce occurs, the value resets to default because the typed text defines an invalid DateTime,
+            // while the unparsable text stays visible alongside the conversion error (#7518)
             timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
             comp.WaitForAssertion(() =>
             {
                 textField.ReadValue.Should().Be(expectedFinalDateTime);
-                textField.ReadText.Should().Be(expectedFinalDateTime.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
+                textField.ConversionError.Should().BeTrue();
+                textField.ReadText.Should().Be(currentText);
+            });
+
+            // entering a valid date in the updated format clears the conversion error and formats with the new Format
+            var validDate = new DateTime(2024, 8, 15);
+            var validTimers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync(new ChangeEventArgs { Value = validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture) });
+            await timeProvider.WaitForTimerAsync(validTimers);
+            timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
+            comp.WaitForAssertion(() =>
+            {
+                textField.ConversionError.Should().BeFalse();
+                textField.ReadValue.Should().Be(validDate);
+                textField.ReadText.Should().Be(validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
             });
         }
 

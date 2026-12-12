@@ -3241,6 +3241,164 @@ namespace MudBlazor.UnitTests.Components
             changes.Should().ContainSingle().Which.NewValue.Should().Be("Pear");
         }
 
+        /// <summary>
+        /// #7518: When an unparsable value is entered and the form rerenders on submit after blur,
+        /// the invalid text must remain visible alongside the conversion error until cleared or replaced.
+        /// </summary>
+        [Test]
+        public async Task MudForm_ConversionError_PreservesInvalidTextAcrossSubmitRerenderAndAllowsClearing()
+        {
+            int? boundValue = null;
+            var comp = Context.Render<MudForm>(form => form
+                .AddChildContent<MudTextField<int?>>(field => field
+                    .Add(x => x.Value, boundValue)
+                    .Add(x => x.ValueChanged, EventCallback.Factory.Create<int?>(this, v => boundValue = v))));
+
+            var form = comp.Instance;
+            var fieldComp = comp.FindComponent<MudTextField<int?>>();
+            var field = fieldComp.Instance;
+
+            await fieldComp.Find("input").ChangeAsync("abc");
+            await fieldComp.Find("input").BlurAsync();
+
+            field.ConversionError.Should().BeTrue();
+            field.ReadText.Should().Be("abc");
+
+            // Simulate clicking Submit: validate the form and rerender the field with the unchanged bound Value (null).
+            await comp.InvokeAsync(() => form.ValidateAsync());
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
+            using (new AssertionScope())
+            {
+                form.IsValid.Should().BeFalse();
+                field.ConversionError.Should().BeTrue();
+                field.HasErrors.Should().BeTrue();
+                field.ReadText.Should().Be("abc");
+                fieldComp.Find("input").GetAttribute("value").Should().Be("abc");
+            }
+
+            // Clearing the invalid text clears the conversion error so submitting with null succeeds.
+            await fieldComp.Find("input").ChangeAsync(string.Empty);
+            await fieldComp.Find("input").BlurAsync();
+            await comp.InvokeAsync(() => form.ValidateAsync());
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
+            using (new AssertionScope())
+            {
+                boundValue.Should().BeNull();
+                field.ConversionError.Should().BeFalse();
+                field.HasErrors.Should().BeFalse();
+                field.ReadText.Should().BeNullOrEmpty();
+                form.IsValid.Should().BeTrue();
+            }
+        }
+
+        /// <summary>
+        /// #7518: Entering unparsable text into a non-immediate field with a non-default starting value
+        /// must keep the invalid text across the bind-Value echo instead of replacing it with default(T),
+        /// while external Value writes, ClearAsync, ResetAsync, and ForceRender still refresh the text.
+        /// </summary>
+        [Test]
+        public async Task MudForm_ConversionError_NonDefaultInitialValue_PreservesTextAcrossBindEcho()
+        {
+            int? nullableValue = 42;
+            var nonNullableValue = 42;
+            var comp = Context.Render<MudForm>(form => form
+                .AddChildContent(builder =>
+                {
+                    builder.OpenComponent<MudTextField<int?>>(0);
+                    builder.AddAttribute(1, nameof(MudTextField<int?>.Value), nullableValue);
+                    builder.AddAttribute(2, nameof(MudTextField<int?>.ValueChanged), EventCallback.Factory.Create<int?>(this, v => nullableValue = v));
+                    builder.CloseComponent();
+
+                    builder.OpenComponent<MudTextField<int>>(3);
+                    builder.AddAttribute(4, nameof(MudTextField<int>.Value), nonNullableValue);
+                    builder.AddAttribute(5, nameof(MudTextField<int>.ValueChanged), EventCallback.Factory.Create<int>(this, v => nonNullableValue = v));
+                    builder.CloseComponent();
+                }));
+
+            var form = comp.Instance;
+            var nullableComp = comp.FindComponent<MudTextField<int?>>();
+            var nonNullableComp = comp.FindComponent<MudTextField<int>>();
+            var nullableField = nullableComp.Instance;
+            var nonNullableField = nonNullableComp.Instance;
+
+            // Commit invalid text on both fields and echo the updated @bind-Value values (42 -> null / 42 -> 0) back through SetParametersAsync.
+            await nullableComp.Find("input").ChangeAsync("abc");
+            await nullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nullableValue));
+            await nonNullableComp.Find("input").ChangeAsync("xyz");
+            await nonNullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nonNullableValue));
+
+            using (new AssertionScope())
+            {
+                nullableValue.Should().BeNull();
+                nullableField.ConversionError.Should().BeTrue();
+                nullableField.ReadText.Should().Be("abc");
+                nullableComp.Find("input").GetAttribute("value").Should().Be("abc");
+
+                nonNullableValue.Should().Be(0);
+                nonNullableField.ConversionError.Should().BeTrue();
+                nonNullableField.ReadText.Should().Be("xyz");
+                nonNullableComp.Find("input").GetAttribute("value").Should().Be("xyz");
+            }
+
+            // Blurring and re-rendering with the unchanged bound values must continue preserving the unparsable text.
+            await nullableComp.Find("input").BlurAsync();
+            await nullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nullableValue));
+            await nonNullableComp.Find("input").BlurAsync();
+            await nonNullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nonNullableValue));
+
+            using (new AssertionScope())
+            {
+                nullableField.ConversionError.Should().BeTrue();
+                nullableField.ReadText.Should().Be("abc");
+                nullableComp.Find("input").GetAttribute("value").Should().Be("abc");
+
+                nonNullableField.ConversionError.Should().BeTrue();
+                nonNullableField.ReadText.Should().Be("xyz");
+                nonNullableComp.Find("input").GetAttribute("value").Should().Be("xyz");
+            }
+
+            // ForceRender(forceTextUpdate: true) followed by a Value parameter change refreshes Text via forceTextUpdate on OnValueParameterChangedAsync.
+            await comp.InvokeAsync(() => nullableField.ForceRender(true));
+            nullableValue = 99;
+            await nullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nullableValue));
+            using (new AssertionScope())
+            {
+                nullableField.ConversionError.Should().BeFalse();
+                nullableField.ReadText.Should().Be("99");
+                nullableComp.Find("input").GetAttribute("value").Should().Be("99");
+            }
+
+            // ForceRender(forceTextUpdate: true) followed by an unchanged Value rerender refreshes Text via _forceTextUpdate on SetParametersAsync.
+            await comp.InvokeAsync(() => nonNullableField.ForceRender(true));
+            await nonNullableComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, nonNullableValue));
+            nonNullableField.ReadText.Should().Be("0");
+            nonNullableComp.Find("input").GetAttribute("value").Should().Be("0");
+
+            // Re-enter invalid text on both fields, then verify ClearAsync and form.ResetAsync clear ConversionError and Text.
+            await nullableComp.Find("input").ChangeAsync("bad1");
+            await nullableComp.Find("input").BlurAsync();
+            await nonNullableComp.Find("input").ChangeAsync("bad2");
+            await nonNullableComp.Find("input").BlurAsync();
+            nullableField.ReadText.Should().Be("bad1");
+            nonNullableField.ReadText.Should().Be("bad2");
+
+            await comp.InvokeAsync(() => nullableField.ClearAsync());
+            using (new AssertionScope())
+            {
+                nullableField.ConversionError.Should().BeFalse();
+                nullableField.ReadText.Should().BeNullOrEmpty();
+            }
+
+            await comp.InvokeAsync(() => form.ResetAsync());
+            using (new AssertionScope())
+            {
+                nonNullableField.ConversionError.Should().BeFalse();
+                nonNullableField.ReadText.Should().BeNullOrEmpty();
+            }
+        }
+
         private delegate void KeyboardHandler(KeyboardEventArgs args);
 
         /// <summary>
