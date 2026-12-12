@@ -13,6 +13,7 @@ namespace MudBlazor
     public class MudDatePicker : MudBaseDatePicker
     {
         private DateTime? _selectedDate;
+        private DateTimeKind? _dateKind;
 
         /// <summary>
         /// Occurs when the <see cref="Date"/> has changed.
@@ -45,19 +46,23 @@ namespace MudBlazor
 
         protected async Task SetDateAsync(DateTime? date, bool updateValue, bool forceUpdate, bool suppressInteraction = false)
         {
-            if (_value != null && date != null && date.Value.Kind == DateTimeKind.Unspecified)
+            // Picks and typed dates come back Unspecified, so they take the Kind of the last accepted date, which outlives a clear (#3321).
+            // A date the parent assigns takes the current value's Kind, as before.
+            var kind = suppressInteraction ? _value?.Kind : _dateKind;
+            if (date is { Kind: DateTimeKind.Unspecified } && kind is { } k)
             {
-                date = DateTime.SpecifyKind(date.Value, _value.Value.Kind);
+                date = DateTime.SpecifyKind(date.Value, k);
             }
 
             var now = TimeProvider.GetUtcNow();
+            var isSameDate = _value == date && _value?.Kind == date?.Kind;
 
             /* See #7866 for more details
              * When the date is set in the UI, this method gets called with the same value multiple time. This guard
              * debounces the value to the same value in a short time frame is ignored. The debounce is ignored if
              * forceUpdate is true
              */
-            if (_value == date && (now - _lastSetTime).TotalMilliseconds < DebounceTimeoutMs && !forceUpdate)
+            if (isSameDate && (now - _lastSetTime).TotalMilliseconds < DebounceTimeoutMs && !forceUpdate)
             {
                 return;
             }
@@ -73,7 +78,7 @@ namespace MudBlazor
             // Only the user can produce text the converter rejects, so the programmatic parameter write is excluded too.
             // Blazor runs the Date setter on every render, even when the parent supplies the same value, so leaving it in
             // let any unrelated re-render mid-typing (a form's bound Errors, for instance) wipe the half-typed date (#13887).
-            if (_value != date || (date is null && !suppressInteraction && !string.IsNullOrEmpty(Text)))
+            if (!isSameDate || (date is null && !suppressInteraction && !string.IsNullOrEmpty(Text)))
             {
                 if (!suppressInteraction)
                 {
@@ -95,6 +100,10 @@ namespace MudBlazor
                         GetCulture().Calendar);
 
                 _value = date;
+                if (date is not null)
+                {
+                    _dateKind = date.Value.Kind;
+                }
 
                 var textChanged = false;
                 if (updateValue)
@@ -297,6 +306,12 @@ namespace MudBlazor
                     calendar.GetSecond(_selectedDate.Value),
                     (int)calendar.GetMilliseconds(_selectedDate.Value),
                     calendar);
+            }
+
+            // Keyboard navigation preserves HighlightedDate's Kind, so align with _dateKind if Date's Kind changed before submit.
+            if (_dateKind is { } kind)
+            {
+                _selectedDate = DateTime.SpecifyKind(_selectedDate.Value, kind);
             }
 
             await SetDateAsync(_selectedDate, true);

@@ -3610,5 +3610,247 @@ namespace MudBlazor.UnitTests.Components
             await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
             datePicker.Date.Should().Be(new DateTime(2023, expectedMonth, 15, 14, 30, 0));
         }
+
+        /// <summary>
+        /// #3321: clicking a calendar day preserves the initial DateTimeKind of Date.
+        /// </summary>
+        [Test]
+        [TestCase(DateTimeKind.Local)]
+        [TestCase(DateTimeKind.Utc)]
+        [TestCase(DateTimeKind.Unspecified)]
+        public async Task CalendarDayClick_PreservesInitialDateTimeKind(DateTimeKind initialKind)
+        {
+            var initialDate = new DateTime(2026, 4, 10, 0, 0, 0, initialKind);
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, initialDate));
+
+            var dayButton = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
+            await dayButton.ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(initialKind);
+        }
+
+        /// <summary>
+        /// #3321: clearing an editable date picker and typing a new date still preserves the initial DateTimeKind.
+        /// </summary>
+        [Test]
+        [TestCase(DateTimeKind.Local)]
+        [TestCase(DateTimeKind.Utc)]
+        public async Task ClearThenEditableInput_PreservesInitialDateTimeKind(DateTimeKind initialKind)
+        {
+            var initialDate = new DateTime(2026, 4, 10, 0, 0, 0, initialKind);
+            DateTime? emitted = null;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Editable, true)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.DateFormat, "yyyy-MM-dd")
+                .Add(x => x.Date, initialDate)
+                .Add(x => x.DateChanged, d => emitted = d));
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            comp.Instance.Date.Should().BeNull();
+            emitted.Should().BeNull();
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "2026-04-22" });
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 22));
+            comp.Instance.Date!.Value.Kind.Should().Be(initialKind);
+            emitted.Should().Be(new DateTime(2026, 4, 22));
+            emitted!.Value.Kind.Should().Be(initialKind);
+        }
+
+        /// <summary>
+        /// #3321: clearing a date picker and clicking a calendar day still preserves the initial DateTimeKind.
+        /// </summary>
+        [Test]
+        [TestCase(DateTimeKind.Local)]
+        [TestCase(DateTimeKind.Utc)]
+        public async Task ClearThenCalendarDayClick_PreservesInitialDateTimeKind(DateTimeKind initialKind)
+        {
+            var initialDate = new DateTime(2026, 4, 10, 0, 0, 0, initialKind);
+            DateTime? emitted = null;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, initialDate)
+                .Add(x => x.DateChanged, d => emitted = d));
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            comp.Instance.Date.Should().BeNull();
+
+            var dayButton = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
+            await dayButton.ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(initialKind);
+            emitted.Should().Be(new DateTime(2026, 4, 20));
+            emitted!.Value.Kind.Should().Be(initialKind);
+        }
+
+        /// <summary>
+        /// #3321: selecting a month with FixDay set preserves the initial DateTimeKind.
+        /// </summary>
+        [Test]
+        public async Task FixDay_MonthSelection_PreservesInitialDateTimeKind()
+        {
+            var initialDate = new DateTime(2026, 4, 15, 0, 0, 0, DateTimeKind.Local);
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.FixDay, 15)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, initialDate));
+
+            await comp.FindAll("button.mud-picker-month")[4].ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 5, 15));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Local);
+        }
+
+        /// <summary>
+        /// #3321 guard: a programmatic Date update to the same instant with another Utc or Local DateTimeKind takes effect immediately, even inside the 100ms debounce window.
+        /// </summary>
+        [Test]
+        public async Task ProgrammaticSameDateDifferentKind_UpdatesDateKindImmediately()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2026, 4, 10, 12, 0, 0, TimeSpan.Zero));
+
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Local)));
+
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Local);
+
+            // Same ticks, different Kind within the debounce window.
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc)));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+
+            var dayButton = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
+            await dayButton.ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// #3321 guard: an Unspecified date the parent assigns takes the Kind of the current value, as before, and so does a later pick.
+        /// </summary>
+        [Test]
+        public async Task ParentAssignedUnspecifiedDate_TakesCurrentKind()
+        {
+            DateTime? emitted = null;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc))
+                .Add(x => x.DateChanged, d => emitted = d));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Date, new DateTime(2026, 4, 12)));
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 12));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+            emitted.Should().BeNull();
+
+            await comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"))
+                .ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+            emitted.Should().Be(new DateTime(2026, 4, 20));
+            emitted!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// #3321 guard: starting from null, if the parent normalizes a picked date to Utc in DateChanged, the picker adopts Utc and preserves it across clears.
+        /// </summary>
+        [Test]
+        public async Task NullInitialDate_ParentNormalizesInDateChanged_PreservesNormalizedKind()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2026, 4, 10, 12, 0, 0, TimeSpan.Zero));
+
+            DateTime? normalized = null;
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, (DateTime?)null)
+                .Add(x => x.DateChanged, d => normalized = d.HasValue ? DateTime.SpecifyKind(d.Value, DateTimeKind.Utc) : null));
+
+            var day20 = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
+            await day20.ClickAsync();
+
+            // Parent hands back the same date normalized to Utc within the debounce window.
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Date, normalized));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+
+            // Clearing and picking a new day preserves Utc.
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            var day22 = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "22" && !b.ClassList.Contains("mud-adjacent-month"));
+            await day22.ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 22));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// #3321 guard: rejecting a disabled date with a different DateTimeKind must not corrupt the preserved DateTimeKind.
+        /// </summary>
+        [Test]
+        public async Task DisabledDateWithDifferentKind_DoesNotCorruptPreservedKind()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc))
+                .Add(x => x.IsDateDisabledFunc, d => d.Day == 15));
+
+            await comp.InvokeAsync(() => comp.Instance.GoToDate(new DateTime(2026, 4, 15, 0, 0, 0, DateTimeKind.Local)));
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 10));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            var day20 = comp.FindAll("button.mud-picker-calendar-day")
+                .Single(b => b.TextContent.Trim() == "20" && !b.ClassList.Contains("mud-adjacent-month"));
+            await day20.ClickAsync();
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 20));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// #3321 guard: a keyboard pick that steps from a rejected disabled date with a different DateTimeKind keeps the preserved DateTimeKind.
+        /// </summary>
+        [Test]
+        public async Task KeyboardPickFromRejectedDateWithDifferentKind_KeepsPreservedKind()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Date, new DateTime(2026, 4, 10, 0, 0, 0, DateTimeKind.Utc))
+                .Add(x => x.IsDateDisabledFunc, d => d.Day == 15));
+            Task PressAsync(string key) => comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            // The rejected date stays highlighted with its own Kind, and the arrow keys step from it.
+            await comp.InvokeAsync(() => comp.Instance.GoToDate(new DateTime(2026, 4, 15, 0, 0, 0, DateTimeKind.Local)));
+            await PressAsync("ArrowRight");
+            await PressAsync("Enter");
+
+            comp.Instance.Date.Should().Be(new DateTime(2026, 4, 16));
+            comp.Instance.Date!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
     }
 }
