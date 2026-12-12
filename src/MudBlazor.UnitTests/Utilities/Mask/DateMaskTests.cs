@@ -466,4 +466,226 @@ public class DateMaskTests
         // Assert
         mask.Text.Should().Be("2023/12");
     }
+
+    [Test]
+    [TestCase("MM/dd/yyyy", "1/1/2024", "01/01/2024")]
+    [TestCase("MM/dd/yyyy", "2/2/2024", "02/02/2024")]
+    [TestCase("MM/dd/yyyy", "3/3/2024", "03/03/2024")]
+    [TestCase("MM/dd/yyyy", "10/3/2024", "10/03/2024")]
+    [TestCase("MM/dd/yyyy", "11/2/2024", "11/02/2024")]
+    [TestCase("MM/dd/yyyy", "1/15/2024", "01/15/2024")]
+    [TestCase("MM/dd/yy", "1/2/24", "01/02/24")]
+    [TestCase("dd.MM.yyyy", "1.3.2024", "01.03.2024")]
+    [TestCase("dd.MM.yyyy", "3.1.2024", "03.01.2024")]
+    [TestCase("yyyy-MM-dd", "2024-1-03", "2024-01-03")]
+    [TestCase("yyyy-MM-dd", "2024-1-3", "2024-01-3")]
+    [TestCase("MM/yyyy", "1/2024", "01/2024")]
+    [TestCase("MM / dd / yyyy", "1 / 3 / 2024", "01 / 03 / 2024")]
+    [TestCase("MM / dd / yyyy", "1/3/2024", "01 / 03 / 2024")]
+    [TestCase("yyyy. MM. dd.", "2024. 1. 03.", "2024. 01. 03.")]
+    [TestCase("yyyy. MM.", "2024. 1.9", "2024. 01.")]
+    [TestCase("MM/dd/yyyy", "0/1/2024", "01/20/24")]
+    [TestCase("MM/dd/yyyy", "01/0/2024", "01/02/024")]
+    public void DateMask_SingleDigitMonthOrDayBeforeDelimiter_PadsWithLeadingZero(string pattern, string input, string expected)
+    {
+        var mask = new DateMask(pattern);
+
+        mask.SetText(input);
+
+        mask.Text.Should().Be(expected);
+    }
+
+    [Test]
+    public void DateMask_CustomChars_SingleDigitMonthAndDayBeforeDelimiter_Issue9898()
+    {
+        var mask = new DateMask("MM/DD/YYYY", 'Y', 'M', 'D');
+
+        mask.SetText("1/1/2024");
+        mask.Text.Should().Be("01/01/2024");
+
+        mask.SetText("11/2/2024");
+        mask.Text.Should().Be("11/02/2024");
+
+        mask.SetText("3/3/2024");
+        mask.Text.Should().Be("03/03/2024");
+
+        mask.SetText("10/3/2024");
+        mask.Text.Should().Be("10/03/2024");
+    }
+
+    [Test]
+    public void DateMask_InteractiveDelimiterAfterSingleDigit_PadsWithoutBreakingPlaceholderOrMidTextEdits()
+    {
+        // Interactive typing without placeholder: 1 / 3 / 2024
+        var mask = new DateMask("MM/dd/yyyy");
+        mask.Insert("");
+        mask.Insert(null);
+        mask.Insert("/");
+        mask.ToString().Should().Be("|");
+        mask.Insert("1");
+        mask.Insert("");
+        mask.Insert(null);
+        mask.ToString().Should().Be("1|");
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/|");
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/|");
+        mask.Insert("3");
+        mask.ToString().Should().Be("01/3|");
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/03/|");
+        mask.Insert("2024");
+        mask.ToString().Should().Be("01/03/2024|");
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/03/2024|");
+
+        // Zero before separator is not padded into "00"
+        mask.SetText("0");
+        mask.Insert("/");
+        mask.ToString().Should().Be("0|");
+        mask.SetText("01/0");
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/0|");
+
+        // Pressing delimiter inside an already-entered date must not shift existing digits
+        mask.SetText("12/05/2024");
+        mask.CaretPos = 1;
+        mask.Insert("/");
+        mask.Text.Should().Be("12/05/2024");
+
+        // Mid-text digit insert must not spuriously pad digits re-aligned in afterText
+        mask.SetText("01/05/2024");
+        mask.CaretPos = 0;
+        mask.Insert("1");
+        mask.Text.Should().Be("10/10/5202");
+
+        // Replacing a selection with a delimiter or delimited tail still pads the remaining single digit
+        mask.SetText("12/05/2024");
+        mask.Selection = (1, 10);
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/|");
+
+        mask.SetText("12/05/2024");
+        mask.Selection = (1, 10);
+        mask.Insert("/3/2024");
+        mask.ToString().Should().Be("01/03/2024|");
+
+        mask.SetText("1");
+        mask.Selection = (1, 1);
+        mask.Insert("/");
+        mask.ToString().Should().Be("01/|");
+
+        // Placeholder and clean-text round-trips ("1//", "01/2/") must not pad prematurely
+        var placeholderMask = new DateMask("MM/dd/yyyy") { Placeholder = '_' };
+        placeholderMask.Insert("1");
+        placeholderMask.Insert("_");
+        placeholderMask.ToString().Should().Be("1_/|__/____");
+        placeholderMask = new DateMask("MM/dd/yyyy") { Placeholder = '_' };
+        placeholderMask.Insert("1");
+        placeholderMask.SetText(placeholderMask.GetCleanText());
+        placeholderMask.Text.Should().Be("1_/__/____");
+        placeholderMask.UpdateFrom(new DateMask("MM/dd/yyyy") { Placeholder = '_' });
+        placeholderMask.ToString().Should().Be("1|_/__/____");
+        placeholderMask.Insert("2");
+        placeholderMask.ToString().Should().Be("12/|__/____");
+        placeholderMask.Insert("2");
+        placeholderMask.SetText(placeholderMask.GetCleanText());
+        placeholderMask.Text.Should().Be("12/2_/____");
+        placeholderMask.Insert("5");
+        placeholderMask.Insert("2024");
+        placeholderMask.Text.Should().Be("12/25/2024");
+
+        // Removing Placeholder via UpdateFrom must not prematurely pad "1_/__/____"
+        placeholderMask.Clear();
+        placeholderMask.Insert("1");
+        placeholderMask.UpdateFrom(new DateMask("MM/dd/yyyy"));
+        placeholderMask.Text.Should().Be("1");
+
+        // Interactive typing with placeholder: 1 / 3 / 2024
+        placeholderMask = new DateMask("MM/dd/yyyy") { Placeholder = '_' };
+        placeholderMask.Insert("1");
+        placeholderMask.Insert("/");
+        placeholderMask.ToString().Should().Be("01/|__/____");
+        placeholderMask.Insert("3");
+        placeholderMask.Insert("/");
+        placeholderMask.ToString().Should().Be("01/03/|____");
+        placeholderMask.Insert("2024");
+        placeholderMask.ToString().Should().Be("01/03/2024|");
+
+        // Batch SetText with placeholder still pads before real separator
+        placeholderMask.SetText("1/3/2024");
+        placeholderMask.Text.Should().Be("01/03/2024");
+
+        // Pressing delimiter after an unfilled day placeholder must not rewrite the placeholder into "0_"
+        placeholderMask.SetText("01");
+        placeholderMask.CaretPos = 4;
+        placeholderMask.Insert("/");
+        placeholderMask.Text.Should().Be("01/__/____");
+
+        // Multi-character delimiter masks: caret at end of month/day before " / " must not corrupt already-entered digits
+        var multiSepMask = new DateMask("MM / dd / yyyy") { Placeholder = '_' };
+        multiSepMask.SetText("1 ");
+        multiSepMask.Text.Should().Be("1_ / __ / ____");
+        multiSepMask.SetText("01");
+        multiSepMask.CaretPos = 2;
+        multiSepMask.Insert("/");
+        multiSepMask.Text.Should().Be("01 / __ / ____");
+        multiSepMask.SetText("01 / 02");
+        multiSepMask.CaretPos = 7;
+        multiSepMask.Insert("/");
+        multiSepMask.Text.Should().Be("01 / 02 / ____");
+
+        // Placeholder equal to the mask's own delimiter must never trigger separator padding
+        var sameCharMask = new DateMask("MM_dd_yyyy") { Placeholder = '_' };
+        sameCharMask.Insert("1");
+        sameCharMask.Insert("_");
+        sameCharMask.Text.Should().Be("1_________");
+        sameCharMask.SetText("12252024");
+        sameCharMask.Text.Should().Be("12_25_2024");
+    }
+
+    [Test]
+    public void DateMask_NonMatchingOrAbsentFieldDelimiter_DoesNotPad()
+    {
+        // Only the delimiter immediately following the field should trigger padding
+        var mixedMask = new DateMask("MM/dd-yyyy");
+        mixedMask.Insert("1");
+        mixedMask.Insert("-");
+        mixedMask.ToString().Should().Be("1|");
+        mixedMask.Insert("/");
+        mixedMask.ToString().Should().Be("01/|");
+        mixedMask.Insert("3");
+        mixedMask.Insert("/");
+        mixedMask.ToString().Should().Be("01/3|");
+        mixedMask.Insert("-");
+        mixedMask.ToString().Should().Be("01/03-|");
+
+        var compactMonthDay = new DateMask("MMdd/yyyy");
+        compactMonthDay.Insert("1");
+        compactMonthDay.Insert("/");
+        compactMonthDay.ToString().Should().Be("1|");
+
+        var trailingMonth = new DateMask("yyyy-MM");
+        trailingMonth.Insert("20241");
+        trailingMonth.Insert("-");
+        trailingMonth.ToString().Should().Be("2024-1|");
+
+        // Literal digits in fixed-century masks must not be treated as field separators
+        var fixedCenturyMonth = new DateMask("MM/20yy");
+        fixedCenturyMonth.Insert("1");
+        fixedCenturyMonth.Insert("2");
+        fixedCenturyMonth.ToString().Should().Be("12/2|");
+        fixedCenturyMonth.SetText("12025");
+        fixedCenturyMonth.Text.Should().Be("12/2025");
+        fixedCenturyMonth.SetText("1/025");
+        fixedCenturyMonth.Text.Should().Be("01/2025");
+
+        var fixedCenturyDay = new DateMask("MM/dd/19yy");
+        fixedCenturyDay.Insert("01");
+        fixedCenturyDay.Insert("1");
+        fixedCenturyDay.Insert("1");
+        fixedCenturyDay.ToString().Should().Be("01/11/19|");
+        fixedCenturyDay.SetText("1/1/19");
+        fixedCenturyDay.Text.Should().Be("01/01/1919");
+    }
 }
