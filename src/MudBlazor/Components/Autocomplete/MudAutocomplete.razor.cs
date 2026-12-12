@@ -1,6 +1,7 @@
 ﻿using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Logging;
+using MudBlazor.Services;
 using MudBlazor.Utilities;
 
 namespace MudBlazor
@@ -37,6 +38,8 @@ namespace MudBlazor
         private bool[] _itemDisabled = [];
         private List<int> _enabledItemIndices = [];
         private bool _handleNextFocus;
+        private bool _keyInterceptorConnected;
+        private bool _disposed;
 
         [Inject]
         private IScrollManager ScrollManager { get; set; } = null!;
@@ -46,6 +49,9 @@ namespace MudBlazor
 
         [Inject]
         private TimeProvider TimeProvider { get; set; } = null!;
+
+        [Inject]
+        private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
 
         protected string Classname =>
             new CssBuilder("mud-select")
@@ -646,6 +652,35 @@ namespace MudBlazor
             _isCleared = false;
 
             base.OnAfterRender(firstRender);
+        }
+
+        protected override async Task OnAfterRenderAsync(bool firstRender)
+        {
+            await base.OnAfterRenderAsync(firstRender);
+
+            var shouldConnect = Open && !_isProcessingValue;
+            if (_disposed || shouldConnect == _keyInterceptorConnected)
+            {
+                return;
+            }
+
+            _keyInterceptorConnected = shouldConnect;
+            if (_keyInterceptorConnected)
+            {
+                // Intercept Enter keydown only while the popover is open so picking a suggestion does not submit a surrounding form (#6657).
+                // Disconnecting while closed keeps Enter form submission working when the menu is closed and avoids per-instance interop cost on idle inputs.
+                var options = new KeyInterceptorOptions(
+                    "mud-input-slot",
+                    [
+                        new("Enter", preventDown: "key+none"),
+                        new("NumpadEnter", preventDown: "key+none")
+                    ]);
+                await KeyInterceptorService.SubscribeAsync(_componentId, options, static _ => { });
+            }
+            else
+            {
+                await KeyInterceptorService.UnsubscribeAsync(_componentId);
+            }
         }
 
         protected override Task UpdateTextPropertyAsync(bool updateValue)
@@ -1400,6 +1435,7 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override async ValueTask DisposeAsyncCore()
         {
+            _disposed = true;
             _debounceVersion++;
             if (_debounceTimer is not null)
             {
@@ -1418,6 +1454,12 @@ namespace MudBlazor
                     _cancellationTokenSrc.Dispose();
                 }
                 catch { /*ignored*/ }
+            }
+
+            if (_keyInterceptorConnected)
+            {
+                _keyInterceptorConnected = false;
+                await KeyInterceptorService.UnsubscribeAsync(_componentId);
             }
 
             await base.DisposeAsyncCore();
