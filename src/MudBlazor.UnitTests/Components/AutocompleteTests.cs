@@ -942,6 +942,65 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Option items prevent mousedown default so clicking an option keeps focus in the input without blinking or leaving _handleNextFocus armed (#12114).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_OptionClick_PreventsMouseDownDefaultAndKeepsFocus()
+        {
+            var blurCalls = 0;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.OpenOnFocus, true)
+                .Add(x => x.OnBlur, _ => blurCalls++)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Alabama", "Alaska"])));
+
+            await comp.Find("input").FocusAsync();
+            await comp.WaitForAssertionAsync(() => comp.Instance.Open.Should().BeTrue());
+
+            var listItemElements = provider.FindAll(".mud-list > .mud-list-item");
+            listItemElements.Should().HaveCount(2);
+            listItemElements.Should().OnlyContain(item => item.HasAttribute("blazor:onmousedown:preventDefault"));
+
+            await listItemElements[1].ClickAsync();
+
+            comp.Instance.ReadValue.Should().Be("Alaska");
+            comp.Instance.Open.Should().BeFalse();
+            blurCalls.Should().Be(0);
+            Context.JSInterop.Invocations.Should().NotContain(x => x.Identifier == "Blazor._internal.domWrapper.focus");
+
+            // Because the input stayed focused, _handleNextFocus must not remain armed for the next focus event.
+            await comp.Find("input").FocusAsync();
+            await comp.WaitForAssertionAsync(() => comp.Instance.Open.Should().BeTrue());
+            await comp.Find("input").BlurAsync();
+            blurCalls.Should().Be(1);
+        }
+
+        /// <summary>
+        /// Clicking an option when the menu was opened programmatically without focus still selects the item and suppresses OpenOnFocus reopening (#12114).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_OptionClickWhileUnfocused_SelectsWithoutReopening()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.OpenOnFocus, true)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Alabama", "Alaska"])));
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync());
+            comp.Instance.Open.Should().BeTrue();
+
+            await provider.FindAll(".mud-list-item")[0].ClickAsync();
+            Context.JSInterop.Invocations.Should().ContainSingle(x => x.Identifier == "Blazor._internal.domWrapper.focus");
+            // Simulate the focus event triggered by FocusAsync() when the input was not previously focused.
+            await comp.Find("input").FocusAsync();
+
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            comp.Instance.Open.Should().BeFalse();
+        }
+
+        /// <summary>
         /// A required autocomplete validates when the user leaves it with the menu closed (#5489).
         /// </summary>
         [Test]

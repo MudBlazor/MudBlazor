@@ -1513,8 +1513,12 @@ namespace MudBlazor
 
         private async Task ListItemOnClickAsync(T item)
         {
-            _handleNextFocus = true; // Let the event handler know it doesn't need to do anything.
-            await FocusAsync();
+            if (!_isFocused)
+            {
+                // Option items prevent mousedown default to keep input focus, so only refocus when opened unfocused (#12114).
+                _handleNextFocus = true;
+                await FocusAsync();
+            }
 
             await SelectOptionAsync(item);
         }
