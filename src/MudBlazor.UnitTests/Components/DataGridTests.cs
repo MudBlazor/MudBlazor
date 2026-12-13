@@ -11980,6 +11980,188 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clearing SortDefinitions directly hides the header sort-index numbers and clears sort directions (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridClearSortDefinitions_HidesHeaderSortIndex()
+        {
+            var comp = Context.Render<DataGridSortableTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridSortableTest.Item>>();
+
+            await comp.InvokeAsync(() => dataGrid.Instance.ExtendSortAsync("Name", SortDirection.Ascending, x => x.Name));
+            await comp.InvokeAsync(() => dataGrid.Instance.ExtendSortAsync("Value", SortDirection.Descending, x => x.Value));
+
+            var sortIndicesBefore = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesBefore[0].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[0].TextContent.Should().Be("1");
+            sortIndicesBefore[1].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[1].TextContent.Should().Be("2");
+
+            await comp.InvokeAsync(() => dataGrid.Instance.SortDefinitions.Clear());
+            comp.Render();
+
+            var sortIndicesAfter = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesAfter.Should().OnlyContain(span => span.ClassList.Contains("invisible"));
+            dataGrid.FindAll("thead .sort-direction-icon").Should().OnlyContain(icon =>
+                !icon.ClassList.Contains("mud-direction-asc") && !icon.ClassList.Contains("mud-direction-desc"));
+        }
+
+        /// <summary>
+        /// Caller-supplied SortDefinitions show matching header sort-index numbers immediately and hide them when replaced (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridInitialAndReplacedSortDefinitions_SyncHeaderSortIndex()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73),
+                new TestModel1("C", 33)
+            };
+            var sortDefinitions = new Dictionary<string, SortDefinition<TestModel1>>
+            {
+                ["Name"] = new("Name", false, 0, item => item.Name),
+                ["Age"] = new("Age", true, 1, item => item.Age)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.SortDefinitions, sortDefinitions)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, int?>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<TestModel1, int?>.Property), (Expression<Func<TestModel1, int?>>)(x => x.Age));
+                    builder.CloseComponent();
+                }));
+
+            var sortIndicesBefore = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesBefore[0].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[0].TextContent.Should().Be("1");
+            sortIndicesBefore[1].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[1].TextContent.Should().Be("2");
+            var sortIconsBefore = dataGrid.FindAll("thead .sort-direction-icon");
+            sortIconsBefore[0].ClassList.Should().Contain("mud-direction-asc");
+            sortIconsBefore[1].ClassList.Should().Contain("mud-direction-desc");
+
+            await dataGrid.SetParametersAndRenderAsync(parameters =>
+                parameters.Add(x => x.SortDefinitions, new Dictionary<string, SortDefinition<TestModel1>>()));
+
+            var sortIndicesAfter = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesAfter.Should().OnlyContain(span => span.ClassList.Contains("invisible"));
+            dataGrid.FindAll("thead .sort-direction-icon").Should().OnlyContain(icon =>
+                !icon.ClassList.Contains("mud-direction-asc") && !icon.ClassList.Contains("mud-direction-desc"));
+        }
+
+        /// <summary>
+        /// Columns with InitialDirection set in multiple-sort mode show their sort-index numbers on initial render (#9249).
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirectionColumns_ShowHeaderSortIndex()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Ascending);
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, int?>>(3);
+                    builder.AddAttribute(4, nameof(PropertyColumn<TestModel1, int?>.Property), (Expression<Func<TestModel1, int?>>)(x => x.Age));
+                    builder.AddAttribute(5, nameof(Column<TestModel1>.InitialDirection), SortDirection.Descending);
+                    builder.CloseComponent();
+                }));
+
+            var sortIndices = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndices[0].ClassList.Should().NotContain("invisible");
+            sortIndices[0].TextContent.Should().Be("1");
+            sortIndices[1].ClassList.Should().NotContain("invisible");
+            sortIndices[1].TextContent.Should().Be("2");
+        }
+
+        /// <summary>
+        /// Non-sortable columns keep SortIndex at -1 even when their PropertyName is present in SortDefinitions (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridUnsortableColumn_DoesNotShowSortIndexInColumnsPanel()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73)
+            };
+            var sortDefinitions = new Dictionary<string, SortDefinition<TestModel1>>
+            {
+                ["Name"] = new("Name", false, 0, item => item.Name)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.ShowMenuIcon, true)
+                .Add(x => x.SortDefinitions, sortDefinitions)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(4, nameof(Column<TestModel1>.Sortable), false);
+                    builder.CloseComponent();
+                }));
+
+            dataGrid.Instance.RenderedColumns[0].SortIndex.Should().Be(0);
+            dataGrid.Instance.RenderedColumns[1].SortIndex.Should().Be(-1);
+
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.ShowColumnsPanel());
+            var panelIndices = provider.FindAll(".mud-popover .mud-sort-index");
+            panelIndices.Should().HaveCount(2);
+            panelIndices[0].ClassList.Should().NotContain("invisible");
+            panelIndices[0].TextContent.Should().Be("1");
+            panelIndices[1].ClassList.Should().Contain("invisible");
+        }
+
+        private sealed class SortIndexProbeColumn : Column<TestModel1>
+        {
+            public SortIndexProbeColumn(string propertyName)
+            {
+                PropertyName = propertyName;
+            }
+
+            public override string PropertyName { get; }
+
+            protected internal override object CellContent(TestModel1 item) => null;
+
+            protected internal override object PropertyFunc(TestModel1 item) => null;
+
+            protected internal override void SetProperty(object item, object value) { }
+        }
+
+        /// <summary>
+        /// Column.SortIndex returns -1 when PropertyName is blank or DataGrid is null (#9249).
+        /// </summary>
+        [Test]
+        public void DataGridColumnSortIndex_HandlesMissingPropertyNameAndDataGrid()
+        {
+            new SortIndexProbeColumn(null).SortIndex.Should().Be(-1);
+            new SortIndexProbeColumn(" ").SortIndex.Should().Be(-1);
+            new SortIndexProbeColumn("Name").SortIndex.Should().Be(-1);
+        }
+
+        /// <summary>
         /// Header cells omit aria-sort when sorting is disabled.
         /// </summary>
         [Test]
