@@ -47,7 +47,7 @@
                           TextChanged="OnTextChangedAsync"
                           @onfocus="@OnInputFocusedAsync"
                           OnBlur="OnInputBlurredAsync"
-                          OnKeyDown="@OnInputKeyDownAsync"
+                          OnKeyDown="@OnInputKeyDownAsync" KeyDownPreventDefault="KeyDownPreventDefault"
                           OnKeyUp="@OnInputKeyUpAsync" KeyUpPreventDefault="KeyUpPreventDefault"
                           Placeholder="@Placeholder" Immediate="true"
                           InputMode="@InputMode" Pattern="@Pattern"
