@@ -849,6 +849,50 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Opening a popover with only NoItemsTemplate does not intercept Enter, and transitioning from items to NoItemsTemplate disconnects it (#6657).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_OpenWithNoItemsTemplate_DoesNotInterceptEnterKeyDown()
+        {
+            RenderFragment noItemsTemplate = builder => builder.AddContent(0, "No matches");
+
+            var emptyComp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.CoerceValue, true)
+                .Add(x => x.NoItemsTemplate, noItemsTemplate)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>([])));
+            var emptyComponentId = emptyComp.Find("div.mud-autocomplete").Id!;
+
+            await emptyComp.InvokeAsync(() => emptyComp.Instance.OpenMenuAsync());
+            emptyComp.Instance.Open.Should().BeTrue();
+            Context.JSInterop.Invocations.Should().NotContain(x => x.Identifier == "mudKeyInterceptor.connect" && Equals(x.Arguments[1], emptyComponentId));
+
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.CoerceValue, true)
+                .Add(x => x.NoItemsTemplate, noItemsTemplate)
+                .Add(x => x.SearchFunc, (value, _) => Task.FromResult<IEnumerable<string>>(
+                    string.IsNullOrEmpty(value) || "Alabama".Contains(value, StringComparison.OrdinalIgnoreCase) ? ["Alabama"] : [])));
+            var componentId = comp.Find("div.mud-autocomplete").Id!;
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync());
+            comp.Instance.Open.Should().BeTrue();
+            Context.JSInterop.Invocations["mudKeyInterceptor.connect"]
+                .Should().ContainSingle(x => Equals(x.Arguments[1], componentId));
+
+            await comp.Find("input").InputAsync("zzz");
+            await comp.WaitForAssertionAsync(() =>
+                Context.JSInterop.Invocations["mudKeyInterceptor.disconnect"]
+                    .Should().ContainSingle(x => Equals(x.Arguments[0], componentId)));
+            comp.Instance.Open.Should().BeTrue();
+
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            comp.Instance.ReadValue.Should().Be("zzz");
+            Context.JSInterop.Invocations["mudKeyInterceptor.connect"]
+                .Should().ContainSingle(x => Equals(x.Arguments[1], componentId));
+        }
+
+        /// <summary>
         /// KeyDownPreventDefault is forwarded to the underlying MudInput (#6657).
         /// </summary>
         [Test]

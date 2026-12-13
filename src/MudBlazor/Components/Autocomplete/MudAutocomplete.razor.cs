@@ -658,7 +658,7 @@ namespace MudBlazor
         {
             await base.OnAfterRenderAsync(firstRender);
 
-            var shouldConnect = Open && !_isProcessingValue;
+            var shouldConnect = Open && !_isProcessingValue && _items is { Length: > 0 };
             if (_disposed || shouldConnect == _keyInterceptorConnected)
             {
                 return;
