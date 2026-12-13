@@ -378,6 +378,54 @@ namespace MudBlazor.UnitTests.Components
             Assert.Throws<ElementNotFoundException>(() => comp.Find("#my-content"));
         }
 
+        /// <summary>
+        /// Attributes set on the provider land on its root container, so accessibility tooling can label or scope it.
+        /// </summary>
+        [Test]
+        public void MudPopoverProvider_UserAttributes_AreAppliedToRootContainer()
+        {
+            var comp = Context.Render<MudPopoverProvider>(parameters => parameters
+                .Add(x => x.UserAttributes, new Dictionary<string, object>
+                {
+                    ["role"] = "region",
+                    ["aria-label"] = "Popovers",
+                    ["data-testid"] = "popover-provider"
+                }));
+
+            var root = comp.Find("div.mud-popover-provider");
+            root.GetAttribute("role").Should().Be("region");
+            root.GetAttribute("aria-label").Should().Be("Popovers");
+            root.GetAttribute("data-testid").Should().Be("popover-provider");
+        }
+
+        /// <summary>
+        /// The root container keeps its configured class and gains nothing else when no attributes are passed.
+        /// </summary>
+        [Test]
+        public void MudPopoverProvider_RootContainer_KeepsContainerClassWithoutUserAttributes()
+        {
+            var comp = Context.Render<MudPopoverProvider>();
+
+            var root = comp.Find("div.mud-popover-provider");
+            root.GetAttribute("class").Should().Be("mud-popover-provider");
+            root.HasAttribute("role").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// The Class and Style parameters combine with the container class instead of being silently dropped.
+        /// </summary>
+        [Test]
+        public void MudPopoverProvider_ClassAndStyle_RenderOnRootContainer()
+        {
+            var comp = Context.Render<MudPopoverProvider>(parameters => parameters
+                .Add(x => x.Class, "my-extra-class")
+                .Add(x => x.Style, "z-index: 99;"));
+
+            var root = comp.Find("div.mud-popover-provider");
+            root.GetAttribute("class").Should().Be("mud-popover-provider my-extra-class");
+            root.GetAttribute("style").Should().Be("z-index: 99;");
+        }
+
         //[TestCase(false)] always blocks duplicate provider with latest change
         [TestCase(true)]
         public async Task MudPopoverProvider_ThrowOnDuplicate(bool throwOnDuplicateProvider)
