@@ -69,7 +69,8 @@
     protected override void OnAfterRender(bool firstRender) => _renderedGroup = Group;
 
     // A color or shadow then wraps between its parts instead of inside a number.
-    private static MarkupString BreakAfterCommas(string value) => new(System.Net.WebUtility.HtmlEncode(value).Replace(",", ",<wbr>"));
+    // Hidden from assistive technology, because Chromium otherwise names the cell with a space at each break.
+    private static MarkupString BreakAfterCommas(string value) => new(System.Net.WebUtility.HtmlEncode(value).Replace(",", ",<wbr aria-hidden=\"true\">"));
 
     private async Task CopyAsync(string name)
     {

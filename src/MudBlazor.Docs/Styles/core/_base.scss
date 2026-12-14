@@ -248,6 +248,9 @@
       background-color: var(--mud-palette-white);
       border: 1px solid var(--mud-palette-text-primary);
       border-radius: var(--mud-default-borderradius);
+      // Left out of a selection, which Chromium otherwise copies with a line break before the value.
+      -webkit-user-select: none;
+      user-select: none;
 
       span {
         display: block;
