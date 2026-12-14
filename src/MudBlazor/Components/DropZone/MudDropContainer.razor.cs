@@ -24,6 +24,10 @@ namespace MudBlazor
         private MudDragAndDropItemTransaction<T>? _transaction;
         private readonly Dictionary<string, MudDropZone<T>> _mudDropZones = new();
 
+        // The Items instance a Refresh() outside of a drag has shown, until the next parameters arrive.
+        private IEnumerable<T>? _refreshedItems;
+        private bool _itemsReplacedAfterRefresh;
+
         protected string Classname =>
             new CssBuilder("mud-drop-container")
                 .AddClass(Class)
@@ -186,6 +190,11 @@ namespace MudBlazor
         public event EventHandler? RefreshRequested;
 
         /// <summary>
+        /// Occurs when the render that follows a refresh has replaced <see cref="Items"/>, so the refresh has to be repeated for the new items.
+        /// </summary>
+        internal event EventHandler? ItemsReplacedAfterRefresh;
+
+        /// <summary>
         /// Starts a new drag-and-drop operation.
         /// </summary>
         /// <param name="item">The item to drag.</param>
@@ -197,6 +206,11 @@ namespace MudBlazor
         {
             var createTransaction = new MudDragAndDropItemTransaction<T>(item, identifier, index, commitCallback, cancelCallback);
             _transaction = createTransaction;
+
+            // A drop can change the order of the items, which a refresh from before the drag must not reset.
+            _refreshedItems = null;
+            _itemsReplacedAfterRefresh = false;
+
             TransactionStarted?.Invoke(this, createTransaction);
             ItemPicked.InvokeAsync(createTransaction);
         }
@@ -397,8 +411,43 @@ namespace MudBlazor
         /// Refreshes the drop zone and all items within.
         /// </summary>
         /// <remarks>
-        /// When called, the <see cref="RefreshRequested"/> event is raised.  This is typically used when adding items to the collection or changing values of items.
+        /// When called, the <see cref="RefreshRequested"/> event is raised.  This is typically used when adding items to the collection, changing values of items, or replacing <see cref="Items"/>.
         /// </remarks>
-        public void Refresh() => RefreshRequested?.Invoke(this, EventArgs.Empty);
+        public void Refresh()
+        {
+            if (_transaction is null)
+            {
+                _refreshedItems = Items;
+            }
+
+            RefreshRequested?.Invoke(this, EventArgs.Empty);
+        }
+
+        /// <inheritdoc />
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+
+            // A handler that replaces Items and calls Refresh() does so before its component renders, so the zones have only refreshed the old items.
+            if (_refreshedItems is not null && !ReferenceEquals(_refreshedItems, Items))
+            {
+                _itemsReplacedAfterRefresh = true;
+            }
+
+            _refreshedItems = null;
+        }
+
+        /// <inheritdoc />
+        protected override void OnAfterRender(bool firstRender)
+        {
+            base.OnAfterRender(firstRender);
+
+            // This waits for the render so it skips the zones that the render removed, which ItemsSelector may no longer know.
+            if (_itemsReplacedAfterRefresh)
+            {
+                _itemsReplacedAfterRefresh = false;
+                ItemsReplacedAfterRefresh?.Invoke(this, EventArgs.Empty);
+            }
+        }
     }
 }
