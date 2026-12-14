@@ -1626,6 +1626,30 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Running an item with a key passes click arguments, so a handler that reads them doesn't throw.
+        /// </summary>
+        [Test]
+        [TestCase("ArrowRight")]
+        [TestCase("Enter")]
+        public async Task Menu_KeyOnFocusedItem_PassesClickArguments(string key)
+        {
+            var received = new List<MouseEventArgs>();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .Add(x => x.Label, "Actions")
+                .AddChildContent<MudMenuItem>(item => item
+                    .Add(x => x.Label, "Open")
+                    .Add(x => x.OnClick, (MouseEventArgs e) => received.Add(e))));
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            received.Should().ContainSingle().Which.Should().NotBeNull();
+        }
+
+        /// <summary>
         /// The arrow key that opens submenus does not invoke OnClick on a disabled item, in either layout direction.
         /// </summary>
         [Test]
