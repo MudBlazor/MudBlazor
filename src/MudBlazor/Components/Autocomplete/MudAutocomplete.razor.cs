@@ -1031,12 +1031,12 @@ namespace MudBlazor
                 case "Tab":
                     if (Open)
                     {
-                        if (SelectValueOnTab)
+                        if (SelectValueOnTab && !GetReadOnlyState())
                             await OnEnterKeyAsync();
                     }
                     await CloseMenuAsync();
                     break;
-                case "ArrowDown":
+                case "ArrowDown" when !GetReadOnlyState():
                     if (Open)
                     {
                         await SelectAdjacentItemAsync(+1);
@@ -1046,7 +1046,7 @@ namespace MudBlazor
                         await OpenMenuAsync();
                     }
                     break;
-                case "ArrowUp":
+                case "ArrowUp" when args.AltKey || !GetReadOnlyState():
                     if (args.AltKey)
                     {
                         await CloseMenuAsync();
@@ -1069,8 +1069,7 @@ namespace MudBlazor
         {
             switch (args.Key)
             {
-                case "Enter":
-                case "NumpadEnter":
+                case "Enter" or "NumpadEnter" when !GetReadOnlyState():
                     if (_skipNextEnterKeyUp || _elementReference.IsClearing)
                     {
                         // A stray keyup from clear-button activation; the keystroke began on the button, not the input.
@@ -1096,7 +1095,7 @@ namespace MudBlazor
                 case "Escape":
                     await CloseMenuAsync();
                     break;
-                case "Backspace":
+                case "Backspace" when !GetReadOnlyState():
                     if (args.CtrlKey && args.ShiftKey)
                     {
                         await ResetAsync();
