@@ -2401,6 +2401,29 @@ namespace MudBlazor.UnitTests.Components
             events.Last().Should().Be("saved Ben");
         }
 
+        /// <summary>
+        /// A row opened again while its earlier edit is being validated can still be canceled after that edit is saved.
+        /// </summary>
+        [Test]
+        public async Task TableInlineEdit_ReturnToRowWhileValidating_CancelsNewEdit()
+        {
+            var events = new List<string>();
+            var validating = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderValidatedEditTable(validating.Task, events);
+
+            await comp.Find("button[aria-label='Edit row']").ClickAsync();
+            var commit = comp.Find("button[aria-label='Commit edit']").ClickAsync();
+            // Only the row that isn't being edited has an edit button, so this opens Ben and then Alice.
+            await comp.Find("button[aria-label='Edit row']").ClickAsync();
+            await comp.Find("button[aria-label='Edit row']").ClickAsync();
+            validating.SetResult(null);
+            await commit;
+            await comp.Find("button[aria-label='Edit row']").ClickAsync();
+
+            events.Should().Equal("canceled Alice", "canceled Ben", "saved Alice", "canceled Alice");
+            comp.FindAll("input").Should().ContainSingle().Which.GetAttribute("value").Should().Be("Ben");
+        }
+
         [Theory]
         [TestCase(TableApplyButtonPosition.StartAndEnd)]
         [TestCase(TableApplyButtonPosition.Start)]

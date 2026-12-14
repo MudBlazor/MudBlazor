@@ -388,11 +388,16 @@ namespace MudBlazor
                 table.SetEditingItem(null);
             }
 
+            var isEditedAgain = ReferenceEquals(table._editingItem, Item);
+
             // Trigger the commit event
             Context?.Table?.OnCommitEditHandler(ev, Item);
 
             // Trigger the row edit commit event
             Context?.Table?.RowEditCommit?.Invoke(Item);
+
+            // The state below belongs to the new edit if this row was opened again during validation.
+            if (isEditedAgain) return;
 
             // Set to true that the item has been committed
             // Set to false that the item has been canceled
