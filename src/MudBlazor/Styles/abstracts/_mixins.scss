@@ -65,7 +65,7 @@
   }
 }
 
-// State layer of a control: its content color at the opacity of the given state (hover, focus, active or dragged).
+// State layer of a control: its content color at the opacity of the given state (hover, focus or active).
 // $color is a palette color that has an -rgb variable, such as primary or text-primary.
 // The tokens are defined in core/_state.scss.
 @function mud-state-layer($color, $state) {

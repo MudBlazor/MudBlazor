@@ -2,13 +2,13 @@
 // A control shows hover, focus and pressed by painting a layer of its content color over itself at one of these opacities.
 // The names follow the Material Design 3 state layer tokens and the values are the Material 2 ones MudBlazor has always used.
 // Override them from your own stylesheet, on :root or on any element to scope them.
-:root {
+// :where() keeps these defaults at zero specificity, so an override wins wherever its stylesheet is loaded, and :host makes them reach a shadow root.
+:where(:root, :host) {
   // Matches the default of Palette.HoverOpacity, which the theme bakes into the --mud-palette-*-hover colors.
   --mud-state-hover-opacity: 0.06;
   --mud-state-focus-opacity: 0.12;
   // The pressed layer is the ripple, so it follows Palette.RippleOpacity.
   --mud-state-pressed-opacity: var(--mud-ripple-opacity, 0.1);
-  --mud-state-dragged-opacity: 0.08;
   // Background of a control while it is pressed (:active).
   // Without a ripple the background carries the pressed layer itself, on top of the hover layer.
   --mud-state-active-opacity: calc(var(--mud-state-hover-opacity) + var(--mud-state-pressed-opacity));

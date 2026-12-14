@@ -74,8 +74,9 @@
     border-top-right-radius: 4px;
 
     @media(hover: hover) and (pointer: fine) {
+      // Not built from the hover token: this is the Material 2 value for a filled field, its 0.09 fill plus a 4% hover layer.
       &:hover {
-        background-color: rgba(0, 0, 0, calc(0.09 + var(--mud-state-hover-opacity)));
+        background-color: rgba(0, 0, 0, 0.13);
       }
     }
 
