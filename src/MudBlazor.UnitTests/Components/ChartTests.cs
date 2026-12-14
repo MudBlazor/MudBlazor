@@ -441,6 +441,30 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Verifies that a heat map switching between two series lists shows each one without emptying the other.
+        /// </summary>
+        [Test]
+        public async Task HeatMap_ShouldNotEmptyReplacedSeriesList()
+        {
+            var thisWeek = new List<ChartSeries<double>> { new() { Name = "This week", Data = new([1, 2]) } };
+            var lastWeek = new List<ChartSeries<double>> { new() { Name = "Last week", Data = new([3, 4]) } };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, thisWeek)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { ValueFormatString = "F0" })
+            );
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, lastWeek));
+            comp.FindAll(".mud-chart-cell text").Select(text => text.TextContent.Trim()).Should().Equal("3", "4");
+            thisWeek.Should().ContainSingle();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, thisWeek));
+            comp.FindAll(".mud-chart-cell text").Select(text => text.TextContent.Trim()).Should().Equal("1", "2");
+            lastWeek.Should().ContainSingle();
+        }
+
+        /// <summary>
         /// Verifies that a heat map series without data gets no smooth gradients and shows as missing data to its neighbors.
         /// </summary>
         [Test]
