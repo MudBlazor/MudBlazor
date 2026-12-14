@@ -286,7 +286,7 @@ namespace MudBlazor
                 // set initial sort
                 SortDirection = Column.InitialDirection;
                 Debug.Assert(Column.PropertyName is not null);
-                await InvokeAsync(() => DataGrid.ExtendSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc()));
+                await InvokeAsync(() => DataGrid.ExtendSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc(), Column.Comparer));
             }
 
             if (DataGrid != null)
