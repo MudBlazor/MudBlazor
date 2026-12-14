@@ -2,6 +2,7 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -414,6 +415,226 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
+        }
+
+        private sealed record SortPerson(string Name, int Age, string City);
+
+        private static readonly SortPerson[] _sortPeople =
+        [
+            new("Bob", 40, "Oslo"),
+            new("Cid", 20, "Lima"),
+            new("Ada", 30, "Rome"),
+        ];
+
+        /// <summary>
+        /// A header with one sort label per column, in which columns keep their identity when others are added or removed.
+        /// </summary>
+        private static RenderFragment SortHeader(params (string Name, SortDirection InitialDirection)[] columns) => SortHeader(true, columns);
+
+        private static RenderFragment SortHeader(bool keyed, (string Name, SortDirection InitialDirection)[] columns) => builder =>
+        {
+            foreach (var (name, initialDirection) in columns)
+            {
+                builder.OpenComponent<MudTh>(0);
+                builder.SetKey(keyed ? name : null);
+                builder.AddComponentParameter(1, nameof(MudTh.ChildContent), (RenderFragment)(th =>
+                {
+                    th.OpenComponent<MudTableSortLabel<SortPerson>>(0);
+                    AddSortLabelParameters(th, name, initialDirection);
+                    th.CloseComponent();
+                }));
+                builder.CloseComponent();
+            }
+        };
+
+        private static void AddSortLabelParameters(RenderTreeBuilder builder, string name, SortDirection initialDirection)
+        {
+            builder.AddComponentParameter(1, nameof(MudTableSortLabel<SortPerson>.InitialDirection), initialDirection);
+            builder.AddComponentParameter(2, nameof(MudTableSortLabel<SortPerson>.SortBy), (Func<SortPerson, object>)(x => SortValue(x, name)));
+            builder.AddComponentParameter(3, nameof(MudTableSortLabel<SortPerson>.SortLabel), name);
+            builder.AddComponentParameter(4, nameof(MudTableSortLabel<SortPerson>.ChildContent), (RenderFragment)(c => c.AddContent(0, name)));
+        }
+
+        private static object SortValue(SortPerson person, string column) => column switch
+        {
+            "Name" => person.Name,
+            "Age" => person.Age,
+            _ => person.City,
+        };
+
+        private static IElement FindSortLabel(IRenderedComponent<MudTable<SortPerson>> comp, string column)
+            => comp.FindAll("span.mud-table-sort-label").Single(x => x.TextContent.Trim() == column);
+
+        private static IEnumerable<string> SortedColumns(IRenderedComponent<MudTable<SortPerson>> comp)
+            => comp.FindAll("span.mud-table-sort-label")
+                .Where(x => x.QuerySelector(".mud-direction-asc, .mud-direction-desc") is not null)
+                .Select(x => x.TextContent.Trim());
+
+        private static IEnumerable<string> RowNames(IRenderedComponent<MudTable<SortPerson>> comp)
+            => comp.FindAll("tbody tr td").Select(x => x.TextContent);
+
+        /// <summary>
+        /// Showing another column keeps the sort the user chose, including no sort at all.
+        /// </summary>
+        [TestCase(1, new[] { "Age" }, new[] { "Cid", "Ada", "Bob" })]
+        [TestCase(2, new[] { "Age" }, new[] { "Bob", "Ada", "Cid" })]
+        [TestCase(3, new string[0], new[] { "Bob", "Cid", "Ada" })]
+        public async Task TableSort_ColumnShownAfterUserSort_KeepsSort(int clicks, string[] sortedColumns, string[] names)
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.AllowUnsorted, true)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
+
+            for (var i = 0; i < clicks; i++)
+            {
+                await FindSortLabel(comp, "Age").ClickAsync();
+            }
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            comp.FindAll("span.mud-table-sort-label").Count.Should().Be(3);
+            SortedColumns(comp).Should().Equal(sortedColumns);
+            RowNames(comp).Should().Equal(names);
+        }
+
+        /// <summary>
+        /// With ServerData, showing another column keeps the arrow on the column the loaded rows are sorted by.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnShownAfterUserSortWithServerData_KeepsSort()
+        {
+            var requests = new List<string>();
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add(state.SortLabel);
+                    return Task.FromResult(new TableData<SortPerson> { Items = _sortPeople.OrderBy(x => SortValue(x, state.SortLabel)), TotalItems = _sortPeople.Length });
+                })
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.None))));
+
+            requests.Should().Equal("Name", "Age");
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+
+            await comp.InvokeAsync(comp.Instance.ReloadServerData);
+            requests.Should().Equal("Name", "Age", "Age");
+        }
+
+        /// <summary>
+        /// In a header loop without keys, a column inserted before the sorted one takes over its label, and the rows follow the arrow.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnInsertedInUnkeyedLoopAfterUserSort_SortsByColumnWithArrow()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)]))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("City", SortDirection.None), ("Age", SortDirection.None)])));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Replacing the sorted label with another one in the same render applies the initial sort, although the new label is added before the old one is removed.
+        /// </summary>
+        [Test]
+        public async Task TableSort_SortedLabelReplacedInOneRender_AppliesInitialDirection()
+        {
+            static RenderFragment Labels(params (string Name, SortDirection InitialDirection)[] labels) => builder =>
+            {
+                foreach (var (name, initialDirection) in labels)
+                {
+                    builder.OpenComponent<MudTableSortLabel<SortPerson>>(0);
+                    builder.SetKey(name);
+                    AddSortLabelParameters(builder, name, initialDirection);
+                    builder.CloseComponent();
+                }
+            };
+
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, Labels(("Name", SortDirection.None), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, Labels(("Name", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Until the user sorts, a column that is shown later still applies the current InitialDirection values.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnShownBeforeUserSort_AppliesInitialDirection()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.None), ("Age", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Hiding the sorted column and showing it again returns to the initial sort and its arrow.
+        /// </summary>
+        [Test]
+        public async Task TableSort_SortedColumnHiddenAndShown_AppliesInitialDirection()
+        {
+            var bothColumns = SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None));
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, bothColumns)
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending))));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.HeaderContent, bothColumns));
+
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
+        }
+
+        /// <summary>
+        /// Calling InitializeSorting after the user sorted returns to the initial sort, which a column shown later keeps.
+        /// </summary>
+        [Test]
+        public async Task TableSort_InitializeSortingAfterUserSort_AppliesInitialDirection()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.InvokeAsync(comp.Instance.Context.InitializeSorting);
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.None))));
+
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
         }
 
         /// <summary>

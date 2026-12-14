@@ -92,6 +92,8 @@ namespace MudBlazor
     {
         private MudTr? _editedRow;
         private IEqualityComparer<T>? _comparer;
+        private MudTableSortLabel<T>? _chosenSortLabel;
+        private bool _initialSortSkipped;
 
         /// <summary>
         /// The comparer used to determine selected rows.
@@ -270,6 +272,8 @@ namespace MudBlazor
         public async Task SetSortFunc(MudTableSortLabel<T> label, bool overrideDirectionNone = false)
         {
             CurrentSortLabel = label;
+            _chosenSortLabel = label;
+            _initialSortSkipped = false;
             if (label.SortDirection == SortDirection.None && overrideDirectionNone)
             {
                 label.SetSortDirection(SortDirection.Ascending);
@@ -312,6 +316,42 @@ namespace MudBlazor
             return items.OrderByDescending(item => SortBy(item));
         }
 
+        /// <summary>
+        /// Adds a sort label and applies the initial sort, unless the user has already chosen another one.
+        /// </summary>
+        /// <param name="label">The sort label to add.</param>
+        internal void AddSortLabel(MudTableSortLabel<T> label)
+        {
+            SortLabels.Add(label);
+
+            if (_chosenSortLabel is null || !SortLabels.Contains(_chosenSortLabel))
+            {
+                InitializeSorting();
+                return;
+            }
+
+            // Columns rendered in a loop without keys can reuse the chosen label for another column.
+            // Sorting by its current function keeps the rows in line with its arrow.
+            SortBy = _chosenSortLabel.SortBy;
+            _initialSortSkipped = true;
+            TableStateHasChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Removes a sort label and applies the initial sort if it was skipped to keep the sort of this label.
+        /// </summary>
+        /// <param name="label">The sort label to remove.</param>
+        internal void RemoveSortLabel(MudTableSortLabel<T> label)
+        {
+            SortLabels.Remove(label);
+
+            // When a header is swapped in one render, its new labels are added before the old ones are removed.
+            if (_initialSortSkipped && label == _chosenSortLabel)
+            {
+                InitializeSorting();
+            }
+        }
+
         /// <inheritdoc />
         public override void InitializeSorting()
         {
@@ -321,6 +361,7 @@ namespace MudBlazor
                 return;
             }
 
+            _chosenSortLabel = null;
             CurrentSortLabel = initialSortLabel;
             UpdateSortLabels(initialSortLabel);
             // this will trigger initial sorting of the table
