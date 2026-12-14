@@ -984,14 +984,59 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Builds a required text field with the given label and required error.
+        /// Adding a required field that already has a value keeps a valid form valid, without reporting it as invalid first.
         /// </summary>
-        private static RenderFragment RequiredField(string label, string requiredError) => builder =>
+        [TestCase(300)]
+        [TestCase(0)]
+        public async Task Form_AddFilledRequiredField_StaysValid(int validationDelay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, validationDelay)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required", "Ada")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(validationDelay)));
+
+            comp.Instance.IsValid.Should().BeTrue();
+            isValidChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Adding an empty required field makes a valid form invalid without showing an error on the new field.
+        /// </summary>
+        [TestCase(300)]
+        [TestCase(0)]
+        public async Task Form_AddEmptyRequiredField_BecomesInvalidWithoutError(int validationDelay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, validationDelay)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(validationDelay)));
+
+            comp.Instance.IsValid.Should().BeFalse();
+            isValidChanges.Should().Equal(false);
+            comp.Instance.Errors.Should().BeEmpty();
+            comp.FindComponent<MudTextField<string>>().Instance.GetState(x => x.Error).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Builds a required text field with the given label, required error and value.
+        /// </summary>
+        private static RenderFragment RequiredField(string label, string requiredError, string value = null) => builder =>
         {
             builder.OpenComponent<MudTextField<string>>(0);
             builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), label);
             builder.AddComponentParameter(2, nameof(MudTextField<string>.Required), true);
             builder.AddComponentParameter(3, nameof(MudTextField<string>.RequiredError), requiredError);
+            builder.AddComponentParameter(4, nameof(MudTextField<string>.Value), value);
             builder.CloseComponent();
         };
 

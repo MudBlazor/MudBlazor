@@ -453,7 +453,9 @@ namespace MudBlazor
 
         void IForm.Add(IFormComponent formControl)
         {
-            if (formControl.Required)
+            // The first render ends with a check of every field, but nothing re-checks a field added later.
+            // So a later field must only make the form invalid when it has no value.
+            if (formControl.Required && (!HasRendered || !formControl.HasValue()))
                 SetIsValid(false);
             _formControls.Add(formControl);
             SetDefaultControlValidation(formControl);
