@@ -1863,16 +1863,22 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
         [NonParallelizable]
+        [CancelAfter(5000)]
         public async Task DebouncedTextField_RerenderBeforeQueuedCommitRuns_PreservesTypedTextAndCommits()
         {
             var timeProvider = Context.AddFakeTimeProvider();
             var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             var comp = Context.Render<MudTextField<string>>(parameters => parameters
                 .Add(p => p.Value, null)
                 .Add(p => p.DebounceInterval, 300)
                 .Add(p => p.Label, "Initial")
-                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
             var textField = comp.Instance;
 
             var timers = timeProvider.TimersCreated;
@@ -1889,12 +1895,12 @@ namespace MudBlazor.UnitTests.Components
                     .Add(p => p.Label, "Updated"));
             });
 
-            await comp.WaitForAssertionAsync(() =>
-            {
-                textField.ReadText.Should().Be("user@example.com");
-                textField.ReadValue.Should().Be("user@example.com");
-                elapsedTexts.Should().Equal("user@example.com");
-            });
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadText.Should().Be("user@example.com");
+            textField.ReadValue.Should().Be("user@example.com");
+            elapsedTexts.Should().Equal("user@example.com");
         }
 
         /// <summary>
@@ -1903,14 +1909,20 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
         [NonParallelizable]
+        [CancelAfter(5000)]
         public async Task DebouncedTextField_NewInputBeforeQueuedCommitRuns_IgnoresStaleQueuedCommit()
         {
             var timeProvider = Context.AddFakeTimeProvider();
             var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             var comp = Context.Render<MudTextField<string>>(parameters => parameters
                 .Add(p => p.DebounceInterval, 300)
-                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
             var textField = comp.Instance;
 
             var timers = timeProvider.TimersCreated;
@@ -1933,11 +1945,11 @@ namespace MudBlazor.UnitTests.Components
             elapsedTexts.Should().BeEmpty();
 
             timeProvider.Advance(TimeSpan.FromMilliseconds(300));
-            await comp.WaitForAssertionAsync(() =>
-            {
-                textField.ReadValue.Should().Be("second");
-                elapsedTexts.Should().Equal("second");
-            });
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadValue.Should().Be("second");
+            elapsedTexts.Should().Equal("second");
         }
 
         /// <summary>
