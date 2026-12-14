@@ -1,5 +1,6 @@
 // Defaults for every CSS variable MudThemeProvider emits, taken from the default light theme, so the stylesheet works without the provider.
 // :where() gives the rule zero specificity, so the provider's rule and any app rule win wherever they sit in the document.
+// The defaults are deliberately not declared on :host, because a declaration on a shadow host would override a theme inherited from the document.
 // ThemeProviderTests.StylesheetDefaults_ShouldMatchDefaultTheme fails when these values differ from the provider's output for a default MudTheme.
 :where(:root) {
   // Palette
