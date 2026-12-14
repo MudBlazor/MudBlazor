@@ -644,7 +644,17 @@ public abstract class MudAxisLineChartBase<T, TOptions> : MudAxisChartBase<T, TO
     /// <returns>The Y coordinate for the zero point.</returns>
     protected double GetYForZeroPoint(int lowestHorizontalLine)
     {
-        var gridValue = -lowestHorizontalLine * GetVerticalSpace();
+        var verticalSpace = GetVerticalSpace();
+
+        if (lowestHorizontalLine < 0)
+        {
+            // The axis starts below zero, so measure up to zero in gaps between grid lines.
+            // An overlay uses the grid of the chart it is drawn on, which shares its line count.
+            var gridLineCount = SharedData?.HorizontalLineCount ?? HorizontalLines.Count;
+            verticalSpace = (verticalSpace - VerticalEndSpace) / Math.Max(1, gridLineCount - 1);
+        }
+
+        var gridValue = -lowestHorizontalLine * verticalSpace;
         var y = _boundHeight - VerticalStartSpace - gridValue;
 
         return y;

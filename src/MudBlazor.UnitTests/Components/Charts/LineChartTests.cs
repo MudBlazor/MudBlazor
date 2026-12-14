@@ -327,6 +327,72 @@ namespace MudBlazor.UnitTests.Charts
             areaPaths[0].GetAttribute("fill-opacity").Should().Be("0.4");
         }
 
+        /// <summary>
+        /// The area of a series with negative values is filled up to the 0 grid line.
+        /// </summary>
+        [TestCase(InterpolationOption.Straight)]
+        [TestCase(InterpolationOption.NaturalSpline)]
+        public void LineChart_AreaWithNegativeValues_EndsAtZeroGridLine(InterpolationOption interpolation)
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Line)
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Profit", Data = new double[] { 12, -7, 25, -33 } }])
+                .Add(p => p.ChartOptions, new LineChartOptions { LineDisplayType = LineDisplayType.Area, InterpolationOption = interpolation }));
+
+            GetAreaBaseline(comp).Should().Be(GetZeroGridLineY(comp));
+        }
+
+        /// <summary>
+        /// The area of an overlay is filled up to the 0 grid line of the chart below it.
+        /// </summary>
+        [Test]
+        public async Task LineChart_OverlayAreaOnNegativeValues_EndsAtZeroGridLine()
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Profit", Data = new double[] { 60, -45, 30 } }])
+                .AddChildContent<Line<double>>(overlay => overlay
+                    .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Average", Data = new double[] { 12, -7, 25 } }])
+                    .Add(p => p.ChartOptions, new LineChartOptions { LineDisplayType = LineDisplayType.Area })));
+            await comp.InvokeAsync(comp.FindComponent<Bar<double>>().Instance.RebuildChart);
+
+            GetAreaBaseline(comp).Should().Be(GetZeroGridLineY(comp));
+        }
+
+        /// <summary>
+        /// A smoothed series clamped to zero keeps its values when another series is negative.
+        /// </summary>
+        [Test]
+        public void LineChart_ClampToZeroBesideNegativeSeries_KeepsPositiveValues()
+        {
+            IReadOnlyList<string> GetMarkers(bool clampToZero) => Context.Render<MudChart<double>>(parameters => parameters
+                    .Add(p => p.ChartType, ChartType.Line)
+                    .Add(p => p.ChartSeries,
+                    [
+                        new ChartSeries<double> { Name = "Sales", Data = new double[] { 20, 35, 30, 45 } },
+                        new ChartSeries<double> { Name = "Profit", Data = new double[] { 5, -10, -20, 10 } }
+                    ])
+                    .Add(p => p.ChartOptions, new LineChartOptions { ClampToZero = clampToZero, InterpolationOption = InterpolationOption.NaturalSpline }))
+                .FindAll("circle.mud-chart-point").Select(x => x.GetAttribute("cy")!).ToList();
+
+            GetMarkers(clampToZero: true).Should().Equal(GetMarkers(clampToZero: false));
+        }
+
+        /// <summary>
+        /// Gets the height at which the filled area ends, from the point its path draws below or above the last reading.
+        /// </summary>
+        private static string GetAreaBaseline(IRenderedComponent<MudChart<double>> comp) =>
+            comp.FindAll("path.mud-chart-line").Select(x => x.GetAttribute("d")!).Single(d => d.EndsWith(" Z")).Split(' ')[^5];
+
+        /// <summary>
+        /// Gets the height of the grid line labeled 0.
+        /// </summary>
+        private static string GetZeroGridLineY(IRenderedComponent<MudChart<double>> comp)
+        {
+            var zeroIndex = comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).ToList().IndexOf("0");
+            return comp.FindAll("g.mud-charts-gridlines-yaxis path")[zeroIndex].GetAttribute("d")!.Split(' ')[2];
+        }
+
         [TestCase(true, 6)]
         [TestCase(false, 0)]
         public void LineChart_ShowToolTips_GatesDataPointCircles(bool showToolTips, int expectedCircles)
