@@ -3581,6 +3581,52 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The month view enables the months whose FixDay, counted in the culture's calendar, exists and is between MinDate and MaxDate.
+        /// </summary>
+        [Test]
+        [TestCase(31, "1403-01-01", "1403-12-30", new[] { 1, 2, 3, 4, 5, 6 })]
+        [TestCase(1, "1403-03-01", "1403-05-01", new[] { 3, 4, 5 })]
+        public void FixDay_DisablesMonthsUsingCultureCalendar(int fixDay, string minDate, string maxDate, int[] expectedMonths)
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.FixDay, fixDay)
+                .Add(x => x.MinDate, DateTime.ParseExact(minDate, "yyyy-MM-dd", culture))
+                .Add(x => x.MaxDate, DateTime.ParseExact(maxDate, "yyyy-MM-dd", culture))
+                .Add(x => x.PickerMonth, DateTime.ParseExact("1403-01-01", "yyyy-MM-dd", culture)));
+
+            var months = comp.FindAll("button.mud-picker-month");
+            Enumerable.Range(1, months.Count).Where(month => !months[month - 1].HasAttribute("disabled")).Should().Equal(expectedMonths);
+        }
+
+        /// <summary>
+        /// Every row with a day of the shown month has its week number, and the rows after the month have none.
+        /// </summary>
+        [Test]
+        [TestCase("en-US", "2025-01-01", "1,2,3,4,5,")]
+        [TestCase("en-US", "2025-08-01", "31,32,33,34,35,36")]
+        [TestCase("en-US", "2026-02-01", "6,7,8,9,,")]
+        [TestCase("fa-IR", "1403-01-01", "1,2,3,4,5,")]
+        [TestCase("fa-IR", "1403-02-01", "6,7,8,9,10,")]
+        [TestCase("fa-IR", "1403-04-01", "14,15,16,17,18,19")]
+        public void ShowWeekNumbers_NumbersEveryWeekOfMonth(string cultureName, string month, string expectedNumbers)
+        {
+            var culture = new CultureInfo(cultureName, useUserOverride: false) { DateTimeFormat = { CalendarWeekRule = CalendarWeekRule.FirstDay } };
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.ShowWeekNumbers, true)
+                .Add(x => x.PickerMonth, DateTime.ParseExact(month, "yyyy-MM-dd", culture)));
+
+            // The first cell is the empty header.
+            var numbers = comp.FindAll(".mud-picker-calendar-week-text").Skip(1).Select(week => week.TrimmedText());
+            string.Join(',', numbers).Should().Be(expectedNumbers);
+        }
+
+        /// <summary>
         /// ArrowLeft and ArrowRight follow the direction the calendar is drawn in, which depends on whether MudPopoverProvider is inside the RTL cascade.
         /// </summary>
         [TestCase(false, false, "ArrowRight", false, 6, 16)]
