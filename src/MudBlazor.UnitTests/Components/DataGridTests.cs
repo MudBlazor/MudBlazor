@@ -1759,6 +1759,189 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clicking Save again while the form is being saved doesn't save the item twice.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_SaveAgainWhileSaving_SavesOnce()
+        {
+            var committed = new List<DataGridFormEditTest.Model>();
+            var saves = new List<string>();
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid([], committed, save: item =>
+            {
+                saves.Add(item.Name);
+                return saving.Task;
+            });
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Jane");
+            var firstClick = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            var secondClick = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            saving.SetResult(DataGridEditFormAction.Close);
+            await Task.WhenAll(firstClick, secondClick);
+
+            saves.Should().Equal("Jane");
+            committed.Select(x => x.Name).Should().Equal("Jane");
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Johanna");
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A save that finishes after the form was closed with Cancel or a backdrop click still updates the row.
+        /// </summary>
+        [TestCase(".mud-dialog-actions .mud-button-filled-default")]
+        [TestCase(".mud-overlay")]
+        public async Task DataGridFormEdit_CancelWhileSaving_UpdatesRow(string cancelSelector)
+        {
+            var canceled = new List<DataGridFormEditTest.Model>();
+            var committed = new List<DataGridFormEditTest.Model>();
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid(canceled, committed, save: _ => saving.Task);
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Jane");
+            var save = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            await provider.Find(cancelSelector).ClickAsync();
+            await dataGrid.WaitForAssertionAsync(() => canceled.Should().ContainSingle());
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("John", "Johanna");
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            committed.Select(x => x.Name).Should().Equal("Jane");
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Johanna");
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A save that finishes while another row is being edited updates its own row and leaves the other edit open.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_EditAnotherRowWhileSaving_KeepsBothEditsApart()
+        {
+            var saves = new List<string>();
+            var firstSaving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var secondSaving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid([], [], save: item =>
+            {
+                saves.Add(item.Name);
+                return item.Name == "Jane" ? firstSaving.Task : secondSaving.Task;
+            });
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Jane");
+            var firstSave = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            await provider.Find(".mud-dialog-actions .mud-button-filled-default").ClickAsync();
+
+            await dataGrid.FindAll("tbody tr")[1].ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Joan");
+            var secondSave = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            firstSaving.SetResult(DataGridEditFormAction.Close);
+            await firstSave;
+
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Johanna");
+            provider.Find(".mud-dialog input").GetAttribute("value").Should().Be("Joan");
+
+            // The second row is still being saved, so Save is still ignored.
+            var ignoredClick = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            secondSaving.SetResult(DataGridEditFormAction.Close);
+            await Task.WhenAll(secondSave, ignoredClick);
+
+            saves.Should().Equal("Jane", "Joan");
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Joan");
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Save works again after a save that kept the form open or failed.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DataGridFormEdit_SaveAgainAfterUnsuccessfulSave_UpdatesRow(bool throws)
+        {
+            var results = new Queue<Task<DataGridEditFormAction>>([
+                throws ? Task.FromException<DataGridEditFormAction>(new InvalidOperationException("Offline")) : Task.FromResult(DataGridEditFormAction.KeepOpen),
+                Task.FromResult(DataGridEditFormAction.Close)
+            ]);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid([], [], save: _ => results.Dequeue());
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Jane");
+            var firstSave = () => provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            if (throws)
+            {
+                await firstSave.Should().ThrowAsync<InvalidOperationException>();
+            }
+            else
+            {
+                await firstSave();
+            }
+
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("John", "Johanna");
+            await provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Johanna");
+            provider.FindAll("div.mud-dialog").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Canceling while the form is being validated doesn't save that edit or the one started after it.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_EditAnotherRowWhileValidating_SavesNothing()
+        {
+            var saves = new List<string>();
+            var validating = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<string, Task<string>> validation = name => name == "John" ? validating.Task : Task.FromResult<string>(null);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid([], [], validation: validation, save: item =>
+            {
+                saves.Add(item.Name);
+                return Task.FromResult(DataGridEditFormAction.Close);
+            });
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            var save = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            await provider.Find(".mud-dialog-actions .mud-button-filled-default").ClickAsync();
+            await dataGrid.FindAll("tbody tr")[1].ClickAsync();
+            validating.SetResult(null);
+            await save;
+
+            saves.Should().BeEmpty();
+            provider.Find(".mud-dialog input").GetAttribute("value").Should().Be("Johanna");
+        }
+
+        /// <summary>
+        /// Save isn't ignored while an earlier click is still validating a value that has been corrected since.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_SaveAgainWhileValidating_SavesCorrectedValue()
+        {
+            var saves = new List<string>();
+            var validating = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<string, Task<string>> validation = name => name == "John" ? validating.Task : Task.FromResult<string>(null);
+            var provider = Context.Render<MudDialogProvider>();
+            var dataGrid = RenderFormEditGrid([], [], validation: validation, save: item =>
+            {
+                saves.Add(item.Name);
+                return Task.FromResult(DataGridEditFormAction.Close);
+            });
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            var firstClick = provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            await provider.Find(".mud-dialog input").ChangeAsync("Jane");
+            await provider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            validating.SetResult("Name is taken");
+            await firstClick;
+
+            saves.Should().Equal("Jane");
+            dataGrid.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Jane", "Johanna");
+        }
+
+        /// <summary>
         /// The edit dialog reporting an open, or a close after the form already closed, doesn't cancel the edit again.
         /// </summary>
         [Test]
@@ -1785,7 +1968,7 @@ namespace MudBlazor.UnitTests.Components
         /// <summary>
         /// Renders a form edit grid that opens its dialog on row click and records canceled and committed items.
         /// </summary>
-        private IRenderedComponent<MudDataGrid<DataGridFormEditTest.Model>> RenderFormEditGrid(List<DataGridFormEditTest.Model> canceled, List<DataGridFormEditTest.Model> committed, DialogOptions editDialogOptions = null)
+        private IRenderedComponent<MudDataGrid<DataGridFormEditTest.Model>> RenderFormEditGrid(List<DataGridFormEditTest.Model> canceled, List<DataGridFormEditTest.Model> committed, DialogOptions editDialogOptions = null, Func<DataGridFormEditTest.Model, Task<DataGridEditFormAction>> save = null, Func<string, Task<string>> validation = null)
         {
             return Context.Render<MudDataGrid<DataGridFormEditTest.Model>>(parameters => parameters
                 .Add(x => x.Items, [new() { Name = "John", Age = 45 }, new() { Name = "Johanna", Age = 23 }])
@@ -1793,12 +1976,25 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.EditMode, DataGridEditMode.Form)
                 .Add(x => x.EditTrigger, DataGridEditTrigger.OnRowClick)
                 .Add(x => x.EditDialogOptions, editDialogOptions)
+                .Add(x => x.CommittedItemChanges, save)
                 .Add(x => x.CanceledEditingItem, item => canceled.Add(item))
                 .Add(x => x.CommittedItemChanged, item => committed.Add(item))
                 .Add(x => x.Columns, builder =>
                 {
                     builder.OpenComponent<PropertyColumn<DataGridFormEditTest.Model, string>>(0);
                     builder.AddComponentParameter(1, nameof(PropertyColumn<DataGridFormEditTest.Model, string>.Property), (Expression<Func<DataGridFormEditTest.Model, string>>)(x => x.Name));
+                    if (validation is not null)
+                    {
+                        builder.AddComponentParameter(2, nameof(PropertyColumn<DataGridFormEditTest.Model, string>.EditTemplate), (RenderFragment<CellContext<DataGridFormEditTest.Model>>)(cell => template =>
+                        {
+                            template.OpenComponent<MudTextField<string>>(0);
+                            template.AddComponentParameter(1, nameof(MudTextField<string>.Value), cell.Item.Name);
+                            template.AddComponentParameter(2, nameof(MudTextField<string>.ValueChanged), EventCallback.Factory.Create<string>(this, value => cell.Item.Name = value));
+                            template.AddComponentParameter(3, nameof(MudTextField<string>.Validation), validation);
+                            template.CloseComponent();
+                        }));
+                    }
+
                     builder.CloseComponent();
                 }));
         }
