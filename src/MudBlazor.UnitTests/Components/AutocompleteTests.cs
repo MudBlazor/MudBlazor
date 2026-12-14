@@ -3262,15 +3262,19 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Pressing the clear button blurs the input, which empties uncommitted text and removes the button before its click lands; the next text must still search.
+        /// Pressing the clear button blurs the input, which must not empty uncommitted text and remove the button before its click lands, even when the parent re-renders on blur.
         /// </summary>
-        [Test]
-        public async Task Autocomplete_ClearButtonWithUncommittedText_KeepsSearching()
+        [TestCase(null)]
+        [TestCase("")]
+        public async Task Autocomplete_ClearButtonWithUncommittedText_ClearsAndKeepsSearching(string value)
         {
+            var clears = 0;
             var searches = new List<string>();
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Value, value)
                 .Add(x => x.Clearable, true)
                 .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.OnClearButtonClick, () => clears++)
                 .Add(x => x.SearchFunc, (text, _) =>
                 {
                     searches.Add(text);
@@ -3280,7 +3284,10 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").InputAsync("zzz");
             await comp.Find("button.mud-input-clear-button").MouseDownAsync();
             await comp.Find("input").BlurAsync();
-            comp.FindAll("button.mud-input-clear-button").Should().BeEmpty();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, value));
+            await comp.Find("button.mud-input-clear-button").ClickAsync();
+            clears.Should().Be(1);
+            comp.Instance.ReadText.Should().BeNullOrEmpty();
 
             await comp.Find("input").InputAsync("al");
             searches.Should().Equal("zzz", "al");

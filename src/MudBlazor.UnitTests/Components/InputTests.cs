@@ -104,6 +104,24 @@ public class InputTests : BunitTest
     }
 
     /// <summary>
+    /// IsClearing must reset when the pressed clear button disappears, because neither its click nor its mouseleave follows.
+    /// </summary>
+    [Test]
+    public async Task MudInputIsClearingShouldResetWhenPressedClearButtonDisappears()
+    {
+        var comp = Context.Render<MudInput<string>>(parameters => parameters
+            .Add(x => x.Clearable, true)
+            .Add(x => x.Value, "Some value")
+        );
+
+        await comp.Find("div.mud-input .mud-input-clear-button").MouseDownAsync();
+        comp.Instance.IsClearing.Should().BeTrue();
+
+        await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, null));
+        comp.Instance.IsClearing.Should().BeFalse();
+    }
+
+    /// <summary>
     /// The clear button must stop its own mousedown, because the components that host it, such as MudSelect and the pickers, open on that event.
     /// </summary>
     [Test]
