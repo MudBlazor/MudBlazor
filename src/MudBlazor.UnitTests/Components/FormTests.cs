@@ -1005,6 +1005,44 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Adding a required multi-select that already has selected values keeps a valid form valid.
+        /// </summary>
+        [Test]
+        public async Task Form_AddFilledRequiredMultiSelect_StaysValid()
+        {
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, 0)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent<MudSelect<int>>(select => select
+                    .Add(x => x.Required, true)
+                    .Add(x => x.MultiSelection, true)
+                    .Add(x => x.SelectedValues, new[] { 1, 2 })));
+
+            comp.Instance.IsValid.Should().BeTrue();
+            isValidChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Adding a required field that has a value but also an error makes a valid form invalid.
+        /// </summary>
+        [Test]
+        public async Task Form_AddFilledRequiredFieldWithError_BecomesInvalid()
+        {
+            var comp = Context.Render<MudForm>();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent<MudTextField<string>>(field => field
+                    .Add(x => x.Required, true)
+                    .Add(x => x.Value, "Ada")
+                    .Add(x => x.Error, true)));
+
+            comp.Instance.IsValid.Should().BeFalse();
+        }
+
+        /// <summary>
         /// Adding an empty required field makes a valid form invalid without showing an error on the new field.
         /// </summary>
         [TestCase(300)]
