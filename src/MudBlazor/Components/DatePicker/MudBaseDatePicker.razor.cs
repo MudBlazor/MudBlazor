@@ -452,13 +452,15 @@ namespace MudBlazor
             var calendar = culture.Calendar;
             var monthFirst = GetMonthStart(month);
             var weekFirst = monthFirst.AddDays(index * 7).StartOfWeek(GetFirstDayOfWeek(), culture);
-            //january 1st
-            if (monthFirst.Month == 1 && index == 0)
+            // The first week of the year can start in the previous year, which would give it that year's last number.
+            if (calendar.GetMonth(monthFirst) == 1 && index == 0)
             {
                 weekFirst = monthFirst;
             }
 
-            if (weekFirst.Month != monthFirst.Month && weekFirst.AddDays(6).Month != monthFirst.Month)
+            // The last rows can hold only days of the next month.
+            var daysInMonth = calendar.GetDaysInMonth(calendar.GetYear(monthFirst), calendar.GetMonth(monthFirst), calendar.GetEra(monthFirst));
+            if ((weekFirst - monthFirst).Days >= daysInMonth)
             {
                 return string.Empty;
             }
@@ -666,7 +668,8 @@ namespace MudBlazor
             {
                 return true;
             }
-            var day = new DateTime(month.Year, month.Month, FixDay!.Value);
+            // The given date can be the highlighted one, with a time and a kind, but IsDateDisabledFunc gets a plain day.
+            var day = DateTime.SpecifyKind(month.Date.AddDays(FixDay!.Value - calendar.GetDayOfMonth(month)), DateTimeKind.Unspecified);
             return day < MinDateState.Value || day > MaxDateState.Value || IsDateDisabledFunc(day);
         }
 
