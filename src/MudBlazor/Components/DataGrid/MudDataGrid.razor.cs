@@ -1835,6 +1835,16 @@ namespace MudBlazor
         {
             if (args.Value is null)
             {
+                // The app can assign other rows to SelectedItems in the same render, and the handler of that parameter selects them.
+                var hasOtherSelectedItems = _selectedItemsState.Value is { Count: > 0 } selectedItems && !selectedItems.SetEquals(Selection);
+
+                // With MultiSelection, SelectedItem is only the last clicked row, so clearing it leaves the selection alone.
+                if (!MultiSelection && !args.IsChildOriginatedChange && Selection.Count > 0 && !hasOtherSelectedItems)
+                {
+                    Selection.Clear();
+                    await FireSelectionChangedEventsAsync();
+                }
+
                 return;
             }
 
