@@ -334,7 +334,8 @@
     }
 
     <!-- Tooltip applied to the group -->
-    @if (_options is { ShowToolTips: true } && _hoveredCell is not null)
+    @* A mouseover that was on its way when the cells changed can still set a cell whose row is gone. *@
+    @if (_options is { ShowToolTips: true } && _hoveredCell is not null && _hoveredCell.Row < _series.Count)
     {
         var color = GetColorForValue(_hoveredCell.Value);
         var colOffset = _hoveredCell.Column * (_cellDimension.Width + _cellDimension.Padding);
@@ -363,7 +364,7 @@
         }
         else
         {
-            var hoveredSeries = ChartSeries[_hoveredCell.Row];
+            var hoveredSeries = _series[_hoveredCell.Row];
             var tooltipTitleFormat = hoveredSeries.TooltipTitleFormat ?? ChartOptions!.TooltipTitleFormat;
             var tooltipSubtitleFormat = hoveredSeries.TooltipSubtitleFormat ?? ChartOptions!.TooltipSubtitleFormat;
 
