@@ -798,6 +798,38 @@ namespace MudBlazor.UnitTests.Components
             await CheckColorRelatedValues(comp, _defaultXForColorPanel, _defaultYForColorPanel, color, ColorPickerMode.RGB);
         }
 
+        /// <summary>
+        /// The input mode the user switched to stays when a bound color change renders the page again (#4899).
+        /// </summary>
+        [Test]
+        public async Task Click_ModeButton_ColorChanged_KeepsMode()
+        {
+            var comp = Context.Render<SimpleColorPickerTest>(p => p.Add(x => x.ColorPickerMode, ColorPickerMode.HEX));
+
+            await comp.Find($"{_colorInputModeSwitchCssSelector} button").ClickAsync();
+            AssertDisplayedChannelValues(comp, comp.Instance.ColorValue, ColorPickerMode.RGB);
+
+            await GetColorInput(comp, 0).ChangeAsync("10");
+
+            comp.Instance.ColorValue.R.Should().Be(10);
+            AssertDisplayedChannelValues(comp, comp.Instance.ColorValue, ColorPickerMode.RGB);
+        }
+
+        /// <summary>
+        /// A different input mode passed by the page still applies after the user switched modes.
+        /// </summary>
+        [Test]
+        public async Task Click_ModeButton_ModeParameterChanged_FollowsParameter()
+        {
+            var comp = Context.Render<SimpleColorPickerTest>(p => p.Add(x => x.ColorPickerMode, ColorPickerMode.RGB));
+
+            await comp.Find($"{_colorInputModeSwitchCssSelector} button").ClickAsync();
+            AssertDisplayedChannelValues(comp, comp.Instance.ColorValue, ColorPickerMode.HSL);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ColorPickerMode, ColorPickerMode.HEX));
+            AssertDisplayedChannelValues(comp, comp.Instance.ColorValue, ColorPickerMode.HEX);
+        }
+
         [Test]
         public async Task ColorPalette_Interaction()
         {

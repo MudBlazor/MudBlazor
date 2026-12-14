@@ -166,7 +166,7 @@
                         {
                             <div class="mud-picker-color-controls-row">
                                 <div class="mud-picker-color-inputs">
-                                    @switch (ColorPickerMode)
+                                    @switch (_colorPickerModeState.Value)
                                     {
                                         case ColorPickerMode.RGB:
                                             <MudNumericField T="int"
@@ -262,7 +262,7 @@
                                             break;
                                     }
 
-                                    @if (_alphaState.Value && ColorPickerMode != ColorPickerMode.HEX)
+                                    @if (_alphaState.Value && _colorPickerModeState.Value != ColorPickerMode.HEX)
                                     {
                                         <MudNumericField T="double"
                                                          Value="ReadAlphaPercentage"

@@ -37,6 +37,7 @@ namespace MudBlazor
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<MudColor?> _valueState;
         private readonly ParameterState<int> _throttleIntervalState;
+        private readonly ParameterState<ColorPickerMode> _colorPickerModeState;
         private readonly ParameterState<ColorPickerView> _colorPickerViewState;
         private int _inputResetKey = 0; // Used to force TextField re-render on invalid input
 
@@ -73,6 +74,8 @@ namespace MudBlazor
             _textState = registerScope.RegisterParameter<string?>(nameof(Text))
                 .WithParameter(() => Text)
                 .WithEventCallback(() => TextChanged);
+            _colorPickerModeState = registerScope.RegisterParameter<ColorPickerMode>(nameof(ColorPickerMode))
+                .WithParameter(() => ColorPickerMode);
             _colorPickerViewState = registerScope.RegisterParameter<ColorPickerView>(nameof(ColorPickerView))
                 .WithParameter(() => ColorPickerView);
             _alphaState = registerScope.RegisterParameter<bool>(nameof(ShowAlpha))
@@ -205,7 +208,7 @@ namespace MudBlazor
         /// <remarks>
         /// Defaults to <see cref="ColorPickerMode.RGB"/>.  Other values are <see cref="ColorPickerMode.HEX"/> for hexadecimal values and <see cref="ColorPickerMode.HSL"/> for hue/saturation/lightness mode.
         /// </remarks>
-        [Parameter]
+        [Parameter, ParameterState]
         [Category(CategoryTypes.FormComponent.PickerBehavior)]
         public ColorPickerMode ColorPickerMode { get; set; } = ColorPickerMode.RGB;
 
@@ -388,13 +391,13 @@ namespace MudBlazor
         /// </summary>
         public void ChangeMode()
         {
-            ColorPickerMode = ColorPickerMode switch
+            _colorPickerModeState.SetValueAsync(_colorPickerModeState.Value switch
             {
                 ColorPickerMode.RGB => ColorPickerMode.HSL,
                 ColorPickerMode.HSL => ColorPickerMode.HEX,
                 ColorPickerMode.HEX => ColorPickerMode.RGB,
                 _ => ColorPickerMode.RGB,
-            };
+            }).CatchAndLog();
         }
 
         /// <summary>
