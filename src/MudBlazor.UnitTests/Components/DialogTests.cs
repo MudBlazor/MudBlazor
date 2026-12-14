@@ -543,6 +543,48 @@ namespace MudBlazor.UnitTests.Components
             rv.Should().Be("Closed via OK");
         }
 
+        /// <summary>
+        /// A dialog canceled or closed without data returns the default value, for value types too
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task DialogWithoutDataShouldReturnDefault(bool canceled)
+        {
+            var comp = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            IDialogReference dialogReference = null;
+            await comp.InvokeAsync(async () => dialogReference = await service.ShowAsync<DialogWithReturnValue>());
+
+            await comp.InvokeAsync(() => dialogReference.Close(canceled ? DialogResult.Cancel() : null));
+
+            (await dialogReference.GetReturnValueAsync<int>()).Should().Be(0);
+            (await dialogReference.GetReturnValueAsync<bool>()).Should().BeFalse();
+            (await dialogReference.GetReturnValueAsync<Color>()).Should().Be(default(Color));
+            (await dialogReference.GetReturnValueAsync<Guid>()).Should().BeEmpty();
+            (await dialogReference.GetReturnValueAsync<int?>()).Should().BeNull();
+            (await dialogReference.GetReturnValueAsync<string>()).Should().BeNull();
+        }
+
+        /// <summary>
+        /// A dialog's data is cast to the requested type, and data of another type returns the default value
+        /// </summary>
+        [Test]
+        public async Task DialogDataShouldBeCastToTheRequestedType()
+        {
+            var comp = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            IDialogReference dialogReference = null;
+            await comp.InvokeAsync(async () => dialogReference = await service.ShowAsync<DialogWithReturnValue>());
+
+            await comp.InvokeAsync(() => dialogReference.Close(DialogResult.Ok((int)Color.Secondary)));
+
+            (await dialogReference.GetReturnValueAsync<int>()).Should().Be((int)Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<int?>()).Should().Be((int)Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<Color>()).Should().Be(Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<bool>()).Should().BeFalse();
+            (await dialogReference.GetReturnValueAsync<string>()).Should().BeNull();
+        }
+
         [Test]
         public async Task DialogKeyboardNavigation()
         {
