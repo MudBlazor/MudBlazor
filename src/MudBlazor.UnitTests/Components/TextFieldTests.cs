@@ -1791,7 +1791,9 @@ namespace MudBlazor.UnitTests.Components
             // entering a valid date in the updated format clears the conversion error and formats with the new Format
             var validDate = new DateTime(2024, 8, 15);
             var validTimers = timeProvider.TimersCreated;
-            await comp.Find("input").InputAsync(new ChangeEventArgs { Value = validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture) });
+            // The previous commit can still be re-rendering off the test thread, which replaces the input's event handler.
+            // Looking up the input and dispatching on the renderer makes the two atomic.
+            await comp.InvokeAsync(() => comp.Find("input").InputAsync(new ChangeEventArgs { Value = validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture) }));
             await timeProvider.WaitForTimerAsync(validTimers);
             timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
             comp.WaitForAssertion(() =>
