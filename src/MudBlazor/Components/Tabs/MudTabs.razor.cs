@@ -948,8 +948,8 @@ namespace MudBlazor
             get
             {
                 var horizontalEdge = RightToLeft ? "right" : "left";
-                var horizontalTransition = SliderAnimation ? $"{horizontalEdge} .3s cubic-bezier(.64,.09,.08,1);" : "none";
-                var verticalTransition = SliderAnimation ? "top .3s cubic-bezier(.64,.09,.08,1);" : "none";
+                var horizontalTransition = SliderAnimation ? $"{horizontalEdge} var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized);" : "none";
+                var verticalTransition = SliderAnimation ? "top var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized);" : "none";
 
                 return new StyleBuilder()
                     .AddStyle("width", _sliderSizePercentage.ToPercent(), Position is Position.Top or Position.Bottom)

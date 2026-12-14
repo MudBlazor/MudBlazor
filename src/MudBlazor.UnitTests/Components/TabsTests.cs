@@ -1385,6 +1385,8 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.SliderAnimation = true;
             comp.Render();
             comp.Find(".mud-tab-slider").GetAttribute("style").Contains("transition:none").Should().BeFalse();
+            // The slider reads the shared motion tokens, so overriding them in CSS changes its animation.
+            comp.Find(".mud-tab-slider").GetAttribute("style").Should().Contain("var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized)");
 
             //Set SliderAnimation to false
             //Check if style attr contains transform: none
