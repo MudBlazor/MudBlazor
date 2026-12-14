@@ -1,3 +1,5 @@
+@use '../abstracts/variables' as *;
+
 // Hover, darken and lighten colors are derived from their base color with relative color syntax unless something sets them.
 // MudThemeProvider emits a darken or lighten color only when the theme sets it explicitly, and never a hover color.
 // :where() has no specificity, so any other declaration of these variables wins whatever the source order.
