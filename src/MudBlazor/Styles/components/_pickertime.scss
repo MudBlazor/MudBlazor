@@ -11,7 +11,7 @@
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {
-        background-color: var(--mud-theme-default-hover);
+        background-color: transparent;
       }
     }
   }
