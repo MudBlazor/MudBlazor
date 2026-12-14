@@ -75,18 +75,37 @@
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
 
+    // The fill is a contrast wash over the surface, so it has to lighten in dark mode.
+    // light-dark() follows the color-scheme that .mud-input sets from the theme.
+    // Browsers without it keep the declaration above.
+    @supports (color: light-dark(#000, #fff)) {
+      background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
+    }
+
     @media(hover: hover) and (pointer: fine) {
       &:hover {
         background-color: rgba(0, 0, 0, 0.13);
+
+        @supports (color: light-dark(#000, #fff)) {
+          background-color: light-dark(rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.13));
+        }
       }
     }
 
     &.mud-focused {
       background-color: rgba(0, 0, 0, 0.09);
+
+      @supports (color: light-dark(#000, #fff)) {
+        background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
+      }
     }
 
     &.mud-disabled {
       background-color: rgba(0, 0, 0, 0.12);
+
+      @supports (color: light-dark(#000, #fff)) {
+        background-color: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+      }
     }
 
     &.mud-input-adorned-start {
