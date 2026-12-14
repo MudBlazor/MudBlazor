@@ -1,0 +1,14 @@
+// Corner radius tokens, named after the Material Design 3 shape scale.
+// :host keeps them defined when the stylesheet is loaded inside a shadow root.
+// Extra small has no declaration: components read var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)), so the theme's default border radius still resolves on the element that uses it.
+:root, :host {
+  --mud-shape-corner-none: 0px;
+  --mud-shape-corner-small: 8px;
+  --mud-shape-corner-medium: 12px;
+  --mud-shape-corner-large: 16px;
+  --mud-shape-corner-large-increased: 20px;
+  --mud-shape-corner-extra-large: 28px;
+  --mud-shape-corner-extra-large-increased: 32px;
+  --mud-shape-corner-extra-extra-large: 48px;
+  --mud-shape-corner-full: 9999px;
+}

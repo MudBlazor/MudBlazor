@@ -31,7 +31,7 @@
     }
 
     &-rectangular .mud-button {
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
     }
 
     .mud-typography[disabled] {

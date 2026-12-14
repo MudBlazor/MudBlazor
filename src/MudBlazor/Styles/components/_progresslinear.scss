@@ -278,18 +278,18 @@
   }
 
   &.mud-progress-linear-rounded {
-    border-radius: var(--mud-default-borderradius);
+    border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
 
     .mud-progress-linear-bars {
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
     }
 
     .mud-progress-linear-bar {
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
     }
 
     &::before {
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
     }
   }
 }

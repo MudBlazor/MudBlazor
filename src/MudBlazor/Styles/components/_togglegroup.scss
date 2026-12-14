@@ -4,7 +4,7 @@
   display: grid;
   overflow: hidden;
   box-sizing: border-box;
-  border-radius: var(--mud-default-borderradius);
+  border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
 
   & > .mud-toggle-item {
     box-shadow: none;

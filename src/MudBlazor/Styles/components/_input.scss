@@ -157,7 +157,7 @@
       height: 100%;
       text-align: start;
       pointer-events: none;
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
       border-color: var(--mud-palette-lines-inputs);
       border-width: 1px;
       border-style: solid;

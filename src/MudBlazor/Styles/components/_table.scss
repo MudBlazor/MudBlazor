@@ -3,7 +3,7 @@
 .mud-table {
   color: var(--mud-palette-text-primary);
   background-color: var(--mud-palette-surface);
-  border-radius: var(--mud-default-borderradius);
+  border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
   transition: box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
 
   &.mud-table-square {
@@ -241,7 +241,7 @@
 
         .mud-table-cell:only-child {
           border-right: none;
-          border-top-right-radius: var(--mud-default-borderradius);
+          border-top-right-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
         }
       }
     }
@@ -250,7 +250,7 @@
       & .mud-table-row {
         th.mud-table-cell:first-child {
           border-right: none;
-          border-top-right-radius: var(--mud-default-borderradius);
+          border-top-right-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
         }
       }
     }
@@ -287,11 +287,11 @@
       z-index: 2;
 
       & * .mud-table-cell:first-child {
-        border-radius: var(--mud-default-borderradius) 0 0 0;
+        border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)) 0 0 0;
       }
 
       & * .mud-table-cell:last-child {
-        border-radius: 0 var(--mud-default-borderradius) 0 0;
+        border-radius: 0 var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)) 0 0;
       }
 
       // The cells stay positioned without a vertical offset, so sticky columns still stick horizontally.

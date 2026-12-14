@@ -36,7 +36,7 @@
     }
 
     @include slider-track {
-      border-radius: var(--mud-default-borderradius);
+      border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
       width: 100%;
     }
 
@@ -165,7 +165,7 @@
   }
 
   .mud-slider-filled {
-    border-radius: var(--mud-default-borderradius);
+    border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
   }
 
   .mud-slider-inner-container {

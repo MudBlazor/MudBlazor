@@ -1,7 +1,7 @@
 @import '../abstracts/variables';
 
 .mud-button-group-root {
-  border-radius: var(--mud-default-borderradius);
+  border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
   display: inline-flex;
 
   > .mud-tooltip-root {
@@ -9,7 +9,7 @@
   }
 
   .mud-button-root {
-    border-radius: var(--mud-default-borderradius);
+    border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
   }
 
   &.mud-button-group-override-styles {

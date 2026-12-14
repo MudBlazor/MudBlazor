@@ -29,7 +29,7 @@
     width: 100%;
     height: 100%;
     padding: 16px;
-    border-radius: var(--mud-default-borderradius);
+    border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
     border-width: 2px;
     border-style: dashed;
     border-color: var(--mud-palette-lines-default);

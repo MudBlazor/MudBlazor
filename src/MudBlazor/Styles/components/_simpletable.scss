@@ -117,11 +117,11 @@
 
     thead {
       & * th:first-child {
-        border-radius: var(--mud-default-borderradius) 0 0 0;
+        border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)) 0 0 0;
       }
 
       & * th:last-child {
-        border-radius: 0 var(--mud-default-borderradius) 0 0;
+        border-radius: 0 var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)) 0 0;
       }
 
       & * th {

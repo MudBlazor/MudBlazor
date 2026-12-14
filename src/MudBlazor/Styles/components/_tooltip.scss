@@ -18,7 +18,7 @@
   font-weight: 500;
   font-size: 12px;
   line-height: 1.4em;
-  border-radius: var(--mud-default-borderradius);
+  border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
   z-index: var(--mud-zindex-tooltip);
 
   &.mud-tooltip-default {
