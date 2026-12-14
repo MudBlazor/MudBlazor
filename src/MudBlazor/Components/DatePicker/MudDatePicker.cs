@@ -272,6 +272,13 @@ namespace MudBlazor
 
         protected override Task OnOpenedAsync()
         {
+            ReturnToDate();
+
+            return base.OnOpenedAsync();
+        }
+
+        private void ReturnToDate()
+        {
             _selectedDate = null;
             // Start the keyboard from the selected date, not from a day left highlighted when the popup last closed without picking it.
             // Show that date's month too, since Shift+Arrow may have left the calendar on another one.
@@ -280,8 +287,6 @@ namespace MudBlazor
                 HighlightedDate = date;
                 PickerMonth = date.StartOfMonth(GetCulture());
             }
-
-            return base.OnOpenedAsync();
         }
 
         // With no day selected there is nothing to step from, so the first arrow key enters the month at its first or last day.
@@ -295,9 +300,8 @@ namespace MudBlazor
                 return;
             if (IsSelectionDisabled())
             {
-                // Don't show the day as selected the next time the calendar opens.
-                _selectedDate = null;
-                HighlightedDate = Date;
+                // ArrowUp and ArrowDown open the calendar without OnOpenedAsync, so forget the disabled day already here.
+                ReturnToDate();
                 return;
             }
 

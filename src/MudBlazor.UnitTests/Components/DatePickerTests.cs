@@ -2614,6 +2614,34 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// After closing on a disabled day of another month, the calendar opens again on the month of the date that was kept.
+        /// </summary>
+        [TestCase("Enter", true)]
+        [TestCase("Enter", false)]
+        [TestCase("ArrowDown", true)]
+        [TestCase("ArrowDown", false)]
+        public async Task DatePicker_CloseOnDisabledDayOfOtherMonth_ReopensOnKeptDate(string openWith, bool useMaxDate)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 6, 14))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.MaxDate, useMaxDate ? new DateTime(2024, 6, 20) : null)
+                .Add(x => x.IsDateDisabledFunc, day => !useMaxDate && day.Month == 7));
+
+            await PressKeysAsync(comp, keys, "Enter");
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowRight", ShiftKey = true, Type = "keydown" }));
+            provider.Find("button.mud-selected").HasAttribute("disabled").Should().BeTrue();
+            await PressKeysAsync(comp, keys, "Tab", openWith);
+
+            provider.Find("button.mud-button-month").TextContent.Trim().Should().Be("2024 June");
+            provider.Find("button.mud-selected").TextContent.Trim().Should().Be("14");
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Enter does nothing on a disabled month, whether a month is all there is to pick or the days come next.
         /// </summary>
         [TestCase(1)]
