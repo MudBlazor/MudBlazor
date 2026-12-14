@@ -221,6 +221,28 @@ namespace MudBlazor
         }
 
         /// <inheritdoc />
+        protected override Task OnPickerClosedAsync()
+        {
+            DropUnsubmittedTime();
+
+            return base.OnPickerClosedAsync();
+        }
+
+        // The picker opens on the pending time, so a time left over from the last opening would look like the saved one.
+        private void DropUnsubmittedTime()
+        {
+            // A static picker stays on screen when closed, so it keeps showing the picked time.
+            // Closing waits for the time to be saved, and by then the picker may be open again with a new pick.
+            if (Open || PickerVariant == PickerVariant.Static)
+            {
+                return;
+            }
+
+            TimeIntermediate = _value;
+            UpdateTimeSetFromTime();
+        }
+
+        /// <inheritdoc />
         protected internal override Task SubmitAsync()
         {
             if (GetReadOnlyState())
@@ -725,6 +747,7 @@ namespace MudBlazor
                     else if (args.AltKey)
                     {
                         Open = false;
+                        DropUnsubmittedTime();
                     }
                     else if (args.ShiftKey)
                     {
