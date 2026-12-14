@@ -11126,6 +11126,29 @@ namespace MudBlazor.UnitTests.Components
                 dataGrid.FindAll(".mud-table-body .mud-table-row").Count.Should().Be(3));
         }
 
+        /// <summary>
+        /// Moving a selected row within the collection keeps it selected and raises no selection change.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_Selection_ShouldStayWhenSelectedItemMoved([Values] bool multiSelection)
+        {
+            var items = new ObservableCollection<string> { "Espresso", "Latte", "Mocha" };
+            var selectionChanges = 0;
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.MultiSelection, multiSelection)
+                .Add(x => x.SelectedItemChanged, _ => selectionChanges++)
+                .Add(x => x.SelectedItemsChanged, _ => selectionChanges++));
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetSelectedItemAsync("Latte"));
+            selectionChanges = 0;
+
+            await dataGrid.InvokeAsync(() => items.Move(1, 0));
+
+            dataGrid.Instance.Selection.Should().Equal("Latte");
+            dataGrid.Instance.GetState(x => x.SelectedItem).Should().Be("Latte");
+            selectionChanges.Should().Be(0);
+        }
+
         #endregion
 
         #region Selection Cleanup Tests (List)
@@ -11261,6 +11284,25 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() =>
                 dataGrid.Instance._openHierarchies.Count.Should().Be(0));
+        }
+
+        /// <summary>
+        /// Moving a row within the collection keeps it expanded or collapsed, as the user left it.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_OpenHierarchies_ShouldStayWhenItemMoved()
+        {
+            var comp = Context.Render<DataGridHierarchyCleanupTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridHierarchyCleanupTest.Model>>();
+            var items = comp.Instance.Items;
+            var iraItem = items.First(x => x.Name == "Ira");
+
+            await comp.InvokeAsync(() => items.Move(items.IndexOf(iraItem), 0));
+            comp.FindAll("td").Select(x => x.TextContent).Should().Contain("Details for Ira");
+
+            await comp.InvokeAsync(() => dataGrid.Instance.ToggleHierarchyVisibilityAsync(iraItem));
+            await comp.InvokeAsync(() => items.Move(0, 2));
+            comp.FindAll("td").Select(x => x.TextContent).Should().NotContain("Details for Ira");
         }
 
         #endregion
