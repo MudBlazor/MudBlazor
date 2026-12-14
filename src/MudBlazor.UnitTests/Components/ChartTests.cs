@@ -206,6 +206,63 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("text.text-ref").InnerHtml.Should().Be(text);
         }
 
+        /// <summary>
+        /// Verifies that a chart takes its tooltip away when the last series is hovered and then removed, and that the tooltip doesn't return with the series.
+        /// </summary>
+        [Test]
+        [TestCase(ChartType.Bar, "path.mud-chart-bar")]
+        [TestCase(ChartType.StackedBar, "path.mud-chart-bar")]
+        [TestCase(ChartType.Line, "circle.mud-chart-hover-point")]
+        [TestCase(ChartType.HeatMap, ".mud-chart-cell rect")]
+        public async Task HoveredSeriesRemoved_RemovesTooltip(ChartType chartType, string hoverTarget)
+        {
+            var sales = new ChartSeries<double> { Name = "Sales", Data = new double[] { 10, 20, 30 } };
+            var returns = new ChartSeries<double> { Name = "Returns", Data = new double[] { 1, 2, 3 } };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, chartType)
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales, returns })
+                .Add(p => p.ChartLabels, new[] { "Jan", "Feb", "Mar" })
+                .Add(p => p.ChartOptions, new ChartOptions { ShowToolTips = true }));
+
+            await comp.FindAll(hoverTarget)[^1].MouseOverAsync();
+            comp.FindComponents<ChartTooltip>().Should().ContainSingle();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales }));
+            comp.FindComponents<ChartTooltip>().Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales, returns }));
+            comp.FindComponents<ChartTooltip>().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Verifies that hovering an overlay bar the main chart still draws after its series was removed shows no tooltip instead of throwing.
+        /// </summary>
+        [Test]
+        public async Task OverlayBarOfRemovedSeries_ShowsNoTooltip()
+        {
+            var sales = new ChartSeries<double> { Name = "Sales", Data = new double[] { 10, 20 } };
+            var returns = new ChartSeries<double> { Name = "Returns", Data = new double[] { 1, 2 } };
+            const string OverlayBars = "g.mud-charts-bar-series path.mud-chart-bar";
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.StackedBar)
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales })
+                .Add(p => p.ChartOptions, new StackedBarChartOptions { ShowLegend = false })
+                .AddChildContent<Bar<double>>(overlay => overlay
+                    .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales, returns })));
+            comp.Render();
+
+            await comp.FindComponent<Bar<double>>().SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { sales }));
+            comp.FindAll(OverlayBars).Should().HaveCount(4, because: "the main chart hasn't rendered since");
+
+            await comp.FindAll(OverlayBars)[^1].MouseOverAsync();
+            comp.FindComponents<ChartTooltip>().Should().BeEmpty();
+        }
+
         [Test]
         public void HeatMap_ShouldInitializeCorrectly()
         {
@@ -463,6 +520,23 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, thisWeek));
             comp.FindAll(".mud-chart-cell text").Select(text => text.TextContent.Trim()).Should().Equal("1", "2");
             lastWeek.Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// Verifies that a heat map, which keeps showing its last cells when the series list becomes empty, still shows their tooltips.
+        /// </summary>
+        [Test]
+        public async Task HeatMap_ShouldShowTooltipsAfterSeriesListBecomesEmpty()
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { new() { Name = "Sales", Data = new([1, 2]) } })
+                .Add(p => p.ChartOptions, new ChartOptions { ShowToolTips = true }));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, new List<ChartSeries<double>>()));
+            await comp.Find(".mud-chart-cell rect").MouseOverAsync();
+
+            comp.FindComponents<ChartTooltip>().Should().ContainSingle();
         }
 
         /// <summary>

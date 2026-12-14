@@ -56,6 +56,12 @@ namespace MudBlazor.Charts
                 ? ChartContainer.ChartSeries
                 : ChartSeries;
 
+            // The browser doesn't raise mouseout for an element that is removed, so a hovered series that is gone is cleared here.
+            if (_hoveredBar?.Index >= Series.Count)
+            {
+                _hoveredBar = null;
+            }
+
             // ensure the stacked bar width ratio is within the valid range
             ChartOptions!.BarWidthRatio = ChartOptions.BarWidthRatio.EnsureRange(0.01, 1);
 

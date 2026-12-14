@@ -97,6 +97,21 @@ namespace MudBlazor
         protected internal override Type PropertyType
             => typeof(TProperty);
 
+        // The number editor works in double, so without these limits it accepts numbers an integer or decimal property can't store.
+        internal override (double? Min, double? Max) numberLimits => Type.GetTypeCode(Nullable.GetUnderlyingType(dataType) ?? dataType) switch
+        {
+            TypeCode.SByte => (sbyte.MinValue, sbyte.MaxValue),
+            TypeCode.Byte => (byte.MinValue, byte.MaxValue),
+            TypeCode.Int16 => (short.MinValue, short.MaxValue),
+            TypeCode.UInt16 => (ushort.MinValue, ushort.MaxValue),
+            TypeCode.Int32 => (int.MinValue, int.MaxValue),
+            TypeCode.UInt32 => (uint.MinValue, uint.MaxValue),
+            TypeCode.Int64 => (long.MinValue, long.MaxValue),
+            TypeCode.UInt64 => (ulong.MinValue, ulong.MaxValue),
+            TypeCode.Decimal => ((double)decimal.MinValue, (double)decimal.MaxValue),
+            _ => (null, null)
+        };
+
         /// <summary>
         /// If the Property expression looks like 'x => x.y.z', to set the value of 'z' we need to find the value of 'y', we can dig recursively until we find it.
         /// </summary>
@@ -130,7 +145,14 @@ namespace MudBlazor
                     {
                         var actualType = Nullable.GetUnderlyingType(propertyInfo.PropertyType) ?? PropertyType;
                         // The number editor works in double, which a decimal property has to take as typed.
-                        var converted = actualType == typeof(decimal) ? Num.ToDecimal(value) : Convert.ChangeType(value, actualType);
+                        // The largest long and ulong round up to a double their type can't hold.
+                        var converted = value switch
+                        {
+                            _ when actualType == typeof(decimal) => Num.ToDecimal(value),
+                            >= (double)long.MaxValue when actualType == typeof(long) => long.MaxValue,
+                            >= (double)ulong.MaxValue when actualType == typeof(ulong) => ulong.MaxValue,
+                            _ => Convert.ChangeType(value, actualType)
+                        };
                         propertyInfo.SetValue(item, converted, null);
                     }
                 }

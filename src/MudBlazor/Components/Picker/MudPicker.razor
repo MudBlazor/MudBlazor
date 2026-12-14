@@ -74,7 +74,8 @@
                 }
                 else if (PickerVariant == PickerVariant.Static)
                 {
-                    <MudPaper @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
+                    @* The styles of a disabled picker only block the mouse, so inert keeps the keyboard out. *@
+                    <MudPaper inert="@GetDisabledState()" @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
                         <div class="@PickerContainerClassname">
                             @if (PickerContent != null)
                             {

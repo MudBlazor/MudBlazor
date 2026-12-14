@@ -2,6 +2,9 @@ import { afterEach, expect, mock, spyOn, test } from "bun:test";
 import type { DotNet } from "@microsoft/dotnet-js-interop";
 import MudScrollSpy from "./mudScrollSpy";
 
+const { happyDOM } = window as unknown as { happyDOM: { setURL(url: string): void } };
+const originalUrl = window.location.href;
+
 const spies: MudScrollSpy[] = [];
 
 // happy-dom does no layout, so the container and section geometry is stubbed.
@@ -43,10 +46,19 @@ function scroll() {
     document.dispatchEvent(new Event("scroll"));
 }
 
+// Blazor's router keeps its position and the app's own state in history.state.
+const routerState = { userState: "from-search", _index: 3 };
+
+function openArticle() {
+    happyDOM.setURL("http://localhost/app/article?id=42#intro");
+    history.replaceState(routerState, "", window.location.href);
+}
+
 afterEach(() => {
     for (const scrollSpy of spies.splice(0)) scrollSpy.unspy();
     document.body.replaceChildren();
     mock.restore();
+    happyDOM.setURL(originalUrl);
 });
 
 test("activates the section closest to the center among those above it", () => {
@@ -100,6 +112,26 @@ test("activateSection updates the hash and suppresses the matching scroll notifi
 
     expect(replacedHashes()).toEqual(["usage"]);
     expect(invokeMethodAsync).not.toHaveBeenCalled();
+});
+
+test("scrolling to another section keeps the query string and the router's history state", () => {
+    openArticle();
+    spy({ intro: -100, usage: 150 });
+
+    scroll();
+
+    expect(window.location.href).toBe("http://localhost/app/article?id=42#usage");
+    expect(history.state).toEqual(routerState);
+});
+
+test("activateSection keeps the query string and the router's history state", () => {
+    openArticle();
+    const { scrollSpy } = spy({ intro: -100, usage: 150 });
+
+    scrollSpy.activateSection("usage");
+
+    expect(window.location.href).toBe("http://localhost/app/article?id=42#usage");
+    expect(history.state).toEqual(routerState);
 });
 
 test("scrollToSection scrolls a section into view, or the page to the top without one", () => {
