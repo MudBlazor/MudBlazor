@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.Interfaces;
 using MudBlazor.UnitTests.TestComponents.DataGrid;
+using MudBlazor.Utilities;
 using MudBlazor.Utilities.Clone;
 using NUnit.Framework;
 
@@ -11161,6 +11162,103 @@ namespace MudBlazor.UnitTests.Components
             testComponent.ToggledEvents.Should().HaveCount(1);
             testComponent.ToggledEvents[0].Item.Name.Should().Be("John");
             testComponent.ToggledEvents[0].Expanded.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Renders a grid whose callback for opened and closed rows is the given function.
+        /// </summary>
+        private IRenderedComponent<MudDataGrid<TestDataItem>> RenderHierarchyGrid(
+            IEnumerable<TestDataItem> items,
+            Func<DataGridHierarchyVisibilityToggledEventArgs<TestDataItem>, Task> onToggled,
+            Action<ComponentParameterCollectionBuilder<MudDataGrid<TestDataItem>>> configure) =>
+            Context.Render<MudDataGrid<TestDataItem>>(parameters =>
+            {
+                parameters
+                    .Add(x => x.Items, items)
+                    .Add(x => x.HierarchyVisibilityToggled, onToggled)
+                    .Add(x => x.Columns, NamePropertyColumn);
+                configure(parameters);
+            });
+
+        /// <summary>
+        /// With ExpandSingleRow, a row can be opened while the callback for an earlier one is still running.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_ExpandSingleRow_AllowsOpeningRowsWhileCallbackRuns()
+        {
+            var items = Enumerable.Range(1, 3).Select(id => new TestDataItem { Id = id, Name = $"Order {id}" }).ToList();
+            var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(items, args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return saving.Task;
+            }, parameters => parameters.Add(x => x.ExpandSingleRow, true));
+
+            Task ToggleAsync(TestDataItem item) => comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(item));
+            var first = ToggleAsync(items[0]);
+            var second = ToggleAsync(items[1]);
+            // A row only opens when its own callback starts, so a page can prepare its details there.
+            comp.Instance._openHierarchies.Should().BeEmpty();
+            var third = ToggleAsync(items[2]);
+            saving.SetResult();
+            await Task.WhenAll(first, second, third);
+
+            comp.Instance._openHierarchies.Should().Equal(items[2]);
+            events.Should().Equal((1, true), (1, false), (3, true));
+        }
+
+        /// <summary>
+        /// A row can be opened while turning on ExpandSingleRow is still reporting the rows it closed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_TurningOnExpandSingleRow_AllowsOpeningRowsWhileCallbackRuns()
+        {
+            var items = Enumerable.Range(1, 3).Select(id => new TestDataItem { Id = id, Name = $"Order {id}" }).ToList();
+            var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(items, args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return saving.Task;
+            }, _ => { });
+            await comp.InvokeAsync(() => items.ForEach(item => comp.Instance._openHierarchies.Add(item)));
+
+            var change = comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ExpandSingleRow, true));
+            var toggle = comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(items[2]));
+            saving.SetResult();
+            await Task.WhenAll(change, toggle);
+
+            comp.Instance._openHierarchies.Should().Equal(items[2]);
+            events.Should().Equal((2, false), (1, false));
+        }
+
+        /// <summary>
+        /// With ExpandSingleRow and a Comparer, clicking the open row after a reload keeps it open without reporting that it closed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_ExpandSingleRow_UsesComparerForOpenRow()
+        {
+            static List<TestDataItem> Load() => [new() { Id = 1, Name = "Order 1" }, new() { Id = 2, Name = "Order 2" }];
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(Load(), args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return Task.CompletedTask;
+            }, parameters => parameters
+                .Add(x => x.ExpandSingleRow, true)
+                .Add(x => x.Comparer, EqualityComparer<TestDataItem>.Create((x, y) => x?.Id == y?.Id, x => x.Id)));
+
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.First()));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Items, Load()));
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.First()));
+
+            events.Should().Equal((1, true));
+            comp.Instance._openHierarchies.Should().Equal(comp.Instance.Items.First());
+
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.Last()));
+
+            events.Should().Equal((1, true), (1, false), (2, true));
         }
 
         [Test]
