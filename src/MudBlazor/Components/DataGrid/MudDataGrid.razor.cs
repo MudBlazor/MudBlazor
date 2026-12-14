@@ -37,6 +37,8 @@ namespace MudBlazor
 
         private MudForm? _editForm;
         internal int? _rowsPerPage;
+        private int? _rowsPerPageParameterValue;
+        private bool _rowsPerPageChanging;
         private int _currentPage = 0;
         private bool _scrollToTopPending;
         internal bool _groupInitialExpanded = true;
@@ -1397,8 +1399,11 @@ namespace MudBlazor
             get => _rowsPerPage ?? 10;
             set
             {
+                _rowsPerPageParameterValue = value;
+
+                // SetParametersAsync applies later changes.
                 if (_rowsPerPage == null)
-                    InvokeAsync(() => SetRowsPerPageAsync(value));
+                    InvokeAsync(() => SetRowsPerPageAsync(value, resetPage: false));
             }
         }
 
@@ -1428,7 +1433,8 @@ namespace MudBlazor
                 InvokeAsync(StateHasChanged);
                 CurrentPageChanged.InvokeAsync(_currentPage);
 
-                if (_isFirstRendered)
+                // A page size passed together with the page loads both.
+                if (_isFirstRendered && !_rowsPerPageChanging)
                 {
                     _scrollToTopPending = true;
                     InvokeAsync(InvokeServerLoadFunc);
@@ -1810,11 +1816,30 @@ namespace MudBlazor
         public override async Task SetParametersAsync(ParameterView parameters)
         {
             var sortModeBefore = SortMode;
+            var currentPageBefore = CurrentPage;
+            // Passing the same size again must not undo the size picked in the pager.
+            var rowsPerPageChanging = parameters.TryGetValue(nameof(RowsPerPage), out int rowsPerPage)
+                && rowsPerPage != _rowsPerPageParameterValue
+                && rowsPerPage != _rowsPerPage
+                && rowsPerPage > 0
+                && _rowsPerPage is not null;
+            _rowsPerPageChanging = rowsPerPageChanging;
             await base.SetParametersAsync(parameters);
 
             VirtualItemsProviderInitialize();
             if (_isFirstRendered && parameters.TryGetValue(nameof(SortMode), out SortMode sortMode) && sortMode != sortModeBefore)
                 await ClearCurrentSortings();
+
+            // The parameters can't be read anymore after this, because they expire while a load is awaited.
+            if (rowsPerPageChanging)
+            {
+                _rowsPerPageChanging = false;
+                await SetRowsPerPageAsync(rowsPerPage, resetPage: CurrentPage == currentPageBefore, raiseChanged: false);
+
+                // The first load may already be running with the old size, for example when the app restores a saved size.
+                if (_serverDataCancellationTokenSource is not null)
+                    await ReloadDuringFirstLoadAsync(sortChanged: false);
+            }
         }
 
         private async Task OnItemsChangedAsync(ParameterChangedEventArgs<IEnumerable<T>?> args)
@@ -2014,9 +2039,12 @@ namespace MudBlazor
                 _serverData = serverData;
                 _currentRenderFilteredItemsCache = null;
 
-                if (CurrentPage * RowsPerPage >= _serverData.TotalItems)
+                if (CurrentPage > 0 && (long)CurrentPage * RowsPerPage >= _serverData.TotalItems)
                 {
                     CurrentPage = 0;
+
+                    // Changing the page doesn't load anything during the first load.
+                    await ReloadDuringFirstLoadAsync(sortChanged: false);
 
                     // The reset started a load for the first page, so that load ends the loading state and updates the pager.
                     if (token.IsCancellationRequested)
@@ -2046,7 +2074,7 @@ namespace MudBlazor
         }
 
         /// <summary>
-        /// Loads the rows for a sort or page that the user picked while the first load is still running, and does nothing after that load.
+        /// Loads the rows again for a sort, page or page size that changed while the first load is still running, and does nothing after that load.
         /// </summary>
         /// <remarks>
         /// The sorting and paging methods don't load until the first load has finished, so that columns, pagers and apps can set up the grid without extra requests.
@@ -2891,7 +2919,9 @@ namespace MudBlazor
         /// </summary>
         /// <param name="size">The new page size.</param>
         /// <param name="resetPage">When <c>true</c>, resets <see cref="CurrentPage"/> to 0.</param>
-        public async Task SetRowsPerPageAsync(int size, bool resetPage)
+        public Task SetRowsPerPageAsync(int size, bool resetPage) => SetRowsPerPageAsync(size, resetPage, raiseChanged: true);
+
+        private async Task SetRowsPerPageAsync(int size, bool resetPage, bool raiseChanged)
         {
             if (_rowsPerPage == size)
                 return;
@@ -2906,7 +2936,8 @@ namespace MudBlazor
                     await CurrentPageChanged.InvokeAsync(_currentPage);
             }
 
-            await RowsPerPageChanged.InvokeAsync(_rowsPerPage.Value);
+            if (raiseChanged)
+                await RowsPerPageChanged.InvokeAsync(_rowsPerPage.Value);
 
             if (_isFirstRendered)
                 _scrollToTopPending = true;

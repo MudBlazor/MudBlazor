@@ -17,6 +17,7 @@ using AwesomeAssertions.Execution;
 using Bunit;
 using Bunit.Rendering;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.Interfaces;
@@ -9900,6 +9901,203 @@ namespace MudBlazor.UnitTests.Components
                 component.LastRequestedPage.Should().Be(0);
                 comp.FindAll(".mud-table-body .mud-table-row").Count.Should().Be(10);
             });
+        }
+
+        /// <summary>
+        /// A page size changed from code applies and returns to the first page, and passing the same value again keeps the size picked in the pager.
+        /// </summary>
+        [Test]
+        public async Task DataGridRowsPerPage_ChangedFromCode_AppliesUntilPagerChangesIt()
+        {
+            var pages = new List<int>();
+            var sizes = new List<int>();
+            var comp = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.Items, Enumerable.Range(1, 30))
+                .Add(x => x.CurrentPage, 1)
+                .Add(x => x.CurrentPageChanged, pages.Add)
+                .Add(x => x.RowsPerPage, 5)
+                .Add(x => x.RowsPerPageChanged, sizes.Add)
+                .Add(x => x.Columns, PagedNumberColumn)
+                .Add(x => x.PagerContent, NumberPager));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.RowsPerPage, 10));
+
+            PagedNumbers(comp).Should().Equal(Enumerable.Range(1, 10));
+            comp.Find(".mud-table-pagination-toolbar").TextContent.Should().Contain("1-10 of 30");
+            pages.Should().Equal(0);
+            sizes.Should().BeEmpty("the app already knows the size it passed");
+
+            await comp.InvokeAsync(() => comp.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(25));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.RowsPerPage, 10));
+
+            PagedNumbers(comp).Should().HaveCount(25);
+            sizes.Should().Equal(25);
+
+            // A size restored from empty storage is often 0.
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.RowsPerPage, 0));
+
+            PagedNumbers(comp).Should().HaveCount(25);
+        }
+
+        /// <summary>
+        /// The grid opens on the page passed with the page size, whichever comes first, with a single request.
+        /// </summary>
+        [Test]
+        public async Task DataGridCurrentPage_WithRowsPerPage_OpensOnThatPage([Values] bool serverData, [Values] bool pageFirst)
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var pages = new List<int>();
+            var comp = RenderPagedNumbers(serverData, pageFirst, page: 2, rowsPerPage: 5, requests, pages);
+
+            await comp.WaitForAssertionAsync(() => PagedNumbers(comp).Should().Equal(11, 12, 13, 14, 15));
+            pages.Should().NotContain(0);
+            if (serverData)
+                requests.Should().Equal((2, 5));
+        }
+
+        /// <summary>
+        /// An opening page past the end shows an existing page instead of an empty grid: the last one with Items, and the first one with ServerData.
+        /// </summary>
+        [Test]
+        public async Task DataGridCurrentPage_OpeningPageOutOfRange_ShowsRows([Values] bool serverData, [Values] bool pageFirst, [Values(5, int.MaxValue)] int rowsPerPage)
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var pages = new List<int>();
+            var comp = RenderPagedNumbers(serverData, pageFirst, page: 6, rowsPerPage, requests, pages);
+
+            var expectedPage = serverData || rowsPerPage == int.MaxValue ? 0 : 5;
+            await comp.WaitForAssertionAsync(() => PagedNumbers(comp).Should().Equal(Enumerable.Range(1, 30).Where((_, index) => index / rowsPerPage == expectedPage)));
+            comp.Instance.CurrentPage.Should().Be(expectedPage);
+            comp.Instance.Loading.Should().BeFalse();
+            pages.Last().Should().Be(expectedPage);
+            if (serverData)
+                requests.Should().Equal((6, rowsPerPage), (0, rowsPerPage));
+        }
+
+        /// <summary>
+        /// A page size changed from code requests the new rows once.
+        /// </summary>
+        [Test]
+        public async Task DataGridRowsPerPage_ChangedFromCodeWithServerData_LoadsOnce()
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var comp = RenderPagedNumbers(serverData: true, pageFirst: true, page: 1, rowsPerPage: 5, requests, []);
+            requests.Clear();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.RowsPerPage, 10));
+
+            requests.Should().Equal((0, 10));
+            PagedNumbers(comp).Should().Equal(Enumerable.Range(1, 10));
+        }
+
+        /// <summary>
+        /// A page and a page size changed together load that page once, also when the page doesn't exist with the old size.
+        /// </summary>
+        [Test]
+        public async Task DataGridRowsPerPage_ChangedTogetherWithCurrentPage_LoadsThatPageOnce([Values] bool pageFirst)
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var pages = new List<int>();
+            var comp = RenderPagedNumbers(serverData: true, pageFirst, page: 0, rowsPerPage: 10, requests, pages);
+            requests.Clear();
+
+            await comp.SetParametersAndRenderAsync(parameters =>
+            {
+                if (pageFirst)
+                    parameters.Add(x => x.CurrentPage, 4).Add(x => x.RowsPerPage, 5);
+                else
+                    parameters.Add(x => x.RowsPerPage, 5).Add(x => x.CurrentPage, 4);
+            });
+
+            requests.Should().Equal((4, 5));
+            pages.Should().NotContain(0);
+            PagedNumbers(comp).Should().Equal(21, 22, 23, 24, 25);
+        }
+
+        /// <summary>
+        /// A page size restored while the first ServerData load runs is loaded, also when the first load never ends.
+        /// </summary>
+        [Test]
+        public async Task DataGridRowsPerPage_ChangedFromCodeDuringFirstLoad_LoadsThatManyRows()
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var secondRequest = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var rowsPerPage = 5;
+            Func<GridState<int>, CancellationToken, Task<GridData<int>>> serverData = async (state, _) =>
+            {
+                requests.Add((state.Page, state.PageSize));
+                await (requests.Count == 1 ? new TaskCompletionSource().Task : secondRequest.Task);
+                return PageOfNumbers(state);
+            };
+            RenderFragment gridFragment = builder =>
+            {
+                builder.OpenComponent<MudDataGrid<int>>(0);
+                builder.AddComponentParameter(1, nameof(MudDataGrid<int>.RowsPerPage), rowsPerPage);
+                builder.AddComponentParameter(2, nameof(MudDataGrid<int>.ServerData), serverData);
+                builder.AddComponentParameter(3, nameof(MudDataGrid<int>.Columns), (RenderFragment)PagedNumberColumn);
+                builder.AddComponentParameter(4, nameof(MudDataGrid<int>.PagerContent), (RenderFragment)NumberPager);
+                builder.CloseComponent();
+            };
+            // Parameters expire while the grid awaits a load only when a rendering parent passes them, so the grid needs a host.
+            var comp = Context.Render<MudElement>(parameters => parameters.Add(x => x.ChildContent, gridFragment));
+            var grid = comp.FindComponent<MudDataGrid<int>>();
+            await comp.WaitForAssertionAsync(() => requests.Should().Equal((0, 5)));
+
+            rowsPerPage = 10;
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, gridFragment));
+            secondRequest.SetResult();
+
+            await comp.WaitForAssertionAsync(() => PagedNumbers(grid).Should().Equal(Enumerable.Range(1, 10)));
+            requests.Should().Equal((0, 5), (0, 10));
+            grid.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Renders the numbers 1 to 30 in a grid with a pager, passing the page before or after the page size.
+        /// </summary>
+        private IRenderedComponent<MudDataGrid<int>> RenderPagedNumbers(bool serverData, bool pageFirst, int page, int rowsPerPage, List<(int Page, int PageSize)> requests, List<int> pages)
+            => Context.Render<MudDataGrid<int>>(parameters =>
+            {
+                if (serverData)
+                {
+                    parameters.Add(x => x.ServerData, (state, _) =>
+                    {
+                        requests.Add((state.Page, state.PageSize));
+                        return Task.FromResult(PageOfNumbers(state));
+                    });
+                }
+                else
+                {
+                    parameters.Add(x => x.Items, Enumerable.Range(1, 30));
+                }
+
+                parameters.Add(x => x.CurrentPageChanged, pages.Add);
+                if (pageFirst)
+                    parameters.Add(x => x.CurrentPage, page).Add(x => x.RowsPerPage, rowsPerPage);
+                else
+                    parameters.Add(x => x.RowsPerPage, rowsPerPage).Add(x => x.CurrentPage, page);
+
+                parameters.Add(x => x.Columns, PagedNumberColumn).Add(x => x.PagerContent, NumberPager);
+            });
+
+        private static GridData<int> PageOfNumbers(GridState<int> state)
+            => new() { TotalItems = 30, Items = Enumerable.Range(1, 30).Where((_, index) => index / state.PageSize == state.Page) };
+
+        private static IEnumerable<int> PagedNumbers(IRenderedComponent<MudDataGrid<int>> comp)
+            => comp.FindAll("tbody td[data-label='Number']").Select(x => int.Parse(x.TextContent));
+
+        private static void PagedNumberColumn(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<PropertyColumn<int, int>>(0);
+            builder.AddComponentParameter(1, nameof(PropertyColumn<int, int>.Property), (Expression<Func<int, int>>)(x => x));
+            builder.AddComponentParameter(2, nameof(PropertyColumn<int, int>.Title), "Number");
+            builder.CloseComponent();
+        }
+
+        private static void NumberPager(RenderTreeBuilder builder)
+        {
+            builder.OpenComponent<MudDataGridPager<int>>(0);
+            builder.CloseComponent();
         }
 
         /// <summary>
