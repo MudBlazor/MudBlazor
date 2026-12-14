@@ -13175,6 +13175,54 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The editor of a float column shows a number with decimals without the digits that double adds, and committing that number stores the same float.
+        /// </summary>
+        [TestCase(1.1f, "1.1")]
+        [TestCase(-0.1f, "-0.1")]
+        [TestCase(100000008f, "100000008")]
+        [TestCase(float.MaxValue, "3.4028234663852886E+38")]
+        [TestCase(float.Epsilon, "1E-45")]
+        [TestCase(float.NaN, "NaN")]
+        public async Task NumberEditor_FloatColumn_ShowsStoredNumber(float value, string shown)
+        {
+            var row = new NumberRow<float> { Amount = value, OptionalAmount = value };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            comp.FindAll("tbody input").Select(x => x.GetAttribute("value")).Should().AllBe(shown);
+
+            foreach (var editor in comp.FindComponents<MudNumericField<double?>>())
+            {
+                var number = editor.Instance.Value;
+                await editor.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(0));
+                await editor.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(number));
+            }
+
+            row.Amount.Should().Be(value);
+            row.OptionalAmount.Should().Be(value);
+        }
+
+        /// <summary>
+        /// A float column with a culture shows the number without the digits that double adds, and a format still rounds the stored number.
+        /// </summary>
+        [TestCase(1.1f, null, "1,1")]
+        [TestCase(0.045f, "N2", "0,05")]
+        public void FloatColumn_WithCulture_ShowsStoredNumber(float value, string format, string shown)
+        {
+            var comp = Context.Render<MudDataGrid<NumberRow<float>>>(parameters => parameters
+                .Add(x => x.Items, [new NumberRow<float> { Amount = value }])
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<NumberRow<float>, float>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<NumberRow<float>, float>.Property), (Expression<Func<NumberRow<float>, float>>)(x => x.Amount));
+                    builder.AddAttribute(2, nameof(PropertyColumn<NumberRow<float>, float>.Format), format);
+                    builder.AddAttribute(3, nameof(PropertyColumn<NumberRow<float>, float>.Culture), CultureInfo.GetCultureInfo("de-DE"));
+                    builder.CloseComponent();
+                }));
+
+            comp.Find("tbody td").TextContent.Trim().Should().Be(shown);
+        }
+
+        /// <summary>
         /// Going past the limit a cell already holds keeps the value, and the editor goes back to showing it.
         /// </summary>
         [TestCase((byte)255, "ArrowUp", "256")]
