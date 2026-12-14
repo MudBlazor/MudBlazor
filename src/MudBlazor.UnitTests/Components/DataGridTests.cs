@@ -12159,10 +12159,61 @@ namespace MudBlazor.UnitTests.Components
                     builder.CloseComponent();
                 }));
 
-            // The initial sort is set while the header renders, so the rows show it from the next render.
-            dataGrid.Render();
-
             dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal(expectedNames);
+        }
+
+        /// <summary>
+        /// Items that are ready on the first render open in the order set by InitialDirection (#9776).
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_SortsReadyItemsOnFirstRender()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 1),
+                new TestModel1("C", 2),
+                new TestModel1("A", 3)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Ascending);
+                    builder.CloseComponent();
+                }));
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal("A", "B", "C");
+        }
+
+        /// <summary>
+        /// The initial sort reaches ServerData in a single load and doesn't raise SortChanged.
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_LoadsServerDataOnce()
+        {
+            var loadedSorts = new List<string>();
+            var sortChangedCount = 0;
+
+            Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.SortChanged, _ => sortChangedCount++)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    loadedSorts.Add(string.Join(",", state.SortDefinitions.Select(x => $"{x.SortBy} {x.Descending}")));
+                    return Task.FromResult(new GridData<TestModel1> { Items = [new TestModel1("A", 1)], TotalItems = 1 });
+                })
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Descending);
+                    builder.CloseComponent();
+                }));
+
+            loadedSorts.Should().Equal("Name True");
+            sortChangedCount.Should().Be(0);
         }
 
         /// <summary>
