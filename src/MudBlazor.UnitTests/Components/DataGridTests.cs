@@ -11789,6 +11789,27 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.Selection.Should().BeEquivalentTo("New latte");
         }
 
+        /// <summary>
+        /// An app that passes new items and no selection in the same render ends up with nothing selected.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_SelectedItems_ShouldClearWhenNullPassedWithNewItems()
+        {
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItems, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Items, ["New latte", "Mocha"])
+                .Add(x => x.SelectedItems, null));
+
+            comp.Instance.Selection.Should().BeEmpty();
+            selections.Should().ContainSingle().Which.Should().BeEmpty();
+        }
+
         #endregion
 
         #region Hierarchy Cleanup Tests (ObservableCollection)
