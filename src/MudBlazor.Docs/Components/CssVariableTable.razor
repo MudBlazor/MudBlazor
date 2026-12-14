@@ -1,0 +1,49 @@
+@using MudBlazor.Docs.Models
+
+<MudSimpleTable Class="docs-class-table docs-css-variables" Dense="true" Elevation="0" FixedHeader="true" Outlined="true">
+    <caption class="mud-sr-only">@Group.Name CSS variables and their default values</caption>
+    <thead>
+        <tr>
+            <th scope="col">Variable</th>
+            <th scope="col">Default</th>
+            @if (_hasNotes)
+            {
+                <th scope="col">Note</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var variable in Group.Variables)
+        {
+            <tr>
+                <td>@variable.Name</td>
+                <td>
+                    @if (variable.IsColor)
+                    {
+                        <span class="docs-css-variable-swatch" style="@($"background-color:{variable.Value}")" aria-hidden="true"></span>
+                    }
+                    @variable.Value
+                </td>
+                @if (_hasNotes)
+                {
+                    <td class="docs-css-variable-note">@variable.Note</td>
+                }
+            </tr>
+        }
+    </tbody>
+</MudSimpleTable>
+
+@code {
+    private bool _hasNotes;
+
+    /// <summary>
+    /// The variables to list.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public CssVariableGroup Group { get; set; }
+
+    protected override void OnParametersSet()
+    {
+        _hasNotes = Group.Variables.Any(variable => variable.Note is not null);
+    }
+}

@@ -59,6 +59,24 @@ namespace MudBlazor.UnitTests.Docs.Generated
         }
 
         /// <summary>
+        /// The CSS variables page renders a table and a copy button for every generated group, plus the button that copies them all.
+        /// </summary>
+        [Test]
+        public async Task CssVariablesPage_ListsEveryGroup()
+        {
+            _navigationManager.NavigateTo("/customization/css-variables");
+            var comp = _ctx.Render<MudBlazor.Docs.Pages.Customization.Theming.CssVariablesPage>();
+            await _ctx.Services.GetService<IRenderQueueService>().WaitUntilEmpty();
+
+            var groups = MudBlazor.Docs.Models.CssVariables.Groups;
+            groups.Should().NotBeEmpty();
+            comp.FindAll("table caption").Select(caption => caption.TextContent)
+                .Should().Equal(groups.Select(group => $"{group.Name} CSS variables and their default values"));
+            comp.FindAll("tbody tr").Should().HaveCount(groups.Sum(group => group.Variables.Count));
+            comp.FindComponents<MudBlazor.Docs.Components.CssVariableCopyButton>().Should().HaveCount(groups.Count + 1);
+        }
+
+        /// <summary>
         /// An example of a generated API test.
         /// </summary>
         [Test]

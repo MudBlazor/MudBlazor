@@ -35,6 +35,8 @@
       <Compile Include="Models\Snippets.generated.cs" />
       <Compile Remove="Models\Generated\ApiDocumentation.generated.cs" />
       <Compile Include="Models\Generated\ApiDocumentation.generated.cs" />
+      <Compile Remove="Models\Generated\CssVariables.generated.cs" />
+      <Compile Include="Models\Generated\CssVariables.generated.cs" />
       <EmbeddedResource Include="Pages\**\*.html" />
     </ItemGroup>
   </Target>

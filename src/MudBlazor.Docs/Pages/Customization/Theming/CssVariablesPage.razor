@@ -1,0 +1,55 @@
+@page "/customization/css-variables"
+
+<DocsPage>
+    <DocsPageHeader Title="CSS variables" SubTitle="Every CSS variable in MudBlazor's stylesheet with its default value, ready to copy and override." />
+    <DocsPageContent>
+
+        <DocsPageSection>
+            <SectionHeader Title="Defaults">
+                <Description>
+                    MudBlazor's components read their colors, typography, shadows and sizes from CSS variables.
+                    The stylesheet defines a default for each one, taken from the default light theme, so the components are styled even before <CodeInline>MudThemeProvider</CodeInline> renders.
+                    <CodeInline>MudThemeProvider</CodeInline> then sets the theme's variables from your <CodeInline>MudTheme</CodeInline>, and switches the palette variables to <CodeInline>PaletteDark</CodeInline> in dark mode.
+                    The <MudLink Href="/customization/default-theme">default theme</MudLink> page shows the light and dark value of each theme property.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Overriding a variable">
+                <Description>
+                    Set a variable in your own CSS to change it.
+                    The defaults are declared under <CodeInline>:where(:root)</CodeInline>, which has zero specificity, so your rule replaces them whether your stylesheet loads before or after MudBlazor's.
+                    <CodeInline>MudThemeProvider</CodeInline> writes its values in a normal <CodeInline>:root</CodeInline> rule, so for a variable the theme sets, change the <MudLink Href="/customization/overview">theme</MudLink>, or set the variable on an element inside the page, as this example does for one area.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(CssVariablesOverrideExample)">
+                <CssVariablesOverrideExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="All variables">
+                <Description>
+                    This list is generated from the stylesheet's source, so it always matches the version of MudBlazor these docs are built from.
+                    The values are the light theme's defaults.
+                    The copy buttons copy the variables with their values as a <CodeInline>:root</CodeInline> rule to paste into your stylesheet.
+                </Description>
+            </SectionHeader>
+            <CssVariableCopyButton Groups="@CssVariables.Groups" Text="Copy all variables" />
+            <SectionSubGroups>
+                @foreach (var group in CssVariables.Groups)
+                {
+                    <DocsPageSection @key="group">
+                        <SectionHeader Title="@group.Name" />
+                        <div class="mb-2">
+                            <CssVariableCopyButton Groups="@(new[] { group })" Text="Copy" AriaLabel="@($"Copy the {group.Name} variables")" />
+                        </div>
+                        <CssVariableTable Group="@group" />
+                    </DocsPageSection>
+                }
+            </SectionSubGroups>
+        </DocsPageSection>
+
+    </DocsPageContent>
+</DocsPage>

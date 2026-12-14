@@ -12,7 +12,8 @@ public class Program
         var success =
             new CodeSnippets().Execute()
             && new ApiDocumentationBuilder { ReferenceAssemblyPath = referenceAssemblyPath }.Execute()
-            && new ExamplesMarkup().Execute();
+            && new ExamplesMarkup().Execute()
+            && new CssVariables().Execute();
 
         Console.WriteLine(@$"Docs.Compiler completed in {stopWatch.ElapsedMilliseconds} milliseconds.");
         return success ? 0 : 1;

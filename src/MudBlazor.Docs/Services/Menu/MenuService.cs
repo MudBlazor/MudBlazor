@@ -162,6 +162,7 @@ namespace MudBlazor.Docs.Services
         /// </summary>
         public IEnumerable<DocsLink> Customization => _customization ??= new List<DocsLink>
         {
+            new DocsLink { Title = "CSS variables", Href = "customization/css-variables" },
             new DocsLink { Title = "Default theme", Href = "customization/default-theme" },
             new DocsLink { Title = "Overview", Href = "customization/overview" },
             new DocsLink { Title = "Palette", Href = "customization/palette" },

@@ -5,6 +5,7 @@ public static class Paths
     private const string DocsDirectory = "MudBlazor.Docs";
     private const string SnippetsFile = "Snippets.generated.cs";
     private const string ApiDocumentationFile = "ApiDocumentation.generated.cs";
+    private const string CssVariablesFile = "CssVariables.generated.cs";
     private const string NewFilesToBuild = "NewFilesToBuild.txt";
 
     public const string ExampleDiscriminator = "Example"; // example components must contain this string
@@ -35,6 +36,10 @@ public static class Paths
     public static string ApiDocumentationPath => Path.Join(DocsDirPath, "Models", "Generated");
 
     public static string ApiDocumentationFilePath => Path.Join(ApiDocumentationPath, ApiDocumentationFile);
+
+    public static string StylesDirPath => Path.Join(SrcDirPath, "MudBlazor", "Styles");
+
+    public static string CssVariablesFilePath => Path.Join(ApiDocumentationPath, CssVariablesFile);
 
     // Stamp files live in obj/ (git-ignored, never a Compile input). They record that the generator validated its output against the current inputs, so the generated .cs keeps its old timestamp when content is unchanged and does not force a full Docs recompile after every library rebuild.
     private static string StampDirPath => Path.Join(DocsDirPath, "obj");

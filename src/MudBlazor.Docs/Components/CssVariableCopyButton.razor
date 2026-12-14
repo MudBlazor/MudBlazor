@@ -1,0 +1,31 @@
+@using MudBlazor.Docs.Models
+@inject IJsApiService JsApiService
+@inject ISnackbar SnackbarService
+
+<MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@Icons.Material.Outlined.FileCopy" OnClick="CopyAsync" aria-label="@AriaLabel">@Text</MudButton>
+
+@code {
+    /// <summary>
+    /// The groups to copy as one <c>:root</c> rule.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<CssVariableGroup> Groups { get; set; }
+
+    /// <summary>
+    /// The button's visible text.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public string Text { get; set; }
+
+    /// <summary>
+    /// The accessible name, for when the visible text doesn't say what is copied.
+    /// </summary>
+    [Parameter]
+    public string AriaLabel { get; set; }
+
+    private async Task CopyAsync()
+    {
+        await JsApiService.CopyToClipboardAsync(CssVariables.ToCss(Groups));
+        SnackbarService.Add("Copied to clipboard");
+    }
+}
