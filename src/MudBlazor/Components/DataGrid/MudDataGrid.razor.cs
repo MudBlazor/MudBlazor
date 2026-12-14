@@ -2938,14 +2938,12 @@ namespace MudBlazor
             if (_isFirstRendered)
             {
                 await SortChanged.InvokeAsync(new Dictionary<string, SortDefinition<T>>(activeSortDefinitions));
+                await InvokeServerLoadFunc();
             }
 
-            if (_isFirstRendered)
-            {
-                await InvokeServerLoadFunc();
-                if (!HasServerData)
-                    StateHasChanged();
-            }
+            // The header cells set the initial sort when the first render has already read the items, so it needs another render too.
+            if (!HasServerData)
+                StateHasChanged();
         }
 
         private void VirtualItemsProviderInitialize()
