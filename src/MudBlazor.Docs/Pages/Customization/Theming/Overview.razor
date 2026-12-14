@@ -81,6 +81,50 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Component CSS Variables">
+                <Description>
+                    Some components read a CSS variable for one of their values, so you can change it without overriding MudBlazor's selectors.
+                    Set a variable on <CodeInline>:root</CodeInline>, on any ancestor, or on a single component through <CodeInline>Class</CodeInline> or <CodeInline>Style</CodeInline>.
+                    MudBlazor does not define these variables, so an unset variable gives the default.
+                    A state variable that is not set uses the rest variable when that one is set, so set the state variables too to keep hover and disabled feedback.
+                    More variables can be added in minor releases, and the names listed here do not change.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(OverviewThemesComponentVariablesExample)" />
+            <MudText Class="mt-4 mb-2">
+                These variables set the background of filled text fields, selects, pickers, <CodeInline>MudField</CodeInline> and <CodeInline>MudMask</CodeInline>, which is painted on <CodeInline>.mud-input.mud-input-filled</CodeInline>.
+            </MudText>
+            <MudPaper Outlined="true">
+                <MudSimpleTable Elevation="0">
+                    <thead>
+                        <tr>
+                            <th>Variable</th>
+                            <th>Applies</th>
+                            <th>Default</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><CodeInline>--mud-input-filled-container-color</CodeInline></td>
+                            <td>At rest</td>
+                            <td>Black 9% in light mode, white 9% in dark mode</td>
+                        </tr>
+                        <tr>
+                            <td><CodeInline>--mud-input-filled-container-color-hover</CodeInline></td>
+                            <td>On hover</td>
+                            <td>Black 13% in light mode, white 13% in dark mode</td>
+                        </tr>
+                        <tr>
+                            <td><CodeInline>--mud-input-filled-container-color-disabled</CodeInline></td>
+                            <td>When disabled</td>
+                            <td>Black 12% in light mode, white 12% in dark mode</td>
+                        </tr>
+                    </tbody>
+                </MudSimpleTable>
+            </MudPaper>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="CSS Isolation Limitation">
                 <Description>
                     <MudText>
