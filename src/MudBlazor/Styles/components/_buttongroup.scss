@@ -295,6 +295,18 @@
     }
   }
 
+  &.mud-button-group-disable-elevation .mud-button-root {
+    @media(hover: hover) and (pointer: fine) {
+      &:hover {
+        box-shadow: none;
+      }
+    }
+
+    &:focus-visible, &:active {
+      box-shadow: none;
+    }
+  }
+
   &.mud-button-group-override-styles {
     .mud-button-root {
       background-color: var(--mud-palette-action-default-hover);
