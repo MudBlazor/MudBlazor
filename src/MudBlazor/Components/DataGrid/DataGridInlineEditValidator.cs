@@ -31,9 +31,18 @@ namespace MudBlazor
         /// </summary>
         public int FieldChanges { get; private set; }
 
+        /// <summary>
+        /// The values set by the app while saving, which the editors also report as changes once they show them.
+        /// </summary>
+        public object?[] CallbackValues { get; set; } = [];
+
         void IForm.FieldChanged(IFormComponent formControl, object? newValue)
         {
-            FieldChanges++;
+            if (!CallbackValues.Contains(newValue))
+            {
+                FieldChanges++;
+            }
+
             if (_outerRegistrations.TryGetValue(formControl, out var outer))
             {
                 outer.FieldChanged(formControl, newValue);

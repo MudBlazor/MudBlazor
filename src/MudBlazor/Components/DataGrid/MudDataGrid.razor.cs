@@ -2763,7 +2763,9 @@ namespace MudBlazor
                     // The callback can change the item before it starts waiting, for example to set a modified date.
                     if (inlineSave.Value == values)
                     {
-                        inlineSave.Value = values = GetInlineEditValues(editingItem);
+                        var changedValues = GetInlineEditValues(editingItem);
+                        _inlineEditValidator.CallbackValues = [.. changedValues.Except(values)];
+                        inlineSave.Value = values = changedValues;
                     }
 
                     var closeBehavior = await save;
@@ -2796,8 +2798,9 @@ namespace MudBlazor
             }
         }
 
+        // A changed nested value leaves the property holding the object the same, so the values shown by the columns are read too.
         private object?[] GetInlineEditValues(T item)
-            => [_inlineEditValidator.FieldChanges, .. _properties.Where(IsCopyableProperty).Select(property => property.GetValue(item))];
+            => [_inlineEditValidator.FieldChanges, .. _properties.Where(IsCopyableProperty).Select(property => property.GetValue(item)), .. RenderedColumns.Select(column => column.CellContent(item))];
 
         internal async Task OnRowClickedAsync(MouseEventArgs args, T item, int rowIndex)
         {
