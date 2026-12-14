@@ -6,6 +6,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Numerics;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using AngleSharp.Css.Dom;
@@ -12798,5 +12799,148 @@ namespace MudBlazor.UnitTests.Components
             startedStructCopy.Value.SecretToken.Should().Be(42);
         }
 #nullable restore
+
+        private sealed class BigIntegerRow
+        {
+            public string Name { get; set; }
+
+            public BigInteger Units { get; set; }
+
+            public BigInteger? Reserved { get; set; }
+
+            public BigIntegerDetails Details { get; set; }
+        }
+
+        private sealed class BigIntegerDetails
+        {
+            public BigInteger Total { get; set; }
+        }
+
+        private static readonly BigInteger _bigIntegerAboveDoublePrecision = BigInteger.Parse("123456789012345678901234567890", CultureInfo.InvariantCulture);
+
+        private static BigIntegerRow[] BigIntegerRows() =>
+        [
+            new() { Name = "Small", Units = 42, Details = new() { Total = 1 } },
+            new() { Name = "Large", Units = _bigIntegerAboveDoublePrecision, Reserved = 7, Details = new() { Total = _bigIntegerAboveDoublePrecision } }
+        ];
+
+        private static RenderFragment BigIntegerColumns => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, string>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<BigIntegerRow, string>.Property), (Expression<Func<BigIntegerRow, string>>)(x => x.Name));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger>>(2);
+            builder.AddAttribute(3, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Property), (Expression<Func<BigIntegerRow, BigInteger>>)(x => x.Units));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger?>>(4);
+            builder.AddAttribute(5, nameof(PropertyColumn<BigIntegerRow, BigInteger?>.Property), (Expression<Func<BigIntegerRow, BigInteger?>>)(x => x.Reserved));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger>>(6);
+            builder.AddAttribute(7, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Property), (Expression<Func<BigIntegerRow, BigInteger>>)(x => x.Details.Total));
+            builder.AddAttribute(8, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Culture), CultureInfo.GetCultureInfo("de-DE"));
+            builder.AddAttribute(9, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Format), "N0");
+            builder.CloseComponent();
+        };
+
+        /// <summary>
+        /// #11089: BigInteger columns show every digit, and get no built-in editor because it would round values to a double.
+        /// </summary>
+        [TestCase(DataGridEditMode.Form, 0)]
+        [TestCase(DataGridEditMode.Cell, 2)]
+        public void DataGridBigIntegerColumn_ShowsExactValueWithoutEditor(DataGridEditMode editMode, int expectedInputs)
+        {
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, editMode)
+                .Add(p => p.Columns, BigIntegerColumns));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Where((_, index) => index % 4 != 0).Should().Equal(
+                "42", "", "1",
+                "123456789012345678901234567890", "7", "123.456.789.012.345.678.901.234.567.890");
+            // Only the two Name cells are editable.
+            comp.FindAll("tbody input").Count.Should().Be(expectedInputs);
+        }
+
+        /// <summary>
+        /// #11089: Saving a row keeps the BigInteger values the user did not touch, including those in nested objects.
+        /// </summary>
+        [Test]
+        public async Task DataGridBigIntegerColumn_SavingRow_KeepsValues()
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var row = BigIntegerRows()[1];
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, [row])
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, DataGridEditMode.Form)
+                .Add(p => p.Columns, BigIntegerColumns));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(row));
+            comp.Render();
+            await dialogProvider.FindAll("div.mud-dialog input").Should().ContainSingle().Subject.ChangeAsync("Renamed");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                row.Name.Should().Be("Renamed");
+                row.Units.Should().Be(_bigIntegerAboveDoublePrecision);
+                row.Reserved.Should().Be(new BigInteger(7));
+                row.Details.Total.Should().Be(_bigIntegerAboveDoublePrecision);
+            }
+        }
+
+        /// <summary>
+        /// #11089: A BigInteger filter value set in code matches exactly and shows in the filter panel, and a number typed there filters the rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridBigIntegerColumn_Filters()
+        {
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.Filterable, true)
+                .Add(p => p.Columns, BigIntegerColumns));
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody tr").Select(x => x.QuerySelector("td").TextContent.Trim());
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(new FilterDefinition<BigIntegerRow>
+            {
+                Column = comp.Instance.RenderedColumns[1],
+                Operator = FilterOperator.Number.Equal,
+                Value = _bigIntegerAboveDoublePrecision
+            }));
+
+            VisibleNames().Should().Equal("Large");
+            var valueField = popoverProvider.FindComponent<MudNumericField<double?>>();
+            valueField.Instance.GetState(x => x.Value).Should().Be((double)_bigIntegerAboveDoublePrecision);
+
+            await valueField.Find("input").InputAsync("42");
+
+            VisibleNames().Should().Equal("Small");
+        }
+
+        private static readonly object[] _numberFilterValuesSetInCode = [new BigInteger(42), 42];
+
+        /// <summary>
+        /// #11089: The filter row shows a number set in code whether or not it is a double.
+        /// </summary>
+        [TestCaseSource(nameof(_numberFilterValuesSetInCode))]
+        public async Task DataGridBigIntegerColumn_FilterRow_ShowsValueSetInCode(object value)
+        {
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, DataGridFilterMode.ColumnFilterRow)
+                .Add(p => p.Columns, BigIntegerColumns));
+            var unitsCell = comp.FindComponents<FilterHeaderCell<BigIntegerRow>>()[1];
+            var definition = unitsCell.Instance.Column.FilterContext.FilterDefinition!;
+            definition.Operator = FilterOperator.Number.Equal;
+            definition.Value = value;
+
+            await comp.InvokeAsync(() => unitsCell.Instance.ApplyFilterAsync(definition));
+
+            comp.FindAll("tbody tr").Should().ContainSingle();
+            unitsCell.Find("input").GetAttribute("value").Should().Be("42");
+        }
     }
 }
