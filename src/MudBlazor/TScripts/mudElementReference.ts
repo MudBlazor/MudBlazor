@@ -190,9 +190,25 @@ export default class MudElementReference {
     }
 
     registerFocusTrap(root: HTMLElement, top: HTMLElement, firstBumper: HTMLElement, fallback: HTMLElement, lastBumper: HTMLElement, bottom: HTMLElement) {
+        // A dialog's close button is rendered before the trap, so the dialog marks its trap to have the button included between the last control and the first.
+        const dialog = root.hasAttribute("data-mud-trap-close-button") ? root.closest<HTMLElement>(".mud-dialog") : null;
+        // Looked up each time because the button can come and go, and left out when the title bar has other controls, which Shift+Tab would skip.
+        const getCloseButton = () => {
+            const title = dialog?.querySelector(":scope > .mud-dialog-title");
+            const controls = title ? window.getTabbableElements(title) : [];
+            return controls.length === 1 && controls[0]!.matches(".mud-button-close") ? controls[0]! : null;
+        };
+        const focusCloseButton = () => {
+            const closeButton = getCloseButton();
+            closeButton?.focus();
+            return closeButton !== null && document.activeElement === closeButton;
+        };
+
         const focusBoundary = (bumper: HTMLElement, backwards: (event: FocusEvent) => boolean) => {
             bumper.addEventListener("focus", event => {
                 if (bumper.tabIndex < 0) return;
+
+                if ((bumper === firstBumper || bumper === lastBumper) && cameFromContent(event) && focusCloseButton()) return;
 
                 // Focus events must wrap in the browser before another Tab can leave the trap.
                 if (backwards(event)) {
@@ -207,11 +223,35 @@ export default class MudElementReference {
         const cameFromOutside = (event: FocusEvent) =>
             event.relatedTarget instanceof Node && !root.contains(event.relatedTarget);
 
+        // An outer guard keeps focus when the control it wraps to can't take it, and going back to the close button from there would loop.
+        const cameFromContent = (event: FocusEvent) =>
+            !cameFromOutside(event) && event.relatedTarget !== top && event.relatedTarget !== bottom;
+
         focusBoundary(top, () => false);
         focusBoundary(firstBumper, event => !cameFromOutside(event));
         focusBoundary(lastBumper, cameFromOutside);
         focusBoundary(bottom, () => true);
         root.addEventListener("focus", () => fallback.focus());
+
+        // A replaced MudDialog leaves this handler behind, which does nothing because its removed elements can't take focus.
+        dialog?.addEventListener("keydown", event => {
+            if (event.key !== "Tab" || event.ctrlKey || event.defaultPrevented) return;
+
+            const closeButton = getCloseButton();
+            if (closeButton === null || document.activeElement !== closeButton) return;
+
+            // Without a listed control to focus, the browser moves on from the content's edge, because the content can have tab stops that getTabbableElements doesn't list, such as scrollable text.
+            if (event.shiftKey) {
+                this.focusLast(root, 2, 4);
+                if (document.activeElement === closeButton) {
+                    lastBumper.focus();
+                } else {
+                    event.preventDefault();
+                }
+            } else if (window.getTabbableElements(root).length <= 4) {
+                fallback.focus();
+            }
+        });
     }
 
     /**

@@ -55,6 +55,27 @@ namespace MudBlazor.UnitTests.Components
             yesNoCancel.Result.Should().Be(expectedResult);
         }
 
+        /// <summary>
+        /// The focus trap around the message box buttons is marked like the dialog's own, so Tab leaves the buttons for the close button in the title bar (#9465).
+        /// </summary>
+        [Test, CancelAfter(3000)]
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MessageBox_ButtonFocusTrap_ShouldIncludeCloseButton(bool reverseButtonOrder)
+        {
+            var comp = Context.Render<MudDialogProvider>(parameters => parameters.Add(p => p.ReverseMessageBoxButtonOrder, reverseButtonOrder));
+            var service = Context.Services.GetService<IDialogService>();
+            var options = new MessageBoxOptions { Title = "Delete", Message = "Delete this file?", CancelText = "Cancel" };
+
+            Task<bool?> result = null;
+            await comp.InvokeAsync(() => { result = service.ShowMessageBoxAsync(options, new DialogOptions { CloseButton = true }); });
+
+            comp.FindAll(".mud-dialog-actions .mud-focus-trap[data-mud-trap-close-button]").Should().ContainSingle();
+
+            await comp.Find(".mud-button-close").ClickAsync();
+            (await result.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken)).Should().BeNull();
+        }
+
         [Test, CancelAfter(3000)]
         [TestCase(0, null)]
         [TestCase(1, false)]
