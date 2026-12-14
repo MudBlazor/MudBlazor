@@ -1142,6 +1142,27 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.ReadText.Should().Be("1.23");
             comp.Instance.ReadValue.Should().Be(1.2345);
             comp.Instance.ConversionError.Should().BeFalse();
+            comp.Instance.HasErrors.Should().BeFalse();
+            comp.Markup.Should().NotContain("Not a valid number");
+        }
+
+        /// <summary>
+        /// The error for invalid text stays visible when the field is left again without typing.
+        /// </summary>
+        [Test]
+        public async Task NumericField_Immediate_WithFormat_InvalidTextErrorStaysAcrossBlurs()
+        {
+            var comp = Context.Render<MudNumericField<double?>>(parameters => parameters
+                .Add(x => x.Immediate, true)
+                .Add(x => x.Format, "N2")
+                .Add(x => x.Value, 1.2345));
+
+            await comp.Find("input").InputAsync("abc");
+            await comp.Find("input").BlurAsync();
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadValue.Should().BeNull();
+            comp.Markup.Should().Contain("Not a valid number");
         }
 
         /// <summary>

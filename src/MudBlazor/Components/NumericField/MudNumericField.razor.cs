@@ -245,8 +245,16 @@ namespace MudBlazor
             else if (EffectiveImmediate)
             {
                 // An error for text that is no longer shown is stale, and a value set from code may be outside Min and Max.
+                var hadConversionError = ConversionError;
                 ResetConverterErrors();
                 await SetValueAndUpdateTextAsync(ReadValue);
+
+                // The error message stays on screen until the next validation.
+                // Invalid text leaves the default value, so any other value means the message no longer applies.
+                if (hadConversionError && !EqualityComparer<T?>.Default.Equals(ReadValue, default))
+                {
+                    await BeginValidateAsync();
+                }
             }
 
             await UpdateTextPropertyAsync(false); //Required to update the string formatting after a blur before the debounce period has elapsed
