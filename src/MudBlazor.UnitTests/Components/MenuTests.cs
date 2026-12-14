@@ -1253,6 +1253,42 @@ namespace MudBlazor.UnitTests.Components
             GetFocusedIndex(comp.Instance).Should().Be(0);
         }
 
+        /// <summary>
+        /// With ActivatorContent, the key press also re-renders the menu, and that render's pending focus call must not replace the item ArrowUp moved to.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Menu_ActivatorContent_ArrowUp_AfterMouseOpen_FocusesLastItem()
+        {
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .Add(x => x.ActivatorContent, _ => builder => builder.AddContent(0, "Actions"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Rename"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Move"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Delete")));
+            await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync(new MouseEventArgs()));
+
+            // The menu container and the last item are focused first, then the render's pending call focuses an item again.
+            var focusCalls = 0;
+            var renderFocusedItem = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var focus = Context.JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ =>
+            {
+                if (++focusCalls == 3)
+                {
+                    renderFocusedItem.SetResult();
+                }
+
+                return true;
+            });
+            var keyDown = comp.Find("div.mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+            focusCalls.Should().Be(2);
+            focus.SetVoidResult();
+            await keyDown;
+            await renderFocusedItem.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            GetFocusedIndex(comp.Instance).Should().Be(2);
+        }
+
         [Test]
         public void PopoverSettings_SetsDefaultValues()
         {
