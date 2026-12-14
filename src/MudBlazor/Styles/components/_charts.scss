@@ -137,10 +137,10 @@
   & .mud-donut-segment {
     fill: transparent;
     pointer-events: stroke;
-    -webkit-transition: stroke .2s ease;
-    -moz-transition: stroke .2s ease;
-    -o-transition: stroke .2s ease;
-    transition: stroke .2s ease;
+    -webkit-transition: stroke var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
+    -moz-transition: stroke var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
+    -o-transition: stroke var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
+    transition: stroke var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
   }
 
   & .mud-donut-text {

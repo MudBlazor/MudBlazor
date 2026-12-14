@@ -94,8 +94,8 @@
     align-items: center;
     justify-content: center;
     user-select: none;
-    animation: mud-animation-fadein 500ms;
-    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    animation: mud-animation-fadein var(--mud-motion-duration-long2) var(--mud-motion-easing-standard);
+    transition: background-color var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {
@@ -129,7 +129,7 @@
     outline: none;
     align-items: center;
     justify-content: center;
-    transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: background-color var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {

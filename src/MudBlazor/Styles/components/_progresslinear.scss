@@ -75,7 +75,7 @@
     width: 100%;
     bottom: 0;
     position: absolute;
-    transition: transform 0.2s linear;
+    transition: transform var(--mud-motion-duration-short4) var(--mud-motion-easing-linear);
     transform-origin: left;
 
     &.mud-progress-linear-1-indeterminate {
@@ -126,7 +126,7 @@
       }
 
       .mud-progress-linear-bar:last-child {
-        transition: transform .4s linear;
+        transition: transform var(--mud-motion-duration-medium4) var(--mud-motion-easing-linear);
 
         &::before {
           content: '';
@@ -169,7 +169,7 @@
         }
 
         .mud-progress-linear-bar:last-child {
-          transition: transform .4s linear;
+          transition: transform var(--mud-motion-duration-medium4) var(--mud-motion-easing-linear);
 
           &::before {
             content: '';
@@ -252,7 +252,7 @@
 
     .mud-progress-linear-bar:nth-child(2) {
       z-index: 1;
-      transition: transform .4s linear;
+      transition: transform var(--mud-motion-duration-medium4) var(--mud-motion-easing-linear);
     }
 
     &.horizontal {

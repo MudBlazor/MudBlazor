@@ -1,0 +1,29 @@
+// Motion tokens, named after the Material Design 3 duration and easing tokens.
+// The durations match Material Design 3, and the easings hold the curves this theme has always used.
+// They are defined here and not by MudThemeProvider, so the stylesheet animates correctly on its own.
+:root {
+  --mud-motion-duration-short1: 50ms;
+  --mud-motion-duration-short2: 100ms;
+  --mud-motion-duration-short3: 150ms;
+  --mud-motion-duration-short4: 200ms;
+  --mud-motion-duration-medium1: 250ms;
+  --mud-motion-duration-medium2: 300ms;
+  --mud-motion-duration-medium3: 350ms;
+  --mud-motion-duration-medium4: 400ms;
+  --mud-motion-duration-long1: 450ms;
+  --mud-motion-duration-long2: 500ms;
+  --mud-motion-duration-long3: 550ms;
+  --mud-motion-duration-long4: 600ms;
+  --mud-motion-duration-extra-long1: 700ms;
+  --mud-motion-duration-extra-long2: 800ms;
+  --mud-motion-duration-extra-long3: 900ms;
+  --mud-motion-duration-extra-long4: 1000ms;
+
+  --mud-motion-easing-linear: cubic-bezier(0, 0, 1, 1);
+  --mud-motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --mud-motion-easing-standard-accelerate: cubic-bezier(0.4, 0, 1, 1);
+  --mud-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0.2, 1);
+  --mud-motion-easing-emphasized: cubic-bezier(0.64, 0.09, 0.08, 1);
+  --mud-motion-easing-emphasized-accelerate: cubic-bezier(0.4, 0, 1, 1);
+  --mud-motion-easing-emphasized-decelerate: cubic-bezier(0.25, 0.8, 0.5, 1);
+}

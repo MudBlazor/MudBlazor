@@ -89,7 +89,7 @@ $treeview-indent: 17px;
   display: flex;
   padding: 4px 8px;
   align-items: center;
-  transition: background-color 150ms cubic-bezier(.4,0,.2,1) 0ms;
+  transition: background-color var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
 }
 
 @media(hover: hover) and (pointer: fine) {
@@ -107,7 +107,7 @@ $treeview-indent: 17px;
   justify-content: center;
 
   .mud-treeview-item-arrow-expand {
-    transition: .3s cubic-bezier(.25,.8,.5,1),visibility 0s;
+    transition: var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized-decelerate),visibility 0s;
 
     &.mud-transform {
       transform: rotate(90deg);

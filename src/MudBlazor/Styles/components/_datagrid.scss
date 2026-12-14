@@ -47,7 +47,7 @@
   }
 
   .drag-icon-options {
-    transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
     opacity: 0;
     cursor: grab;
   }
@@ -156,7 +156,7 @@
         margin-inline-start: 4px;
         margin-inline-end: unset;
         user-select: none;
-        transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+        transition: opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
         opacity: 0;
 
         &.mud-direction-desc {
@@ -176,7 +176,7 @@
 
       .column-options .mud-menu .mud-icon-button-label {
         user-select: none;
-        transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+        transition: opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
         opacity: 0;
       }
     }
@@ -238,7 +238,7 @@
     margin-inline-start: 4px;
     margin-inline-end: unset;
     user-select: none;
-    transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
 
     &.mud-direction-desc {
       opacity: 1;
@@ -256,7 +256,7 @@
   }
 
   .drag-icon-options {
-    transition: opacity 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
     opacity: 1;
     cursor: grab;
   }

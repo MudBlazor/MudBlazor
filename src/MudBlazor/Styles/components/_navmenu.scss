@@ -140,7 +140,7 @@
   justify-content: flex-start;
   text-transform: inherit;
   background-color: transparent;
-  transition: background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, padding 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: background-color var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),box-shadow var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),border var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard), padding var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard);
   align-items: flex-start;
 
   &.mud-nav-link-disabled {
@@ -175,7 +175,7 @@
 
   & .mud-nav-link-expand-icon {
     color: var(--mud-palette-drawer-icon);
-    transition: .3s cubic-bezier(.25,.8,.5,1),visibility 0s;
+    transition: var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized-decelerate),visibility 0s;
 
     &.mud-transform {
       transform: rotate(-180deg);

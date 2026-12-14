@@ -3,7 +3,7 @@
   color: var(--mud-palette-text-primary);
   background-color: var(--mud-palette-surface);
   border-radius: var(--mud-default-borderradius);
-  transition: box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: box-shadow var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
 }
 
 .mud-paper-square {

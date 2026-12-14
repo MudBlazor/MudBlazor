@@ -2,7 +2,7 @@
   overflow: hidden;
   display: grid;
   grid-template-rows: minmax(0, 0fr);
-  transition: grid-template-rows 300ms ease-in-out;
+  transition: grid-template-rows var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
 }
 
 .mud-collapse-entering {

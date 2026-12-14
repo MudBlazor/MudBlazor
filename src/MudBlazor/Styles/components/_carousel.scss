@@ -72,11 +72,11 @@
 
 
 .mud-carousel-transition-fade-in {
-  animation: 0.5s mud-carousel-transition-fade-in-keyframe
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-fade-in-keyframe
 }
 
 .mud-carousel-transition-fade-out {
-  animation: 0.5s mud-carousel-transition-fade-out-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-fade-out-keyframe;
   animation-fill-mode: forwards;
 }
 
@@ -133,20 +133,20 @@
 }
 
 .mud-carousel-transition-slide-next-enter {
-  animation: 0.5s mud-carousel-transition-slide-next-enter-keyframe
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-next-enter-keyframe
 }
 
 .mud-carousel-transition-slide-next-rtl-enter {
-  animation: 0.5s mud-carousel-transition-slide-next-rtl-enter-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-next-rtl-enter-keyframe;
 }
 
 .mud-carousel-transition-slide-next-exit {
-  animation: 0.5s mud-carousel-transition-slide-next-exit-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-next-exit-keyframe;
   animation-fill-mode: forwards;
 }
 
 .mud-carousel-transition-slide-next-rtl-exit {
-  animation: 0.5s mud-carousel-transition-slide-next-rtl-exit-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-next-rtl-exit-keyframe;
   animation-fill-mode: forwards;
 }
 
@@ -197,19 +197,19 @@
 }
 
 .mud-carousel-transition-slide-prev-enter {
-  animation: 0.5s mud-carousel-transition-slide-prev-enter-keyframe
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-prev-enter-keyframe
 }
 
 .mud-carousel-transition-slide-prev-rtl-enter {
-  animation: 0.5s mud-carousel-transition-slide-prev-rtl-enter-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-prev-rtl-enter-keyframe;
 }
 
 .mud-carousel-transition-slide-prev-exit {
-  animation: 0.5s mud-carousel-transition-slide-prev-exit-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-prev-exit-keyframe;
   animation-fill-mode: forwards;
 }
 
 .mud-carousel-transition-slide-prev-rtl-exit {
-  animation: 0.5s mud-carousel-transition-slide-prev-rtl-exit-keyframe;
+  animation: var(--mud-motion-duration-long2) var(--mud-motion-easing-standard) mud-carousel-transition-slide-prev-rtl-exit-keyframe;
   animation-fill-mode: forwards;
 }

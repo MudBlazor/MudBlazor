@@ -170,7 +170,7 @@
 
     .mud-fab-menu-item {
       opacity: 0;
-      transition: transform 0.3s ease, opacity 0.3s ease;
+      transition: transform var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard), opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
     }
 
     &.mud-fab-menu-open {
@@ -203,7 +203,7 @@
   }
 
   .mud-fab-menu-button {
-    transition: transform 0.3s ease, opacity 0.3s ease;
+    transition: transform var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard), opacity var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
     z-index: calc(var(--mud-zindex-popover) - 1);
 
     &.open {

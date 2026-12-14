@@ -9,7 +9,7 @@
   border-radius: inherit;
   display: flex;
   position: fixed;
-  transition: .3s cubic-bezier(.25,.8,.5,1),z-index 1ms;
+  transition: var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized-decelerate),z-index 1ms;
   z-index: 5;
 
   &.mud-overlay-absolute {
@@ -27,10 +27,10 @@
     width: 100%;
     border-color: transparent;
     background-color: transparent;
-    animation: mud-animation-fadein ease 0.15s;
-    -webkit-animation: mud-animation-fadein ease 0.15s;
-    -moz-animation: mud-animation-fadein ease 0.15s;
-    -o-animation: mud-animation-fadein ease 0.15s;
+    animation: mud-animation-fadein var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
+    -webkit-animation: mud-animation-fadein var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
+    -moz-animation: mud-animation-fadein var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
+    -o-animation: mud-animation-fadein var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
 
     &.mud-overlay-dark {
       border-color: var(--mud-palette-overlay-dark);

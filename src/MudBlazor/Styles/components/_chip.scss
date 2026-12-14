@@ -12,7 +12,7 @@
   padding: 0 12px;
   position: relative;
   box-sizing: border-box;
-  transition: background-color 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: background-color var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard),box-shadow var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
   align-items: center;
   white-space: nowrap;
   vertical-align: middle;
@@ -129,7 +129,7 @@
     height: 18px;
     width: 18px;
     color: inherit;
-    transition: .3s cubic-bezier(.25,.8,.5,1),visibility 0s;
+    transition: var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized-decelerate),visibility 0s;
 
     .mud-icon-size-small {
       font-size: 1.15rem;

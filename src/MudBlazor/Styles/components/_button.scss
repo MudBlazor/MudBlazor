@@ -40,7 +40,7 @@
   text-transform: var(--mud-typography-button-text-transform);
   min-width: 64px;
   box-sizing: border-box;
-  transition: background-color 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,box-shadow 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms,border 250ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: background-color var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),box-shadow var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),border var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard);
   border-radius: var(--mud-default-borderradius);
   color: var(--mud-palette-text-primary);
   --mud-ripple-color: var(--mud-palette-text-primary);

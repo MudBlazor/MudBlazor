@@ -5,7 +5,7 @@
   padding: 6px 16px;
   border-radius: var(--mud-default-borderradius);
   background-color: transparent;
-  transition: box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: box-shadow var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
 
   &.mud-square {
     border-radius: 0px;

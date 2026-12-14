@@ -46,7 +46,7 @@
       border: none;
       border-radius: 50%;
       cursor: pointer;
-      transition: box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+      transition: box-shadow var(--mud-motion-duration-short3) var(--mud-motion-easing-standard);
     }
 
     &:disabled {
@@ -190,7 +190,7 @@
     border-radius: 2px;
     line-height: normal;
     opacity: 0;
-    transition: opacity .2s ease-in-out;
+    transition: opacity var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
     pointer-events: none;
     user-select: none;
   }

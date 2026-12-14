@@ -38,7 +38,7 @@
     font-size: .875rem;
     min-width: 64px;
     box-sizing: border-box;
-    transition: background-color 250ms cubic-bezier(.4,0,.2,1) 0ms,box-shadow 250ms cubic-bezier(.4,0,.2,1) 0ms,border 250ms cubic-bezier(.4,0,.2,1) 0ms;
+    transition: background-color var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),box-shadow var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard),border var(--mud-motion-duration-medium1) var(--mud-motion-easing-standard);
     font-weight: 500;
     line-height: 1;
     border-radius: var(--mud-default-borderradius);

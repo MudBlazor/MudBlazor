@@ -79,7 +79,7 @@
   text-align: center;
   text-indent: 0;
   top: auto;
-  transition: .3s cubic-bezier(.25,.8,.5,1);
+  transition: var(--mud-motion-duration-medium2) var(--mud-motion-easing-emphasized-decelerate);
   white-space: nowrap;
 
   &.mud-badge-default {

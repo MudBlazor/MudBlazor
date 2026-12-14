@@ -4,7 +4,7 @@
   color: var(--mud-palette-text-primary);
   background-color: var(--mud-palette-surface);
   border-radius: var(--mud-default-borderradius);
-  transition: box-shadow 300ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+  transition: box-shadow var(--mud-motion-duration-medium2) var(--mud-motion-easing-standard);
 
   &.mud-table-square {
     border-radius: 0;
@@ -75,7 +75,7 @@
   &.mud-clickable {
     cursor: pointer;
     user-select: none;
-    transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: opacity var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {
@@ -90,7 +90,7 @@
 
   .mud-table-sort-label-icon {
     font-size: 18px;
-    transition: opacity 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms, transform 200ms cubic-bezier(0.4, 0, 0.2, 1) 0ms;
+    transition: opacity var(--mud-motion-duration-short4) var(--mud-motion-easing-standard), transform var(--mud-motion-duration-short4) var(--mud-motion-easing-standard);
     margin-left: 4px;
     user-select: none;
     margin-right: 4px;
