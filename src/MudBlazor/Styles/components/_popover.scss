@@ -74,7 +74,7 @@
 
 .mud-select {
   .mud-popover-cascading-value {
-    // Overrides the dialog and app bar rules above, so the script works out the z-index of a popover in a select.
+    // Overrides the dialog and app bar rules above, so the script works out the z-index of a select or autocomplete popover.
     z-index: auto;
   }
 }
