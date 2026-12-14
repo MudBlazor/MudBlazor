@@ -1833,16 +1833,19 @@ namespace MudBlazor
                 return;
             }
 
+            // Deselecting or removing the selected row reports default, which for a value type is an item like 0 instead of null.
+            if (args.IsChildOriginatedChange && EqualityComparer<T>.Default.Equals(args.Value, default))
+            {
+                return;
+            }
+
             if (!MultiSelection)
             {
                 Selection.Clear();
             }
 
-            // add new item to Selection
-            if (!Selection.Remove(args.Value))
-            {
-                Selection.Add(args.Value);
-            }
+            // A bound SelectedItem comes back after a click, when the row is already selected, so this must not toggle.
+            Selection.Add(args.Value);
 
             // Create new HashSet instance to ensure ParameterState's comparer detects changes
             await _selectedItemsState.SetValueAsync(new HashSet<T>(Selection, Comparer));
