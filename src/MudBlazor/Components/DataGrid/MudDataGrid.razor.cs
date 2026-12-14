@@ -1028,8 +1028,13 @@ namespace MudBlazor
                 if (Groupable)
                     GroupItems();
 
-                ApplyInitialExpansionForNewItems(e);
-                await CleanupRemovedItemsAsync(e);
+                // A move lists its item as both added and removed, but the item never left the collection.
+                if (e.Action != NotifyCollectionChangedAction.Move)
+                {
+                    ApplyInitialExpansionForNewItems(e);
+                    await CleanupRemovedItemsAsync(e);
+                }
+
                 StateHasChanged();
             });
         }
