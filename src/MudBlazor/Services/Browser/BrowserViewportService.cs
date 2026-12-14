@@ -107,6 +107,12 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         // Safe to modify now
         optionsClone.BreakpointDefinitions = BreakpointGlobalOptions.GetDefaultOrUserDefinedBreakpointDefinition(optionsClone, ResizeOptions);
 
+        if (_listenersByOptions.IsEmpty)
+        {
+            // Only resize events keep the cached size current, so it may be outdated if nothing was listening.
+            _latestWindowSize = null;
+        }
+
         var listener = AcquireListener(optionsClone, out var isCreator);
         var subscription = new BrowserViewportSubscription(listener.Id, observer.Id, optionsClone);
         var entry = new SubscriptionEntry(subscription, listener);
@@ -225,19 +231,19 @@ internal sealed class BrowserViewportService : IBrowserViewportService
 
         // Note: we don't need to get the size if we are listening for updates, so only if onResized==null, get the actual size
         // But there is potential problem, if there are no active observers, you are stuck will old cached value, it's not clear if such cases should be handled
-        _latestWindowSize ??= await _resizeListenerInterop.GetBrowserWindowSize(CancellationToken.None);
+        var windowSize = _latestWindowSize ??= await _resizeListenerInterop.GetBrowserWindowSize(CancellationToken.None);
 
-        if (_latestWindowSize == null)
+        if (windowSize == null)
             return Breakpoint.Xs;
-        if (_latestWindowSize.Width >= breakpointDefinition[Breakpoint.Xxl])
+        if (windowSize.Width >= breakpointDefinition[Breakpoint.Xxl])
             return Breakpoint.Xxl;
-        if (_latestWindowSize.Width >= breakpointDefinition[Breakpoint.Xl])
+        if (windowSize.Width >= breakpointDefinition[Breakpoint.Xl])
             return Breakpoint.Xl;
-        if (_latestWindowSize.Width >= breakpointDefinition[Breakpoint.Lg])
+        if (windowSize.Width >= breakpointDefinition[Breakpoint.Lg])
             return Breakpoint.Lg;
-        if (_latestWindowSize.Width >= breakpointDefinition[Breakpoint.Md])
+        if (windowSize.Width >= breakpointDefinition[Breakpoint.Md])
             return Breakpoint.Md;
-        if (_latestWindowSize.Width >= breakpointDefinition[Breakpoint.Sm])
+        if (windowSize.Width >= breakpointDefinition[Breakpoint.Sm])
             return Breakpoint.Sm;
 
         return Breakpoint.Xs;
@@ -367,6 +373,7 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     {
         // Not waiting for Browser Size to change and RaiseOnResized to fire and post event with current breakpoint and browser window size
         var latestWindowSize = await GetCurrentBrowserWindowSizeAsync();
+        _latestWindowSize ??= latestWindowSize;
         var latestBreakpoint = await GetCurrentBreakpointAsync();
         if (IsCurrentSubscription(observerId, entry) && _observerManager.TryGetSubscription(entry, out var activeObserver))
         {

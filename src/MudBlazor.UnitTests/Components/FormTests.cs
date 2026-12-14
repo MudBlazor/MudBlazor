@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
+using MudBlazor.Interfaces;
 using MudBlazor.Resources;
 using MudBlazor.UnitTests.Dummy;
 using MudBlazor.UnitTests.TestComponents.Form;
@@ -2836,6 +2837,42 @@ namespace MudBlazor.UnitTests.Components
             await comp.InvokeAsync(async () => await parentForm.ResetAsync());
             comp.Instance.IsParentTouchChanged.Should().BeFalse();
             comp.Instance.IsChildTouchChanged.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Resetting or validating reaches the remaining child forms when the first one replaces another, and skips the removed one.
+        /// </summary>
+        [TestCase(nameof(MudForm.ResetAsync))]
+        [TestCase(nameof(MudForm.ResetValidationAsync))]
+        [TestCase(nameof(MudForm.ValidateAsync))]
+        public async Task ChildForms_ReplacedByFirstChildForm(string method)
+        {
+            var processed = new List<string>();
+            IRenderedComponent<MudForm> comp = null;
+            comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var name in new[] { "first", processed.Count == 0 ? "removed" : "added", "last" })
+                    {
+                        builder.OpenComponent<MudForm>(0);
+                        builder.AddComponentParameter(1, nameof(MudForm.ErrorsChanged), EventCallback.Factory.Create<string[]>(this, () =>
+                        {
+                            processed.Add(name);
+                            ((IMudStateHasChanged)comp.Instance).StateHasChanged();
+                        }));
+                        builder.SetKey(name);
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await comp.InvokeAsync(() => method switch
+            {
+                nameof(MudForm.ResetAsync) => comp.Instance.ResetAsync(),
+                nameof(MudForm.ResetValidationAsync) => comp.Instance.ResetValidationAsync(),
+                _ => comp.Instance.ValidateAsync(),
+            });
+
+            processed.Should().Equal("first", "last");
         }
 
         /// <summary>

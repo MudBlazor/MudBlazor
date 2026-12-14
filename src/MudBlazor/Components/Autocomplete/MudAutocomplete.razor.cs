@@ -686,11 +686,15 @@ namespace MudBlazor
         protected override Task UpdateTextPropertyAsync(bool updateValue)
         {
             // This keeps the text from being set when ClearAsync() was called
-            if (_isCleared)
+            if (_isCleared || IsClearButtonPressedWithoutValueText)
                 return Task.CompletedTask;
 
             return base.UpdateTextPropertyAsync(updateValue);
         }
+
+        // Pressing the clear button blurs the input before the click lands.
+        // When the value has no text to revert to, resetting the text in between would remove the button and lose the click.
+        private bool IsClearButtonPressedWithoutValueText => _elementReference?.IsClearButtonPressed == true && string.IsNullOrWhiteSpace(GetItemString(ReadValue));
 
         protected override async Task UpdateValuePropertyAsync(bool updateText)
         {
@@ -1027,12 +1031,12 @@ namespace MudBlazor
                 case "Tab":
                     if (Open)
                     {
-                        if (SelectValueOnTab)
+                        if (SelectValueOnTab && !GetReadOnlyState())
                             await OnEnterKeyAsync();
                     }
                     await CloseMenuAsync();
                     break;
-                case "ArrowDown":
+                case "ArrowDown" when !GetReadOnlyState():
                     if (Open)
                     {
                         await SelectAdjacentItemAsync(+1);
@@ -1042,7 +1046,7 @@ namespace MudBlazor
                         await OpenMenuAsync();
                     }
                     break;
-                case "ArrowUp":
+                case "ArrowUp" when args.AltKey || !GetReadOnlyState():
                     if (args.AltKey)
                     {
                         await CloseMenuAsync();
@@ -1065,8 +1069,7 @@ namespace MudBlazor
         {
             switch (args.Key)
             {
-                case "Enter":
-                case "NumpadEnter":
+                case "Enter" or "NumpadEnter" when !GetReadOnlyState():
                     if (_skipNextEnterKeyUp || _elementReference.IsClearing)
                     {
                         // A stray keyup from clear-button activation; the keystroke began on the button, not the input.
@@ -1092,7 +1095,7 @@ namespace MudBlazor
                 case "Escape":
                     await CloseMenuAsync();
                     break;
-                case "Backspace":
+                case "Backspace" when !GetReadOnlyState():
                     if (args.CtrlKey && args.ShiftKey)
                     {
                         await ResetAsync();
@@ -1389,7 +1392,7 @@ namespace MudBlazor
 
         private Task CoerceTextToValueAsync()
         {
-            if (!CoerceText)
+            if (!CoerceText || IsClearButtonPressedWithoutValueText)
                 return Task.CompletedTask;
 
             if (ResetValueOnEmptyText && string.IsNullOrEmpty(ReadText))
