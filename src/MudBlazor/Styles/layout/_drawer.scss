@@ -1,4 +1,5 @@
-@import '../abstracts/variables';
+@use 'sass:map';
+@use '../abstracts/variables' as *;
 
 .mud-drawer {
   display: flex;
@@ -23,9 +24,9 @@
     position: absolute;
   }
 
-  @each $breakpoint in map-keys($breakpoints) {
+  @each $breakpoint in map.keys($breakpoints) {
     &.mud-drawer-mini.mud-drawer-#{$breakpoint}:not(.mud-drawer--closed), &.mud-drawer-responsive.mud-drawer-#{$breakpoint} {
-      @media (max-width: map-get($breakpoints, $breakpoint) - 1px) {
+      @media (max-width: map.get($breakpoints, $breakpoint) - 1px) {
         z-index: calc(var(--mud-zindex-appbar) + 2);
 
         &.mud-drawer--initial:not(.mud-drawer-mini) {
@@ -292,10 +293,10 @@
     }
   }
 
-  @each $breakpoint in map-keys($breakpoints) {
+  @each $breakpoint in map.keys($breakpoints) {
     &.mud-drawer-mini.mud-drawer-clipped-docked.mud-drawer-#{$breakpoint},
     &.mud-drawer-responsive.mud-drawer-clipped-docked.mud-drawer-#{$breakpoint} {
-      @media (min-width: map-get($breakpoints, $breakpoint)) {
+      @media (min-width: map.get($breakpoints, $breakpoint)) {
         top: var(--mud-appbar-height);
         height: calc(100% - var(--mud-appbar-height));
 
@@ -341,8 +342,8 @@
     height: calc(100% - var(--mud-appbar-height) + var(--mud-appbar-height) / 4);
   }
 
-  @each $breakpoint in map-keys($breakpoints) {
-    @media (min-width: map-get($breakpoints, $breakpoint)) {
+  @each $breakpoint in map.keys($breakpoints) {
+    @media (min-width: map.get($breakpoints, $breakpoint)) {
       &.mud-drawer-responsive.mud-drawer-clipped-docked.mud-drawer-#{$breakpoint} {
         top: calc(var(--mud-appbar-height) - var(--mud-appbar-height) / 4);
         height: calc(100% - var(--mud-appbar-height) + var(--mud-appbar-height) / 4);
@@ -363,9 +364,9 @@
   display: none;
 
   &.mud-drawer-overlay--open {
-    @each $breakpoint in map-keys($breakpoints) {
+    @each $breakpoint in map.keys($breakpoints) {
       &.mud-drawer-overlay-responsive.mud-drawer-overlay-#{$breakpoint} {
-        @media (max-width: map-get($breakpoints, $breakpoint) - 1px) {
+        @media (max-width: map.get($breakpoints, $breakpoint) - 1px) {
           display: block;
 
           &.mud-drawer--initial {
@@ -375,7 +376,7 @@
       }
 
       &.mud-drawer-overlay-mini.mud-drawer-overlay-#{$breakpoint} {
-        @media (max-width: map-get($breakpoints, $breakpoint) - 1px) {
+        @media (max-width: map.get($breakpoints, $breakpoint) - 1px) {
           display: block;
         }
       }
