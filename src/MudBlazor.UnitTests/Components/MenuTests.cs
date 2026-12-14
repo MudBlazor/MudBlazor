@@ -1710,6 +1710,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An enabled activator button has a tabindex, which WebKit needs to focus it on click, and a disabled one doesn't, so focus traps skip it.
+        /// </summary>
+        [Test]
+        [TestCase(null, false, false, "0")]
+        [TestCase(null, true, false, null)]
+        [TestCase(null, false, true, null)]
+        [TestCase(Icons.Material.Filled.MoreVert, false, false, "0")]
+        [TestCase(Icons.Material.Filled.MoreVert, true, false, null)]
+        [TestCase(Icons.Material.Filled.MoreVert, false, true, null)]
+        public void Menu_ActivatorButton_HasTabIndexWhenEnabled(string icon, bool disabled, bool parentDisabled, string expected)
+        {
+            var comp = Context.Render<MudMenu>(p => p
+                .AddCascadingValue("ParentDisabled", parentDisabled)
+                .Add(x => x.Label, "Actions")
+                .Add(x => x.Icon, icon)
+                .Add(x => x.Disabled, disabled));
+
+            var button = comp.Find("button");
+            button.GetAttribute("tabindex").Should().Be(expected);
+            button.HasAttribute("disabled").Should().Be(disabled || parentDisabled);
+        }
+
+        /// <summary>
         /// A menu item that isn't inside a menu still runs its OnClick.
         /// </summary>
         [Test]

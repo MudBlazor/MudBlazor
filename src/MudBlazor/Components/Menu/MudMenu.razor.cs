@@ -394,6 +394,10 @@ namespace MudBlazor
         /// </summary>
         private string? GetAriaControls() => _openState.Value ? _listId : null;
 
+        // WebKit focuses a clicked button only if it has a tabindex, and the open menu gets its first key from the focused button.
+        // A disabled button can't be focused, so focus traps must not find a tabindex on it.
+        private string? GetActivatorTabIndex() => Disabled || ParentDisabled ? null : "0";
+
         /// <summary>
         /// Gets the transition duration for the popover, using dense menus to disable animations.
         /// </summary>
@@ -430,6 +434,9 @@ namespace MudBlazor
         /// </summary>
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
+
+        [CascadingParameter(Name = "ParentDisabled")]
+        private bool ParentDisabled { get; set; }
 
         protected bool GetActivatorHidden() => ActivatorContent is null && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Icon);
 
