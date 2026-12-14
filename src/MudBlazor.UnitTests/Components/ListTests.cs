@@ -861,11 +861,84 @@ namespace MudBlazor.UnitTests.Components
         };
 
         /// <summary>
+        /// Builds one keyed item per text, so an item keeps its instance when others are added or removed.
+        /// </summary>
+        private static RenderFragment Items(params string[] texts) => builder =>
+        {
+            foreach (var text in texts)
+            {
+                builder.OpenComponent<MudListItem<string>>(0);
+                builder.SetKey(text);
+                builder.AddAttribute(1, nameof(MudListItem<string>.Text), text);
+                builder.CloseComponent();
+            }
+        };
+
+        /// <summary>
         /// Finds the row element of the list item with the given text.
         /// </summary>
         private static IElement ItemRow(IRenderedComponent<MudList<string>> comp, string text)
         {
             return comp.FindComponents<MudListItem<string>>().Single(x => x.Instance.Text == text).Find(".mud-list-item");
+        }
+
+        /// <summary>
+        /// Lists the texts of the items that can be reached with Tab.
+        /// </summary>
+        private static IEnumerable<string?> TabStops(IRenderedComponent<MudList<string>> comp)
+        {
+            return comp.FindComponents<MudListItem<string>>().Where(x => x.Find(".mud-list-item").GetAttribute("tabindex") == "0").Select(x => x.Instance.Text);
+        }
+
+        /// <summary>
+        /// Removing the item that holds the Tab stop passes it to the first remaining item.
+        /// </summary>
+        [Test]
+        public async Task TabStop_ItemRemoved_MovesToFirstRemainingItem()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder.Add(x => x.ChildContent, Items("Espresso", "Cortado", "Mocha")));
+            TabStops(comp).Should().Equal("Espresso");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Items("Cortado", "Mocha")));
+
+            TabStops(comp).Should().Equal("Cortado");
+        }
+
+        /// <summary>
+        /// A selected item that is added later, as when a filter is cleared, takes the Tab stop from the item that held it.
+        /// </summary>
+        [Test]
+        public async Task TabStop_SelectedItemAddedLater_IsTheOnlyOne()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectedValue, "Espresso")
+                .Add(x => x.ChildContent, Items("Cortado")));
+            TabStops(comp).Should().Equal("Cortado");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Items("Espresso", "Cortado")));
+
+            TabStops(comp).Should().Equal("Espresso");
+        }
+
+        /// <summary>
+        /// Only an enabled item of the outer list can hold the Tab stop, so focusing a nested item or selecting a disabled one leaves it where it is.
+        /// </summary>
+        [Test]
+        public async Task TabStop_NestedItemFocusedOrDisabledItemSelected_StaysWhereItIs()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectionMode, SelectionMode.ToggleSelection)
+                .AddChildContent<MudListItem<string>>(item => item.Add(x => x.Text, "Trash"))
+                .AddChildContent<MudListItem<string>>(item => item.Add(x => x.Text, "Archive").Add(x => x.Disabled, true))
+                .AddChildContent(MailboxItems(withInbox: true)));
+            await ItemRow(comp, "Sent").FocusAsync(new FocusEventArgs());
+
+            await ItemRow(comp, "Starred").FocusAsync(new FocusEventArgs());
+            TabStops(comp).Should().Equal("Sent");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedValue, "Archive"));
+            ItemRow(comp, "Archive").GetAttribute("aria-selected").Should().Be("true");
+            TabStops(comp).Should().Equal("Sent");
         }
 
         [Test]

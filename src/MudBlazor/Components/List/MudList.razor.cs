@@ -341,7 +341,7 @@ namespace MudBlazor
             if (HasSingleSelection && _selectedValueState.Value is not null && Equals(item.GetValue(), _selectedValueState.Value))
             {
                 item.SetSelected(true);
-                _activeItem = item;
+                SetActiveItem(item);
                 await _selectedValueState.SetValueAsync(item.GetValue());
                 return;
             }
@@ -364,7 +364,12 @@ namespace MudBlazor
             if (ReferenceEquals(_activeItem, item))
             {
                 _activeItem = null;
-                EnsureActiveItem();
+                var next = EnsureActiveItem();
+                if (TopLevelList == this && !_disposed)
+                {
+                    // Removing an item doesn't render the others, so the one that takes over the Tab stop has to render itself.
+                    ((IMudStateHasChanged?)next)?.StateHasChanged();
+                }
             }
         }
 
@@ -543,13 +548,8 @@ namespace MudBlazor
 
         internal void SetActiveItem(MudListItem<T> item)
         {
-            if (TopLevelList != this)
-            {
-                TopLevelList.SetActiveItem(item);
-                return;
-            }
-
-            if (ReferenceEquals(_activeItem, item))
+            // Only an enabled item of the outermost list can hold the Tab stop, so any other item leaves it where it is.
+            if (TopLevelList != this || !item.IsEnabled() || ReferenceEquals(_activeItem, item))
             {
                 return;
             }
