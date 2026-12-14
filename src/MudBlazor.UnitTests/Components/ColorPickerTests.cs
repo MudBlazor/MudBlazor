@@ -2211,6 +2211,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Tabbing past a closed color picker, or pressing Escape on it, doesn't raise PickerClosed for a popup that never opened.
+        /// </summary>
+        [TestCase("Escape")]
+        [TestCase("Tab")]
+        public async Task CloseKeyWhileClosed_DoesNotRaisePickerClosed(string key)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudColorPicker>(parameters => parameters.Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
         /// Opening the color picker with Enter traps focus in its popup, and Escape there closes it (#10568).
         /// </summary>
         [Test]

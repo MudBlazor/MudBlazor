@@ -226,6 +226,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Tabbing past a closed range picker, or pressing Escape on it, doesn't raise PickerClosed for a popup that never opened.
+        /// </summary>
+        [TestCase("Escape")]
+        [TestCase("Tab")]
+        public async Task CloseKeyWhileClosed_DoesNotRaisePickerClosed(string key)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
         /// An editable range picker keeps Enter, Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
         /// </summary>
         [Test]

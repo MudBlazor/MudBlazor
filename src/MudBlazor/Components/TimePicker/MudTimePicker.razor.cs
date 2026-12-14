@@ -740,14 +740,17 @@ namespace MudBlazor
 
                     break;
                 case "ArrowUp":
-                    if (!Open && !Editable)
+                    if (!Open)
                     {
-                        Open = true;
+                        // While an editable picker is closed, its arrow keys belong to the text box.
+                        if (!Editable)
+                        {
+                            await OpenAsync();
+                        }
                     }
                     else if (args.AltKey)
                     {
-                        Open = false;
-                        DropUnsubmittedTime();
+                        await CloseAsync(false);
                     }
                     else if (args.ShiftKey)
                     {
@@ -760,10 +763,13 @@ namespace MudBlazor
 
                     break;
                 case "ArrowDown":
-                    // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
-                    if (!Open && (!Editable || args.AltKey))
+                    if (!Open)
                     {
-                        Open = true;
+                        // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
+                        if (!Editable || args.AltKey)
+                        {
+                            await OpenAsync();
+                        }
                     }
                     else if (args.ShiftKey)
                     {
@@ -849,19 +855,12 @@ namespace MudBlazor
             return UpdateTimeAsync();
         }
 
-        protected async Task ReturnTimeBackUpAsync()
+        protected Task ReturnTimeBackUpAsync()
         {
-            if (Time == null)
-            {
-                TimeIntermediate = null;
-            }
-            else
-            {
-                _timeSet.Hour = Time.Value.Hours;
-                _timeSet.Minute = Time.Value.Minutes;
+            TimeIntermediate = Time;
+            UpdateTimeSetFromTime();
 
-                await UpdateTimeAsync();
-            }
+            return Task.CompletedTask;
         }
 
         private Task FormatChangedAsync()

@@ -300,7 +300,7 @@ namespace MudBlazor
                 return;
             if (IsSelectionDisabled())
             {
-                // ArrowUp and ArrowDown open the calendar without OnOpenedAsync, so forget the disabled day already here.
+                // Forget the disabled day, so the closed picker doesn't hold on to it.
                 ReturnToDate();
                 return;
             }
@@ -443,13 +443,15 @@ namespace MudBlazor
                         }
                     break;
                 case "ArrowUp":
-                    if (!Open && !Editable)
+                    if (!Open)
                     {
-                        Open = true;
+                        // While an editable picker is closed, its arrow keys belong to the text box.
+                        if (!Editable)
+                            await OpenFromKeyboardAsync();
                     }
                     else if (args.AltKey)
                     {
-                        Open = false;
+                        await CloseAsync(false);
                     }
                     else if (args.ShiftKey && CurrentView is OpenTo.Month or OpenTo.Date)
                     {
@@ -482,10 +484,11 @@ namespace MudBlazor
 
                     break;
                 case "ArrowDown":
-                    // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
-                    if (!Open && (!Editable || args.AltKey))
+                    if (!Open)
                     {
-                        Open = true;
+                        // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
+                        if (!Editable || args.AltKey)
+                            await OpenFromKeyboardAsync();
                     }
                     else if (args.ShiftKey && CurrentView is OpenTo.Month or OpenTo.Date)
                     {
@@ -514,9 +517,6 @@ namespace MudBlazor
                     }
 
                     break;
-                case "Escape":
-                    await ReturnDateBackUpAsync();
-                    break;
                 case "Backspace":
                     // A closed picker has no view to step back from, and closing it again would raise PickerClosed.
                     if (!Open)
@@ -538,11 +538,7 @@ namespace MudBlazor
                 case "NumpadEnter":
                     if (!Open)
                     {
-                        await OpenAsync();
-                        if (CurrentView == OpenTo.Year)
-                            // there is second render when opening with enter unlike with mouse click, which resets scroll to
-                            // beginning of list, so reset the flag again
-                            _scrollToYearAfterRender = true;
+                        await OpenFromKeyboardAsync();
                     }
                     else
                     {
@@ -555,11 +551,7 @@ namespace MudBlazor
                     {
                         if (!Open)
                         {
-                            await OpenAsync();
-                            if (CurrentView == OpenTo.Year)
-                                // there is second render when opening with enter unlike with mouse click, which resets scroll to
-                                // beginning of list, so reset the flag again
-                                _scrollToYearAfterRender = true;
+                            await OpenFromKeyboardAsync();
                         }
                         else if (!IsSelectionDisabled())
                         {
@@ -573,6 +565,15 @@ namespace MudBlazor
             }
 
             StateHasChanged();
+        }
+
+        private async Task OpenFromKeyboardAsync()
+        {
+            await OpenAsync();
+            if (CurrentView == OpenTo.Year)
+                // there is second render when opening with a key unlike with mouse click, which resets scroll to
+                // beginning of list, so reset the flag again
+                _scrollToYearAfterRender = true;
         }
 
         private async Task CommitView()

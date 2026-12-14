@@ -2453,6 +2453,117 @@ namespace MudBlazor.UnitTests.Components
             closedCount.Should().Be(0);
         }
 
+        /// <summary>
+        /// A day the arrow keys moved to is dropped when Escape or Alt+ArrowUp closes the calendar, so closing it again after opening it with an arrow key doesn't save that day.
+        /// </summary>
+        [TestCase("ArrowDown", "Escape")]
+        [TestCase("ArrowDown", "Alt+ArrowUp")]
+        [TestCase("ArrowUp", "Escape")]
+        public async Task DatePicker_ReopenWithArrowAfterCancel_KeepsDate(string openWith, string cancelWith)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 5, 10))
+                .Add(x => x.DateChanged, changes.Add));
+
+            await PressKeysAsync(comp, keys, openWith, "ArrowRight");
+            provider.Find("button.mud-selected").TextContent.Trim().Should().Be("11");
+            await PressKeysAsync(comp, keys, cancelWith);
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+
+            await PressKeysAsync(comp, keys, openWith);
+            provider.Find("button.mud-selected").TextContent.Trim().Should().Be("10");
+            // What a click outside calls.
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync());
+
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// ArrowUp and ArrowDown in the text box of a closed editable picker don't move a date the user can't see, which the next close would save.
+        /// </summary>
+        [TestCase("ArrowUp", false, false)]
+        [TestCase("ArrowDown", false, false)]
+        [TestCase("ArrowUp", true, false)]
+        [TestCase("ArrowDown", true, false)]
+        [TestCase("ArrowUp", false, true)]
+        public async Task DatePicker_EditableArrowKeyWhileClosed_KeepsDate(string key, bool shift, bool alt)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Editable, true)
+                .Add(x => x.Date, new DateTime(2024, 5, 10))
+                .Add(x => x.DateChanged, changes.Add));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, AltKey = alt, Type = "keydown" }));
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            comp.Instance.HighlightedDate.Should().Be(new DateTime(2024, 5, 10));
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync());
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Opening and closing the calendar from the keyboard raises PickerOpened and PickerClosed once each, whichever keys do it.
+        /// </summary>
+        [TestCase("ArrowDown", "Escape")]
+        [TestCase("ArrowUp", "Alt+ArrowUp")]
+        [TestCase("Enter", "Escape")]
+        [TestCase("Enter", "Tab")]
+        public async Task DatePicker_OpenAndCloseFromKeyboard_RaisesEachEventOnce(string openWith, string closeWith)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var events = new List<string>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.PickerOpened, () => events.Add("opened"))
+                .Add(x => x.PickerClosed, () => events.Add("closed")));
+
+            await PressKeysAsync(comp, keys, openWith, closeWith);
+
+            events.Should().Equal("opened", "closed");
+        }
+
+        /// <summary>
+        /// Tabbing past a closed picker, or pressing Escape on it, doesn't raise PickerClosed for a calendar that never opened.
+        /// </summary>
+        [TestCase("Escape")]
+        [TestCase("Tab")]
+        public async Task DatePicker_CloseKeyWhileClosed_DoesNotRaisePickerClosed(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudDatePicker>(p => p.Add(x => x.PickerClosed, () => closedCount++));
+
+            await PressKeysAsync(comp, keys, key);
+
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A picker that closes while PickerOpened still runs goes back to letting Escape through, so Escape can close a dialog around it.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_CloseWhilePickerOpenedRuns_LetsEscapeThrough()
+        {
+            var opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<MudDatePicker>(p => p.Add(x => x.PickerOpened, () => opened.Task));
+
+            var opening = comp.InvokeAsync(comp.Instance.OpenAsync);
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync(false));
+            opened.SetResult();
+            await opening;
+
+            Context.JSInterop.Invocations["mudKeyInterceptor.updatekey"]
+                .Select(x => x.Arguments[1])
+                .OfType<KeyOptions>()
+                .Last(x => x.Key == "Escape")
+                .StopDown.Should().Be("none");
+        }
+
         [Test]
         public async Task DatePicker_KeyboardNavigation_MinMaxYearLimits()
         {
@@ -2761,13 +2872,13 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Sends the keys to the picker's input one after another.
+        /// Sends the keys to the picker's input one after another, with Alt held for those that start with "Alt+".
         /// </summary>
         private static async Task PressKeysAsync(IRenderedComponent<MudDatePicker> comp, KeyInterceptorService service, params string[] keys)
         {
             foreach (var key in keys)
             {
-                await comp.InvokeAsync(() => service.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+                await comp.InvokeAsync(() => service.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key.Replace("Alt+", ""), AltKey = key.StartsWith("Alt+"), Type = "keydown" }));
             }
         }
 
