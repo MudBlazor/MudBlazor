@@ -18,7 +18,7 @@ namespace MudBlazor.Charts;
 /// </remarks>
 /// <typeparam name="T">The type of numeric values used by the chart</typeparam>
 /// <typeparam name="TOptions">The type of chart options used to configure the chart's behavior and appearance.</typeparam>
-public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>, IMudAxisChart<T>, IDisposable
+public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>, IMudAxisChart<T>, IMudOverlayHost, IDisposable
     where T : struct, INumber<T>, IMinMaxValue<T>, IFormattable
     where TOptions : IAxisChartOptions
 {
@@ -98,6 +98,9 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     // How many legend entries this chart and its overlay have.
     private int _ownLegendCount;
     private int _overlayLegendCount;
+
+    // What the overlay's legend entries were made from, or null when the legend was made without an overlay.
+    private (string Name, bool Visible, string Color)[]? _overlayLegend;
 
     /// <summary>
     /// Wraps a tooltip so the <see cref="ChartTooltip"/> inside it, including one from a <c>TooltipTemplate</c>, knows the room around the hovered point.
@@ -235,8 +238,12 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         }
     }
 
-    private static IEnumerable<string> GetSeriesColors(string[] palette, int seriesCount) =>
-        Enumerable.Range(0, seriesCount).Select(index => palette.Length > 0 ? palette[index % palette.Length] : string.Empty);
+    private static IEnumerable<string> GetSeriesColors(string[]? palette, int seriesCount) =>
+        Enumerable.Range(0, seriesCount).Select(index => palette?.Length > 0 ? palette[index % palette.Length] : string.Empty);
+
+    private (string Name, bool Visible, string Color)[]? GetOverlayLegend() => OverlayChart is IMudAxisChart<T> overlay
+        ? [.. overlay.ChartSeries.Zip(GetSeriesColors(overlay.LegendPalette, overlay.ChartSeries.Count), (series, color) => (series.Name, series.Visible, color))]
+        : null;
 
     /// <summary>
     /// Gets or sets the content to be rendered as an overlay.
@@ -291,12 +298,32 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     {
         base.OnParametersSet();
 
-        if (MatchBoundsToSize && _elementSize is null)
+        if (!MatchBoundsToSize || _elementSize is not null)
+        {
+            RebuildChart();
+        }
+
+        if (ChartReference is IMudOverlayHost host)
+        {
+            host.OnOverlayParametersSet();
+        }
+    }
+
+    void IMudOverlayHost.OnOverlayParametersSet()
+    {
+        if (_overlayLegend is null || ChartOptions?.ShowLegend is false)
         {
             return;
         }
 
-        RebuildChart();
+        // This chart renders before its overlay gets new parameters, so its legend can still describe the old ones.
+        // Catching up draws the chart a second time, so it's only done when a legend entry changed.
+        if (GetOverlayLegend() is { } overlayLegend && !overlayLegend.SequenceEqual(_overlayLegend))
+        {
+            _overlayLegend = overlayLegend;
+            RebuildChart();
+            StateHasChanged();
+        }
     }
 
     /// <summary>
@@ -519,6 +546,7 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         }
 
         _overlayLegendCount = Legends.Count - _ownLegendCount;
+        _overlayLegend = GetOverlayLegend();
     }
 
     /// <summary>
@@ -651,6 +679,10 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         if (disposing)
         {
             _debouncer.Dispose();
+
+            // When the chart type changes, the overlay reports to this chart once more.
+            // Its container already holds data for the new type, which this one may not be able to read.
+            _overlayLegend = null;
         }
 
         _dotNetObjectReference.Dispose();
