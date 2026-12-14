@@ -2751,7 +2751,13 @@ namespace MudBlazor
 
             await CommittedItemChanged.InvokeAsync(editingSourceItem);
 
-            ClearEditingItem();
+            // Another row can be edited while this one is being saved, and that edit has to stay open.
+            // The callbacks can put the saved copy in the list, so editing the copy is still editing this row.
+            var comparer = Comparer ?? EqualityComparer<T>.Default;
+            if (_editingSourceItem is { } currentItem && (comparer.Equals(currentItem, editingSourceItem) || comparer.Equals(currentItem, editingItem)))
+            {
+                ClearEditingItem();
+            }
         }
 
         internal async Task OnRowClickedAsync(MouseEventArgs args, T item, int rowIndex)

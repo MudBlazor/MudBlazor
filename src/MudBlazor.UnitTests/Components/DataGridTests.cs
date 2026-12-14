@@ -12395,6 +12395,103 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.CanceledEditingItemCalled.Should().BeTrue();
         }
 
+        /// <summary>
+        /// An inline save that finishes while another row is being edited updates its own row and leaves the other edit open.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditAnotherRowWhileSaving_KeepsNewEdit()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await comp.Find(".edit-btn").ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Joan");
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            dataGrid.Instance.IsEditingItem(comp.Instance.Items[1]).Should().BeTrue();
+            comp.Find("tbody input").GetAttribute("value").Should().Be("Joan");
+        }
+
+        /// <summary>
+        /// An inline save closes its row even when a click on that row started the edit again while it was being saved.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditSameRowAgainWhileSaving_ClosesRow()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetEditingItemAsync(comp.Instance.Items[0]));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// An inline save closes its row when the callback put the saved copy in the list and a click started editing that copy.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditSavedCopyWhileSaving_ClosesRow()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, item =>
+            {
+                comp.Instance.Items[0] = item;
+                return saving.Task;
+            }));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetEditingItemAsync(comp.Instance.Items[0]));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// An inline save ends its edit when the edit mode changes while it is being saved, so the row isn't still being edited once inline editing is back.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditModeChangedWhileSaving_EndsEdit()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            // The component's own callback would render it and set the edit mode back to inline before the save ends.
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.EditMode, null)
+                .Add(x => x.CommittedItemChanged, _ => { }));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.EditMode, DataGridEditMode.Inline));
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
         [Test]
         public void DataGridInlineEdit_EditModeInline_NoDialogOpened()
         {
