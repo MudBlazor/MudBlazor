@@ -1658,16 +1658,19 @@ namespace MudBlazor.UnitTests.Components
             await PressAsync("ArrowUp");
             GetFocusedIndex(comp.Instance).Should().Be(1);
 
-            // Enter on a clicked submenu goes into it, and Escape has a position in the parent menu to return to.
-            await ClickItemAsync(3);
-            await provider.FindAll(".mud-menu-item")[3].KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
-            invoked.Should().HaveCount(3);
+            // Enter and ArrowRight on a clicked submenu go into it, and Escape has a position in the parent menu to return to.
             var submenu = provider.FindComponents<MudMenu>().Single(x => x.Instance.Label == "More").Instance;
-            GetFocusedIndex(submenu).Should().Be(0);
+            foreach (var key in new[] { "Enter", "ArrowRight" })
+            {
+                await ClickItemAsync(3);
+                await provider.FindAll(".mud-menu-item")[3].KeyDownAsync(new KeyboardEventArgs { Key = key });
+                invoked.Should().HaveCount(3);
+                GetFocusedIndex(submenu).Should().Be(0);
 
-            await provider.FindAll("[data-testid='menu-wrapper']")[1].KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
-            submenu.GetState(x => x.Open).Should().BeFalse();
-            GetFocusedIndex(comp.Instance).Should().Be(3);
+                await provider.FindAll("[data-testid='menu-wrapper']")[1].KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+                submenu.GetState(x => x.Open).Should().BeFalse();
+                GetFocusedIndex(comp.Instance).Should().Be(3);
+            }
         }
 
         [Test]
