@@ -656,7 +656,7 @@ namespace MudBlazor
         /// </summary>
         /// <param name="month">Month given with first day of the month</param>
         /// <returns>True if month should be disabled, false otherwise</returns>
-        private bool IsMonthDisabled(DateTime month)
+        private protected bool IsMonthDisabled(DateTime month)
         {
             var culture = GetCulture();
             var calendar = culture.Calendar;

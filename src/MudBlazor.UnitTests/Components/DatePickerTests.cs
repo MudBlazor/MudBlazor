@@ -2537,6 +2537,212 @@ namespace MudBlazor.UnitTests.Components
             datePicker.Date.Should().Be(startDate);
         }
 
+        /// <summary>
+        /// The arrow keys can reach a disabled day, but the keys that pick a day do nothing on it, as a click does.
+        /// </summary>
+        [TestCase("Enter", true)]
+        [TestCase("Enter", false)]
+        [TestCase("NumpadEnter", true)]
+        [TestCase(" ", true)]
+        [TestCase(" ", false)]
+        public async Task DatePicker_PickKeyOnDisabledDay_DoesNothing(string key, bool useMaxDate)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var friday = new DateTime(2024, 6, 14);
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, friday)
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.DateFormat, "yyyy-MM-dd")
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.MaxDate, useMaxDate ? friday : null)
+                .Add(x => x.IsDateDisabledFunc, day => !useMaxDate && day.DayOfWeek == DayOfWeek.Saturday));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowRight", key);
+
+            provider.FindAll("div.mud-popover-open").Should().ContainSingle();
+            var highlighted = provider.Find("button.mud-selected");
+            highlighted.TextContent.Trim().Should().Be("15");
+            highlighted.HasAttribute("disabled").Should().BeTrue();
+            comp.Find("input").GetAttribute("value").Should().Be("2024-06-14");
+            changes.Should().BeEmpty();
+
+            // The keys still pick an enabled day afterwards.
+            await PressKeysAsync(comp, keys, "ArrowLeft", "ArrowLeft", key);
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            changes.Should().Equal(new DateTime(2024, 6, 13));
+        }
+
+        /// <summary>
+        /// Closing the calendar picks the day the arrow keys moved to, unless that day is disabled.
+        /// </summary>
+        [TestCase("Tab", "2024-06-15", "2024-06-15")]
+        [TestCase("Tab", "2024-06-14", null)]
+        [TestCase("OK", "2024-06-15", "2024-06-15")]
+        [TestCase("OK", "2024-06-14", null)]
+        public async Task DatePicker_CloseAfterArrowKey_PicksOnlyEnabledDay(string closeWith, string maxDate, string? expected)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 6, 14))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.MaxDate, DateTime.Parse(maxDate, CultureInfo.InvariantCulture))
+                .Add(x => x.PickerActions, closeWith == "OK" ? _ => builder => builder.AddContent(0, "OK") : null));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowRight");
+            if (closeWith == "Tab")
+            {
+                await PressKeysAsync(comp, keys, "Tab");
+            }
+            else
+            {
+                // What an OK button in PickerActions calls.
+                await comp.InvokeAsync(() => comp.Instance.CloseAsync());
+            }
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            DateTime?[] expectedChanges = expected is null ? [] : [DateTime.Parse(expected, CultureInfo.InvariantCulture)];
+            changes.Should().Equal(expectedChanges);
+
+            // The calendar opens again on the date that was kept or picked.
+            await PressKeysAsync(comp, keys, "ArrowDown");
+            provider.Find("button.mud-selected").TextContent.Trim().Should().Be(expected is null ? "14" : "15");
+        }
+
+        /// <summary>
+        /// Enter does nothing on a disabled month, whether a month is all there is to pick or the days come next.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(null)]
+        public async Task DatePicker_PickKeyOnDisabledMonth_DoesNothing(int? fixDay)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 5, 1))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.FixDay, fixDay)
+                .Add(x => x.MaxDate, new DateTime(2024, 5, 31)));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowRight", "Enter", " ");
+
+            provider.FindAll("div.mud-popover-open").Should().ContainSingle();
+            provider.FindAll("button.mud-picker-month").Should().HaveCount(12);
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The calendar never disables a year, so a picker for years picks one even when its fixed day is before MinDate.
+        /// </summary>
+        [TestCase("Enter")]
+        [TestCase(" ")]
+        public async Task DatePicker_PickKeyInYearPicker_IgnoresFixedDayOutOfRange(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2025, 1, 1))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.FixMonth, 1)
+                .Add(x => x.FixDay, 1)
+                .Add(x => x.MinDate, new DateTime(2024, 6, 15)));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowUp", key);
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            changes.Should().Equal(new DateTime(2024, 1, 1));
+        }
+
+        /// <summary>
+        /// Enter looks at the day it would pick, not at a highlighted date whose month FixMonth is about to replace.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_EnterWithFixMonth_PicksEnabledDayOfFixedMonth()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 3, 10))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.FixMonth, 6)
+                .Add(x => x.MinDate, new DateTime(2024, 6, 1)));
+
+            await PressKeysAsync(comp, keys, "Enter", "Enter");
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            changes.Should().Equal(new DateTime(2024, 6, 10));
+        }
+
+        /// <summary>
+        /// A day is compared without its time, as the calendar does, so Enter still picks the last day when MaxDate is a plain date.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_EnterOnMaxDateWithTime_PicksDay()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 6, 14, 13, 30, 0))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.MaxDate, new DateTime(2024, 6, 15)));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowRight", "Enter");
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            changes.Should().Equal(new DateTime(2024, 6, 15, 13, 30, 0));
+        }
+
+        /// <summary>
+        /// A click picks an enabled month in a custom month picker, even when MinDate is after the first day of that month.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_ClickInCustomMonthPicker_PicksMonthOfMinDate()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<CustomMonthPicker>(p => p
+                .Add(x => x.PickerMonth, new DateTime(2024, 1, 1))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.MinDate, new DateTime(2024, 6, 15)));
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+
+            await provider.FindAll("button.mud-picker-month")[5].ClickAsync();
+
+            changes.Should().Equal(new DateTime(2024, 6, 1));
+        }
+
+        private class CustomMonthPicker : MudDatePicker
+        {
+            protected override OpenTo? GetNextView() => null;
+        }
+
+        /// <summary>
+        /// Sends the keys to the picker's input one after another.
+        /// </summary>
+        private static async Task PressKeysAsync(IRenderedComponent<MudDatePicker> comp, KeyInterceptorService service, params string[] keys)
+        {
+            foreach (var key in keys)
+            {
+                await comp.InvokeAsync(() => service.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+            }
+        }
+
         [Test]
         public async Task DatePicker_GoToDate()
         {

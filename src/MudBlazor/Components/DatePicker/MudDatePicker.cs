@@ -293,6 +293,13 @@ namespace MudBlazor
                 return;
             if (_selectedDate == null)
                 return;
+            if (IsSelectionDisabled())
+            {
+                // Don't show the day as selected the next time the calendar opens.
+                _selectedDate = null;
+                HighlightedDate = Date;
+                return;
+            }
 
             if (FixYear.HasValue || FixMonth.HasValue || FixDay.HasValue)
             {
@@ -550,7 +557,7 @@ namespace MudBlazor
                                 // beginning of list, so reset the flag again
                                 _scrollToYearAfterRender = true;
                         }
-                        else
+                        else if (!IsSelectionDisabled())
                         {
                             await SubmitAsync();
                             await CloseAsync();
@@ -569,7 +576,7 @@ namespace MudBlazor
             switch (CurrentView)
             {
                 case OpenTo.Date:
-                    if (HighlightedDate != null)
+                    if (HighlightedDate != null && !IsPickDisabled(HighlightedDate.Value, OpenTo.Date))
                         await OnDayClickedAsync(HighlightedDate.Value);
                     break;
                 case OpenTo.Year:
@@ -577,7 +584,7 @@ namespace MudBlazor
                         await OnYearClickedAsync(GetCulture().Calendar.GetYear(HighlightedDate.Value));
                     break;
                 case OpenTo.Month:
-                    if (HighlightedDate != null)
+                    if (HighlightedDate != null && !IsPickDisabled(HighlightedDate.Value, OpenTo.Month))
                         await OnMonthSelectedAsync(HighlightedDate.Value.StartOfMonth(GetCulture()));
                     break;
                 default:
@@ -586,6 +593,37 @@ namespace MudBlazor
                     await CloseAsync();
                     break;
             }
+        }
+
+        // The arrow keys also reach disabled days and months, which a click can't pick, so picking the highlighted one checks here.
+        private bool IsPickDisabled(DateTime date, OpenTo view)
+        {
+            var culture = GetCulture();
+            var calendar = culture.Calendar;
+            // The fixed year and month replace those of the picked date, which can be outside the limits itself.
+            if (FixMonth is { } month)
+                date = calendar.AddMonths(date, month - calendar.GetMonth(date));
+            if (FixYear is { } year)
+                date = calendar.AddYears(date, year - calendar.GetYear(date));
+
+            return view switch
+            {
+                OpenTo.Date => IsDayDisabled(date.Date),
+                OpenTo.Month => IsMonthDisabled(date.StartOfMonth(culture)),
+                // The calendar doesn't disable years.
+                _ => false,
+            };
+        }
+
+        private bool IsSelectionDisabled()
+        {
+            if (_selectedDate is not { } date)
+                return false;
+
+            // A month or year picker ends in that view, and its fixed or first day can be outside the limits of a month or year that is enabled.
+            // Closing before the last view picks a whole date, or a month with FixDay.
+            var view = GetNextView() is null ? CurrentView : FixDay.HasValue ? OpenTo.Month : OpenTo.Date;
+            return IsPickDisabled(date, view);
         }
 
         // A month of the culture's calendar can start in the middle of a Gregorian month.
