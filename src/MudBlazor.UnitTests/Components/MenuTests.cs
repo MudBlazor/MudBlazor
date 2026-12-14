@@ -1617,6 +1617,51 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.GetState(x => x.Open).Should().BeTrue();
         }
 
+        /// <summary>
+        /// Clicking an item that keeps the menu open moves an existing keyboard position to it, so Enter doesn't run the item the arrow keys were on.
+        /// </summary>
+        [Test]
+        public async Task Menu_ClickedItem_BecomesKeyboardPosition()
+        {
+            var invoked = new List<string>();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p =>
+            {
+                p.Add(x => x.Label, "Columns");
+                foreach (var label in new[] { "Name", "Owner", "Modified" })
+                {
+                    p.AddChildContent<MudMenuItem>(item => item
+                        .Add(x => x.Label, label)
+                        .Add(x => x.AutoClose, false)
+                        .Add(x => x.OnClick, () => invoked.Add(label)));
+                }
+
+                p.AddChildContent<MudMenu>(sub => sub.Add(x => x.Label, "More"));
+            });
+
+            Task ClickItemAsync(int index) => provider.FindAll(".mud-menu-item")[index].ClickAsync(new MouseEventArgs());
+            Task PressAsync(string key) => provider.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+
+            // Before any arrow key, a click sets no position, so a space typed into a control inside the item doesn't run the item.
+            await ClickItemAsync(2);
+            await PressAsync(" ");
+            invoked.Should().Equal("Modified");
+
+            await PressAsync("ArrowDown");
+            await ClickItemAsync(2);
+            await PressAsync("Enter");
+            invoked.Should().Equal("Modified", "Modified", "Modified");
+
+            await PressAsync("ArrowUp");
+            GetFocusedIndex(comp.Instance).Should().Be(1);
+
+            // A clicked submenu handles Enter itself, so the item the arrow keys were on must not run.
+            await ClickItemAsync(3);
+            await PressAsync("Enter");
+            invoked.Should().HaveCount(3);
+        }
+
         [Test]
         public async Task Menu_Enter_OnFocusedSubMenu_OpensSubmenu()
         {

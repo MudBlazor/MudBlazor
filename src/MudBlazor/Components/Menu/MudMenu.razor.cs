@@ -1107,6 +1107,19 @@ namespace MudBlazor
         }
 
         /// <summary>
+        /// Continues keyboard navigation from a clicked item, since the browser moves focus there.
+        /// </summary>
+        internal void TrackClickedItem(MudMenuItem item)
+        {
+            // Without a keyboard position, keys typed into a control inside an item must not start running the item.
+            if (_focusedIndex != -1)
+            {
+                // An open submenu handles the keys pressed on its own row.
+                _focusedIndex = FindSubmenuForItem(item) is null ? _menuItems.IndexOf(item) : -1;
+            }
+        }
+
+        /// <summary>
         /// Sets focus to the menu item at the specified index, if the index is valid.
         /// </summary>
         /// <param name="index">The index of the item to focus.</param>
