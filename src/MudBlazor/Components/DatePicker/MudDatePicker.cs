@@ -398,7 +398,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(1);
                                 // move to first day of current month when we overflow to next month
-                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
+                                if (LeavesMonth(currentDay, 1) || !HasSelectedDay)
                                     newDay = currentDay.StartOfMonth(GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;
@@ -422,7 +422,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(-1);
                                 // move to last day of current month when we overflow to previous month
-                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
+                                if (LeavesMonth(currentDay, -1) || !HasSelectedDay)
                                     newDay = currentDay.EndOfMonth(GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;
@@ -459,7 +459,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(-7);
                                 // move to last same week day of current month when we overflow to previous month
-                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
+                                if (LeavesMonth(currentDay, -7) || !HasSelectedDay)
                                 {
                                     newDay = currentDay.LastWeekDayOfMonth(currentDay.DayOfWeek, GetCulture());
                                 }
@@ -495,7 +495,7 @@ namespace MudBlazor
                                 var currentDay = HighlightedDate ?? GetMonthStart(0);
                                 var newDay = currentDay.AddDays(7);
                                 // move to same week day of beginning of current month when we overflow to next month
-                                if (newDay.Month != currentDay.Month || !HasSelectedDay)
+                                if (LeavesMonth(currentDay, 7) || !HasSelectedDay)
                                     newDay = currentDay.FirstWeekDayOfMonth(currentDay.DayOfWeek, GetCulture());
                                 HighlightedDate = _selectedDate = newDay;
                                 break;
@@ -588,6 +588,15 @@ namespace MudBlazor
             }
         }
 
+        // A month of the culture's calendar can start in the middle of a Gregorian month.
+        // The calendar can't tell the month of a day past its supported range, so this only looks at the current month.
+        private bool LeavesMonth(DateTime date, int days)
+        {
+            var calendar = GetCulture().Calendar;
+            var day = calendar.GetDayOfMonth(date) + days;
+            return day < 1 || day > calendar.GetDaysInMonth(calendar.GetYear(date), calendar.GetMonth(date), calendar.GetEra(date));
+        }
+
         private void MoveToNextMonth(int numberOfMonths = 1) => MoveMonth(numberOfMonths);
 
         private void MoveToPreviousMonth(int numberOfMonths = 1) => MoveMonth(-numberOfMonths);
@@ -654,7 +663,7 @@ namespace MudBlazor
         {
             if (FixYear != null)
                 return;
-            var newYear = (HighlightedDate ?? GetMonthStart(0)).AddYears(1);
+            var newYear = AddYears(HighlightedDate ?? GetMonthStart(0), 1);
             if (GetCulture().Calendar.GetYear(newYear) > GetMaxYear())
                 return;
             HighlightedDate = _selectedDate = newYear;
@@ -665,7 +674,7 @@ namespace MudBlazor
         {
             if (FixYear != null)
                 return;
-            var newYear = (HighlightedDate ?? GetMonthStart(0)).AddYears(-1);
+            var newYear = AddYears(HighlightedDate ?? GetMonthStart(0), -1);
             if (GetCulture().Calendar.GetYear(newYear) < GetMinYear())
                 return;
             HighlightedDate = _selectedDate = newYear;

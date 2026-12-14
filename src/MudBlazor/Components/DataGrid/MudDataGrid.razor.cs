@@ -1833,16 +1833,19 @@ namespace MudBlazor
                 return;
             }
 
+            // Deselecting or removing the selected row reports default, which for a value type is an item like 0 instead of null.
+            if (args.IsChildOriginatedChange && EqualityComparer<T>.Default.Equals(args.Value, default))
+            {
+                return;
+            }
+
             if (!MultiSelection)
             {
                 Selection.Clear();
             }
 
-            // add new item to Selection
-            if (!Selection.Remove(args.Value))
-            {
-                Selection.Add(args.Value);
-            }
+            // A bound SelectedItem comes back after a click, when the row is already selected, so this must not toggle.
+            Selection.Add(args.Value);
 
             // Create new HashSet instance to ensure ParameterState's comparer detects changes
             await _selectedItemsState.SetValueAsync(new HashSet<T>(Selection, Comparer));
@@ -2938,14 +2941,12 @@ namespace MudBlazor
             if (_isFirstRendered)
             {
                 await SortChanged.InvokeAsync(new Dictionary<string, SortDefinition<T>>(activeSortDefinitions));
+                await InvokeServerLoadFunc();
             }
 
-            if (_isFirstRendered)
-            {
-                await InvokeServerLoadFunc();
-                if (!HasServerData)
-                    StateHasChanged();
-            }
+            // The header cells set the initial sort when the first render has already read the items, so it needs another render too.
+            if (!HasServerData)
+                StateHasChanged();
         }
 
         private void VirtualItemsProviderInitialize()

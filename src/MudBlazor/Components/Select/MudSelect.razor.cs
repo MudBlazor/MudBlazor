@@ -1414,7 +1414,8 @@ namespace MudBlazor
         {
             if (args.CtrlKey)
             {
-                if (MultiSelection)
+                // Items is empty while the list is closed, so selecting all of them would clear the selection.
+                if (MultiSelection && _openState.Value)
                 {
                     await SelectAllClickAsync();
                     StateHasChanged();
@@ -1727,7 +1728,8 @@ namespace MudBlazor
             // Fixes issue #4328
             if (MultiSelection)
             {
-                return _selectedValues.Count != 0;
+                // The form asks while this select is initializing, before SelectedValues has been copied to _selectedValues.
+                return _selectedValues.Count != 0 || (!HasRendered && _selectedValuesState.Value?.Count > 0);
             }
 
             return base.HasValue(value);

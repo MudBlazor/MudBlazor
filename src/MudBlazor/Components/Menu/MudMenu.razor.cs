@@ -941,7 +941,7 @@ namespace MudBlazor
                         {
                             await submenu.OpenSubMenuAsync(EventArgs.Empty);
                         }
-                        else
+                        else if (!menuItem.GetDisabled())
                         {
                             await menuItem.OnClick.InvokeAsync();
                         }

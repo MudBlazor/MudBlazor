@@ -856,6 +856,56 @@ public class BrowserViewportServiceTests
     }
 
     /// <summary>
+    /// An immediate notification reports the breakpoint of the current window size after a resize that nothing was listening for.
+    /// </summary>
+    [Test]
+    public async Task Subscribe_FireImmediately_AfterResizeWithoutObservers_ReportsCurrentBreakpoint()
+    {
+        var windowSize = new BrowserWindowSize { Width = 1300, Height = 800 };
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<BrowserWindowSize>("mudResizeListener.getBrowserWindowSize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() => new ValueTask<BrowserWindowSize>(windowSize));
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var firstObserver = new BrowserViewportObserverMock();
+        var secondObserver = new BrowserViewportObserverMock();
+
+        await service.SubscribeAsync(firstObserver, fireImmediately: true);
+        await service.UnsubscribeAsync(firstObserver);
+        windowSize = new BrowserWindowSize { Width = 400, Height = 800 };
+        await service.SubscribeAsync(secondObserver, fireImmediately: true);
+
+        firstObserver.Notifications.Should().ContainSingle().Which.Breakpoint.Should().Be(Breakpoint.Lg);
+        secondObserver.Notifications.Should().ContainSingle().Which.Breakpoint.Should().Be(Breakpoint.Xs);
+        (await service.GetCurrentBreakpointAsync()).Should().Be(Breakpoint.Xs);
+        jsRuntimeMock.Verify(x => x.InvokeAsync<BrowserWindowSize>("mudResizeListener.getBrowserWindowSize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Exactly(2));
+    }
+
+    /// <summary>
+    /// A resize event that arrives while an immediate notification is fetching the window size is not replaced by the fetched size.
+    /// </summary>
+    [Test]
+    [CancelAfter(5000)]
+    public async Task Subscribe_FireImmediately_WhenResizedDuringWindowSizeFetch_KeepsResizedBreakpoint()
+    {
+        var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+        var jsRuntimeMock = new Mock<IJSRuntime>();
+        var fetchRelease = new TaskCompletionSource<BrowserWindowSize>(TaskCreationOptions.RunContinuationsAsynchronously);
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<BrowserWindowSize>("mudResizeListener.getBrowserWindowSize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .Returns(() => new ValueTask<BrowserWindowSize>(fetchRelease.Task));
+        var service = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+        var observer = new BrowserViewportObserverMock();
+
+        var subscribeTask = service.SubscribeAsync(observer, fireImmediately: true);
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 400, Height = 800 }, Breakpoint.Xs, service.GetInternalSubscription(observer)!.JavaScriptListenerId);
+        fetchRelease.SetResult(new BrowserWindowSize { Width = 1300, Height = 800 });
+        await subscribeTask.WaitAsync(ct);
+
+        observer.Notifications.Select(x => x.Breakpoint).Should().Equal(Breakpoint.Xs, Breakpoint.Xs);
+    }
+
+    /// <summary>
     /// Concurrent subscriptions for the same observer identifier register once and still cancel the JavaScript listener when unsubscribed.
     /// </summary>
     [Test]

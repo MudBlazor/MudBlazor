@@ -1562,6 +1562,34 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.LastInvokedIndex.Should().Be(1);
         }
 
+        /// <summary>
+        /// The arrow key that opens submenus does not invoke OnClick on a disabled item, in either layout direction.
+        /// </summary>
+        [Test]
+        [TestCase(false, "ArrowRight")]
+        [TestCase(true, "ArrowLeft")]
+        public async Task Menu_SubmenuArrow_OnDisabledItem_DoesNotInvokeOnClick(bool rightToLeft, string key)
+        {
+            var invoked = false;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.Label, "Actions")
+                .AddChildContent<MudMenuItem>(item => item
+                    .Add(x => x.Label, "Delete")
+                    .Add(x => x.Disabled, true)
+                    .Add(x => x.OnClick, () => invoked = true)));
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            GetFocusedIndex(comp.Instance).Should().Be(0);
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            invoked.Should().BeFalse();
+            comp.Instance.GetState(x => x.Open).Should().BeTrue();
+        }
+
         [Test]
         public async Task Menu_Enter_OnFocusedSubMenu_OpensSubmenu()
         {

@@ -9485,6 +9485,61 @@ namespace MudBlazor.UnitTests.Components
             selectedItem.Should().Be(4);
         }
 
+        /// <summary>
+        /// With a bound SelectedItem, clicked rows stay selected, and so does a selected row that the app assigns again.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldKeepRowsSelected()
+        {
+            string selectedItem = null;
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte");
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, "Latte"));
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+        }
+
+        /// <summary>
+        /// Deselecting a value-type row leaves nothing selected when SelectedItem is bound, although the cleared value is an item like 0.
+        /// The app can still select that item by assigning it.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldClearValueType([Values] bool multiSelection)
+        {
+            var selectedItem = 0;
+            var comp = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1])
+                .Add(x => x.MultiSelection, multiSelection)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo([1]);
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEmpty();
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, 0));
+            comp.Instance.Selection.Should().Contain(0);
+        }
+
+        /// <summary>
+        /// Clicks a row, then sets SelectedItem to the reported value as a page with <c>@bind-SelectedItem</c> does.
+        /// </summary>
+        private static async Task ClickRowAndPassBackSelectedItemAsync<T>(IRenderedComponent<MudDataGrid<T>> comp, int index, Func<T> selectedItem)
+        {
+            await comp.FindAll("tbody tr")[index].ClickAsync();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, selectedItem()));
+        }
+
         [Test]
         public async Task DataGridSelectedItemEvents()
         {
@@ -12159,10 +12214,61 @@ namespace MudBlazor.UnitTests.Components
                     builder.CloseComponent();
                 }));
 
-            // The initial sort is set while the header renders, so the rows show it from the next render.
-            dataGrid.Render();
-
             dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal(expectedNames);
+        }
+
+        /// <summary>
+        /// Items that are ready on the first render open in the order set by InitialDirection (#9776).
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_SortsReadyItemsOnFirstRender()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 1),
+                new TestModel1("C", 2),
+                new TestModel1("A", 3)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Ascending);
+                    builder.CloseComponent();
+                }));
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal("A", "B", "C");
+        }
+
+        /// <summary>
+        /// The initial sort reaches ServerData in a single load and doesn't raise SortChanged.
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_LoadsServerDataOnce()
+        {
+            var loadedSorts = new List<string>();
+            var sortChangedCount = 0;
+
+            Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.SortChanged, _ => sortChangedCount++)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    loadedSorts.Add(string.Join(",", state.SortDefinitions.Select(x => $"{x.SortBy} {x.Descending}")));
+                    return Task.FromResult(new GridData<TestModel1> { Items = [new TestModel1("A", 1)], TotalItems = 1 });
+                })
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Descending);
+                    builder.CloseComponent();
+                }));
+
+            loadedSorts.Should().Equal("Name True");
+            sortChangedCount.Should().Be(0);
         }
 
         /// <summary>
@@ -12312,6 +12418,16 @@ namespace MudBlazor.UnitTests.Components
         {
             public string Name { get; set; }
 
+            public int Points { get; set; }
+
+            public int? Discount { get; set; }
+
+            public bool Vip { get; set; }
+
+            public DateTime Since { get; set; }
+
+            public Severity Level { get; set; }
+
             public NestedAddress Address { get; set; }
         }
 
@@ -12346,6 +12462,103 @@ namespace MudBlazor.UnitTests.Components
             threeLevelColumn.CellContent(missingCustomer).Should().BeNull();
             threeLevelColumn.CellContent(missingAddress).Should().BeNull();
             threeLevelColumn.CellContent(populated).Should().Be("Hanoi");
+        }
+
+        /// <summary>
+        /// Filtering a nested property treats a row without the parent object as empty, like its cell, instead of throwing.
+        /// </summary>
+        [Test]
+        public async Task Filter_NestedPropertyWithMissingParent_TreatsRowAsEmpty()
+        {
+            var alice = new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } };
+            var bob = new NestedOrder { Customer = new NestedCustomer { Name = "Bob" } };
+            var missingCustomer = new NestedOrder { Customer = null };
+            var comp = Context.Render<MudDataGrid<NestedOrder>>(parameters => parameters
+                .Add(x => x.Items, [alice, missingCustomer, bob])
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<NestedOrder, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<NestedOrder, string>.Property), (Expression<Func<NestedOrder, string>>)(x => x.Customer.Name));
+                    builder.CloseComponent();
+                }));
+            comp.FindAll("tbody tr").Should().HaveCount(3);
+
+            (await FilterAsync(FilterOperator.String.Contains, "Ali")).Should().Equal("Alice");
+            (await FilterAsync(FilterOperator.String.Empty)).Should().Equal("");
+            (await FilterAsync(FilterOperator.String.NotEmpty)).Should().Equal("Alice", "Bob");
+
+            async Task<IEnumerable<string>> FilterAsync(string filterOperator, string value = null)
+            {
+                await comp.InvokeAsync(comp.Instance.ClearFiltersAsync);
+                await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(new FilterDefinition<NestedOrder>
+                {
+                    Column = comp.Instance.RenderedColumns.Single(),
+                    Operator = filterOperator,
+                    Value = value
+                }));
+
+                return comp.FindAll("tbody td").Select(cell => cell.TextContent.Trim());
+            }
+        }
+
+        /// <summary>
+        /// Filtering a nested value type compares a missing parent object as the default value, which is what its cell shows.
+        /// </summary>
+        [Test]
+        public void Filter_NestedValueTypeWithMissingParent_ComparesDefaultValue()
+        {
+            var order = new NestedOrder { Customer = null };
+
+            Matches(order, x => x.Customer.Points, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+            Matches(order, x => x.Customer.Points, FilterOperator.Number.GreaterThan, 0d).Should().BeFalse();
+            Matches(order, x => x.Customer.Discount, FilterOperator.Number.Empty).Should().BeTrue();
+            Matches(order, x => x.Customer.Discount, FilterOperator.Number.Equal, 0d).Should().BeFalse();
+            Matches(order, x => x.Customer.Discount.Value, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+            Matches(order, x => x.Customer.Vip, FilterOperator.Boolean.Is, false).Should().BeTrue();
+            Matches(order, x => x.Customer.Since, FilterOperator.DateTime.Before, new DateTime(2026, 1, 1)).Should().BeTrue();
+            Matches(order, x => x.Customer.Level, FilterOperator.Enum.IsAnyOf, new[] { Severity.Normal }).Should().BeTrue();
+            Matches(order, x => x.Customer.Address.City.Length, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Filtering by a member that works on a nullable value type without a value uses what the member returns, not the default value.
+        /// </summary>
+        [Test]
+        public void Filter_MemberOfNullableWithoutValue_UsesItsResult()
+        {
+            var order = new NestedOrder { Customer = new NestedCustomer { Discount = null } };
+
+            Matches(order, x => x.Customer.Discount.ToString(), FilterOperator.String.NotEqual, "5").Should().BeTrue();
+            Matches(order, x => x.Customer.Discount.GetValueOrDefault(5), FilterOperator.Number.Equal, 5d).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Returns whether an in-memory filter on the property keeps the order.
+        /// </summary>
+        private static bool Matches<TProperty>(NestedOrder order, Expression<Func<NestedOrder, TProperty>> property, string filterOperator, object value = null)
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<NestedOrder, TProperty> { Property = property };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<NestedOrder> { Column = column, Operator = filterOperator, Value = value };
+
+            return filter.GenerateFilterFunction()(order);
+        }
+
+        /// <summary>
+        /// Queries get the property as written, because providers such as EF Core can't translate the null checks added for in-memory filters.
+        /// </summary>
+        [Test]
+        public void QueryFilterExtension_NestedProperty_HasNoNullChecks()
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<NestedOrder> { Column = column, Operator = FilterOperator.String.Empty };
+
+            var query = Array.Empty<NestedOrder>().AsQueryable().Where([filter]);
+
+            query.ToString().Should().EndWith(".Where(x => IsNullOrWhiteSpace(x.Customer.Name))");
         }
 
         private sealed class CountingParameterExpression : Expression

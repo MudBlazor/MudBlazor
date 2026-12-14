@@ -1870,6 +1870,39 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Ctrl+A on a closed multi-select keeps the selection, before the list has been opened and after it closes again.
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_CtrlAWhileClosed_KeepsSelection()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, ["Espresso", "Latte"])
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var value in new[] { "Espresso", "Latte", "Cortado" })
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await PressAsync(select, keys, "a", ctrlKey: true);
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+
+            await PressAsync(select, keys, " ");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(3));
+            await PressAsync(select, keys, "Escape");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().BeEmpty());
+
+            await PressAsync(select, keys, "A", ctrlKey: true);
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+        }
+
+        /// <summary>
         /// In a multi-select, arrow, Home and End keys only move the highlight, and Enter toggles the highlighted option while the menu stays open.
         /// </summary>
         [Test]

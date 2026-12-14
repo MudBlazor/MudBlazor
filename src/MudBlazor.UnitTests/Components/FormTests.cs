@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
+using MudBlazor.Interfaces;
 using MudBlazor.Resources;
 using MudBlazor.UnitTests.Dummy;
 using MudBlazor.UnitTests.TestComponents.Form;
@@ -983,14 +984,97 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Builds a required text field with the given label and required error.
+        /// Adding a required field that already has a value keeps a valid form valid, without reporting it as invalid first.
         /// </summary>
-        private static RenderFragment RequiredField(string label, string requiredError) => builder =>
+        [TestCase(300)]
+        [TestCase(0)]
+        public async Task Form_AddFilledRequiredField_StaysValid(int validationDelay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, validationDelay)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required", "Ada")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(validationDelay)));
+
+            comp.Instance.IsValid.Should().BeTrue();
+            isValidChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Adding a required multi-select that already has selected values keeps a valid form valid.
+        /// </summary>
+        [Test]
+        public async Task Form_AddFilledRequiredMultiSelect_StaysValid()
+        {
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, 0)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent<MudSelect<int>>(select => select
+                    .Add(x => x.Required, true)
+                    .Add(x => x.MultiSelection, true)
+                    .Add(x => x.SelectedValues, new[] { 1, 2 })));
+
+            comp.Instance.IsValid.Should().BeTrue();
+            isValidChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Adding a required field that has a value but also an error makes a valid form invalid.
+        /// </summary>
+        [Test]
+        public async Task Form_AddFilledRequiredFieldWithError_BecomesInvalid()
+        {
+            var comp = Context.Render<MudForm>();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent<MudTextField<string>>(field => field
+                    .Add(x => x.Required, true)
+                    .Add(x => x.Value, "Ada")
+                    .Add(x => x.Error, true)));
+
+            comp.Instance.IsValid.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Adding an empty required field makes a valid form invalid without showing an error on the new field.
+        /// </summary>
+        [TestCase(300)]
+        [TestCase(0)]
+        public async Task Form_AddEmptyRequiredField_BecomesInvalidWithoutError(int validationDelay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ValidationDelay, validationDelay)
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(validationDelay)));
+
+            comp.Instance.IsValid.Should().BeFalse();
+            isValidChanges.Should().Equal(false);
+            comp.Instance.Errors.Should().BeEmpty();
+            comp.FindComponent<MudTextField<string>>().Instance.GetState(x => x.Error).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Builds a required text field with the given label, required error and value.
+        /// </summary>
+        private static RenderFragment RequiredField(string label, string requiredError, string value = null) => builder =>
         {
             builder.OpenComponent<MudTextField<string>>(0);
             builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), label);
             builder.AddComponentParameter(2, nameof(MudTextField<string>.Required), true);
             builder.AddComponentParameter(3, nameof(MudTextField<string>.RequiredError), requiredError);
+            builder.AddComponentParameter(4, nameof(MudTextField<string>.Value), value);
             builder.CloseComponent();
         };
 
@@ -2836,6 +2920,42 @@ namespace MudBlazor.UnitTests.Components
             await comp.InvokeAsync(async () => await parentForm.ResetAsync());
             comp.Instance.IsParentTouchChanged.Should().BeFalse();
             comp.Instance.IsChildTouchChanged.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Resetting or validating reaches the remaining child forms when the first one replaces another, and skips the removed one.
+        /// </summary>
+        [TestCase(nameof(MudForm.ResetAsync))]
+        [TestCase(nameof(MudForm.ResetValidationAsync))]
+        [TestCase(nameof(MudForm.ValidateAsync))]
+        public async Task ChildForms_ReplacedByFirstChildForm(string method)
+        {
+            var processed = new List<string>();
+            IRenderedComponent<MudForm> comp = null;
+            comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var name in new[] { "first", processed.Count == 0 ? "removed" : "added", "last" })
+                    {
+                        builder.OpenComponent<MudForm>(0);
+                        builder.AddComponentParameter(1, nameof(MudForm.ErrorsChanged), EventCallback.Factory.Create<string[]>(this, () =>
+                        {
+                            processed.Add(name);
+                            ((IMudStateHasChanged)comp.Instance).StateHasChanged();
+                        }));
+                        builder.SetKey(name);
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await comp.InvokeAsync(() => method switch
+            {
+                nameof(MudForm.ResetAsync) => comp.Instance.ResetAsync(),
+                nameof(MudForm.ResetValidationAsync) => comp.Instance.ResetValidationAsync(),
+                _ => comp.Instance.ValidateAsync(),
+            });
+
+            processed.Should().Equal("first", "last");
         }
 
         /// <summary>

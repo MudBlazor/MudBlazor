@@ -328,6 +328,97 @@ namespace MudBlazor.UnitTests.Components
             }
         }
 
+        /// <summary>
+        /// The scroll buttons narrow the strip when they appear, so the last tab is scrolled fully into view only if the strip is measured again after that.
+        /// </summary>
+        [Test]
+        public async Task LastTabActive_ScrollButtonsAppear_ScrollsItFullyIntoView()
+        {
+            var (comp, _) = await RenderOverflowingTabsAsync();
+
+            // 11 tabs of 100px, less the 404px that the buttons leave for them.
+            comp.Find(".mud-tabs-tabbar-wrapper").GetAttribute("style").Should().Be("transform:translateX(-696px);");
+        }
+
+        /// <summary>
+        /// On Blazor Server, measurements lost with the connection come back empty when they time out, and the strip keeps the sizes measured since.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task LostMeasurementTimesOut_KeepsTheScrollPosition()
+        {
+            var (comp, sizes) = await RenderOverflowingTabsAsync();
+            var tabs = comp.FindComponent<RenderCountingTabs>().Instance;
+
+            var timeout = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            sizes.Lost = timeout.Task;
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(0));
+            sizes.Lost = null;
+            await comp.InvokeAsync(() => tabs.ActivatePanelAsync(10));
+            tabs.HasRunningAfterRender.Should().BeTrue("the first measurement is lost");
+
+            timeout.SetResult();
+            while (tabs.HasRunningAfterRender)
+                await tabs.AfterRendersFinished.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            comp.Find(".mud-tabs-tabbar-wrapper").GetAttribute("style").Should().Be("transform:translateX(-696px);");
+        }
+
+        /// <summary>
+        /// Renders 11 tabs that overflow, with the last one active.
+        /// </summary>
+        /// <remarks>
+        /// The observer and the measurements answer later, like the browser, so two layout rounds overlap before the scroll buttons appear.
+        /// </remarks>
+        private async Task<(IRenderedComponent<MudPaper> Comp, TabStripSizeHandler Sizes)> RenderOverflowingTabsAsync()
+        {
+            Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(new CountingResizeObserver { Asynchronous = true }));
+            var comp = Context.Render<MudPaper>();
+            var sizes = new TabStripSizeHandler(comp);
+            Context.JSInterop.AddInvocationHandler(sizes);
+
+            await comp.SetParametersAndRenderAsync(p => p.AddChildContent<RenderCountingTabs>(tabs =>
+            {
+                tabs.Add(x => x.ActivePanelIndex, 10);
+                for (var i = 0; i < 11; i++)
+                {
+                    tabs.AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, $"Tab {i}"));
+                }
+            }));
+
+            // Every layout round can render the tabs again, and that render can start another round.
+            var rendered = comp.FindComponent<RenderCountingTabs>().Instance;
+            while (rendered.HasRunningAfterRender)
+                await rendered.AfterRendersFinished;
+
+            return (comp, sizes);
+        }
+
+        /// <summary>
+        /// Answers later with the size at the time of the call: 100px for a tab, and for the strip 500px without or 404px with scroll buttons.
+        /// </summary>
+        private sealed class TabStripSizeHandler(IRenderedComponent<MudPaper> comp)
+            : JSRuntimeInvocationHandlerBase<BoundingClientRect>(call => call.Identifier == "mudElementRef.getBoundingClientRect", isCatchAllHandler: false)
+        {
+            /// <summary>When set, calls are lost and come back empty once this task completes.</summary>
+            public Task Lost { get; set; }
+
+            protected override async Task<BoundingClientRect> HandleAsync(JSRuntimeInvocation call)
+            {
+                if (Lost is not null)
+                {
+                    await Lost;
+                    return new BoundingClientRect();
+                }
+
+                var element = (ElementReference)call.Arguments[0]!;
+                var isTab = comp.FindComponent<RenderCountingTabs>().Instance.Panels.Any(panel => panel.PanelRef.Id == element.Id);
+                var stripWidth = comp.FindAll(".mud-tabs-scroll-button").Count == 0 ? 500 : 404;
+                await Task.Yield();
+                return new BoundingClientRect { Width = isTab ? 100 : stripWidth, Height = 48 };
+            }
+        }
+
         [Test]
         public void ScrollToItem_BeforeRender()
         {
@@ -2285,15 +2376,16 @@ namespace MudBlazor.UnitTests.Components
             var observer = new CountingResizeObserver { Asynchronous = true };
             Context.Services.AddTransient<IResizeObserverFactory>(_ => new CountingResizeObserverFactory(observer));
 
-            var five = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 5));
-            await WaitUntilAllHeadersAreObservedAsync(five, observer);
-            var rendersForFive = five.Instance.Tabs.OwnRenders;
-            await Context.DisposeComponentsAsync();
-
+            // Both counts overflow, because the scroll buttons cost one more render when they appear.
             var fifteen = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 15));
             await WaitUntilAllHeadersAreObservedAsync(fifteen, observer);
+            var rendersForFifteen = fifteen.Instance.Tabs.OwnRenders;
+            await Context.DisposeComponentsAsync();
 
-            fifteen.Instance.Tabs.OwnRenders.Should().Be(rendersForFive, "ten more panels must not cost ten more renders of the tabs");
+            var twentyFive = Context.Render<TabsHeaderObserveTest>(parameters => parameters.Add(p => p.PanelCount, 25));
+            await WaitUntilAllHeadersAreObservedAsync(twentyFive, observer);
+
+            twentyFive.Instance.Tabs.OwnRenders.Should().Be(rendersForFifteen, "ten more panels must not cost ten more renders of the tabs");
         }
 
         /// <summary>
