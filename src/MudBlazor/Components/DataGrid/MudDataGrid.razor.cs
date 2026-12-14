@@ -2045,6 +2045,28 @@ namespace MudBlazor
             StateHasChanged();
         }
 
+        /// <summary>
+        /// Loads the rows for a sort or page that the user picked while the first load is still running, and does nothing after that load.
+        /// </summary>
+        /// <remarks>
+        /// The sorting and paging methods don't load until the first load has finished, so that columns, pagers and apps can set up the grid without extra requests.
+        /// Loading there could also block an app that restores its state before it answers the first request.
+        /// </remarks>
+        /// <param name="sortChanged">Raises <see cref="SortChanged"/>, which the sorting methods also skip during the first load.</param>
+        internal async Task ReloadDuringFirstLoadAsync(bool sortChanged)
+        {
+            if (_isFirstRendered)
+                return;
+
+            if (sortChanged)
+                await SortChanged.InvokeAsync(new Dictionary<string, SortDefinition<T>>(SortDefinitions));
+
+            await InvokeServerLoadFunc();
+
+            // These rows replace the first ones, so the grid is open even if the first request never ends.
+            _isFirstRendered = true;
+        }
+
         internal void AddColumn(Column<T> column)
         {
             column.RegistrationIndex = _nextColumnRegistrationIndex++;
