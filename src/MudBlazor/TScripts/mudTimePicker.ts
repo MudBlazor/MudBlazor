@@ -22,6 +22,20 @@ export default class MudTimePicker {
         }
 
         let isPointerDown = false;
+        let downPointerId = -1;
+
+        // The clock gets no event when the pointer is released outside it, so the document listens while the pointer is down.
+        const releaseHandler = (event: PointerEvent) => {
+            if (event.pointerId === downPointerId) {
+                isPointerDown = false;
+                stopListeningForRelease();
+            }
+        };
+
+        const stopListeningForRelease = () => {
+            document.removeEventListener('pointerup', releaseHandler, true);
+            document.removeEventListener('pointercancel', releaseHandler, true);
+        };
 
         const startHandler = (event: PointerEvent) => {
             if (event.button !== 0) {
@@ -30,6 +44,9 @@ export default class MudTimePicker {
             }
 
             isPointerDown = true;
+            downPointerId = event.pointerId;
+            document.addEventListener('pointerup', releaseHandler, true);
+            document.addEventListener('pointercancel', releaseHandler, true);
 
             const target = event.target as Element;
 
@@ -93,6 +110,7 @@ export default class MudTimePicker {
             clock.removeEventListener('pointerup', endHandler);
             clock.removeEventListener('pointercancel', endHandler);
             clock.removeEventListener('pointerover', moveHandler);
+            stopListeningForRelease();
         };
     }
 
