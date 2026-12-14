@@ -2999,6 +2999,69 @@ namespace MudBlazor.UnitTests.Components
             }
         }
 
+        /// <summary>
+        /// Stepping over the year end with FixYear shows exactly the days of the new month, all in the fixed year.
+        /// </summary>
+        [TestCase(1, "prev", 12)]
+        [TestCase(12, "next", 1)]
+        public async Task DatePicker_FixYear_ShowsMonthDaysAcrossYearEnd(int startMonth, string arrow, int expectedMonth)
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.FixYear, 2021)
+                .Add(x => x.StartMonth, new DateTime(2021, startMonth, 1)));
+
+            await comp.Find($"button.mud-picker-nav-button-{arrow}").ClickAsync();
+
+            AssertShowsDaysOf(comp, new DateTime(2021, expectedMonth, 1));
+        }
+
+        /// <summary>
+        /// A date outside FixMonth still shows exactly the days of the fixed month.
+        /// </summary>
+        [Test]
+        public void DatePicker_FixMonth_ShowsMonthDaysWithDateInOtherMonth()
+        {
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.FixMonth, 10)
+                .Add(x => x.Date, new DateTime(2021, 3, 5)));
+
+            AssertShowsDaysOf(comp, new DateTime(2021, 10, 1));
+        }
+
+        /// <summary>
+        /// Going back over the year end with FixYear and forward again returns to the same PickerMonth.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_FixYear_KeepsPickerMonthWhenSteppingBackAndForward()
+        {
+            var startMonth = new DateTime(2021, 1, 1);
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.FixYear, 2021)
+                .Add(x => x.StartMonth, startMonth));
+
+            await comp.Find("button.mud-picker-nav-button-prev").ClickAsync();
+            await comp.Find("button.mud-picker-nav-button-next").ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(startMonth);
+        }
+
+        /// <summary>
+        /// Asserts that the visible day buttons are exactly the days of a month, in order.
+        /// </summary>
+        private static void AssertShowsDaysOf(IRenderedComponent<MudDatePicker> comp, DateTime month)
+        {
+            comp.FindAll("button.mud-picker-calendar-day")
+                .Where(day => !day.ClassList.Contains("mud-hidden"))
+                .Select(day => day.GetAttribute("aria-label"))
+                .Should().Equal(Enumerable.Range(0, DateTime.DaysInMonth(month.Year, month.Month))
+                    .Select(day => month.AddDays(day).ToString("D", CultureInfo.InvariantCulture)));
+        }
+
         [Test]
         public void DatePicker_ShowAdjacentMonthDays_ShowsAdjacentDays()
         {
