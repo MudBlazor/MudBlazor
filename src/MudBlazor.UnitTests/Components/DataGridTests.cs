@@ -1195,6 +1195,73 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A virtualized VirtualizeServerData request that ignores its token and finishes after a newer one does not replace the rows that select all uses.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridVirtualizeServerData_OlderVirtualizedRequestFinishingLast_DoesNotChangeSelectAll()
+        {
+            var requests = new List<TaskCompletionSource<GridData<string>>>();
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<SelectColumn<string>>(0);
+                    builder.CloseComponent();
+                })
+                .Add(x => x.VirtualizeServerData, (_, _) =>
+                {
+                    var request = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    requests.Add(request);
+                    return request.Task;
+                }));
+
+            // Virtualize requests rows again once it has measured the viewport, which cancels the grid's own first request.
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().HaveCount(2));
+
+            requests[1].SetResult(new GridData<string> { Items = ["Apple Pie"], TotalItems = 1 });
+            await dataGrid.InvokeAsync(() => requests[1].Task);
+            requests[0].SetResult(new GridData<string> { Items = ["Apple", "Apple Cider", "Apple Pie"], TotalItems = 3 });
+            await dataGrid.InvokeAsync(() => requests[0].Task);
+
+            await dataGrid.Find("thead input[type=checkbox]").ChangeAsync(true);
+
+            dataGrid.Instance.Selection.Should().Equal("Apple Pie");
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(1);
+        }
+
+        /// <summary>
+        /// A cancelled VirtualizeServerData request that finishes before the newer one still gives the grid its total, so a first load can show it.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridVirtualizeServerData_CancelledVirtualizedRequestFinishingFirst_ShowsItsTotal()
+        {
+            var requests = new List<TaskCompletionSource<GridData<string>>>();
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.VirtualizeServerData, (_, _) =>
+                {
+                    var request = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    requests.Add(request);
+                    return request.Task;
+                }));
+
+            // Virtualize requests rows again once it has measured the viewport, which cancels the grid's own first request.
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().HaveCount(2));
+
+            requests[0].SetResult(new GridData<string> { Items = ["Apple"], TotalItems = 3 });
+            await dataGrid.InvokeAsync(() => requests[0].Task);
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(3);
+
+            requests[1].SetResult(new GridData<string> { Items = ["Apple Pie"], TotalItems = 1 });
+            await dataGrid.InvokeAsync(() => requests[1].Task);
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(1);
+            dataGrid.Instance.ServerItems.Should().Equal("Apple Pie");
+        }
+
+        /// <summary>
         /// A VirtualizeServerData load that runs before any rows render and is cancelled by a newer load ends quietly instead of throwing (#13943).
         /// </summary>
         [Test]
