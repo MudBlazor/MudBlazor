@@ -2285,6 +2285,8 @@ namespace MudBlazor
             filterDefinition.Id = Guid.NewGuid();
             filterDefinition.Title = column?.Title;
             filterDefinition.Column = column;
+            // A custom default filter definition can come with its own operator.
+            filterDefinition.Operator ??= column?.GetFilterOperators(FieldType.Identify(column.PropertyType)).FirstOrDefault();
             FilterDefinitions.Add(filterDefinition);
             _filterDefinitionIdToFocus = filterDefinition.Id;
             _filtersMenuVisible = true;
