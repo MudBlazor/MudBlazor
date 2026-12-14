@@ -549,7 +549,8 @@ namespace MudBlazor
         internal void SetActiveItem(MudListItem<T> item)
         {
             // Only an enabled item of the outermost list can hold the Tab stop, so any other item leaves it where it is.
-            if (TopLevelList != this || !item.IsEnabled() || ReferenceEquals(_activeItem, item))
+            // An item that is disabled only because the whole list is disabled is still recorded, for when the list is enabled again.
+            if (TopLevelList != this || item.Disabled || ReferenceEquals(_activeItem, item))
             {
                 return;
             }
