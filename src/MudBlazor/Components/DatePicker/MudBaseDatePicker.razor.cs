@@ -400,7 +400,10 @@ namespace MudBlazor
         {
             var culture = GetCulture();
             var calendar = culture.Calendar;
-            var monthStartDate = _picker_month ?? TimeProvider.GetLocalNow().Date.StartOfMonth(culture);
+            // FixYear and FixMonth replace the year and month of _picker_month, so count from the month that is shown.
+            var monthStartDate = FixYear.HasValue || FixMonth.HasValue
+                ? GetMonthStart(0)
+                : _picker_month ?? TimeProvider.GetLocalNow().Date.StartOfMonth(culture);
             return calendar.AddMonths(monthStartDate, month).EndOfMonth(culture);
         }
 
@@ -727,7 +730,8 @@ namespace MudBlazor
             {
                 return;
             }
-            PickerMonth = GetMonthEnd(0).AddDays(1);
+            // Step from PickerMonth instead of the shown month, so with FixYear going back over the year end and forward again returns to the same PickerMonth.
+            PickerMonth = (PickerMonth ?? TimeProvider.GetLocalNow().Date).EndOfMonth(culture).AddDays(1);
         }
 
         private void OnPreviousYearClick()

@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-table {
   color: var(--mud-palette-text-primary);

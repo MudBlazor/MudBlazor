@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-button-group-root {
   border-radius: var(--mud-shape-corner-extra-small, var(--mud-default-borderradius));
