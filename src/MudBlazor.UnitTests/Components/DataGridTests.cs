@@ -11763,6 +11763,32 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => dataGrid.Instance.GetState(x => x.SelectedItems).Count.Should().Be(0));
         }
 
+        /// <summary>
+        /// An app that passes new items and a new selection in the same render gets that selection, without the rows that are gone.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_SelectedItems_ShouldKeepSelectionPassedWithNewItems([Values] bool includesRemovedItem)
+        {
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItems, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+
+            // Mocha is still there, but the app doesn't select it anymore.
+            HashSet<string> newSelection = includesRemovedItem ? ["New latte", "Latte"] : ["New latte"];
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Items, ["New latte", "Mocha"])
+                .Add(x => x.SelectedItems, newSelection));
+
+            selections.Should().ContainSingle().Which.Should().BeEquivalentTo("New latte");
+
+            // A page with @bind-SelectedItems passes the reported set back.
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, selections[0]));
+            comp.Instance.Selection.Should().BeEquivalentTo("New latte");
+        }
+
         #endregion
 
         #region Hierarchy Cleanup Tests (ObservableCollection)
