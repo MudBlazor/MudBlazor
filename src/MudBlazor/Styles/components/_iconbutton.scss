@@ -1,3 +1,6 @@
+@use '../abstracts/variables' as *;
+@use '../abstracts/mixins' as *;
+
 .mud-icon-button {
   flex: 0 0 auto;
   padding: 12px;

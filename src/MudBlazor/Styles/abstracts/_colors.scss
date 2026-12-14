@@ -1,4 +1,5 @@
-@import 'variables';
+@use 'variables' as *;
+@use 'mixins' as *;
 
 @each $color in $mud-palette-colors {
   .mud-#{$color} {

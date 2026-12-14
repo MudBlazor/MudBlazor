@@ -1,4 +1,5 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
+@use '../abstracts/mixins' as *;
 
 .mud-picker-datepicker-toolbar {
   align-items: flex-start;

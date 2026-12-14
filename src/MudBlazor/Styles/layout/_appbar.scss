@@ -1,4 +1,5 @@
-@import '../abstracts/variables';
+@use 'sass:map';
+@use '../abstracts/variables' as *;
 
 .mud-appbar {
   width: 100%;
@@ -59,9 +60,9 @@
 
 .mud-drawer-open {
   &-responsive {
-    @each $breakpoint in map-keys($breakpoints) {
+    @each $breakpoint in map.keys($breakpoints) {
       &-#{$breakpoint} {
-        @media (min-width: map-get($breakpoints, $breakpoint)) {
+        @media (min-width: map.get($breakpoints, $breakpoint)) {
           &-left.mud-drawer-left-clipped-never .mud-appbar {
             margin-left: var(--mud-drawer-width-left);
             width: calc(100% - var(--mud-drawer-width-left));
@@ -101,9 +102,9 @@
   }
 
   &-mini {
-    @each $breakpoint in map-keys($breakpoints) {
+    @each $breakpoint in map.keys($breakpoints) {
       &-#{$breakpoint} {
-        @media (min-width: map-get($breakpoints, $breakpoint)) {
+        @media (min-width: map.get($breakpoints, $breakpoint)) {
           &-left.mud-drawer-left-clipped-never .mud-appbar {
             margin-left: var(--mud-drawer-width-left);
             width: calc(100% - var(--mud-drawer-width-left));
@@ -146,7 +147,7 @@
 }
 
 .mud-drawer-close-mini {
-  @each $breakpoint in map-keys($breakpoints) {
+  @each $breakpoint in map.keys($breakpoints) {
     &-#{$breakpoint} {
       &-left.mud-drawer-left-clipped-never .mud-appbar {
         margin-left: var(--mud-drawer-width-mini-left);
@@ -164,7 +165,7 @@
         width: calc(100% - var(--mud-drawer-width-mini-left) - var(--mud-drawer-width-mini-right));
       }
 
-      @media (max-width: map-get($breakpoints, $breakpoint)) {
+      @media (max-width: map.get($breakpoints, $breakpoint)) {
         &-left.mud-drawer-left-clipped-docked .mud-appbar {
           margin-left: var(--mud-drawer-width-mini-left);
           width: calc(100% - var(--mud-drawer-width-mini-left));
