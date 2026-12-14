@@ -30,7 +30,7 @@
         <div tabindex="-1" class="d-contents">
             @if (IsButtonOrderReversed)
             {
-                <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild">
+                <MudFocusTrap data-mud-trap-close-button="true" DefaultFocus="DefaultFocus.FirstChild">
                     @YesButtonFragment
                     @NoButtonFragment
                     @CancelButtonFragment
@@ -38,7 +38,7 @@
             }
             else
             {
-                <MudFocusTrap DefaultFocus="DefaultFocus.LastChild">
+                <MudFocusTrap data-mud-trap-close-button="true" DefaultFocus="DefaultFocus.LastChild">
                     @CancelButtonFragment
                     @NoButtonFragment
                     @YesButtonFragment

@@ -1259,6 +1259,21 @@ namespace MudBlazor.UnitTests.Components
             provider.FindComponent<MudFocusTrap>().Instance.DefaultFocus.Should().Be(DefaultFocus.LastChild);
         }
 
+        /// <summary>
+        /// The dialog's focus trap is marked so the browser includes the close button in the title bar beside it when Tab wraps (#9465).
+        /// </summary>
+        [Test]
+        public async Task ShowAsync_FocusTrap_ShouldIncludeCloseButton()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            await provider.InvokeAsync(async () => await service.ShowAsync<DialogOkCancel>("Title", new DialogOptions { CloseButton = true }));
+
+            provider.FindAll(".mud-dialog > .mud-dialog-title > .mud-button-close").Should().ContainSingle();
+            provider.FindAll(".mud-dialog > .mud-dialog-title + .mud-focus-trap[data-mud-trap-close-button]").Should().ContainSingle();
+        }
+
         [Test]
         public async Task Show_ShouldRenderComponent()
         {
