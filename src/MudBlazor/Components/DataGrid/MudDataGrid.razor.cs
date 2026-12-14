@@ -2791,9 +2791,13 @@ namespace MudBlazor
         {
             if (EditTrigger == DataGridEditTrigger.OnRowClick)
             {
+                // Starting the edit again would throw away what was typed, so a click inside the row being edited doesn't restart it.
+                // Only the same instance counts, because equal items can be in different rows and a reloaded item can have new values.
+                var isEditingRow = EditMode == DataGridEditMode.Inline && _editingItem is not null && ReferenceEquals(_editingSourceItem, item);
+
                 if (EditMode == DataGridEditMode.Cell)
                     await BeginCellEditAsync(item);
-                else
+                else if (!isEditingRow)
                     await SetEditingItemAsync(item);
             }
 
@@ -3161,6 +3165,9 @@ namespace MudBlazor
         /// <param name="item">The item whose cell is being edited.</param>
         internal async Task BeginCellEditAsync(T item)
         {
+            // Cell edits are written directly to the item, so a working copy left from another edit mode is out of date.
+            _editingItem = default;
+
             // Use the grid's Comparer (same identity used for selection) so a custom comparer can distinguish otherwise-equal rows, e.g. records.
             // The first edit always starts since nothing is being edited yet.
             var comparer = Comparer ?? EqualityComparer<T>.Default;
