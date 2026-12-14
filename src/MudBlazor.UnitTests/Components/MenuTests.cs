@@ -1673,6 +1673,20 @@ namespace MudBlazor.UnitTests.Components
             }
         }
 
+        /// <summary>
+        /// A menu item that isn't inside a menu still runs its OnClick.
+        /// </summary>
+        [Test]
+        public async Task MenuItem_OutsideMenu_Click_InvokesOnClick()
+        {
+            var clicks = 0;
+            var comp = Context.Render<MudMenuItem>(p => p.Add(x => x.Label, "Rename").Add(x => x.OnClick, () => clicks++));
+
+            await comp.Find(".mud-menu-item").ClickAsync(new MouseEventArgs());
+
+            clicks.Should().Be(1);
+        }
+
         [Test]
         public async Task Menu_Enter_OnFocusedSubMenu_OpensSubmenu()
         {
