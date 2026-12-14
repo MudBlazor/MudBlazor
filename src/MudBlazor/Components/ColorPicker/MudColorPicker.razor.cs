@@ -395,7 +395,6 @@ namespace MudBlazor
             {
                 ColorPickerMode.RGB => ColorPickerMode.HSL,
                 ColorPickerMode.HSL => ColorPickerMode.HEX,
-                ColorPickerMode.HEX => ColorPickerMode.RGB,
                 _ => ColorPickerMode.RGB,
             }).CatchAndLog();
         }
