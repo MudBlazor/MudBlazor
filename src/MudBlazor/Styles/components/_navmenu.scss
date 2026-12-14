@@ -47,16 +47,16 @@
 
       @media(hover: hover) and (pointer: fine) {
         &:hover:not(.mud-nav-link-disabled) {
-          background-color: mud-state-layer-tinted(text-primary, hover);
+          background-color: mud-state-layer-tinted(action-default, hover);
         }
       }
 
       &:active:not(.mud-nav-link-disabled) {
-        background-color: mud-state-layer-tinted(text-primary, active);
+        background-color: mud-state-layer-tinted(action-default, active);
       }
 
       &:focus-visible:not(.mud-nav-link-disabled) {
-        background-color: mud-state-layer-tinted(text-primary, focus);
+        background-color: mud-state-layer-tinted(action-default, focus);
       }
     }
 
@@ -167,11 +167,11 @@
   }
 
   &:active:not(.mud-nav-link-disabled) {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible:not(.mud-nav-link-disabled) {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 
   &.active:not(.mud-nav-link-disabled) {

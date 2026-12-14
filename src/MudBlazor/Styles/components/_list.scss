@@ -65,12 +65,12 @@
   }
 
   &:active {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   // :focus-visible rather than :focus, so an item clicked with a pointer does not stay highlighted.
   &:focus-visible:not(.mud-selected-item) {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 }
 

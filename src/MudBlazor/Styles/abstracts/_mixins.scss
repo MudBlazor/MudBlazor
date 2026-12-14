@@ -65,14 +65,24 @@
   }
 }
 
-// State layer of a control: its content color at the opacity of the given state (hover, focus or active).
-// $color is a palette color that has an -rgb variable, such as primary or text-primary.
+// Color channels of a state layer.
+// $color is a palette color that has an -rgb variable, such as primary, or action-default for controls without a color of their own.
+@function mud-state-layer-rgb($color) {
+  @if $color == action-default {
+    // Theme styles generated before this variable existed do not define it, so the text color stands in for it there.
+    @return var(--mud-palette-action-default-rgb, var(--mud-palette-text-primary-rgb));
+  }
+
+  @return var(--mud-palette-#{$color}-rgb);
+}
+
+// State layer of a control: its color at the opacity of the given state (hover, focus or active).
 // The tokens are defined in core/_state.scss.
 @function mud-state-layer($color, $state) {
-  @return rgba(var(--mud-palette-#{$color}-rgb), var(--mud-state-#{$state}-opacity));
+  @return rgba(mud-state-layer-rgb($color), var(--mud-state-#{$state}-opacity));
 }
 
 // The same layer for a container that already rests on the color's hover tint, such as a selected item, so the state stays visible on top of it.
 @function mud-state-layer-tinted($color, $state) {
-  @return rgba(var(--mud-palette-#{$color}-rgb), calc(var(--mud-state-hover-opacity) + var(--mud-state-#{$state}-opacity)));
+  @return rgba(mud-state-layer-rgb($color), calc(var(--mud-state-hover-opacity) + var(--mud-state-#{$state}-opacity)));
 }

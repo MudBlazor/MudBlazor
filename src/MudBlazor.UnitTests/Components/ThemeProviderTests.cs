@@ -95,6 +95,7 @@ namespace MudBlazor.UnitTests.Components
                 "--mud-palette-text-disabled: rgba(0,0,0,0.3764705882352941);",
                 "--mud-palette-text-disabled-rgb: 0,0,0;",
                 "--mud-palette-action-default: rgba(0,0,0,0.5372549019607843);",
+                "--mud-palette-action-default-rgb: 0,0,0;",
                 "--mud-palette-action-default-hover: rgba(0,0,0,0.058823529411764705);",
                 "--mud-palette-action-disabled: rgba(0,0,0,0.25882352941176473);",
                 "--mud-palette-action-disabled-background: rgba(0,0,0,0.11764705882352941);",
@@ -256,6 +257,34 @@ namespace MudBlazor.UnitTests.Components
             var styleLines = rootStyleNode.InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
             styleLines.Should().BeEquivalentTo(expectedLines);
+        }
+
+        /// <summary>
+        /// The default action color is also emitted as bare channels, without its alpha, for light, dark and custom palettes.
+        /// </summary>
+        [Test]
+        [TestCase(false, false, "0,0,0")]
+        [TestCase(true, false, "173,173,177")]
+        [TestCase(false, true, "17,34,51")]
+        [TestCase(true, true, "68,85,102")]
+        public void ActionDefaultRgb(bool isDarkMode, bool customTheme, string expectedChannels)
+        {
+            var theme = customTheme
+                ? new MudTheme
+                {
+                    PaletteLight = new PaletteLight { ActionDefault = "#11223380" },
+                    PaletteDark = new PaletteDark { ActionDefault = "#445566" }
+                }
+                : new MudTheme();
+
+            var comp = Context.Render<MudThemeProvider>(parameters => parameters
+                .Add(p => p.Theme, theme)
+                .Add(p => p.IsDarkMode, isDarkMode));
+
+            var rootStyleNode = comp.Nodes.OfType<IHtmlStyleElement>().ToArray()[2];
+            var styleLines = rootStyleNode.InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+            styleLines.Should().Contain($"--mud-palette-action-default-rgb: {expectedChannels};");
         }
 
         [Test]

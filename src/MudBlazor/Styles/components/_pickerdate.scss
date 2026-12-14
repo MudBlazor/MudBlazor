@@ -106,7 +106,7 @@
 
     // The years have no outline, so keyboard focus shows the way it does on buttons.
     &:focus-visible {
-      background-color: mud-state-layer(text-primary, focus);
+      background-color: mud-state-layer(action-default, focus);
     }
 
     & .mud-picker-year-selected {
@@ -140,7 +140,7 @@
 
     // The months have no outline, so keyboard focus shows the way it does on buttons.
     &:focus-visible {
-      background-color: mud-state-layer(text-primary, focus);
+      background-color: mud-state-layer(action-default, focus);
     }
 
     & .mud-picker-month-selected {

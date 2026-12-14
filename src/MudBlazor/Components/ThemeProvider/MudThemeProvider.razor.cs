@@ -327,6 +327,8 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
 
         themeStringBuilder.AppendLine($"--{Palette}-action-default: {palette.ActionDefault};");
         themeStringBuilder.AppendLine(
+            $"--{Palette}-action-default-rgb: {palette.ActionDefault.ToString(MudColorOutputFormats.ColorElements)};");
+        themeStringBuilder.AppendLine(
             $"--{Palette}-action-default-hover: {palette.ActionDefault.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
         themeStringBuilder.AppendLine($"--{Palette}-action-disabled: {palette.ActionDisabled};");
         themeStringBuilder.AppendLine(

@@ -54,12 +54,12 @@
     }
 
     &:active {
-      background-color: mud-state-layer(text-primary, active);
+      background-color: mud-state-layer(action-default, active);
       border-color: var(--mud-palette-primary);
     }
 
     &:focus-visible {
-      background-color: mud-state-layer(text-primary, focus);
+      background-color: mud-state-layer(action-default, focus);
       border-color: var(--mud-palette-primary);
     }
   }

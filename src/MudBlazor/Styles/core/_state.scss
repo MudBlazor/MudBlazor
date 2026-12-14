@@ -1,5 +1,5 @@
 // Interaction state layers.
-// A control shows hover, focus and pressed by painting a layer of its content color over itself at one of these opacities.
+// A control shows hover, focus and pressed by painting a layer over itself at one of these opacities, in its own color or, without one, in the default action color.
 // The names follow the Material Design 3 state layer tokens and the values are the Material 2 ones MudBlazor has always used.
 // Override them from your own stylesheet, on :root or on any element to scope them.
 // :where() keeps these defaults at zero specificity, so an override wins wherever its stylesheet is loaded, and :host makes them reach a shadow root.

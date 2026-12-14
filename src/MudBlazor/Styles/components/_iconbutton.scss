@@ -23,11 +23,11 @@
   }
 
   &:active {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible, &:has(:focus-visible) {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 
   &:active, &:focus-visible, &:has(:focus-visible) {
@@ -58,11 +58,11 @@
   }
 
   &:active {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible, &:has(:focus-visible) {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 }
 

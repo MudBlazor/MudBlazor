@@ -53,11 +53,11 @@
   }
 
   &:active {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 }
 
@@ -111,11 +111,11 @@
   }
 
   &:active {
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible {
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 
   @each $color in $mud-palette-colors {

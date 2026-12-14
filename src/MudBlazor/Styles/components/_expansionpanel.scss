@@ -100,7 +100,7 @@
     }
 
     &:focus-visible {
-      background-color: mud-state-layer(text-primary, focus);
+      background-color: mud-state-layer(action-default, focus);
     }
 
     & .mud-expand-panel-text {

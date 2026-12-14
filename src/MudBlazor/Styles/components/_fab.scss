@@ -119,12 +119,12 @@
 
   &:active {
     box-shadow: none;
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible {
     box-shadow: none;
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 
   &:disabled {
@@ -169,12 +169,12 @@
 
   &:active {
     box-shadow: none;
-    background-color: mud-state-layer(text-primary, active);
+    background-color: mud-state-layer(action-default, active);
   }
 
   &:focus-visible {
     box-shadow: none;
-    background-color: mud-state-layer(text-primary, focus);
+    background-color: mud-state-layer(action-default, focus);
   }
 
   @each $color in $mud-palette-colors {

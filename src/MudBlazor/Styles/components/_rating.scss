@@ -8,7 +8,7 @@
     outline: none;
 
     &:not(.mud-disabled):not(.mud-readonly) {
-      background-color: mud-state-layer(text-primary, focus);
+      background-color: mud-state-layer(action-default, focus);
     }
   }
 }
