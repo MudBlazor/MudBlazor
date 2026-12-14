@@ -321,6 +321,8 @@ $anchor-end: calc(50% * clamp(0, var(--day-id) - var(--selected-day) + 1, 1));
 
     &.mud-current {
       font-weight: 600;
+      // The ring around today uses the outlined button classes but keeps the picker's color.
+      --mud-button-outlined-outline-color: initial;
     }
 
     &.mud-selected {

@@ -53,11 +53,9 @@ namespace MudBlazor.Charts
                 OnLegendSelected = EventCallback.Factory.Create<int>(this, async index => await ChartContainer!.SetSelectedIndexAsync(index));
         }
 
-        private string GetCheckBoxStyle(int index)
-        {
-            var color = ChartPalette?.GetValue(index % ChartPalette.Length)?.ToString() ?? string.Empty;
-            return $"--checkbox-color: {color};";
-        }
+        private string GetColor(int index) => ChartPalette?.Length > 0 ? ChartPalette[index % ChartPalette.Length] : string.Empty;
+
+        private string GetCheckBoxStyle(int index) => $"--checkbox-color: {GetColor(index)};";
 
         public override void RebuildChart() => ChartContainer?.RebuildChart();
     }

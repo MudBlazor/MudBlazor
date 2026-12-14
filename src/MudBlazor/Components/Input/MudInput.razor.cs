@@ -68,6 +68,8 @@ namespace MudBlazor
             set => _isClearing = value;
         }
 
+        internal bool IsClearButtonPressed => _clearButtonPressed;
+
         /// <summary>
         /// The type of input collected by this component.
         /// </summary>
@@ -353,6 +355,7 @@ namespace MudBlazor
         protected virtual async Task HandleClearButtonAsync(MouseEventArgs e)
         {
             IsClearing = true;
+            _clearButtonPressed = false;
             try
             {
                 await SetTextAndUpdateValueAsync(string.Empty, updateValue: true);
@@ -361,7 +364,6 @@ namespace MudBlazor
             }
             finally
             {
-                _clearButtonPressed = false;
                 IsClearing = false;
             }
         }

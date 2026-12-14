@@ -2503,6 +2503,41 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clicking the second month's title opens the month view on that month's year in the culture's calendar.
+        /// </summary>
+        [Test]
+        public async Task SecondMonthTitleClick_UsesCultureCalendar()
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.StartMonth, new DateTime(1403, 12, 1, culture.Calendar)));
+
+            await comp.FindAll("button.mud-button-month")[1].ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(new DateTime(1404, 1, 1, culture.Calendar));
+        }
+
+        /// <summary>
+        /// Picking a year keeps the month of the culture's calendar.
+        /// </summary>
+        [Test]
+        public async Task YearClick_UsesCultureCalendar()
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.StartMonth, new DateTime(1403, 1, 1, culture.Calendar)));
+
+            await comp.FindAll("div.mud-picker-year").First(x => x.TrimmedText() == "1404").ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(new DateTime(1404, 1, 1, culture.Calendar));
+        }
+
+        /// <summary>
         /// A culture assigned after the range, or changed later, re-formats both inputs.
         /// </summary>
         [Test]

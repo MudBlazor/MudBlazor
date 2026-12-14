@@ -191,9 +191,9 @@ namespace MudBlazor
                 _swipeDelta = yDiff;
             }
 
+            // Reset before running the handler, so that a swipe started while the handler is still running keeps its own start point.
+            Cancel();
             await OnSwipeEnd.InvokeAsync(new SwipeEventArgs(arg, swipeDirection, _swipeDelta, this));
-            _xDown = _yDown = _xDownway = _yDownway = null;
-            _isSwipeOnProgress = false;
         }
 
         internal Task OnPointerCancelAsync(PointerEventArgs arg)

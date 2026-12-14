@@ -170,6 +170,32 @@ public class PointerEventsNoneServiceTests
         jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudPointerEventsNone.dispose", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
     }
 
+    /// <summary>
+    /// Each service passes its own owner ID with every registration and on dispose, so the shared script removes only that service's elements. See #14271.
+    /// </summary>
+    [Test]
+    public async Task OwnerId_IsStablePerServiceAndUniqueAcrossServices()
+    {
+        async Task<string[]> GetOwnerIdsAsync()
+        {
+            var jsRuntimeMock = new Mock<IJSRuntime>();
+            var service = new PointerEventsNoneService(NullLogger<PointerEventsNoneService>.Instance, jsRuntimeMock.Object);
+            await service.SubscribeAsync("observer1", new());
+            await service.SubscribeAsync("observer2", new());
+            await service.DisposeAsync();
+
+            // The owner ID is the last script argument of both listenForPointerEvents and dispose.
+            return jsRuntimeMock.Invocations.Select(x => ((object[])x.Arguments[2])[^1]).Cast<string>().ToArray();
+        }
+
+        var first = await GetOwnerIdsAsync();
+        var second = await GetOwnerIdsAsync();
+
+        first.Should().HaveCount(3).And.OnlyContain(x => x == first[0]);
+        second.Should().HaveCount(3).And.OnlyContain(x => x == second[0]);
+        first[0].Should().NotBeNullOrEmpty().And.NotBe(second[0]);
+    }
+
     [Test]
     public async Task DisposeAsync_WhenNeverSubscribed_ShouldNotCallJsDispose()
     {

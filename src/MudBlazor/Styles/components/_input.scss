@@ -71,23 +71,24 @@
   &.mud-input-filled {
     position: relative;
     transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1) 0ms;
-    background-color: rgba(0, 0, 0, 0.09);
+    // light-dark() follows the color-scheme that .mud-input sets from the theme, so the fill lightens in dark mode.
+    background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
 
     @media(hover: hover) and (pointer: fine) {
       // Not built from the hover token: this is the Material 2 value for a filled field, its 0.09 fill plus a 4% hover layer.
       &:hover {
-        background-color: rgba(0, 0, 0, 0.13);
+        background-color: light-dark(rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.13));
       }
     }
 
     &.mud-focused {
-      background-color: rgba(0, 0, 0, 0.09);
+      background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
     }
 
     &.mud-disabled {
-      background-color: rgba(0, 0, 0, 0.12);
+      background-color: var(--mud-palette-action-disabled-background);
     }
 
     &.mud-input-adorned-start {

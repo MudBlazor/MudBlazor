@@ -941,7 +941,7 @@ namespace MudBlazor
                         {
                             await submenu.OpenSubMenuAsync(EventArgs.Empty);
                         }
-                        else
+                        else if (!menuItem.GetDisabled())
                         {
                             await menuItem.OnClick.InvokeAsync();
                         }
@@ -1235,7 +1235,10 @@ namespace MudBlazor
                 }
                 else if (e.Key == "ArrowUp")
                 {
-                    _focusedIndex = _menuItems.Count - 1;
+                    // A submenu's activator item registers too, after the other items, so count only the submenu itself.
+                    // A submenu without an activator item can't be focused.
+                    var activators = _menuItems.OfType<MudMenu>().Select(x => x._menuItemActivator).ToList<object?>();
+                    _focusedIndex = _menuItems.FindLastIndex(x => x is MudMenu menu ? menu._menuItemActivator is not null : !activators.Contains(x));
                     _ = InvokeAsync(() => FocusItemAsync(_focusedIndex));
                 }
             }

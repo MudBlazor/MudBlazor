@@ -344,7 +344,7 @@ namespace MudBlazor
 
             if (ChildForms.Count > 0)
             {
-                await Task.WhenAll(ChildForms.Select(x => x.ValidateAsync()));
+                await Task.WhenAll(EnumerateChildForms().Select(x => x.ValidateAsync()));
             }
 
             EvaluateForm(debounce: false);
@@ -363,7 +363,7 @@ namespace MudBlazor
                 await control.ResetAsync();
             }
 
-            foreach (var form in ChildForms)
+            foreach (var form in EnumerateChildForms())
             {
                 await form.ResetAsync();
             }
@@ -384,7 +384,7 @@ namespace MudBlazor
                 await control.ResetValidationAsync();
             }
 
-            foreach (var form in ChildForms)
+            foreach (var form in EnumerateChildForms())
             {
                 await form.ResetValidationAsync();
             }
@@ -402,6 +402,10 @@ namespace MudBlazor
         {
             _touched = false;
         }
+
+        // Resetting or validating a child form can add or remove others, so this loops over a copy.
+        // The filter must stay lazy, so that a form removed before its turn is skipped.
+        private IEnumerable<MudForm> EnumerateChildForms() => ChildForms.ToArray().Where(ChildForms.Contains);
 
         private void SetDefaultControlValidation(IFormComponent formComponent)
         {
@@ -449,7 +453,9 @@ namespace MudBlazor
 
         void IForm.Add(IFormComponent formControl)
         {
-            if (formControl.Required)
+            // The first render ends with a check of every field, but nothing re-checks a field added later.
+            // So a later field must only make the form invalid when it has no value or already has an error.
+            if (formControl.Required && (!HasRendered || formControl.HasErrors || !formControl.HasValue()))
                 SetIsValid(false);
             _formControls.Add(formControl);
             SetDefaultControlValidation(formControl);

@@ -795,6 +795,22 @@ public class DefaultConverterTests
         conv.ConvertBack(text).Should().Be(expected);
     }
 
+    /// <summary>
+    /// Without a Format, ConvertBack reads back the text Convert produced for the culture, including the time and offset.
+    /// </summary>
+    [TestCase("")]
+    [TestCase("en-US")]
+    [TestCase("fr-CA")]
+    [TestCase("fa-IR")]
+    public void DateTimeOffset_ConvertBack_WhenFormatIsNull_RoundTripsConvertOutput(string cultureName)
+    {
+        var culture = CultureInfo.GetCultureInfo(cultureName);
+        var conv = CreateDateTimeOffsetConverter(() => culture, () => null);
+        var value = new DateTimeOffset(2025, 11, 30, 13, 45, 12, new TimeSpan(-3, -30, 0));
+
+        conv.ConvertBack(conv.Convert(value)).Should().BeExactly(value);
+    }
+
     [Test]
     public void DateTimeOffset_ConvertBack_Invalid_ThrowsConversionException_WithExpectedKey()
     {

@@ -668,6 +668,66 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Keys on a read-only autocomplete, or one in a read-only form, raise their events without opening the list or changing the value.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_ReadOnly_KeysDoNotChangeValue(
+            [Values("ArrowDown", "ArrowUp", "Enter", "NumpadEnter", "Backspace")] string key, [Values] bool readOnlyForm)
+        {
+            var events = new List<string>();
+            var changes = new List<string>();
+            var comp = Context.Render<MudForm>(form => form
+                .Add(x => x.ReadOnly, readOnlyForm)
+                .AddChildContent<MudAutocomplete<string>>(parameters => parameters
+                    .Add(x => x.ReadOnly, !readOnlyForm)
+                    .Add(x => x.Value, "Alaska")
+                    .Add(x => x.ValueChanged, changes.Add)
+                    .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(States))
+                    .Add(x => x.OnKeyDown, args => events.Add($"down {args.Key}"))
+                    .Add(x => x.OnKeyUp, args => events.Add($"up {args.Key}"))));
+            var isResetShortcut = key == "Backspace";
+            var keyArgs = new KeyboardEventArgs { Key = key, CtrlKey = isResetShortcut, ShiftKey = isResetShortcut };
+
+            await comp.Find("input").KeyDownAsync(keyArgs);
+            await comp.Find("input").KeyUpAsync(keyArgs);
+            comp.FindComponent<MudAutocomplete<string>>().Instance.Open.Should().BeFalse();
+
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            changes.Should().BeEmpty();
+            events.Should().Equal($"down {key}", $"up {key}", "up Enter");
+        }
+
+        /// <summary>
+        /// When an autocomplete becomes read-only while its list is open, keys can only close the list.
+        /// </summary>
+        [TestCase("Escape", false)]
+        [TestCase("Tab", false)]
+        [TestCase("ArrowUp", true)]
+        public async Task Autocomplete_BecomingReadOnlyWhileOpen_KeysOnlyCloseList(string closeKey, bool altKey)
+        {
+            var changes = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Value, "Alaska")
+                .Add(x => x.ValueChanged, changes.Add)
+                .Add(x => x.SelectValueOnTab, true)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(States)));
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            var highlighted = comp.Find("input").GetAttribute("aria-activedescendant");
+            highlighted.Should().NotBeNull();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ReadOnly, true));
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(highlighted);
+
+            var keyArgs = new KeyboardEventArgs { Key = closeKey, AltKey = altKey };
+            await comp.Find("input").KeyDownAsync(keyArgs);
+            await comp.Find("input").KeyUpAsync(keyArgs);
+            comp.Instance.Open.Should().BeFalse();
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// MaxItems caps the results, and MoreItemsTemplate says that some were left out.
         /// </summary>
         [Test]
@@ -3262,15 +3322,19 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Pressing the clear button blurs the input, which empties uncommitted text and removes the button before its click lands; the next text must still search.
+        /// Pressing the clear button blurs the input, which must not empty uncommitted text and remove the button before its click lands, even when the parent re-renders on blur.
         /// </summary>
-        [Test]
-        public async Task Autocomplete_ClearButtonWithUncommittedText_KeepsSearching()
+        [TestCase(null)]
+        [TestCase("")]
+        public async Task Autocomplete_ClearButtonWithUncommittedText_ClearsAndKeepsSearching(string value)
         {
+            var clears = 0;
             var searches = new List<string>();
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Value, value)
                 .Add(x => x.Clearable, true)
                 .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.OnClearButtonClick, () => clears++)
                 .Add(x => x.SearchFunc, (text, _) =>
                 {
                     searches.Add(text);
@@ -3280,7 +3344,10 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").InputAsync("zzz");
             await comp.Find("button.mud-input-clear-button").MouseDownAsync();
             await comp.Find("input").BlurAsync();
-            comp.FindAll("button.mud-input-clear-button").Should().BeEmpty();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, value));
+            await comp.Find("button.mud-input-clear-button").ClickAsync();
+            clears.Should().Be(1);
+            comp.Instance.ReadText.Should().BeNullOrEmpty();
 
             await comp.Find("input").InputAsync("al");
             searches.Should().Equal("zzz", "al");

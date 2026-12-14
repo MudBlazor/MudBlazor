@@ -163,6 +163,10 @@ export default class MudSplitPanel {
 
     _onMouseDown(e: PointerLikeEvent) {
         e.preventDefault();
+
+        // Only the primary mouse button drags, and touch events have no button.
+        if ((e as MouseEvent).button) return;
+
         this.isDragging = true;
         this.dividerHasMoved = false;
 
@@ -184,10 +188,17 @@ export default class MudSplitPanel {
         document.addEventListener("touchmove", this._onMouseMove);
         document.addEventListener("mouseup", this._onMouseUp);
         document.addEventListener("touchend", this._onMouseUp);
+        document.addEventListener("touchcancel", this._onMouseUp);
     }
 
     _onMouseMove(e: PointerLikeEvent) {
         if (!this.isDragging) return;
+
+        // A button released over an iframe sends its mouseup there, so the drag ends at the first move without a button.
+        if ((e as MouseEvent).buttons === 0) {
+            this._onMouseUp();
+            return;
+        }
 
         const { clientX, clientY } = clientPosition(e);
         const delta = this.horizontal ? clientY - this.startPos : (clientX - this.startPos) * this.startDirection;
@@ -228,6 +239,7 @@ export default class MudSplitPanel {
         document.removeEventListener("touchmove", this._onMouseMove);
         document.removeEventListener("mouseup", this._onMouseUp);
         document.removeEventListener("touchend", this._onMouseUp);
+        document.removeEventListener("touchcancel", this._onMouseUp);
     }
 
     _onDoubleClick() {

@@ -452,13 +452,15 @@ namespace MudBlazor
             var calendar = culture.Calendar;
             var monthFirst = GetMonthStart(month);
             var weekFirst = monthFirst.AddDays(index * 7).StartOfWeek(GetFirstDayOfWeek(), culture);
-            //january 1st
-            if (monthFirst.Month == 1 && index == 0)
+            // The first week of the year can start in the previous year, which would give it that year's last number.
+            if (calendar.GetMonth(monthFirst) == 1 && index == 0)
             {
                 weekFirst = monthFirst;
             }
 
-            if (weekFirst.Month != monthFirst.Month && weekFirst.AddDays(6).Month != monthFirst.Month)
+            // The last rows can hold only days of the next month.
+            var daysInMonth = calendar.GetDaysInMonth(calendar.GetYear(monthFirst), calendar.GetMonth(monthFirst), calendar.GetEra(monthFirst));
+            if ((weekFirst - monthFirst).Days >= daysInMonth)
             {
                 return string.Empty;
             }
@@ -607,8 +609,10 @@ namespace MudBlazor
         /// <param name="year"></param>
         protected virtual Task OnYearClickedAsync(int year)
         {
-            var current = GetMonthStart(0);
-            PickerMonth = new DateTime(year, current.Month, 1, GetCulture().Calendar);
+            var calendar = GetCulture().Calendar;
+            // Only some Hebrew years have a 13th month.
+            var month = Math.Min(calendar.GetMonth(GetMonthStart(0)), calendar.GetMonthsInYear(year));
+            PickerMonth = new DateTime(year, month, 1, calendar);
             var nextView = GetNextView();
             if (nextView != null)
             {
@@ -626,7 +630,7 @@ namespace MudBlazor
             // Outside the date view, `month` is relative to the column that already shows the month or year view.
             _monthViewColumn = MonthViewColumn + month;
             CurrentView = OpenTo.Month;
-            _picker_month = _picker_month?.AddMonths(month);
+            _picker_month = _picker_month is { } firstMonth ? GetCulture().Calendar.AddMonths(firstMonth, month) : null;
             StateHasChanged();
         }
 
@@ -664,7 +668,8 @@ namespace MudBlazor
             {
                 return true;
             }
-            var day = new DateTime(month.Year, month.Month, FixDay!.Value);
+            // The given date can be the highlighted one, with a time and a kind, but IsDateDisabledFunc gets a plain day.
+            var day = DateTime.SpecifyKind(month.Date.AddDays(FixDay!.Value - calendar.GetDayOfMonth(month)), DateTimeKind.Unspecified);
             return day < MinDateState.Value || day > MaxDateState.Value || IsDateDisabledFunc(day);
         }
 
@@ -743,7 +748,7 @@ namespace MudBlazor
             {
                 return;
             }
-            PickerMonth = GetMonthStart(0).AddYears(-1);
+            PickerMonth = AddYears(GetMonthStart(0), -1);
         }
 
         private void OnNextYearClick()
@@ -755,7 +760,15 @@ namespace MudBlazor
             {
                 return;
             }
-            PickerMonth = GetMonthStart(0).AddYears(1);
+            PickerMonth = AddYears(GetMonthStart(0), 1);
+        }
+
+        /// <summary>
+        /// Moves a date by years of the culture's calendar, where the date a Gregorian year later can fall in another month.
+        /// </summary>
+        private protected DateTime AddYears(DateTime date, int years)
+        {
+            return DateTime.SpecifyKind(GetCulture().Calendar.AddYears(date, years), date.Kind);
         }
 
         // The title button of each column's month or year header, which takes focus when a key press switches that column's view.

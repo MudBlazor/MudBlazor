@@ -92,7 +92,7 @@
 
 .mud-button-outlined {
   color: var(--mud-palette-text-primary);
-  border: 1px solid rgba(var(--mud-palette-text-primary-rgb), var(--mud-palette-border-opacity));
+  border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-text-primary-rgb), var(--mud-palette-border-opacity)));
   padding: 5px 15px;
 
   &.mud-button-outlined-inherit {
@@ -122,22 +122,22 @@
     &.mud-button-outlined-#{$color} {
       color: var(--mud-palette-#{$color});
       --mud-ripple-color: var(--mud-palette-#{$color});
-      border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+      border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity)));
 
       @media(hover: hover) and (pointer: fine) {
         &:hover {
-          border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+          border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity)));
           background-color: var(--mud-palette-#{$color}-hover);
         }
       }
 
       &:active {
-        border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+        border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity)));
         background-color: mud-state-layer($color, active);
       }
 
       &:focus-visible {
-        border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+        border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity)));
         background-color: mud-state-layer($color, focus);
       }
     }
@@ -216,7 +216,7 @@
     box-shadow: none;
   }
 
-  &.mud-focus-visible {
+  &:focus-visible {
     box-shadow: none;
   }
 

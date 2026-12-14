@@ -662,6 +662,15 @@ namespace MudBlazor
             {
                 return MudTreeRoot.SelectAsync(value);
             }
+            if (MultiSelection && !arg.IsChildOriginatedChange)
+            {
+                // The checkbox of every parent depends on this item, but the parents rendered before it was deselected.
+                // Selecting or clicking an item doesn't need this, because the tree then updates every item itself.
+                for (var parent = Parent; parent is not null; parent = parent.Parent)
+                {
+                    parent.StateHasChanged();
+                }
+            }
             return MudTreeRoot.UnselectAsync(value);
         }
 

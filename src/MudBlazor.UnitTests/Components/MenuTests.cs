@@ -1214,16 +1214,43 @@ namespace MudBlazor.UnitTests.Components
                 method!.Invoke(menu, new object[] { new KeyboardEventArgs { Key = "ArrowUp" } });
             });
 
-            // Verify that the focused index is now the last in the menu
-            var menuItems = (IReadOnlyList<object>)typeof(MudMenu)
-                .GetField("_menuItems", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(menu)!;
+            // The menu has six items, one of which is a submenu
+            GetFocusedIndex(menu).Should().Be(5);
+        }
 
-            var focusedIndex = (int)typeof(MudMenu)
-                .GetField("_focusedIndex", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(menu)!;
+        /// <summary>
+        /// ArrowUp after opening with the mouse moves to the last item that can be focused, wherever the submenus are, and ArrowDown then wraps to the first.
+        /// </summary>
+        [Test]
+        [TestCase(2, "item", "item", "item")]
+        [TestCase(2, "item", "submenu", "item")]
+        [TestCase(2, "submenu", "item", "submenu")]
+        [TestCase(1, "item", "submenu", "icon submenu")]
+        public async Task Menu_ArrowUp_AfterMouseOpen_FocusesLastItem(int lastIndex, params string[] items)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p =>
+            {
+                p.Add(x => x.Label, "Actions");
+                foreach (var item in items)
+                {
+                    if (item == "item")
+                    {
+                        p.AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, item));
+                    }
+                    else
+                    {
+                        p.AddChildContent<MudMenu>(x => x.Add(m => m.Label, item).Add(m => m.Icon, item == "icon submenu" ? Icons.Material.Filled.Share : null));
+                    }
+                }
+            });
 
-            focusedIndex.Should().Be(menuItems.Count - 1);
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+            GetFocusedIndex(comp.Instance).Should().Be(lastIndex);
+
+            await provider.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            GetFocusedIndex(comp.Instance).Should().Be(0);
         }
 
         [Test]
@@ -1560,6 +1587,34 @@ namespace MudBlazor.UnitTests.Components
             await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
 
             comp.Instance.LastInvokedIndex.Should().Be(1);
+        }
+
+        /// <summary>
+        /// The arrow key that opens submenus does not invoke OnClick on a disabled item, in either layout direction.
+        /// </summary>
+        [Test]
+        [TestCase(false, "ArrowRight")]
+        [TestCase(true, "ArrowLeft")]
+        public async Task Menu_SubmenuArrow_OnDisabledItem_DoesNotInvokeOnClick(bool rightToLeft, string key)
+        {
+            var invoked = false;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.Label, "Actions")
+                .AddChildContent<MudMenuItem>(item => item
+                    .Add(x => x.Label, "Delete")
+                    .Add(x => x.Disabled, true)
+                    .Add(x => x.OnClick, () => invoked = true)));
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            GetFocusedIndex(comp.Instance).Should().Be(0);
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            invoked.Should().BeFalse();
+            comp.Instance.GetState(x => x.Open).Should().BeTrue();
         }
 
         [Test]

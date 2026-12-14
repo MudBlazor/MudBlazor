@@ -441,6 +441,21 @@ namespace MudBlazor.UnitTests.Components
             styleLines.Should().Contain(expectedPrimaryDarkenLine);
         }
 
+        /// <summary>
+        /// The dark theme writes the white table hover tint to the generated CSS.
+        /// </summary>
+        [Test]
+        public void DarkMode_TableHover_IsWhiteTint()
+        {
+            var comp = Context.Render<MudThemeProvider>(parameters => parameters
+                .Add(p => p.IsDarkMode, true));
+
+            var rootStyleNode = comp.Nodes.OfType<IHtmlStyleElement>().ToArray()[2];
+            var styleLines = rootStyleNode.InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+
+            styleLines.Should().Contain("--mud-palette-table-hover: rgba(255,255,255,0.0392156862745098);");
+        }
+
         [Test]
         public async Task ObserveSystemDarkModeChange()
         {

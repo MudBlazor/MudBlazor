@@ -257,6 +257,12 @@ namespace MudBlazor.Charts
             var cols = SeriesLength;
             _heatMapColumns = cols;
 
+            // The browser doesn't raise mouseout for an element that is removed, so a hovered row that is gone is cleared here.
+            if (_hoveredCell?.Row >= rows)
+            {
+                _hoveredCell = null;
+            }
+
             for (var row = 0; row < rows; row++)
             {
                 for (var col = 0; col < cols; col++)

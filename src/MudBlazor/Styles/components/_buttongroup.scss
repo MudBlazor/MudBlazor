@@ -259,7 +259,7 @@
 .mud-button-group-outlined {
   &.mud-button-group-override-styles {
     .mud-button-root {
-      border: 1px solid rgba(var(--mud-palette-text-primary-rgb), var(--mud-palette-border-opacity));
+      border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-text-primary-rgb), var(--mud-palette-border-opacity)));
     }
 
     // Small and large groups take their padding from the size rules above, as in the text variant.
@@ -270,7 +270,7 @@
     @each $color in $mud-palette-colors {
       &.mud-button-group-outlined-#{$color} .mud-button-root {
         color: var(--mud-palette-#{$color});
-        border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+        border: 1px solid var(--mud-button-outlined-outline-color, rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity)));
         --mud-ripple-color: var(--mud-palette-#{$color});
 
         @media(hover: hover) and (pointer: fine) {
@@ -305,6 +305,18 @@
 
     &:focus-visible, &:active {
       box-shadow: var(--mud-elevation-4);
+    }
+  }
+
+  &.mud-button-group-disable-elevation .mud-button-root {
+    @media(hover: hover) and (pointer: fine) {
+      &:hover {
+        box-shadow: none;
+      }
+    }
+
+    &:focus-visible, &:active {
+      box-shadow: none;
     }
   }
 

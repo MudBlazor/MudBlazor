@@ -87,6 +87,9 @@ namespace MudBlazor
         public override MudColor TableStriped { get; set; } = "rgba(255,255,255, 0.2)";
 
         /// <inheritdoc />
+        public override MudColor TableHover { get; set; } = "rgba(255,255,255, 0.04)";
+
+        /// <inheritdoc />
         public override MudColor Divider { get; set; } = "rgba(255,255,255, 0.12)";
 
         /// <inheritdoc />

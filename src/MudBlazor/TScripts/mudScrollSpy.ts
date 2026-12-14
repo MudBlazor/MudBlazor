@@ -9,6 +9,11 @@ type SpyListener = { handler: EventListener; lastKnownElement: string | null };
 // Track keyed listeners outside the class so window.mudScrollSpy keeps its exact JS API surface.
 const listenersByInstance = new WeakMap<MudScrollSpy, Map<string, SpyListener>>();
 
+// Blazor's router keeps its position in history.state, and pages with a NavigationLock need it when the user goes back.
+function replaceHash(sectionId: string) {
+    history.replaceState(history.state, '', window.location.pathname + window.location.search + "#" + sectionId);
+}
+
 /**
  * Scroll section tracking for the ScrollSpy service.
  * Updates URL hash and section callbacks directly in JS to minimize interop churn.
@@ -99,7 +104,7 @@ export default class MudScrollSpy {
             }
             this.lastKnowElement = elementId;
             // replaceState updates deep-linking without polluting browser history while scrolling.
-            history.replaceState(null, '', window.location.pathname + "#" + elementId);
+            replaceHash(elementId);
             dotnetReference.invokeMethodAsync('SectionChangeOccured', elementId);
         }
     }
@@ -125,7 +130,7 @@ export default class MudScrollSpy {
                     }
                 }
             }
-            history.replaceState(null, '', window.location.pathname + "#" + sectionId);
+            replaceHash(sectionId);
         }
     }
 

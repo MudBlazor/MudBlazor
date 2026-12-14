@@ -145,6 +145,25 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A DateTimeOffset field without a Format accepts an edit to the text it displays instead of showing a conversion error.
+        /// </summary>
+        [Test]
+        public async Task TextField_DateTimeOffset_WithoutFormat_AcceptsEditedText()
+        {
+            var bound = new DateTimeOffset(2025, 11, 30, 13, 45, 12, TimeSpan.FromHours(2));
+            var comp = Context.Render<MudTextField<DateTimeOffset>>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Bind(x => x.Value, bound, v => bound = v));
+
+            comp.Find("input").GetAttribute("value").Should().Be("11/30/2025 13:45:12 +02:00");
+            await comp.Find("input").ChangeAsync("11/30/2025 14:50:12 +02:00");
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ConversionError.Should().BeFalse();
+            bound.Should().BeExactly(new DateTimeOffset(2025, 11, 30, 14, 50, 12, TimeSpan.FromHours(2)));
+        }
+
+        /// <summary>
         /// After ResetValidationAsync, blurring an empty required field must re-run validation and show the required error again (#11503).
         /// </summary>
         [Test]
