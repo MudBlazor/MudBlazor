@@ -12092,6 +12092,38 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A column with InitialDirection uses its Comparer for the first sort, before the header is clicked.
+        /// </summary>
+        [Test]
+        [TestCase(SortDirection.Ascending, new[] { "Item 1", "Item 2", "Item 10" })]
+        [TestCase(SortDirection.Descending, new[] { "Item 10", "Item 2", "Item 1" })]
+        public void DataGridInitialDirection_UsesColumnComparer(SortDirection direction, string[] expectedNames)
+        {
+            var items = new[]
+            {
+                new TestModel1("Item 10", 1),
+                new TestModel1("Item 1", 2),
+                new TestModel1("Item 2", 3)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), direction);
+                    builder.AddAttribute(3, nameof(Column<TestModel1>.Comparer), new MudBlazor.Utilities.NaturalComparer());
+                    builder.CloseComponent();
+                }));
+
+            // The initial sort is set while the header renders, so the rows show it from the next render.
+            dataGrid.Render();
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal(expectedNames);
+        }
+
+        /// <summary>
         /// Non-sortable columns keep SortIndex at -1 even when their PropertyName is present in SortDefinitions (#9249).
         /// </summary>
         [Test]
