@@ -8,15 +8,15 @@ namespace MudBlazor.Docs.Compiler;
 /// <param name="Name">The property name, such as <c>--mud-palette-primary</c>.</param>
 /// <param name="Value">The declared value.</param>
 /// <param name="Note">The source comment that explains the property, if any.</param>
-public sealed record ParsedCssVariable(string Name, string Value, string? Note);
+/// <param name="Source">The partial that declares the property, relative to the styles directory.</param>
+public sealed record ParsedCssVariable(string Name, string Value, string? Note, string Source);
 
 /// <summary>
-/// A run of custom properties that the docs list under one heading.
+/// The custom properties that the docs list under one heading.
 /// </summary>
 /// <param name="Name">The heading, taken from a source comment or from the file name.</param>
-/// <param name="Source">The partial's path relative to the styles directory.</param>
 /// <param name="Variables">The properties in source order.</param>
-public sealed record ParsedCssVariableGroup(string Name, string Source, List<ParsedCssVariable> Variables);
+public sealed record ParsedCssVariableGroup(string Name, List<ParsedCssVariable> Variables);
 
 /// <summary>
 /// Generates the list of CSS variables the docs show, from the <c>:where(:root)</c> blocks in MudBlazor's SCSS partials.
@@ -27,12 +27,13 @@ public sealed record ParsedCssVariableGroup(string Name, string Source, List<Par
 public partial class CssVariables
 {
     private const string EntryStylesheet = "MudBlazor.scss";
+    private const string BlockMarker = ":where(:root";
 
     public bool Execute()
     {
         try
         {
-            var code = Generate(ParseDirectory(Paths.StylesDirPath));
+            var code = Generate(ParseDirectory(Paths.StylesDirPath, Console.WriteLine));
             var currentCode = File.Exists(Paths.CssVariablesFilePath) ? File.ReadAllText(Paths.CssVariablesFilePath) : string.Empty;
             if (currentCode != code)
             {
@@ -47,6 +48,12 @@ public partial class CssVariables
 
             return true;
         }
+        catch (InvalidDataException e)
+        {
+            // Already in MSBuild's canonical form, so the build reports the file and line.
+            Console.WriteLine(e.Message);
+            return false;
+        }
         catch (Exception e)
         {
             Console.WriteLine(@$"Error generating {Paths.CssVariablesFilePath} : {e.Message}");
@@ -57,111 +64,187 @@ public partial class CssVariables
     /// <summary>
     /// Parses every partial under the styles directory, in the order the entry stylesheet loads them.
     /// </summary>
-    public static List<ParsedCssVariableGroup> ParseDirectory(string stylesDirPath)
+    /// <remarks>
+    /// Groups with the same name in different partials become one group.
+    /// A property declared more than once keeps its first place and takes the last value, as the cascade does.
+    /// </remarks>
+    /// <param name="stylesDirPath">The directory that holds the entry stylesheet.</param>
+    /// <param name="warn">Receives warnings in MSBuild's canonical form.</param>
+    public static List<ParsedCssVariableGroup> ParseDirectory(string stylesDirPath, Action<string>? warn = null)
     {
         var entryPath = Path.Join(stylesDirPath, EntryStylesheet);
         var entry = File.Exists(entryPath) ? File.ReadAllText(entryPath) : string.Empty;
+        var groups = new GroupList();
 
-        return Directory.EnumerateFiles(stylesDirPath, "*.scss", SearchOption.AllDirectories)
+        var files = Directory.EnumerateFiles(stylesDirPath, "*.scss", SearchOption.AllDirectories)
             .Select(path => (Path: path, Source: Path.GetRelativePath(stylesDirPath, path).Replace('\\', '/')))
             .OrderBy(file => LoadOrder(entry, file.Source))
-            .ThenBy(file => file.Source, StringComparer.Ordinal)
-            .SelectMany(file => Parse(File.ReadAllText(file.Path), file.Source))
-            .ToList();
+            .ThenBy(file => file.Source, StringComparer.Ordinal);
+        foreach (var file in files)
+        {
+            Parse(groups, File.ReadAllText(file.Path), file.Source, file.Path, warn);
+        }
+
+        return groups.Groups;
     }
 
     /// <summary>
-    /// Returns the custom properties declared in the top-level <c>:where(:root)</c> blocks of a partial.
+    /// Returns the custom properties declared in the top-level <c>:where(:root)</c> and <c>:where(:root, :host)</c> blocks of a partial.
     /// </summary>
     /// <remarks>
-    /// A comment line that follows a blank line or the block's opening and doesn't end with a period starts a group with that name.
+    /// A comment line that follows a blank line or the block's opening and doesn't end with a period starts a group with that name, and may be followed by one blank line.
     /// Any other comment directly above a declaration, or after it on the same line, becomes that property's note.
-    /// Declarations before the first heading form a group named after the file.
+    /// Declarations before the first heading of a block form a group named after the file.
+    /// Declarations inside a Sass directive such as <c>@each</c>, or with interpolation, have no single value to show, so they are skipped with one warning per file.
     /// </remarks>
-    /// <exception cref="InvalidDataException">A block holds something other than literal single-line declarations and comments.</exception>
-    public static List<ParsedCssVariableGroup> Parse(string scss, string source)
+    /// <param name="scss">The partial's text.</param>
+    /// <param name="source">The partial's path relative to the styles directory.</param>
+    /// <param name="path">The path to report in warnings and errors, or <c>null</c> to report <paramref name="source"/>.</param>
+    /// <param name="warn">Receives warnings in MSBuild's canonical form.</param>
+    /// <exception cref="InvalidDataException">A block has a shape or a line the generator can't read. The message is in MSBuild's canonical error form.</exception>
+    public static List<ParsedCssVariableGroup> Parse(string scss, string source, string? path = null, Action<string>? warn = null)
     {
-        var groups = new List<ParsedCssVariableGroup>();
-        ParsedCssVariableGroup? group = null;
+        var groups = new GroupList();
+        Parse(groups, scss, source, path, warn);
+        return groups.Groups;
+    }
+
+    private static void Parse(GroupList groups, string scss, string source, string? path, Action<string>? warn)
+    {
+        path ??= source;
+        string? group = null;
+        string? heading = null;
+        var blankLinesAfterHeading = 0;
         var comments = new List<string>();
-        var inBlock = false;
-        var commentsFollowBreak = false;
         var afterBreak = false;
+        // 0 outside a block, 1 directly inside it, more inside a Sass directive.
+        var depth = 0;
+        var skipped = 0;
+        var firstSkippedLine = 0;
         var lineNumber = 0;
 
         foreach (var rawLine in scss.Split('\n'))
         {
             lineNumber++;
             var line = rawLine.Trim();
+            var isComment = line.StartsWith("//", StringComparison.Ordinal);
 
-            if (!inBlock)
+            if (!isComment && line.Contains(BlockMarker, StringComparison.Ordinal))
             {
-                if (BlockStartRegularExpression().IsMatch(rawLine.TrimEnd()))
+                if (depth != 0 || !BlockStartRegularExpression().IsMatch(rawLine.TrimEnd()))
                 {
-                    inBlock = true;
-                    group = null;
-                    comments.Clear();
-                    afterBreak = true;
+                    throw Error(path, lineNumber, $"a block of CSS variable defaults must open with an unindented \":where(:root) {{\" or \":where(:root, :host) {{\" line of its own, so the docs can list it. Found: {line}");
                 }
 
+                depth = 1;
+                group = null;
+                heading = null;
+                comments.Clear();
+                afterBreak = true;
                 continue;
             }
 
-            if (line == "}")
+            if (depth == 0)
             {
-                inBlock = false;
+                continue;
+            }
+
+            if (depth > 1)
+            {
+                // Inside a Sass directive only the braces matter.
+                if (line.StartsWith("--", StringComparison.Ordinal))
+                {
+                    Skip();
+                }
+
+                if (!isComment)
+                {
+                    depth += (line.EndsWith('{') ? 1 : 0) - (line.StartsWith('}') ? 1 : 0);
+                }
+            }
+            else if (line == "}")
+            {
+                depth = 0;
             }
             else if (line.Length == 0)
             {
                 comments.Clear();
+                if (heading is not null && ++blankLinesAfterHeading > 1)
+                {
+                    heading = null;
+                }
+
                 afterBreak = true;
             }
-            else if (line.StartsWith("//", StringComparison.Ordinal))
+            else if (isComment)
             {
-                if (comments.Count == 0)
+                var comment = line.TrimStart('/').Trim();
+                if (afterBreak && heading is null && !comment.EndsWith('.'))
                 {
-                    commentsFollowBreak = afterBreak;
+                    heading = comment;
+                    blankLinesAfterHeading = 0;
+                }
+                else
+                {
+                    comments.Add(comment);
                 }
 
-                comments.Add(line.TrimStart('/').Trim());
                 afterBreak = false;
             }
-            else if (DeclarationRegularExpression().Match(line) is { Success: true } match
-                     && !match.Groups["value"].Value.Contains('$')
-                     && !match.Groups["value"].Value.Contains("#{", StringComparison.Ordinal))
+            else if (line.StartsWith('@'))
             {
-                var notes = new List<string>();
-                if (comments.Count > 0 && commentsFollowBreak && !comments[0].EndsWith('.'))
+                // A directive can emit declarations, but not ones with a single value to list.
+                comments.Clear();
+                if (line.EndsWith('{'))
                 {
-                    group = new ParsedCssVariableGroup(comments[0], source, []);
-                    groups.Add(group);
-                    comments.RemoveAt(0);
+                    depth++;
                 }
-
-                notes.AddRange(comments);
+                else
+                {
+                    Skip();
+                }
+            }
+            else if (line.StartsWith("--", StringComparison.Ordinal) && line.Contains("#{", StringComparison.Ordinal))
+            {
+                Skip();
+                comments.Clear();
+            }
+            else if (DeclarationRegularExpression().Match(line) is { Success: true } match)
+            {
+                if (heading is not null)
+                {
+                    group = heading;
+                    heading = null;
+                }
 
                 if (match.Groups["note"].Success)
                 {
-                    notes.Add(match.Groups["note"].Value);
+                    comments.Add(match.Groups["note"].Value);
                 }
 
-                if (group is null)
-                {
-                    group = new ParsedCssVariableGroup(NameFromFile(source), source, []);
-                    groups.Add(group);
-                }
-
-                group.Variables.Add(new ParsedCssVariable(match.Groups["name"].Value, match.Groups["value"].Value, notes.Count > 0 ? string.Join(' ', notes) : null));
+                group ??= NameFromFile(source);
+                groups.Add(group, new ParsedCssVariable(match.Groups["name"].Value, match.Groups["value"].Value, comments.Count > 0 ? string.Join(' ', comments) : null, source));
                 comments.Clear();
                 afterBreak = false;
             }
             else
             {
-                throw new InvalidDataException($"{source}({lineNumber}): a :where(:root) block may only hold // comments and single-line custom property declarations with literal values, so the docs can list them. Found: {line}");
+                throw Error(path, lineNumber, $"a :where(:root) block may only hold // comments, Sass directives and single-line custom property declarations, so the docs can list them. Found: {line}");
             }
         }
 
-        return groups;
+        if (skipped > 0)
+        {
+            warn?.Invoke($"{path}({firstSkippedLine}): warning MUDDOCS001: {skipped} line(s) in a Sass directive or with interpolation declare CSS variables that the docs' CSS variables page does not list.");
+        }
+
+        void Skip()
+        {
+            if (skipped++ == 0)
+            {
+                firstSkippedLine = lineNumber;
+            }
+        }
     }
 
     /// <summary>
@@ -185,12 +268,12 @@ public partial class CssVariables
         cb.IndentLevel++;
         foreach (var group in groups)
         {
-            cb.AddLine($"new({Literal(group.Name)}, {Literal(group.Source)},");
+            cb.AddLine($"new({Literal(group.Name)},");
             cb.AddLine("[");
             cb.IndentLevel++;
             foreach (var variable in group.Variables)
             {
-                cb.AddLine($"new({Literal(variable.Name)}, {Literal(variable.Value)}, {Literal(variable.Note)}),");
+                cb.AddLine($"new({Literal(variable.Name)}, {Literal(variable.Value)}, {Literal(variable.Note)}, {Literal(variable.Source)}),");
             }
 
             cb.IndentLevel--;
@@ -204,6 +287,11 @@ public partial class CssVariables
         cb.IndentLevel--;
         cb.AddLine("}");
         return cb.ToString();
+    }
+
+    private static InvalidDataException Error(string path, int lineNumber, string message)
+    {
+        return new InvalidDataException($"{path}({lineNumber}): error MUDDOCS002: {message}");
     }
 
     // Partials the entry stylesheet doesn't name directly sort last.
@@ -235,9 +323,39 @@ public partial class CssVariables
         return value is null ? "null" : $"\"{value.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
     }
 
-    [GeneratedRegex(@"^:where\(\s*:root\b[^{]*\)\s*\{$")]
+    [GeneratedRegex(@"^:where\(:root(,\s*:host)?\)\s*\{$")]
     private static partial Regex BlockStartRegularExpression();
 
     [GeneratedRegex(@"^(?<name>--[A-Za-z0-9_-]+)\s*:\s*(?<value>[^;]+?)\s*;(?:\s*//\s*(?<note>.*))?$")]
     private static partial Regex DeclarationRegularExpression();
+
+    /// <summary>
+    /// Keeps group names and property names unique while groups are collected.
+    /// </summary>
+    private sealed class GroupList
+    {
+        private readonly Dictionary<string, ParsedCssVariableGroup> _groupsByName = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, ParsedCssVariableGroup> _groupsByVariable = new(StringComparer.Ordinal);
+
+        public List<ParsedCssVariableGroup> Groups { get; } = [];
+
+        public void Add(string groupName, ParsedCssVariable variable)
+        {
+            if (_groupsByVariable.TryGetValue(variable.Name, out var declaredIn))
+            {
+                declaredIn.Variables[declaredIn.Variables.FindIndex(existing => existing.Name == variable.Name)] = variable;
+                return;
+            }
+
+            if (!_groupsByName.TryGetValue(groupName, out var group))
+            {
+                group = new ParsedCssVariableGroup(groupName, []);
+                _groupsByName.Add(groupName, group);
+                Groups.Add(group);
+            }
+
+            group.Variables.Add(variable);
+            _groupsByVariable.Add(variable.Name, group);
+        }
+    }
 }

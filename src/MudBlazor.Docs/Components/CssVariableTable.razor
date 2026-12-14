@@ -1,6 +1,8 @@
 @using MudBlazor.Docs.Models
+@inject IJsApiService JsApiService
+@inject ISnackbar SnackbarService
 
-<MudSimpleTable Class="docs-class-table docs-css-variables" Dense="true" Elevation="0" FixedHeader="true" Outlined="true">
+<MudSimpleTable Class="docs-class-table docs-css-variables" Dense="true" Elevation="0" Outlined="true">
     <caption class="mud-sr-only">@Group.Name CSS variables and their default values</caption>
     <thead>
         <tr>
@@ -16,13 +18,21 @@
         @foreach (var variable in Group.Variables)
         {
             <tr>
-                <td>@variable.Name</td>
                 <td>
-                    @if (variable.IsColor)
-                    {
-                        <span class="docs-css-variable-swatch" style="@($"background-color:{variable.Value}")" aria-hidden="true"></span>
-                    }
-                    @variable.Value
+                    @* A plain button, because a MudIconButton per row would add two components for each of a few hundred rows. *@
+                    <button type="button" class="mud-button-root mud-icon-button mud-ripple mud-ripple-icon mud-icon-button-size-small docs-css-variable-copy" aria-label="@($"Copy {variable.Name}")" @onclick="@(() => CopyAsync(variable.Name))">
+                        <svg class="mud-icon-root mud-svg-icon mud-icon-size-small" focusable="false" viewBox="0 0 24 24" aria-hidden="true">@((MarkupString)Icons.Material.Outlined.ContentCopy)</svg>
+                    </button>
+                    <span dir="ltr">@variable.Name</span>
+                </td>
+                <td>
+                    <span dir="ltr">
+                        @if (variable.IsColor)
+                        {
+                            <span class="docs-css-variable-swatch" style="@($"background-color:{variable.Value}")" aria-hidden="true"></span>
+                        }
+                        @variable.Value
+                    </span>
                 </td>
                 @if (_hasNotes)
                 {
@@ -35,6 +45,7 @@
 
 @code {
     private bool _hasNotes;
+    private CssVariableGroup _renderedGroup;
 
     /// <summary>
     /// The variables to list.
@@ -45,5 +56,16 @@
     protected override void OnParametersSet()
     {
         _hasNotes = Group.Variables.Any(variable => variable.Note is not null);
+    }
+
+    // The rows only depend on the group, so a copy click or a parent render doesn't need to diff them again.
+    protected override bool ShouldRender() => !ReferenceEquals(_renderedGroup, Group);
+
+    protected override void OnAfterRender(bool firstRender) => _renderedGroup = Group;
+
+    private async Task CopyAsync(string name)
+    {
+        await JsApiService.CopyToClipboardAsync(name);
+        SnackbarService.Add("Copied to clipboard");
     }
 }

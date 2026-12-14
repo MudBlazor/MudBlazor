@@ -1,26 +1,39 @@
 @page "/customization/css-variables"
 
 <DocsPage>
-    <DocsPageHeader Title="CSS variables" SubTitle="Every CSS variable in MudBlazor's stylesheet with its default value, ready to copy and override." />
+    <DocsPageHeader Title="CSS variables" SubTitle="A reference of every CSS variable in MudBlazor's stylesheet with its default value." />
     <DocsPageContent>
 
         <DocsPageSection>
             <SectionHeader Title="Defaults">
                 <Description>
                     MudBlazor's components read their colors, typography, shadows and sizes from CSS variables.
-                    The stylesheet defines a default for each one, taken from the default light theme, so the components are styled even before <CodeInline>MudThemeProvider</CodeInline> renders.
-                    <CodeInline>MudThemeProvider</CodeInline> then sets the theme's variables from your <CodeInline>MudTheme</CodeInline>, and switches the palette variables to <CodeInline>PaletteDark</CodeInline> in dark mode.
+                    The stylesheet declares a default for each one, taken from the default light theme.
+                    <CodeInline>MudThemeProvider</CodeInline> sets the theme's variables again from your <CodeInline>MudTheme</CodeInline>, in a <CodeInline>:root</CodeInline> rule of its own, and takes the palette from <CodeInline>PaletteDark</CodeInline> in dark mode.
                     The <MudLink Href="/customization/default-theme">default theme</MudLink> page shows the light and dark value of each theme property.
                 </Description>
             </SectionHeader>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Overriding a variable">
+            <SectionHeader Title="Changing a variable">
                 <Description>
-                    Set a variable in your own CSS to change it.
-                    The defaults are declared under <CodeInline>:where(:root)</CodeInline>, which has zero specificity, so your rule replaces them whether your stylesheet loads before or after MudBlazor's.
-                    <CodeInline>MudThemeProvider</CodeInline> writes its values in a normal <CodeInline>:root</CodeInline> rule, so for a variable the theme sets, change the <MudLink Href="/customization/overview">theme</MudLink>, or set the variable on an element inside the page, as this example does for one area.
+                    <MudText>
+                        The provider writes its rule in a style element where <CodeInline>MudThemeProvider</CodeInline> renders, which comes after the stylesheets in the page's head, and of two <CodeInline>:root</CodeInline> rules the later one wins.
+                        So a plain <CodeInline>:root</CodeInline> rule in your CSS does not change a variable the theme sets.
+                        Change those in the <MudLink Href="/customization/overview">theme</MudLink>, or set the variable on an element inside the page, as this example does for one area.
+                    </MudText>
+                    <MudText Class="mt-3">
+                        The stylesheet declares its defaults under <CodeInline>:where(:root)</CodeInline>, which has zero specificity, so a rule in your CSS changes a variable the theme does not set, wherever that rule is loaded.
+                        @if (_groupsWithoutTheme.Length == 0)
+                        {
+                            <text>The theme currently sets every variable in the list below.</text>
+                        }
+                        else
+                        {
+                            <text>The theme does not set the variables under @string.Join(", ", _groupsWithoutTheme).</text>
+                        }
+                    </MudText>
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(CssVariablesOverrideExample)">
@@ -31,20 +44,16 @@
         <DocsPageSection>
             <SectionHeader Title="All variables">
                 <Description>
-                    This list is generated from the stylesheet's source, so it always matches the version of MudBlazor these docs are built from.
+                    This list is generated from the stylesheet's source, so it matches the version of MudBlazor these docs are built from.
                     The values are the light theme's defaults.
-                    The copy buttons copy the variables with their values as a <CodeInline>:root</CodeInline> rule to paste into your stylesheet.
+                    The button beside each variable copies its name.
                 </Description>
             </SectionHeader>
-            <CssVariableCopyButton Groups="@CssVariables.Groups" Text="Copy all variables" />
             <SectionSubGroups>
                 @foreach (var group in CssVariables.Groups)
                 {
                     <DocsPageSection @key="group">
                         <SectionHeader Title="@group.Name" />
-                        <div class="mb-2">
-                            <CssVariableCopyButton Groups="@(new[] { group })" Text="Copy" AriaLabel="@($"Copy the {group.Name} variables")" />
-                        </div>
                         <CssVariableTable Group="@group" />
                     </DocsPageSection>
                 }
@@ -53,3 +62,10 @@
 
     </DocsPageContent>
 </DocsPage>
+
+@code {
+    private static readonly string[] _groupsWithoutTheme = CssVariables.Groups
+        .Where(group => group.Variables.Any(variable => !variable.IsSetByTheme))
+        .Select(group => group.Name)
+        .ToArray();
+}

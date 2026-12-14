@@ -59,7 +59,7 @@ namespace MudBlazor.UnitTests.Docs.Generated
         }
 
         /// <summary>
-        /// The CSS variables page renders a table and a copy button for every generated group, plus the button that copies them all.
+        /// The CSS variables page renders a table for every generated group, with a row and a copy button for every variable.
         /// </summary>
         [Test]
         public async Task CssVariablesPage_ListsEveryGroup()
@@ -73,7 +73,8 @@ namespace MudBlazor.UnitTests.Docs.Generated
             comp.FindAll("table caption").Select(caption => caption.TextContent)
                 .Should().Equal(groups.Select(group => $"{group.Name} CSS variables and their default values"));
             comp.FindAll("tbody tr").Should().HaveCount(groups.Sum(group => group.Variables.Count));
-            comp.FindComponents<MudBlazor.Docs.Components.CssVariableCopyButton>().Should().HaveCount(groups.Count + 1);
+            comp.FindAll("tbody button").Select(button => button.GetAttribute("aria-label"))
+                .Should().Equal(groups.SelectMany(group => group.Variables).Select(variable => $"Copy {variable.Name}"));
         }
 
         /// <summary>

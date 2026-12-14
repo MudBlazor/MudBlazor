@@ -4,7 +4,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace MudBlazor.Docs.Models;
 
@@ -14,7 +13,8 @@ namespace MudBlazor.Docs.Models;
 /// <param name="Name">The variable name, such as <c>--mud-palette-primary</c>.</param>
 /// <param name="Value">The default value.</param>
 /// <param name="Note">The stylesheet comment that explains the variable, or <c>null</c>.</param>
-public sealed record CssVariable(string Name, string Value, string Note)
+/// <param name="Source">The stylesheet partial that declares the variable, relative to MudBlazor's styles directory.</param>
+public sealed record CssVariable(string Name, string Value, string Note, string Source)
 {
     /// <summary>
     /// Whether the value is a color that can be shown as a swatch.
@@ -25,15 +25,19 @@ public sealed record CssVariable(string Name, string Value, string Note)
         || Value.StartsWith("rgba(", StringComparison.OrdinalIgnoreCase)
         || Value.StartsWith("hsl(", StringComparison.OrdinalIgnoreCase)
         || Value.StartsWith("hsla(", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Whether MudThemeProvider sets this variable from the theme.
+    /// </summary>
+    public bool IsSetByTheme => Source == CssVariables.ThemeDefaultsSource;
 }
 
 /// <summary>
 /// CSS variables listed under one heading.
 /// </summary>
-/// <param name="Name">The heading.</param>
-/// <param name="Source">The stylesheet partial that declares the variables, relative to MudBlazor's styles directory.</param>
+/// <param name="Name">The heading, unique among the groups.</param>
 /// <param name="Variables">The variables in stylesheet order.</param>
-public sealed record CssVariableGroup(string Name, string Source, IReadOnlyList<CssVariable> Variables);
+public sealed record CssVariableGroup(string Name, IReadOnlyList<CssVariable> Variables);
 
 /// <summary>
 /// The CSS variables MudBlazor's stylesheet defines, generated from its source by MudBlazor.Docs.Compiler.
@@ -41,27 +45,10 @@ public sealed record CssVariableGroup(string Name, string Source, IReadOnlyList<
 public static partial class CssVariables
 {
     /// <summary>
-    /// Writes the groups as one <c>:root</c> rule that can be pasted into a stylesheet.
+    /// The partial that holds a default for every variable MudThemeProvider emits, and nothing else.
     /// </summary>
-    public static string ToCss(IEnumerable<CssVariableGroup> groups)
-    {
-        var css = new StringBuilder(":root {\n");
-        var first = true;
-        foreach (var group in groups)
-        {
-            if (!first)
-            {
-                css.Append('\n');
-            }
-
-            first = false;
-            css.Append("  /* ").Append(group.Name).Append(" */\n");
-            foreach (var variable in group.Variables)
-            {
-                css.Append("  ").Append(variable.Name).Append(": ").Append(variable.Value).Append(";\n");
-            }
-        }
-
-        return css.Append('}').ToString();
-    }
+    /// <remarks>
+    /// ThemeProviderTests.StylesheetDefaults_ShouldMatchDefaultTheme keeps the partial and the provider's output equal.
+    /// </remarks>
+    public const string ThemeDefaultsSource = "core/_theme-defaults.scss";
 }
