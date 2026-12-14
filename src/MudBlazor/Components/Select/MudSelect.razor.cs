@@ -26,6 +26,7 @@ namespace MudBlazor
         private string? _multiSelectionText;
         private MudSelectItem<T>? _longestItem;
         private bool _needsHighlightAfterRender;
+        private bool _needsFocusAfterRender;
         private bool _needsFitContentRefresh;
         private int _parentUpdateCount;
         private MudInput<string> _elementReference = null!;
@@ -425,7 +426,8 @@ namespace MudBlazor
         /// Shows a button for clearing any selected values.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>false</c>.  When <c>true</c>, the <see cref="ClearIcon"/> can be used to control the icon, and <see cref="OnClearButtonClick"/> occurs when the clear button is clicked.
+        /// Defaults to <c>false</c>.  When <c>true</c>, the <see cref="ClearIcon"/> can be used to control the icon, and <see cref="OnClearButtonClick"/> occurs when the clear button is clicked.<br />
+        /// Pressing <c>Delete</c> or <c>Backspace</c> while the drop-down is closed also clears the selection.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
@@ -448,7 +450,7 @@ namespace MudBlazor
         public EventCallback<IReadOnlyCollection<T?>?> SelectedValuesChanged { get; set; }
 
         /// <summary>
-        /// Occurs when the clear button is clicked.
+        /// Occurs when the clear button is clicked, or when <c>Delete</c> or <c>Backspace</c> clears the closed select.
         /// </summary>
         /// <remarks>
         /// Only occurs when <see cref="Clearable"/> is <c>true</c>.   This event occurs after the <c>Text</c> and <c>Value</c> have been cleared.
@@ -502,6 +504,8 @@ namespace MudBlazor
         }
 
         protected bool IsValueInList => _context.TryGetShadowItemByValue(ReadValue, out _);
+
+        private bool UseHiddenInput => CanRenderValue || (Strict && !IsValueInList);
 
         /// <summary>
         /// Whether the clear button has something to clear.
@@ -602,7 +606,9 @@ namespace MudBlazor
         /// Selects the item at the specified index.
         /// </summary>
         /// <param name="index">The ordinal of the item to select (starting at <c>0</c>).  When <see cref="MultiSelection"/> is <c>true</c>, the item will be added to the selected items.</param>
-        public async Task SelectOption(int index)
+        public Task SelectOption(int index) => SelectOptionByIndexAsync(index, preserveFocusOnSwap: false);
+
+        private async Task SelectOptionByIndexAsync(int index, bool preserveFocusOnSwap)
         {
             if (index < 0 || index >= Items.Count)
             {
@@ -614,16 +620,19 @@ namespace MudBlazor
                 return;
             }
 
-            await SelectOption(Items[index].Value);
+            await SelectOptionCoreAsync(Items[index].Value, preserveFocusOnSwap);
         }
 
         /// <summary>
         /// Selects the item with the specified value.
         /// </summary>
         /// <param name="value">The value to select.  When <see cref="MultiSelection"/> is <c>true</c>, the selection is cleared if it was already selected.</param>
-        public async Task SelectOption(T? value)
+        public Task SelectOption(T? value) => SelectOptionCoreAsync(value, preserveFocusOnSwap: false);
+
+        private async Task SelectOptionCoreAsync(T? value, bool preserveFocusOnSwap)
         {
             var comparer = Comparer ?? EqualityComparer<T?>.Default;
+            var wasHiddenInput = UseHiddenInput;
 
             if (MultiSelection)
             {
@@ -695,6 +704,11 @@ namespace MudBlazor
             if (MultiSelection && typeof(T) == typeof(string))
             {
                 await SetValueAndUpdateTextAsync((T?)(object?)ReadText, updateText: false);
+            }
+
+            if (preserveFocusOnSwap && wasHiddenInput != UseHiddenInput)
+            {
+                _needsFocusAfterRender = true;
             }
 
             await InvokeAsync(StateHasChanged);
@@ -779,6 +793,7 @@ namespace MudBlazor
             await SetValueAndUpdateTextAsync(default, false);
             await SetTextAndUpdateValueAsync(null, false);
             _selectedValues.Clear();
+            ResetQuickSearchState();
             StateHasChanged();
             await UpdateSelectedValuesStateAsync();
             FieldChanged(_selectedValues);
@@ -1115,9 +1130,14 @@ namespace MudBlazor
                     // When false (default), the value is immediately updated as the user moves through the list.
                     if (!SelectionOnEnter)
                     {
+                        var wasHiddenInput = UseHiddenInput;
                         _selectedValues.Clear();
                         _selectedValues.Add(item.Value);
                         await SetValueAndUpdateTextAsync(item.Value, updateText: true);
+                        if (wasHiddenInput != UseHiddenInput)
+                        {
+                            _needsFocusAfterRender = true;
+                        }
                     }
 
                     await HighlightItemAsync(item);
@@ -1159,8 +1179,9 @@ namespace MudBlazor
                 if (searchItem is not null)
                 {
                     await SelectAndHighlightItemAsync(searchItem);
-                    return;
                 }
+
+                return;
             }
 
             // Find first non-disabled item
@@ -1180,7 +1201,6 @@ namespace MudBlazor
         {
             UpdateSearchText(inputChar);
 
-            MudSelectItem<T>? activeItem = null;
             MudSelectItem<T>? previousItem = null;
             MudSelectItem<T>? firstMatch = null;
             MudSelectItem<T>? nextMatch = null;
@@ -1188,7 +1208,10 @@ namespace MudBlazor
 
             foreach (var item in items)
             {
-                TrackSpecialItems(item, ref activeItem, ref previousItem);
+                if (item.ItemId == _lastSelectedId)
+                {
+                    previousItem = item;
+                }
 
                 if (IsMatch(item))
                 {
@@ -1206,7 +1229,7 @@ namespace MudBlazor
                 }
             }
 
-            return DetermineResult(activeItem, previousItem, firstMatch, nextMatch);
+            return DetermineResult(previousItem, firstMatch, nextMatch);
 
             void UpdateSearchText(string input)
             {
@@ -1225,19 +1248,6 @@ namespace MudBlazor
                 _lastSearchTime = now;
             }
 
-            void TrackSpecialItems(MudSelectItem<T> item, ref MudSelectItem<T>? active, ref MudSelectItem<T>? previous)
-            {
-                if (item.ItemId == _activeItemId)
-                {
-                    active = item;
-                }
-
-                if (item.ItemId == _lastSelectedId)
-                {
-                    previous = item;
-                }
-            }
-
             bool IsMatch(MudSelectItem<T> item)
             {
                 if (item.Disabled)
@@ -1249,12 +1259,12 @@ namespace MudBlazor
                 return text is not null && text.StartsWith(_searchText, StringComparison.InvariantCultureIgnoreCase);
             }
 
-            MudSelectItem<T>? DetermineResult(MudSelectItem<T>? active, MudSelectItem<T>? previous,
+            MudSelectItem<T>? DetermineResult(MudSelectItem<T>? previous,
                                                MudSelectItem<T>? first, MudSelectItem<T>? next)
             {
                 if (first is null)
                 {
-                    return active;
+                    return null;
                 }
 
                 if (previous is null)
@@ -1268,12 +1278,18 @@ namespace MudBlazor
 
         private async Task SelectAndHighlightItemAsync(MudSelectItem<T> item)
         {
+            var wasHiddenInput = UseHiddenInput;
             if (!MultiSelection)
             {
                 _selectedValues.Clear();
                 _selectedValues.Add(item.Value);
                 await SetValueAndUpdateTextAsync(item.Value, updateText: true);
                 await UpdateSelectedValuesStateAsync();
+            }
+
+            if (wasHiddenInput != UseHiddenInput)
+            {
+                _needsFocusAfterRender = true;
             }
 
             await HighlightItemAsync(item);
@@ -1294,11 +1310,17 @@ namespace MudBlazor
                 return;
             }
 
+            var wasHiddenInput = UseHiddenInput;
             if (!MultiSelection)
             {
                 _selectedValues.Clear();
                 _selectedValues.Add(item.Value);
                 await SetValueAndUpdateTextAsync(item.Value, updateText: true);
+            }
+
+            if (wasHiddenInput != UseHiddenInput)
+            {
+                _needsFocusAfterRender = true;
             }
 
             await HighlightItemAsync(item);
@@ -1374,7 +1396,7 @@ namespace MudBlazor
                 }
 
                 // this also closes the menu
-                await SelectOption(index);
+                await SelectOptionByIndexAsync(index, preserveFocusOnSwap: true);
                 return;
             }
 
@@ -1384,7 +1406,7 @@ namespace MudBlazor
                 return;
             }
 
-            await SelectOption(index);
+            await SelectOptionByIndexAsync(index, preserveFocusOnSwap: true);
             await _elementReference.SetText(ReadText);
         }
 
@@ -1398,16 +1420,28 @@ namespace MudBlazor
                     StateHasChanged();
                 }
             }
-            else if (!args.ShiftKey && !args.AltKey && !args.MetaKey)
+            else if (!args.AltKey && !args.MetaKey)
             {
                 await SelectFirstItem(args.Key.ToLowerInvariant());
-                await FocusAsync();
             }
+        }
+
+        private async Task HandleDeleteKeyAsync(KeyboardEventArgs args)
+        {
+            // The clear button is not a tab stop, so these keys are how a keyboard user clears the select.
+            // The open menu keeps them, so they only clear the value the closed field shows.
+            if (!Clearable || _openState.Value || args.CtrlKey || args.AltKey || args.MetaKey || !HasClearableValue())
+            {
+                return;
+            }
+
+            // A button activated from the keyboard reports a click without pointer details, so OnClearButtonClick receives the same.
+            await SelectClearButtonClickHandlerAsync(new MouseEventArgs());
         }
 
         private async Task HandleCharacterSearchAsync(KeyboardEventArgs args)
         {
-            if (args.CtrlKey || args.ShiftKey || args.AltKey || args.MetaKey)
+            if (args.CtrlKey || args.AltKey || args.MetaKey)
             {
                 return;
             }
@@ -1425,7 +1459,6 @@ namespace MudBlazor
             }
 
             await SelectFirstItem(key);
-            await FocusAsync();
         }
 
         protected override void OnInitialized()
@@ -1454,7 +1487,7 @@ namespace MudBlazor
             if (firstRender)
             {
                 var options = new KeyInterceptorOptions(
-                    "mud-input-control",
+                    "mud-input-slot",
                     [
                         // prevent scrolling page, toggle open/close
                         new(" ", preventDown: "key+none"),
@@ -1488,6 +1521,7 @@ namespace MudBlazor
                         .OnKeyDownLiteral("End", SelectLastItem)
                         .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], HandleEnterAsync)
                         .OnKeyDownAnyLiteral(["a", "A"], HandleKeyAAsync)
+                        .OnKeyDownAnyLiteral(["Delete", "Backspace"], HandleDeleteKeyAsync)
                         .OnKeyDownWhere(KeyMapBuilder.IsSingleNonSpaceCharacter, HandleCharacterSearchAsync)));
             }
 
@@ -1535,6 +1569,15 @@ namespace MudBlazor
                     }
                 }
             }
+
+            if (_needsFocusAfterRender)
+            {
+                _needsFocusAfterRender = false;
+                if (!GetDisabledState())
+                {
+                    await FocusAsync();
+                }
+            }
         }
 
         /// <summary>
@@ -1561,14 +1604,31 @@ namespace MudBlazor
         /// </remarks>
         protected async ValueTask SelectClearButtonClickHandlerAsync(MouseEventArgs e)
         {
+            var wasHiddenInput = UseHiddenInput;
             await SetValueAndUpdateTextAsync(default, false);
             await SetTextAndUpdateValueAsync(null, false);
             _selectedValues.Clear();
+            ResetQuickSearchState();
+            if (wasHiddenInput != UseHiddenInput)
+            {
+                _needsFocusAfterRender = true;
+            }
+
             StateHasChanged();
             await UpdateSelectedValuesStateAsync();
             FieldChanged(_selectedValues);
             await BeginValidateAsync();
             await OnClearButtonClick.InvokeAsync(e);
+        }
+
+        private void ResetQuickSearchState()
+        {
+            if (!_openState.Value)
+            {
+                _activeItemId = null;
+            }
+
+            _lastSearchTime = DateTimeOffset.MinValue;
         }
 
         private async Task UpdateSelectedValuesStateAsync(IEqualityComparer<T?>? comparer = null)

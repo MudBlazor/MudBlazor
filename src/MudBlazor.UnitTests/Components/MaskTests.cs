@@ -2,6 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System.Globalization;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components.Web;
@@ -1349,6 +1350,71 @@ namespace MudBlazor.UnitTests.Components
             input.GetAttribute("aria-required").Should().Be("true");
             input.GetAttribute("aria-invalid").Should().Be("false");
             input.HasAttribute("required").Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Bound DateTime values formatted with single-digit month or day are padded cleanly on render and blur (#9898).
+        /// </summary>
+        [Test]
+        public async Task DateMask_MudTextField_BoundDateTimeWithFirstThreeDays_PreservesDateOnInitAndBlur()
+        {
+            var usCulture = CultureInfo.GetCultureInfo("en-US");
+            var dates = new (DateTime Date, string ExpectedText)[]
+            {
+                (new DateTime(2024, 1, 1, 0, 0, 0, DateTimeKind.Utc), "01/01/2024"),
+                (new DateTime(2024, 2, 2, 0, 0, 0, DateTimeKind.Utc), "02/02/2024"),
+                (new DateTime(2024, 3, 3, 0, 0, 0, DateTimeKind.Utc), "03/03/2024"),
+                (new DateTime(2024, 10, 3, 0, 0, 0, DateTimeKind.Utc), "10/03/2024"),
+                (new DateTime(2024, 11, 2, 0, 0, 0, DateTimeKind.Utc), "11/02/2024"),
+            };
+
+            foreach (var (initialDate, expectedText) in dates)
+            {
+                var currentDate = initialDate;
+                var comp = Context.Render<MudTextField<DateTime>>(parameters => parameters
+                    .Add(p => p.Culture, usCulture)
+                    .Add(p => p.Mask, new DateMask("MM/DD/YYYY", 'Y', 'M', 'D'))
+                    .Bind(p => p.Value, currentDate, v => currentDate = v));
+
+                comp.Find("input").GetAttribute("value").Should().Be(expectedText);
+                currentDate.Date.Should().Be(initialDate.Date);
+
+                await comp.Find("input").BlurAsync();
+
+                comp.Find("input").GetAttribute("value").Should().Be(expectedText);
+                currentDate.Date.Should().Be(initialDate.Date);
+                comp.Instance.HasErrors.Should().BeFalse();
+            }
+        }
+
+        /// <summary>
+        /// Typing two-digit months/days and delimiter-padded single digits in MudTextField with a DateMask Placeholder both work (#9898).
+        /// </summary>
+        [Test]
+        public async Task DateMask_MudTextField_WithPlaceholder_AllowsTwoDigitAndDelimitedSingleDigitInput()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Mask, new DateMask("MM/dd/yyyy") { Placeholder = '_' }));
+            var mask = comp.FindComponent<MudMask>();
+
+            foreach (var ch in "12252024")
+            {
+                await comp.InvokeAsync(() => keys.OnKeyDown(mask.Instance.ElementId, new KeyboardEventArgs { Key = ch.ToString() }));
+            }
+
+            comp.Instance.ReadText.Should().Be("12/25/2024");
+
+            var singleDigitComp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Mask, new DateMask("MM/dd/yyyy") { Placeholder = '_' }));
+            var singleDigitMask = singleDigitComp.FindComponent<MudMask>();
+
+            foreach (var ch in "1/3/2024")
+            {
+                await singleDigitComp.InvokeAsync(() => keys.OnKeyDown(singleDigitMask.Instance.ElementId, new KeyboardEventArgs { Key = ch.ToString() }));
+            }
+
+            singleDigitComp.Instance.ReadText.Should().Be("01/03/2024");
         }
     }
 }

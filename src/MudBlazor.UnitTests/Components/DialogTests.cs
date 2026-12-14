@@ -543,6 +543,48 @@ namespace MudBlazor.UnitTests.Components
             rv.Should().Be("Closed via OK");
         }
 
+        /// <summary>
+        /// A dialog canceled or closed without data returns the default value, for value types too
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task DialogWithoutDataShouldReturnDefault(bool canceled)
+        {
+            var comp = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            IDialogReference dialogReference = null;
+            await comp.InvokeAsync(async () => dialogReference = await service.ShowAsync<DialogWithReturnValue>());
+
+            await comp.InvokeAsync(() => dialogReference.Close(canceled ? DialogResult.Cancel() : null));
+
+            (await dialogReference.GetReturnValueAsync<int>()).Should().Be(0);
+            (await dialogReference.GetReturnValueAsync<bool>()).Should().BeFalse();
+            (await dialogReference.GetReturnValueAsync<Color>()).Should().Be(default(Color));
+            (await dialogReference.GetReturnValueAsync<Guid>()).Should().BeEmpty();
+            (await dialogReference.GetReturnValueAsync<int?>()).Should().BeNull();
+            (await dialogReference.GetReturnValueAsync<string>()).Should().BeNull();
+        }
+
+        /// <summary>
+        /// A dialog's data is cast to the requested type, and data of another type returns the default value
+        /// </summary>
+        [Test]
+        public async Task DialogDataShouldBeCastToTheRequestedType()
+        {
+            var comp = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            IDialogReference dialogReference = null;
+            await comp.InvokeAsync(async () => dialogReference = await service.ShowAsync<DialogWithReturnValue>());
+
+            await comp.InvokeAsync(() => dialogReference.Close(DialogResult.Ok((int)Color.Secondary)));
+
+            (await dialogReference.GetReturnValueAsync<int>()).Should().Be((int)Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<int?>()).Should().Be((int)Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<Color>()).Should().Be(Color.Secondary);
+            (await dialogReference.GetReturnValueAsync<bool>()).Should().BeFalse();
+            (await dialogReference.GetReturnValueAsync<string>()).Should().BeNull();
+        }
+
         [Test]
         public async Task DialogKeyboardNavigation()
         {
@@ -1257,6 +1299,21 @@ namespace MudBlazor.UnitTests.Components
                 "Focus", new DialogOptions { DefaultFocus = DefaultFocus.LastChild }));
 
             provider.FindComponent<MudFocusTrap>().Instance.DefaultFocus.Should().Be(DefaultFocus.LastChild);
+        }
+
+        /// <summary>
+        /// The dialog's focus trap is marked so the browser includes the close button in the title bar beside it when Tab wraps (#9465).
+        /// </summary>
+        [Test]
+        public async Task ShowAsync_FocusTrap_ShouldIncludeCloseButton()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            await provider.InvokeAsync(async () => await service.ShowAsync<DialogOkCancel>("Title", new DialogOptions { CloseButton = true }));
+
+            provider.FindAll(".mud-dialog > .mud-dialog-title > .mud-button-close").Should().ContainSingle();
+            provider.FindAll(".mud-dialog > .mud-dialog-title + .mud-focus-trap[data-mud-trap-close-button]").Should().ContainSingle();
         }
 
         [Test]

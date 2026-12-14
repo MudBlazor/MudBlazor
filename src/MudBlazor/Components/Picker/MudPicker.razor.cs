@@ -27,6 +27,8 @@ namespace MudBlazor
 
         internal string ElementId { get; } = Identifier.Create("picker");
 
+        private readonly string _popupId = Identifier.Create("picker-popup");
+
         protected MudPicker()
         {
             using var registerScope = CreateRegisterScope();
@@ -74,8 +76,43 @@ namespace MudBlazor
             return GetPopupAriaLabelledBy() is not null || GetPopupAriaLabel() is not null ? "dialog" : null;
         }
 
+        /// <summary>
+        /// The dialog is modal only while the keyboard-opened focus trap holds it, so screen readers then keep their reading inside it too.
+        /// </summary>
+        private string? GetPopupAriaModal()
+        {
+            return _focusPopup && GetPopupRole() is not null ? "true" : null;
+        }
+
+        /// <summary>
+        /// Builds the input's attributes, adding combobox semantics that the caller's own attributes can override.
+        /// </summary>
+        /// <remarks>
+        /// Follows the APG date picker combobox: the input says that a dialog pops up, whether it is open, and which element it is.
+        /// </remarks>
+        private protected Dictionary<string, object?> GetInputUserAttributes()
+        {
+            // aria-haspopup has to match the popup's role, and the popup only has one when it has a name.
+            if (GetPopupRole() is null)
+            {
+                return UserAttributes;
+            }
+
+            var attributes = new Dictionary<string, object?>(UserAttributes, StringComparer.OrdinalIgnoreCase);
+            attributes.TryAdd("role", "combobox");
+            attributes.TryAdd("aria-haspopup", "dialog");
+            attributes.TryAdd("aria-expanded", Open ? "true" : "false");
+            if (Open)
+            {
+                // Only reference the popup while it is rendered; a dangling IDREF is an invalid aria-controls value.
+                attributes.TryAdd("aria-controls", _popupId);
+            }
+
+            return attributes;
+        }
+
         [Inject]
-        private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
+        private protected IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
 
         [Inject]
         private IPopoverService PopoverService { get; set; } = null!;
@@ -110,6 +147,29 @@ namespace MudBlazor
                 .AddStyle("filter", "grayscale(1)", GetDisabledState() && PickerVariant == PickerVariant.Static)
                 .AddStyle(Style)
                 .Build();
+
+        /// <summary>
+        /// The caller's attributes for the inline popup's paper, without the <c>id</c> that the input already carries.
+        /// </summary>
+        private Dictionary<string, object?> GetInlinePaperUserAttributes()
+        {
+            // An id has to be unique in the document, and the input renders while the popup is open.
+            if (!UserAttributes.Keys.Any(key => string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)))
+            {
+                return UserAttributes;
+            }
+
+            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (key, value) in UserAttributes)
+            {
+                if (!string.Equals(key, "id", StringComparison.OrdinalIgnoreCase))
+                {
+                    attributes[key] = value;
+                }
+            }
+
+            return attributes;
+        }
 
         protected string PickerInlineClassname =>
             new CssBuilder("mud-picker-inline-paper")
@@ -173,6 +233,16 @@ namespace MudBlazor
         [Parameter]
         [Category(CategoryTypes.FormComponent.Appearance)]
         public string? AdornmentAriaLabel { get; set; }
+
+        /// <summary>
+        /// The tooltip displayed for the adornment.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Appearance)]
+        public string? AdornmentTooltip { get; set; }
 
         /// <summary>
         /// The text displayed in the input if no value is specified.
@@ -283,7 +353,8 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Defaults to <c>false</c>.<br />
-        /// When <c>true</c>, an icon is displayed which, when clicked, clears the Text and Value.  Use the <see cref="ClearIcon"/> property to control the Clear button icon.
+        /// When <c>true</c>, an icon is displayed which, when clicked, clears the Text and Value.  Use the <see cref="ClearIcon"/> property to control the Clear button icon.<br />
+        /// When <see cref="Editable"/> is <c>false</c>, pressing <c>Delete</c> or <c>Backspace</c> in the closed picker also clears them.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
@@ -584,6 +655,10 @@ namespace MudBlazor
 
         protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
 
+        // Opening moves focus into the input, and on touch devices the keyboard would then cover the picker.
+        // Only a closed, editable picker takes typed text, so it alone asks for a keyboard.
+        private protected InputMode GetInputMode() => Editable && !Open ? InputMode.text : InputMode.none;
+
         protected virtual async Task SetTextAsync(string? value, bool callback)
         {
             if (_text != value)
@@ -596,11 +671,60 @@ namespace MudBlazor
         }
 
         /// <summary>
+        /// Stores the text for a value the picker changed, without raising <see cref="TextChanged"/>.
+        /// </summary>
+        /// <remarks>
+        /// The caller raises the value's own changed event first and <see cref="TextChanged"/> after it.
+        /// A parent that handles <see cref="TextChanged"/> re-renders as soon as it runs, and until the new value has reached the parent, that render hands the old one back (#14423).
+        /// </remarks>
+        /// <returns><c>true</c> when the text changed, so the caller still has to raise <see cref="TextChanged"/>.</returns>
+        private protected bool StoreText(string? value)
+        {
+            if (_text == value)
+            {
+                return false;
+            }
+
+            _text = value;
+            return true;
+        }
+
+        /// <summary>
         /// Occurs when the string value has changed.
         /// </summary>
         protected virtual Task StringValueChangedAsync(string? value) => Task.CompletedTask;
 
+        private string? _textCultureName;
+
+        /// <inheritdoc />
+        protected override async Task OnCultureAndFormatChangedAsync()
+        {
+            await base.OnCultureAndFormatChangedAsync();
+
+            // A parent that writes Culture="@(new CultureInfo(...))" passes a new instance on every render.
+            // Comparing names keeps those re-renders from wiping text the user is still typing (#13887).
+            var cultureName = GetCulture().Name;
+            if (_textCultureName != cultureName)
+            {
+                _textCultureName = cultureName;
+                await FormatTextForCultureAsync();
+            }
+        }
+
+        /// <summary>
+        /// Re-formats the text after <see cref="MudFormComponent{T, U}.Culture"/> changes to a different culture.
+        /// </summary>
+        internal virtual Task FormatTextForCultureAsync() => Task.CompletedTask;
+
         protected bool Open { get; set; }
+
+        // Set when the keyboard opened a picker that takes focus into its popup.
+        private bool _focusPopup;
+
+        /// <summary>
+        /// Whether the keyboard opened the popup, which then holds focus until it closes.
+        /// </summary>
+        private protected bool PopupHoldsFocus => _focusPopup;
 
         /// <summary>
         /// Opens or closes this picker.
@@ -734,7 +858,9 @@ namespace MudBlazor
                 ]);
 
             await KeyInterceptorService.SubscribeAsync(ElementId, options, keys => keys
-                .HookKeyDown(OnHandleKeyDownAsync)
+                // Hooks run in order, and OnHandleKeyDownAsync can close the popup on Backspace, so the clear sees whether it was open first.
+                .HookKeyDown(ClearOnDeleteKeyAsync)
+                .HookKeyDown(HandleKeyDownAsync)
                 .When(CanHandleKeys, builder => builder
                     .OnKeyDownLiteral("Backspace", HandleBackspaceAsync)
                     .OnKeyDownLiteral("Escape", () => CloseAsync(false))
@@ -753,6 +879,29 @@ namespace MudBlazor
 
         private bool CanHandleKeys() => !GetDisabledState() && !GetReadOnlyState();
 
+        private Task ClearOnDeleteKeyAsync(KeyboardEventArgs args)
+        {
+            // The clear button is not a tab stop, so these keys are how a keyboard user clears an input they cannot type into.
+            // An editable input keeps them for its text, and an open popup keeps them for its own navigation.
+            if (args.Key is not ("Delete" or "Backspace") || args.CtrlKey || args.AltKey || args.MetaKey
+                || !Clearable || Editable || Open || !CanHandleKeys() || string.IsNullOrWhiteSpace(ReadText))
+            {
+                return Task.CompletedTask;
+            }
+
+            return ClearFromKeyboardAsync();
+        }
+
+        /// <summary>
+        /// Clears the value the way the clear button does.
+        /// </summary>
+        private protected virtual async Task ClearFromKeyboardAsync()
+        {
+            // The clear button empties the input, which hands the picker empty text, and then calls ClearAsync.
+            await WriteTextAsync(string.Empty);
+            await ClearAsync();
+        }
+
         private async Task HandleBackspaceAsync(KeyboardEventArgs args)
         {
             // Ctrl+Shift+Backspace clears the value
@@ -767,6 +916,40 @@ namespace MudBlazor
         protected internal virtual Task OnHandleKeyDownAsync(KeyboardEventArgs args)
         {
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Whether opening from the keyboard moves focus into the popup and keeps it there until the popup closes.
+        /// </summary>
+        /// <remarks>
+        /// For pickers whose popup can't be operated from the input with the arrow keys.
+        /// </remarks>
+        private protected virtual bool FocusPopupOnKeyboardOpen => false;
+
+        private Task HandleKeyDownAsync(KeyboardEventArgs args)
+        {
+            if (FocusPopupOnKeyboardOpen && !Open && CanHandleKeys() && IsOpenKey(args))
+            {
+                _focusPopup = true;
+                return OpenAsync();
+            }
+
+            return OnHandleKeyDownAsync(args);
+        }
+
+        // The keys the APG combobox pattern opens a popup with; Enter, Space and plain arrows only open a picker that isn't typed into.
+        private bool IsOpenKey(KeyboardEventArgs args) => args.Key switch
+        {
+            "Enter" or "NumpadEnter" => !Editable,
+            "ArrowDown" => args.AltKey || !Editable,
+            "ArrowUp" or " " => !Editable,
+            _ => false,
+        };
+
+        private Task HandlePopupKeyDownAsync(KeyboardEventArgs args)
+        {
+            // Closing removes the focus trap, which returns focus to the input.
+            return args.Key == "Escape" ? CloseAsync(false) : Task.CompletedTask;
         }
 
         private async Task OnClickAsync(MouseEventArgs args)
@@ -824,6 +1007,8 @@ namespace MudBlazor
 
         protected virtual async Task OnClosedAsync()
         {
+            _focusPopup = false;
+
             await OnPickerClosedAsync();
 
             await EnsureKeyInterceptorAsync();

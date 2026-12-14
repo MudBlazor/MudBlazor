@@ -207,6 +207,17 @@ namespace MudBlazor
         public string? AdornmentAriaLabel { get; set; }
 
         /// <summary>
+        /// The tooltip displayed for the adornment.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>. When set, the adornment can be focused to reveal its description.
+        /// Set <see cref="AdornmentAriaLabel"/> to provide an accessible name for an icon adornment.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Appearance)]
+        public string? AdornmentTooltip { get; set; }
+
+        /// <summary>
         /// The size of the icon.
         /// </summary>
         /// <remarks>
@@ -562,19 +573,27 @@ namespace MudBlazor
         {
             _validated = false;
             var wasTouched = Touched;
+            var hadConversionError = false;
 
             // When Value changes from parent, update Text from Value
             // But only if Text is not also being set in the same parameter update
             // Check ParameterView to see if Text is also present
             if (!arg.ParameterView.Contains<string?>(nameof(Text)))
             {
+                if (!arg.IsChildOriginatedChange)
+                {
+                    hadConversionError = ConversionError;
+                    ResetConverterErrors();
+                }
+
                 var forceTextUpdate = _forceTextUpdate;
                 _forceTextUpdate = false;
                 // Do not reformat the displayed text from Value on this input's own live ValueChanged echo, the @bind round-trip mid-typing.
                 // On Blazor Server the echo can land between keystrokes and would reformat while the user is typing, corrupting input (#13002; also completes #13266/#13250 on Server, which #13311 only fixed for the synchronous case).
                 // A debounced input commits from oninput too, so it needs the same suppression even though its own Immediate parameter is false.
-                // External value changes, committed non-live changes, and explicit forced updates still refresh.
-                if (forceTextUpdate || !(EffectiveImmediate && arg.IsChildOriginatedChange))
+                // A child-originated conversion failure also keeps the unparsable text intact instead of replacing it with the fallback default value (#7518).
+                // External value changes, committed non-live valid changes, and explicit forced updates still refresh.
+                if (forceTextUpdate || !arg.IsChildOriginatedChange || (!EffectiveImmediate && !ConversionError))
                 {
                     await SuppressInteractionEffectsWhileAsync(() => UpdateTextPropertyAsync(false));
                 }
@@ -587,9 +606,13 @@ namespace MudBlazor
             // would run the validation func twice for every keystroke on Immediate + @bind-Value inputs
             // (#13174). Genuine external programmatic value changes are not child-originated and still
             // re-validate, preserving the #12012 fix.
-            if (wasTouched && !arg.IsChildOriginatedChange)
+            if ((wasTouched || hadConversionError) && !arg.IsChildOriginatedChange)
             {
-                FieldChanged(arg.Value);
+                if (wasTouched)
+                {
+                    FieldChanged(arg.Value);
+                }
+
                 await BeginValidateAsync();
             }
         }
@@ -701,8 +724,8 @@ namespace MudBlazor
             {
                 var valueChanged = !EqualityComparer<T?>.Default.Equals(currentValue, ReadValue);
 
-                // Preserve in-progress user text across parent rerenders until Value actually changes.
-                if (_isFocused && !valueChanged && !_forceTextUpdate)
+                // Preserve in-progress or unparsable user text across parent rerenders until Value actually changes.
+                if ((_isFocused || ConversionError) && !valueChanged && !_forceTextUpdate)
                 {
                     return;
                 }

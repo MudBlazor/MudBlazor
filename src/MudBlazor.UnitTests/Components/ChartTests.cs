@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Globalization;
+using System.Numerics;
 using AngleSharp.Dom;
 using AwesomeAssertions;
 using Bunit;
@@ -438,6 +439,30 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".mud-chart-cell")
                 .Select(cell => cell.QuerySelector("text")?.TextContent?.Trim())
                 .Should().Equal("1", "2", null, null);
+        }
+
+        /// <summary>
+        /// Verifies that a heat map switching between two series lists shows each one without emptying the other.
+        /// </summary>
+        [Test]
+        public async Task HeatMap_ShouldNotEmptyReplacedSeriesList()
+        {
+            var thisWeek = new List<ChartSeries<double>> { new() { Name = "This week", Data = new([1, 2]) } };
+            var lastWeek = new List<ChartSeries<double>> { new() { Name = "Last week", Data = new([3, 4]) } };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, thisWeek)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { ValueFormatString = "F0" })
+            );
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, lastWeek));
+            comp.FindAll(".mud-chart-cell text").Select(text => text.TextContent.Trim()).Should().Equal("3", "4");
+            thisWeek.Should().ContainSingle();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, thisWeek));
+            comp.FindAll(".mud-chart-cell text").Select(text => text.TextContent.Trim()).Should().Equal("1", "2");
+            lastWeek.Should().ContainSingle();
         }
 
         /// <summary>
@@ -960,7 +985,7 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<MudChart<double>>(parameters => parameters
                 .Add(p => p.ChartType, ChartType.Line)
                 .Add(p => p.ChartLabels, [""])
-                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc })
+                .Add(p => p.ChartOptions, new LineChartOptions() { YAxisToStringFunc = testCase.YAxisToStringFunc, YAxisTicks = 20 })
                 .Add(p => p.ChartSeries, [new() { Data = new([YAxisTestValue]) }])
             );
 
@@ -1142,6 +1167,105 @@ namespace MudBlazor.UnitTests.Components
 
             yCoordinates.Count.Should().BeGreaterThan(0, "bar path should contain Y coordinates");
             yCoordinates.Distinct().Count().Should().BeGreaterThan(1, "small stacked segment should have non-zero height (different Y coordinates)");
+        }
+
+        /// <summary>
+        /// HeatMap row labels and formatted legend labels containing markup characters are HTML-encoded rather than parsed as raw SVG.
+        /// </summary>
+        [Test]
+        [TestCase(YAxisLabelPosition.Left, Position.Bottom)]
+        [TestCase(YAxisLabelPosition.Right, Position.Right)]
+        public void HeatMap_HtmlEncodesRowAndLegendLabels(YAxisLabelPosition yAxisPosition, Position legendPosition)
+        {
+            const string rowPayload = "Row</text><g data-injected='row'></g><text>";
+            var series = new List<ChartSeries<double>>
+            {
+                new() { Name = rowPayload, Data = new double[] { 1, 2 } }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.LegendPosition, legendPosition)
+                .Add(p => p.ChartSeries, series)
+                .Add(p => p.ChartOptions, new HeatMapChartOptions
+                {
+                    YAxisLabelPosition = yAxisPosition,
+                    ShowLegend = true,
+                    ShowLegendLabels = true,
+                    ValueFormatString = "<0&"
+                }));
+
+            comp.FindAll("g[data-injected]").Should().BeEmpty();
+            comp.Find("text.mud-charts-yaxis").TextContent.Should().Be(rowPayload);
+            var legendLabels = comp.FindAll("g.mud-chart-heatmap-legend text");
+            legendLabels.Should().NotBeEmpty();
+            legendLabels.Should().AllSatisfy(x => x.TextContent.Should().StartWith("<").And.EndWith("&"));
+        }
+
+        /// <summary>
+        /// Renders a one-row heat map with legend labels and returns its cell colors and its legend.
+        /// </summary>
+        private (string[] CellColors, string[] LegendColors, string[] LegendLabels) RenderHeatMap<T>(params T[] values) where T : struct, INumber<T>, IMinMaxValue<T>
+        {
+            var comp = Context.Render<MudChart<T>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.HeatMap)
+                .Add(p => p.ChartSeries, new List<ChartSeries<T>> { new() { Name = "Series", Data = values } })
+                .Add(p => p.ChartOptions, new HeatMapChartOptions { ShowLegend = true, ShowLegendLabels = true, ValueFormatString = "F0" }));
+
+            return (
+                comp.FindAll(".mud-chart-cell rect").Select(x => x.GetAttribute("fill")).ToArray(),
+                comp.FindAll(".mud-chart-heatmap-legend rect").Select(x => x.GetAttribute("fill")).ToArray(),
+                comp.FindAll(".mud-chart-heatmap-legend text").Select(x => x.TextContent).ToArray());
+        }
+
+        /// <summary>
+        /// A heat map of whole numbers gets the same cell colors as the same numbers as doubles, even when their range doesn't fit the type.
+        /// </summary>
+        [Test]
+        public void HeatMap_WholeNumbersAreColoredLikeDoubles()
+        {
+            var expected = RenderHeatMap<double>(-100, -60, -50, -10, 0, 49, 50, 99, 100).CellColors;
+
+            expected.Distinct().Should().HaveCount(5);
+            RenderHeatMap<int>(-100, -60, -50, -10, 0, 49, 50, 99, 100).CellColors.Should().Equal(expected);
+            RenderHeatMap<sbyte>(-100, -60, -50, -10, 0, 49, 50, 99, 100).CellColors.Should().Equal(expected);
+        }
+
+        /// <summary>
+        /// The legend of a whole number heat map shows the lowest value that gets each color.
+        /// </summary>
+        [Test]
+        public void HeatMap_WholeNumberLegendShowsLowestValueOfEachColor()
+        {
+            var (cellColors, legendColors, legendLabels) = RenderHeatMap(0, 3, 5, 8, 10);
+
+            cellColors.Should().Equal(legendColors);
+            legendLabels.Should().Equal("0", "3", "5", "8", "10");
+            RenderHeatMap<sbyte>(-128, 127).LegendLabels.Should().Equal("-128", "-64", "0", "64", "127");
+        }
+
+        /// <summary>
+        /// A decimal exactly on the edge of a color gets that color, which converting it to double first would miss.
+        /// </summary>
+        [Test]
+        public void HeatMap_DecimalsKeepTheirPrecision()
+        {
+            var (cellColors, legendColors, _) = RenderHeatMap(0.1m, 0.3m, 0.9m);
+
+            cellColors.Should().Equal(legendColors[0], legendColors[1], legendColors[4]);
+        }
+
+        /// <summary>
+        /// A heat map whose values are all equal renders them in the first color, also for types that throw when divided by zero.
+        /// </summary>
+        [Test]
+        public void HeatMap_EqualValuesUseFirstColor()
+        {
+            var expected = RenderHeatMap(7d, 7d);
+
+            expected.CellColors.Should().AllBe(expected.LegendColors[0]);
+            RenderHeatMap(7, 7).Should().BeEquivalentTo(expected);
+            RenderHeatMap(7m, 7m).Should().BeEquivalentTo(expected);
         }
     }
 }

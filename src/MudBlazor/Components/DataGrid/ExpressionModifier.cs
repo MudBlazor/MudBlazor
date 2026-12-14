@@ -2,7 +2,6 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
@@ -47,8 +46,8 @@ namespace MudBlazor
             {
                 if (value is null)
                 {
-                    // We can short circuit here because the value to be compared is null and the property type is not nullable.
-                    return x => true;
+                    // A non-nullable value type is never null, so Equal is always false and NotEqual is always true.
+                    return Expression.Lambda<Func<T, bool>>(Expression.Constant(binaryOperation != ExpressionType.Equal), parameter);
                 }
 
                 binaryExpression = Expression.MakeBinary(binaryOperation, body, ConvertConstant(value, body.Type));

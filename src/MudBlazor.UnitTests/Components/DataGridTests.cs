@@ -6,7 +6,9 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.Globalization;
 using System.Linq.Expressions;
+using System.Numerics;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using AngleSharp.Css.Dom;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
@@ -216,6 +218,42 @@ namespace MudBlazor.UnitTests.Components
             cells[12].TextContent.Should().Be("C"); cells[13].TextContent.Should().Be("33"); cells[14].TextContent.Should().Be("33333");
             cells[15].TextContent.Should().Be("C"); cells[16].TextContent.Should().Be("44"); cells[17].TextContent.Should().Be("1111111");
             cells[18].TextContent.Should().Be("C"); cells[19].TextContent.Should().Be("55"); cells[20].TextContent.Should().Be("222222");
+        }
+
+        /// <summary>
+        /// A virtualized grid keeps rendering when an edit makes a row's item equal to another row's item and the rows move.
+        /// </summary>
+        [Test]
+        public async Task DataGridVirtualize_RendersItemEditedToEqualAnother()
+        {
+            var ann = new EntityWithNameKey { Name = "Ann" };
+            var bob = new EntityWithNameKey { Name = "Bob" };
+            var comp = Context.Render<MudDataGrid<EntityWithNameKey>>(p => p
+                .Add(x => x.Items, new List<EntityWithNameKey> { ann, bob })
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<EntityWithNameKey, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<EntityWithNameKey, string>.Property), (Expression<Func<EntityWithNameKey, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            bob.Name = "Ann";
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new List<EntityWithNameKey> { new() { Name = "Cid" }, ann, bob }));
+
+            comp.FindAll("tbody tr.mud-table-row").Select(row => row.TextContent.Trim()).Should().Equal("Cid", "Ann", "Ann");
+        }
+
+        /// <summary>
+        /// An item whose equality reads a property that can change, like an entity compared by a business key.
+        /// </summary>
+        private sealed class EntityWithNameKey
+        {
+            public string Name { get; set; } = "";
+
+            public override bool Equals(object obj) => obj is EntityWithNameKey other && other.Name == Name;
+
+            public override int GetHashCode() => Name.GetHashCode();
         }
 
         [Test]
@@ -1333,6 +1371,101 @@ namespace MudBlazor.UnitTests.Components
             // page size drop-down is not shown
             comp.FindComponents<MudSelect<string>>().Should().BeEmpty();
         }
+
+        /// <summary>
+        /// With ScrollToTopOnPageChange, changing the page or the rows per page scrolls the grid's container to its top (#11212).
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChange()
+        {
+            var comp = Context.Render<DataGridPaginationTest>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            // The first render doesn't scroll.
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            // Next page.
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("10");
+            ResetScrollTopCalls().Should().ContainSingle()
+                .Which.Arguments[0].Should().BeOfType<ElementReference>()
+                .Which.Id.Should().NotBeNullOrEmpty();
+
+            // Programmatic navigation.
+            await comp.InvokeAsync(() => dataGrid.Instance.NavigateTo(Page.First));
+            ResetScrollTopCalls().Should().HaveCount(2);
+
+            // Rows per page.
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // A render without a page change doesn't scroll.
+            comp.Render();
+            ResetScrollTopCalls().Should().HaveCount(3);
+
+            // Only the vertical position is reset: scrollTo, which also sets the horizontal position, isn't used.
+            Context.JSInterop.Invocations.Should().NotContain(x => x.Identifier == "mudScrollManager.scrollTo");
+        }
+
+        /// <summary>
+        /// With ServerData, the scroll waits for the render that shows the loaded page, not the loading render of the old rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWaitsForServerData()
+        {
+            var comp = Context.Render<DataGridServerScrollToTopTest>();
+            await comp.InvokeAsync(comp.Instance.Gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 0"));
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            var gate = comp.Instance.Gate;
+            await comp.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+
+            // The second page is still loading.
+            comp.FindComponent<MudDataGrid<DataGridServerScrollToTopTest.Item>>().Instance.Loading.Should().BeTrue();
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            await comp.InvokeAsync(gate.SetResult);
+            comp.WaitForAssertion(() => comp.Find(".mud-table-body td").TextContent.Trim().Should().Be("Item 10"));
+            ResetScrollTopCalls().Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// Without Items or ServerData the grid renders no container, so a page change makes no scroll call.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWithoutContainer()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridPaginationTest.Item>>(self => self.Add(x => x.ScrollToTopOnPageChange, true));
+            comp.FindAll(".mud-table-container").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(self => self.Add(x => x.CurrentPage, 1));
+
+            comp.Instance.CurrentPage.Should().Be(1);
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Without ScrollToTopOnPageChange, changing the page doesn't scroll the grid.
+        /// </summary>
+        [Test]
+        public async Task DataGridDoesNotScrollToTopOnPageChangeByDefault()
+        {
+            var comp = Context.Render<DataGridPaginationTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridPaginationTest.Item>>();
+
+            await dataGrid.FindAll(".mud-table-pagination-actions button")[2].ClickAsync();
+            await comp.InvokeAsync(() => dataGrid.Instance.SetRowsPerPageAsync(4));
+
+            dataGrid.Find(".mud-table-body td").TextContent.Trim().Should().Be("0");
+            ResetScrollTopCalls().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Returns the calls made to the scroll manager's <c>resetScrollTop</c>, which the grid invokes to scroll its rows to the top.
+        /// </summary>
+        private List<Bunit.JSRuntimeInvocation> ResetScrollTopCalls()
+            => Context.JSInterop.Invocations.Where(x => x.Identifier == "mudScrollManager.resetScrollTop").ToList();
 
         /// <summary>
         /// Tests that the "All" data grid pager option shows all items
@@ -6916,6 +7049,53 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td input")[4].GetAttribute("value").Trim().Should().Be("2#1");
         }
 
+        /// <summary>
+        /// The date and time filter pickers show the filter value in the column's culture in every filter mode (#13955).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        [TestCase(DataGridFilterMode.ColumnFilterRow)]
+        public async Task DataGridDateFilterPickers_UseColumnCulture(DataGridFilterMode mode)
+        {
+            // Danish differs from the invariant test culture in both the date pattern and the time separator.
+            var danish = CultureInfo.GetCultureInfo("da-DK");
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, DatePropertyColumns(danish)));
+            var hiredOnFilter = comp.Instance.RenderedColumns[0].FilterContext.FilterDefinition!;
+            hiredOnFilter.Value = new DateTime(2011, 1, 2, 14, 30, 0);
+            var startDateFilter = comp.Instance.RenderedColumns[1].FilterContext.FilterDefinition!;
+            startDateFilter.Value = new DateOnly(2011, 1, 2);
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(hiredOnFilter));
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(startDateFilter));
+            // The filter row has no header filter buttons; the other modes open each column's filters from its header.
+            for (var i = 0; i < comp.FindAll(".filter-button.filtered").Count; i++)
+            {
+                await comp.FindAll(".filter-button.filtered")[i].ClickAsync();
+            }
+
+            IRenderedComponent<IComponent> pickerHost = mode == DataGridFilterMode.ColumnFilterRow ? comp : popoverProvider;
+            pickerHost.FindComponents<MudDatePicker>().Select(x => x.Find("input").GetAttribute("value")).Should().Equal("02.01.2011", "02.01.2011");
+            pickerHost.FindComponent<MudTimePicker>().Find("input").GetAttribute("value").Should().Be("14.30");
+        }
+
+        /// <summary>
+        /// Date cells without a <see cref="Column{T}.ContentFormat"/> show their value in the column's culture.
+        /// </summary>
+        [Test]
+        public void DataGridDateCells_UseColumnCulture()
+        {
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(parameters => parameters
+                .Add(p => p.Items, [new DataGridFiltersTest.Model("Sam", 56, null, null, new DateTime(2011, 1, 2, 14, 30, 0), new DateOnly(2011, 1, 2), null)])
+                .Add(p => p.Columns, DatePropertyColumns(CultureInfo.GetCultureInfo("da-DK"))));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("02.01.2011 14.30.00", "02.01.2011");
+        }
+
         [Test]
         public async Task DataGridSortIndicator()
         {
@@ -8221,6 +8401,69 @@ namespace MudBlazor.UnitTests.Components
             dragHandles.Should().AllSatisfy(handle => handle.GetAttribute("aria-label").Should().Be("Reorder column"));
         }
 
+        /// <summary>
+        /// Insert drop zones take pointer events only during a column drag, so header buttons stay clickable (#14132).
+        /// </summary>
+        [Test]
+        public async Task DataGridDragAndDrop_InsertMode_DropZonesActiveOnlyDuringDrag()
+        {
+            var comp = Context.Render<DataGridDragAndDropTest_InsertMode>(param => param
+                .Add(p => p.DragIndicatorIcon, null));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridDragAndDropTest_InsertMode.Model>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.DropContainerHasChanged());
+
+            // When no drag is in progress, insert drop zones remain inactive so pointer-events stay disabled
+            var idleZones = dataGrid.FindAll(".grid-dropzone");
+            idleZones.Should().HaveCount(6);
+            idleZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Header column options menu remains reachable with DragIndicatorIcon=null
+            await dataGrid.FindAll("th .mud-menu button")[4].ClickAsync();
+            comp.FindAll(".mud-menu-item").Should().NotBeEmpty();
+
+            // Starting a drag activates all insert drop zones
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var activeZones = dataGrid.FindAll(".grid-dropzone");
+            activeZones.Should().HaveCount(6);
+            activeZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            // Canceling the drag deactivates all insert drop zones again
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragEndAsync(new DragEventArgs());
+
+            var canceledZones = dataGrid.FindAll(".grid-dropzone");
+            canceledZones.Should().HaveCount(6);
+            canceledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+
+            // Completing a drop onto an insert drop zone reorders columns and deactivates drop zones afterward
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "HiredOn")
+                .Children[0]
+                .DragStartAsync(new DragEventArgs());
+
+            var draggingZones = dataGrid.FindAll(".grid-dropzone");
+            draggingZones.Should().HaveCount(6);
+            draggingZones.Should().AllSatisfy(zone => zone.ClassList.Should().Contain("grid-dropzone-active"));
+
+            await dataGrid.FindAll(".mud-drop-zone")
+                .Single(entry => entry.GetAttribute("identifier") == "__mud_dg_pre__:Status")
+                .Children[0]
+                .DropAsync(new DragEventArgs());
+
+            var reorderedHeaders = dataGrid.FindAll(".sortable-column-header");
+            reorderedHeaders.Select(header => header.InnerHtml).Should().Equal("Name", "Age", "HiredOn", "Status", "Hired");
+
+            var settledZones = dataGrid.FindAll(".grid-dropzone");
+            settledZones.Should().HaveCount(6);
+            settledZones.Should().AllSatisfy(zone => zone.ClassList.Should().NotContain("grid-dropzone-active"));
+        }
+
         [Test]
         [TestCase(true)]
         [TestCase(false)]
@@ -9478,6 +9721,18 @@ namespace MudBlazor.UnitTests.Components
         {
             builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, Severity?>>(0);
             builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, Severity?>.Property), (Expression<Func<DataGridFiltersTest.Model, Severity?>>)(x => x.Status));
+            builder.CloseComponent();
+        };
+
+        private static RenderFragment DatePropertyColumns(CultureInfo culture) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateTime?>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateTime?>>)(x => x.HiredOn));
+            builder.AddAttribute(2, nameof(PropertyColumn<DataGridFiltersTest.Model, DateTime?>.Culture), culture);
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<DataGridFiltersTest.Model, DateOnly?>>(3);
+            builder.AddAttribute(4, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Property), (Expression<Func<DataGridFiltersTest.Model, DateOnly?>>)(x => x.StartDate));
+            builder.AddAttribute(5, nameof(PropertyColumn<DataGridFiltersTest.Model, DateOnly?>.Culture), culture);
             builder.CloseComponent();
         };
 
@@ -10871,6 +11126,29 @@ namespace MudBlazor.UnitTests.Components
                 dataGrid.FindAll(".mud-table-body .mud-table-row").Count.Should().Be(3));
         }
 
+        /// <summary>
+        /// Moving a selected row within the collection keeps it selected and raises no selection change.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_Selection_ShouldStayWhenSelectedItemMoved([Values] bool multiSelection)
+        {
+            var items = new ObservableCollection<string> { "Espresso", "Latte", "Mocha" };
+            var selectionChanges = 0;
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.MultiSelection, multiSelection)
+                .Add(x => x.SelectedItemChanged, _ => selectionChanges++)
+                .Add(x => x.SelectedItemsChanged, _ => selectionChanges++));
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetSelectedItemAsync("Latte"));
+            selectionChanges = 0;
+
+            await dataGrid.InvokeAsync(() => items.Move(1, 0));
+
+            dataGrid.Instance.Selection.Should().Equal("Latte");
+            dataGrid.Instance.GetState(x => x.SelectedItem).Should().Be("Latte");
+            selectionChanges.Should().Be(0);
+        }
+
         #endregion
 
         #region Selection Cleanup Tests (List)
@@ -11006,6 +11284,25 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() =>
                 dataGrid.Instance._openHierarchies.Count.Should().Be(0));
+        }
+
+        /// <summary>
+        /// Moving a row within the collection keeps it expanded or collapsed, as the user left it.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_OpenHierarchies_ShouldStayWhenItemMoved()
+        {
+            var comp = Context.Render<DataGridHierarchyCleanupTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridHierarchyCleanupTest.Model>>();
+            var items = comp.Instance.Items;
+            var iraItem = items.First(x => x.Name == "Ira");
+
+            await comp.InvokeAsync(() => items.Move(items.IndexOf(iraItem), 0));
+            comp.FindAll("td").Select(x => x.TextContent).Should().Contain("Details for Ira");
+
+            await comp.InvokeAsync(() => dataGrid.Instance.ToggleHierarchyVisibilityAsync(iraItem));
+            await comp.InvokeAsync(() => items.Move(0, 2));
+            comp.FindAll("td").Select(x => x.TextContent).Should().NotContain("Details for Ira");
         }
 
         #endregion
@@ -11726,6 +12023,220 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clearing SortDefinitions directly hides the header sort-index numbers and clears sort directions (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridClearSortDefinitions_HidesHeaderSortIndex()
+        {
+            var comp = Context.Render<DataGridSortableTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridSortableTest.Item>>();
+
+            await comp.InvokeAsync(() => dataGrid.Instance.ExtendSortAsync("Name", SortDirection.Ascending, x => x.Name));
+            await comp.InvokeAsync(() => dataGrid.Instance.ExtendSortAsync("Value", SortDirection.Descending, x => x.Value));
+
+            var sortIndicesBefore = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesBefore[0].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[0].TextContent.Should().Be("1");
+            sortIndicesBefore[1].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[1].TextContent.Should().Be("2");
+
+            await comp.InvokeAsync(() => dataGrid.Instance.SortDefinitions.Clear());
+            comp.Render();
+
+            var sortIndicesAfter = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesAfter.Should().OnlyContain(span => span.ClassList.Contains("invisible"));
+            dataGrid.FindAll("thead .sort-direction-icon").Should().OnlyContain(icon =>
+                !icon.ClassList.Contains("mud-direction-asc") && !icon.ClassList.Contains("mud-direction-desc"));
+        }
+
+        /// <summary>
+        /// Caller-supplied SortDefinitions show matching header sort-index numbers immediately and hide them when replaced (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridInitialAndReplacedSortDefinitions_SyncHeaderSortIndex()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73),
+                new TestModel1("C", 33)
+            };
+            var sortDefinitions = new Dictionary<string, SortDefinition<TestModel1>>
+            {
+                ["Name"] = new("Name", false, 0, item => item.Name),
+                ["Age"] = new("Age", true, 1, item => item.Age)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.SortDefinitions, sortDefinitions)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, int?>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<TestModel1, int?>.Property), (Expression<Func<TestModel1, int?>>)(x => x.Age));
+                    builder.CloseComponent();
+                }));
+
+            var sortIndicesBefore = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesBefore[0].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[0].TextContent.Should().Be("1");
+            sortIndicesBefore[1].ClassList.Should().NotContain("invisible");
+            sortIndicesBefore[1].TextContent.Should().Be("2");
+            var sortIconsBefore = dataGrid.FindAll("thead .sort-direction-icon");
+            sortIconsBefore[0].ClassList.Should().Contain("mud-direction-asc");
+            sortIconsBefore[1].ClassList.Should().Contain("mud-direction-desc");
+
+            await dataGrid.SetParametersAndRenderAsync(parameters =>
+                parameters.Add(x => x.SortDefinitions, new Dictionary<string, SortDefinition<TestModel1>>()));
+
+            var sortIndicesAfter = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndicesAfter.Should().OnlyContain(span => span.ClassList.Contains("invisible"));
+            dataGrid.FindAll("thead .sort-direction-icon").Should().OnlyContain(icon =>
+                !icon.ClassList.Contains("mud-direction-asc") && !icon.ClassList.Contains("mud-direction-desc"));
+        }
+
+        /// <summary>
+        /// Columns with InitialDirection set in multiple-sort mode show their sort-index numbers on initial render (#9249).
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirectionColumns_ShowHeaderSortIndex()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Ascending);
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, int?>>(3);
+                    builder.AddAttribute(4, nameof(PropertyColumn<TestModel1, int?>.Property), (Expression<Func<TestModel1, int?>>)(x => x.Age));
+                    builder.AddAttribute(5, nameof(Column<TestModel1>.InitialDirection), SortDirection.Descending);
+                    builder.CloseComponent();
+                }));
+
+            var sortIndices = dataGrid.FindAll("thead .mud-sort-index");
+            sortIndices[0].ClassList.Should().NotContain("invisible");
+            sortIndices[0].TextContent.Should().Be("1");
+            sortIndices[1].ClassList.Should().NotContain("invisible");
+            sortIndices[1].TextContent.Should().Be("2");
+        }
+
+        /// <summary>
+        /// A column with InitialDirection uses its Comparer for the first sort, before the header is clicked.
+        /// </summary>
+        [Test]
+        [TestCase(SortDirection.Ascending, new[] { "Item 1", "Item 2", "Item 10" })]
+        [TestCase(SortDirection.Descending, new[] { "Item 10", "Item 2", "Item 1" })]
+        public void DataGridInitialDirection_UsesColumnComparer(SortDirection direction, string[] expectedNames)
+        {
+            var items = new[]
+            {
+                new TestModel1("Item 10", 1),
+                new TestModel1("Item 1", 2),
+                new TestModel1("Item 2", 3)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), direction);
+                    builder.AddAttribute(3, nameof(Column<TestModel1>.Comparer), new MudBlazor.Utilities.NaturalComparer());
+                    builder.CloseComponent();
+                }));
+
+            // The initial sort is set while the header renders, so the rows show it from the next render.
+            dataGrid.Render();
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal(expectedNames);
+        }
+
+        /// <summary>
+        /// Non-sortable columns keep SortIndex at -1 even when their PropertyName is present in SortDefinitions (#9249).
+        /// </summary>
+        [Test]
+        public async Task DataGridUnsortableColumn_DoesNotShowSortIndexInColumnsPanel()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var items = new[]
+            {
+                new TestModel1("B", 42),
+                new TestModel1("A", 73)
+            };
+            var sortDefinitions = new Dictionary<string, SortDefinition<TestModel1>>
+            {
+                ["Name"] = new("Name", false, 0, item => item.Name)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.SortMode, SortMode.Multiple)
+                .Add(x => x.ShowMenuIcon, true)
+                .Add(x => x.SortDefinitions, sortDefinitions)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(4, nameof(Column<TestModel1>.Sortable), false);
+                    builder.CloseComponent();
+                }));
+
+            dataGrid.Instance.RenderedColumns[0].SortIndex.Should().Be(0);
+            dataGrid.Instance.RenderedColumns[1].SortIndex.Should().Be(-1);
+
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.ShowColumnsPanel());
+            var panelIndices = provider.FindAll(".mud-popover .mud-sort-index");
+            panelIndices.Should().HaveCount(2);
+            panelIndices[0].ClassList.Should().NotContain("invisible");
+            panelIndices[0].TextContent.Should().Be("1");
+            panelIndices[1].ClassList.Should().Contain("invisible");
+        }
+
+        private sealed class SortIndexProbeColumn : Column<TestModel1>
+        {
+            public SortIndexProbeColumn(string propertyName)
+            {
+                PropertyName = propertyName;
+            }
+
+            public override string PropertyName { get; }
+
+            protected internal override object CellContent(TestModel1 item) => null;
+
+            protected internal override object PropertyFunc(TestModel1 item) => null;
+
+            protected internal override void SetProperty(object item, object value) { }
+        }
+
+        /// <summary>
+        /// Column.SortIndex returns -1 when PropertyName is blank or DataGrid is null (#9249).
+        /// </summary>
+        [Test]
+        public void DataGridColumnSortIndex_HandlesMissingPropertyNameAndDataGrid()
+        {
+            new SortIndexProbeColumn(null).SortIndex.Should().Be(-1);
+            new SortIndexProbeColumn(" ").SortIndex.Should().Be(-1);
+            new SortIndexProbeColumn("Name").SortIndex.Should().Be(-1);
+        }
+
+        /// <summary>
         /// Header cells omit aria-sort when sorting is disabled.
         /// </summary>
         [Test]
@@ -11790,6 +12301,720 @@ namespace MudBlazor.UnitTests.Components
 
             item.Price.Should().Be(19.99m);
             item.Discount.Should().Be(0.1m);
+        }
+
+        private sealed class NestedOrder
+        {
+            public NestedCustomer Customer { get; set; }
+        }
+
+        private sealed class NestedCustomer
+        {
+            public string Name { get; set; }
+
+            public NestedAddress Address { get; set; }
+        }
+
+        private sealed class NestedAddress
+        {
+            public string City { get; set; }
+        }
+
+        /// <summary>
+        /// PropertyFunc guards intermediate nulls when reading nested properties for sorting and grouping.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_PropertyFunc_ReturnsDefaultWhenNestedPropertyIsNull()
+        {
+#pragma warning disable BL0005
+            var twoLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+            var threeLevelColumn = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Address.City };
+#pragma warning restore BL0005
+
+            var missingCustomer = new NestedOrder { Customer = null };
+            var missingAddress = new NestedOrder { Customer = new NestedCustomer { Name = "Alice", Address = null } };
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+
+            twoLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            twoLevelColumn.PropertyFunc(populated).Should().Be("Bob");
+            twoLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            twoLevelColumn.CellContent(populated).Should().Be("Bob");
+
+            threeLevelColumn.PropertyFunc(missingCustomer).Should().BeNull();
+            threeLevelColumn.PropertyFunc(missingAddress).Should().BeNull();
+            threeLevelColumn.PropertyFunc(populated).Should().Be("Hanoi");
+            threeLevelColumn.CellContent(missingCustomer).Should().BeNull();
+            threeLevelColumn.CellContent(missingAddress).Should().BeNull();
+            threeLevelColumn.CellContent(populated).Should().Be("Hanoi");
+        }
+
+        private sealed class CountingParameterExpression : Expression
+        {
+            private readonly Expression _inner;
+
+            public CountingParameterExpression(Expression inner) => _inner = inner;
+
+            public int ReduceCount { get; private set; }
+
+            public override ExpressionType NodeType => ExpressionType.Extension;
+
+            public override Type Type => _inner.Type;
+
+            public override bool CanReduce => true;
+
+            public override Expression Reduce()
+            {
+                ReduceCount++;
+                return _inner;
+            }
+        }
+
+        private sealed class TestablePropertyColumn<[System.Diagnostics.CodeAnalysis.DynamicallyAccessedMembers(System.Diagnostics.CodeAnalysis.DynamicallyAccessedMemberTypes.PublicProperties)] TItem, TProp> : PropertyColumn<TItem, TProp>
+        {
+            public void TriggerParametersSet() => OnParametersSet();
+        }
+
+        /// <summary>
+        /// Reuses the expression compiled during OnParametersSet in CellContent and PropertyFunc, and recompiles when Property changes.
+        /// </summary>
+        [Test]
+        public void PropertyColumn_ReusesCompiledDelegateAndRecompilesWhenPropertyChanges()
+        {
+            var parameter = Expression.Parameter(typeof(NestedOrder), "x");
+            var countingRoot = new CountingParameterExpression(parameter);
+            var customerAccess = Expression.Property(countingRoot, nameof(NestedOrder.Customer));
+            var nameAccess = Expression.Property(customerAccess, nameof(NestedCustomer.Name));
+            var trackedProperty = Expression.Lambda<Func<NestedOrder, string>>(nameAccess, parameter);
+
+#pragma warning disable BL0005
+            var column = new TestablePropertyColumn<NestedOrder, string> { Property = trackedProperty };
+#pragma warning restore BL0005
+
+            column.TriggerParametersSet();
+            var reductionsAfterParametersSet = countingRoot.ReduceCount;
+
+            var populated = new NestedOrder { Customer = new NestedCustomer { Name = "Bob", Address = new NestedAddress { City = "Hanoi" } } };
+            column.CellContent(populated).Should().Be("Bob");
+            column.PropertyFunc(populated).Should().Be("Bob");
+            countingRoot.ReduceCount.Should().Be(reductionsAfterParametersSet);
+
+#pragma warning disable BL0005
+            column.Property = x => x.Customer.Address.City;
+#pragma warning restore BL0005
+
+            column.PropertyFunc(populated).Should().Be("Hanoi");
+            column.CellContent(populated).Should().Be("Hanoi");
+
+#pragma warning disable BL0005
+            column.Property = null;
+#pragma warning restore BL0005
+
+            var firstNullCall = () => column.PropertyFunc(populated);
+            firstNullCall.Should().Throw<NullReferenceException>();
+            var secondNullCall = () => column.PropertyFunc(populated);
+            secondNullCall.Should().Throw<NullReferenceException>();
+        }
+
+        private sealed record NonNullableFilterModel(int Count, DateTime CreatedAt, DateOnly CreatedOn, Severity Level, int? OptionalCount);
+
+        /// <summary>
+        /// Filtering non-nullable value-type columns with Empty matches no items while NotEmpty matches all items.
+        /// </summary>
+        [Test]
+        public void FilterExpression_EmptyAndNotEmptyOnNonNullableValueTypes()
+        {
+            var items = new[]
+            {
+                new NonNullableFilterModel(0, new DateTime(2024, 1, 1), new DateOnly(2024, 1, 1), Severity.Normal, null),
+                new NonNullableFilterModel(42, new DateTime(2025, 6, 15), new DateOnly(2025, 6, 15), Severity.Error, 10)
+            };
+
+#pragma warning disable BL0005
+            var countColumn = new PropertyColumn<NonNullableFilterModel, int> { Property = x => x.Count };
+            var dateTimeColumn = new PropertyColumn<NonNullableFilterModel, DateTime> { Property = x => x.CreatedAt };
+            var dateOnlyColumn = new PropertyColumn<NonNullableFilterModel, DateOnly> { Property = x => x.CreatedOn };
+            var enumColumn = new PropertyColumn<NonNullableFilterModel, Severity> { Property = x => x.Level };
+            var optionalCountColumn = new PropertyColumn<NonNullableFilterModel, int?> { Property = x => x.OptionalCount };
+#pragma warning restore BL0005
+
+            var numberEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = countColumn, Operator = FilterOperator.Number.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(numberEmpty).Should().BeEmpty();
+
+            var numberNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = countColumn, Operator = FilterOperator.Number.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(numberNotEmpty).Should().HaveCount(2);
+
+            var dateTimeEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateTimeColumn, Operator = FilterOperator.DateTime.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateTimeEmpty).Should().BeEmpty();
+
+            var dateTimeNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateTimeColumn, Operator = FilterOperator.DateTime.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateTimeNotEmpty).Should().HaveCount(2);
+
+            var dateOnlyEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateOnlyColumn, Operator = FilterOperator.DateOnly.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateOnlyEmpty).Should().BeEmpty();
+
+            var dateOnlyNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = dateOnlyColumn, Operator = FilterOperator.DateOnly.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(dateOnlyNotEmpty).Should().HaveCount(2);
+
+            var enumEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = enumColumn, Operator = FilterOperator.Enum.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(enumEmpty).Should().BeEmpty();
+
+            var enumNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = enumColumn, Operator = FilterOperator.Enum.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(enumNotEmpty).Should().HaveCount(2);
+
+            // Nullable value types continue to match null for Empty and non-null for NotEmpty.
+            var nullableEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = optionalCountColumn, Operator = FilterOperator.Number.Empty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(nullableEmpty).Should().ContainSingle(x => x.OptionalCount == null);
+
+            var nullableNotEmpty = FilterExpressionGenerator.GenerateExpression(
+                new FilterDefinition<NonNullableFilterModel> { Column = optionalCountColumn, Operator = FilterOperator.Number.NotEmpty },
+                FilterOptions.Default);
+            items.AsQueryable().Where(nullableNotEmpty).Should().ContainSingle(x => x.OptionalCount == 10);
+        }
+
+#nullable enable
+        private sealed class JsonIgnoreNavigationInfo
+        {
+            public string Title { get; set; } = string.Empty;
+        }
+
+        private class JsonIgnoreEditBase
+        {
+            [JsonIgnore]
+            public virtual JsonIgnoreNavigationInfo? OverriddenNav { get; set; }
+        }
+
+        private sealed class JsonIgnoreEditModel : JsonIgnoreEditBase
+        {
+            private string? _writeOnlySink;
+
+            public static string StaticTrackedProp
+            {
+                get => "static";
+                set => throw new InvalidOperationException("Static properties must not be copied.");
+            }
+
+            public JsonIgnoreEditModel()
+            {
+            }
+
+            public JsonIgnoreEditModel(
+                int internalId,
+                JsonIgnoreNavigationInfo? includedPrivateNav,
+                string privateGetterSecret,
+                JsonIgnoreNavigationInfo? includedPrivateGetterNav)
+            {
+                InternalId = internalId;
+                IncludedPrivateNav = includedPrivateNav;
+                PrivateGetterSecret = privateGetterSecret;
+                IncludedPrivateGetterNav = includedPrivateGetterNav;
+            }
+
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public JsonIgnoreNavigationInfo? Department { get; set; }
+
+            [JsonIgnore]
+            public int TokenWithDefault { get; set; } = 999;
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public string? OptionalTag { get; set; } = "default-tag";
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+            public JsonIgnoreNavigationInfo? ConditionalNullNav { get; set; } = new() { Title = "DefaultNullNav" };
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public int RetryCount { get; set; } = 3;
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+            public JsonIgnoreNavigationInfo? ConditionalDefaultNav { get; set; } = new() { Title = "DefaultNav" };
+
+            [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+            public JsonIgnoreNavigationInfo? AlwaysIncludedNav { get; set; }
+
+            public int InternalId { get; private set; }
+
+            [JsonInclude]
+            public JsonIgnoreNavigationInfo? IncludedPrivateNav { get; private set; }
+
+            public string PrivateGetterSecret { private get; set; } = "default-secret";
+
+            [JsonInclude]
+            public JsonIgnoreNavigationInfo? IncludedPrivateGetterNav { private get; set; }
+
+            // Overrides a base [JsonIgnore] property without [JsonIgnore], so System.Text.Json serializes and deep-clones it.
+            public override JsonIgnoreNavigationInfo? OverriddenNav { get; set; }
+
+            public string Summary => $"{Name}:{InternalId}";
+
+            [JsonIgnore]
+            public string WriteOnlySink
+            {
+                set => _writeOnlySink = value;
+            }
+
+            public string this[int index]
+            {
+                get => Name;
+                set => _writeOnlySink = value;
+            }
+
+            public string ReadPrivateGetterSecret() => PrivateGetterSecret;
+
+            public JsonIgnoreNavigationInfo? ReadIncludedPrivateGetterNav() => IncludedPrivateGetterNav;
+
+            public string? ReadWriteOnlySink() => _writeOnlySink;
+        }
+
+        private struct JsonIgnoreStructModel
+        {
+            public JsonIgnoreStructModel()
+            {
+            }
+
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public int SecretToken { get; set; } = 999;
+        }
+
+        private sealed class DeepCloneDepartmentStrategy : ICloneStrategy<JsonIgnoreEditModel>
+        {
+            public JsonIgnoreEditModel CloneObject(JsonIgnoreEditModel item) => new(
+                item.InternalId,
+                item.IncludedPrivateNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.IncludedPrivateNav.Title },
+                item.ReadPrivateGetterSecret(),
+                item.ReadIncludedPrivateGetterNav() is { } nav ? new JsonIgnoreNavigationInfo { Title = nav.Title } : null)
+            {
+                Name = item.Name,
+                Department = item.Department is null ? null : new JsonIgnoreNavigationInfo { Title = item.Department.Title },
+                TokenWithDefault = item.TokenWithDefault,
+                OptionalTag = item.OptionalTag,
+                ConditionalNullNav = item.ConditionalNullNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.ConditionalNullNav.Title },
+                RetryCount = item.RetryCount,
+                ConditionalDefaultNav = item.ConditionalDefaultNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.ConditionalDefaultNav.Title },
+                OverriddenNav = item.OverriddenNav is null ? null : new JsonIgnoreNavigationInfo { Title = item.OverriddenNav.Title }
+            };
+        }
+
+        /// <summary>
+        /// #6327: Inline row editing with the default System.Text.Json clone strategy must preserve
+        /// [JsonIgnore] (Always, WhenWritingNull, WhenWritingDefault) and non-public accessor properties
+        /// without clobbering deep-cloned [JsonInclude] or overridden properties or invoking static setters.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_PreservesJsonIgnoreAndPrivateSetProperties()
+        {
+            var department = new JsonIgnoreNavigationInfo { Title = "Engineering" };
+            var includedPrivateNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivate" };
+            var includedPrivateGetterNav = new JsonIgnoreNavigationInfo { Title = "IncludedPrivateGetter" };
+            var conditionalNullNav = new JsonIgnoreNavigationInfo { Title = "CustomNullNav" };
+            var conditionalDefaultNav = new JsonIgnoreNavigationInfo { Title = "CustomDefaultNav" };
+            var alwaysIncludedNav = new JsonIgnoreNavigationInfo { Title = "AlwaysIncluded" };
+            var overriddenNav = new JsonIgnoreNavigationInfo { Title = "DerivedOverride" };
+
+            var item = new JsonIgnoreEditModel(
+                internalId: 7,
+                includedPrivateNav: includedPrivateNav,
+                privateGetterSecret: "top-secret",
+                includedPrivateGetterNav: includedPrivateGetterNav)
+            {
+                Name = "Alice",
+                Department = department,
+                TokenWithDefault = 42,
+                OptionalTag = null,
+                ConditionalNullNav = conditionalNullNav,
+                RetryCount = 0,
+                ConditionalDefaultNav = conditionalDefaultNav,
+                AlwaysIncludedNav = alwaysIncludedNav,
+                OverriddenNav = overriddenNav
+            };
+            var items = new List<JsonIgnoreEditModel> { item };
+
+            var comp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.Manual)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<JsonIgnoreEditModel, string>.Property), (Expression<Func<JsonIgnoreEditModel, string>>)(x => x.Name));
+                    builder.CloseComponent();
+
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, int>>(2);
+                    builder.AddAttribute(3, nameof(PropertyColumn<JsonIgnoreEditModel, int>.Property), (Expression<Func<JsonIgnoreEditModel, int>>)(x => x.RetryCount));
+                    builder.CloseComponent();
+
+                    builder.OpenComponent<TemplateColumn<JsonIgnoreEditModel>>(4);
+                    builder.AddAttribute(5, nameof(TemplateColumn<JsonIgnoreEditModel>.Title), "Department");
+                    builder.AddAttribute(6, nameof(TemplateColumn<JsonIgnoreEditModel>.Editable), false);
+                    builder.AddAttribute(7, nameof(TemplateColumn<JsonIgnoreEditModel>.CellTemplate), (RenderFragment<CellContext<JsonIgnoreEditModel>>)(ctx => b => b.AddContent(0, ctx.Item.Department?.Title ?? "MISSING")));
+                    builder.CloseComponent();
+                }));
+
+            var grid = comp.Instance;
+
+            // Start inline editing and verify omitted properties are preserved while STJ-serialized ones remain deep-cloned.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            var editingCopy = grid.GetEditingItemOrSource(item);
+            using (new AssertionScope())
+            {
+                editingCopy.Should().NotBeSameAs(item);
+                editingCopy.Department.Should().BeSameAs(department);
+                editingCopy.TokenWithDefault.Should().Be(42);
+                editingCopy.InternalId.Should().Be(7);
+                editingCopy.ReadPrivateGetterSecret().Should().Be("top-secret");
+                editingCopy.OptionalTag.Should().BeNull();
+                editingCopy.RetryCount.Should().Be(0);
+                editingCopy.IncludedPrivateNav.Should().NotBeSameAs(includedPrivateNav);
+                editingCopy.IncludedPrivateNav?.Title.Should().Be("IncludedPrivate");
+                editingCopy.ReadIncludedPrivateGetterNav().Should().NotBeSameAs(includedPrivateGetterNav);
+                editingCopy.ReadIncludedPrivateGetterNav()?.Title.Should().Be("IncludedPrivateGetter");
+                editingCopy.ConditionalNullNav.Should().NotBeSameAs(conditionalNullNav);
+                editingCopy.ConditionalNullNav?.Title.Should().Be("CustomNullNav");
+                editingCopy.ConditionalDefaultNav.Should().NotBeSameAs(conditionalDefaultNav);
+                editingCopy.ConditionalDefaultNav?.Title.Should().Be("CustomDefaultNav");
+                editingCopy.AlwaysIncludedNav.Should().NotBeSameAs(alwaysIncludedNav);
+                editingCopy.AlwaysIncludedNav?.Title.Should().Be("AlwaysIncluded");
+                editingCopy.OverriddenNav.Should().NotBeSameAs(overriddenNav);
+                editingCopy.OverriddenNav?.Title.Should().Be("DerivedOverride");
+                comp.Markup.Should().Contain("Engineering");
+                comp.Markup.Should().NotContain("MISSING");
+            }
+
+            // Cancelling leaves the source item untouched.
+            await comp.FindAll("tbody input")[0].ChangeAsync("Temporary");
+            await comp.InvokeAsync(() => grid.CancelEditingItemAsync());
+            comp.Render();
+            item.Name.Should().Be("Alice");
+            item.Department.Should().BeSameAs(department);
+            item.TokenWithDefault.Should().Be(42);
+            item.InternalId.Should().Be(7);
+            item.ReadPrivateGetterSecret().Should().Be("top-secret");
+            item.OptionalTag.Should().BeNull();
+            item.RetryCount.Should().Be(0);
+
+            // Also verify WhenWritingDefault with non-default int (5) and null reference property (stays null, not initializer).
+            item.RetryCount = 5;
+            item.ConditionalDefaultNav = null;
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            var secondEditingCopy = grid.GetEditingItemOrSource(item);
+            using (new AssertionScope())
+            {
+                secondEditingCopy.RetryCount.Should().Be(5);
+                secondEditingCopy.ConditionalDefaultNav.Should().BeNull();
+            }
+
+            await comp.FindAll("tbody input")[0].ChangeAsync("Bob");
+            await comp.InvokeAsync(() => grid.CommitInlineEditAsync());
+            comp.Render();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Bob");
+                item.Department.Should().BeSameAs(department);
+                item.TokenWithDefault.Should().Be(42);
+                item.InternalId.Should().Be(7);
+                item.ReadPrivateGetterSecret().Should().Be("top-secret");
+                item.OptionalTag.Should().BeNull();
+                item.RetryCount.Should().Be(5);
+                item.ConditionalDefaultNav.Should().BeNull();
+                item.IncludedPrivateNav?.Title.Should().Be("IncludedPrivate");
+                item.ReadIncludedPrivateGetterNav()?.Title.Should().Be("IncludedPrivateGetter");
+                item.OverriddenNav?.Title.Should().Be("DerivedOverride");
+                item.ReadWriteOnlySink().Should().BeNull();
+            }
+        }
+
+        /// <summary>
+        /// #6327: Form row editing preserves unedited [JsonIgnore] and non-public-accessor properties on save,
+        /// and still persists intentional edits made to a [JsonIgnore] property during editing or commit.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_FormEdit_PreservesAndCommitsJsonIgnoreProperties()
+        {
+            var originalDepartment = new JsonIgnoreNavigationInfo { Title = "Platform" };
+            var updatedDepartment = new JsonIgnoreNavigationInfo { Title = "Security" };
+            var item = new JsonIgnoreEditModel(
+                internalId: 19,
+                includedPrivateNav: new JsonIgnoreNavigationInfo { Title = "FormPrivate" },
+                privateGetterSecret: "form-secret",
+                includedPrivateGetterNav: null)
+            {
+                Name = "Cara",
+                Department = originalDepartment,
+                TokenWithDefault = 55,
+                OptionalTag = "staff",
+                RetryCount = 0
+            };
+            var items = new List<JsonIgnoreEditModel> { item };
+            var mutateDepartmentOnCommit = false;
+
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var comp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Form)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.Manual)
+                .Add(x => x.CommittedItemChanges, (Func<JsonIgnoreEditModel, Task<DataGridEditFormAction>>)(editing =>
+                {
+                    if (mutateDepartmentOnCommit)
+                    {
+                        editing.Department = updatedDepartment;
+                    }
+
+                    return Task.FromResult(DataGridEditFormAction.Close);
+                }))
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<JsonIgnoreEditModel, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<JsonIgnoreEditModel, string>.Property), (Expression<Func<JsonIgnoreEditModel, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            var grid = comp.Instance;
+
+            // First save: edit Name only; [JsonIgnore] & non-public-accessor properties remain intact.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            await dialogProvider.Find("div.mud-dialog input").ChangeAsync("Dana");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Dana");
+                item.Department.Should().BeSameAs(originalDepartment);
+                item.TokenWithDefault.Should().Be(55);
+                item.InternalId.Should().Be(19);
+                item.ReadPrivateGetterSecret().Should().Be("form-secret");
+                item.OptionalTag.Should().Be("staff");
+                item.RetryCount.Should().Be(0);
+            }
+
+            // Second save: intentionally modify [JsonIgnore] property during commit and confirm it persists.
+            mutateDepartmentOnCommit = true;
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(item));
+            comp.Render();
+            await dialogProvider.Find("div.mud-dialog input").ChangeAsync("Eve");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                item.Name.Should().Be("Eve");
+                item.Department.Should().BeSameAs(updatedDepartment);
+                item.TokenWithDefault.Should().Be(55);
+                item.InternalId.Should().Be(19);
+                item.ReadPrivateGetterSecret().Should().Be("form-secret");
+            }
+
+            // Passing a null item does not throw when CloneStrategy returns null.
+            await comp.InvokeAsync(() => grid.SetEditingItemAsync(null!));
+        }
+
+        /// <summary>
+        /// #6327: Custom ICloneStrategy deep-cloning [JsonIgnore] properties is not overwritten with shallow references,
+        /// and value-type (struct) rows preserve [JsonIgnore] properties on the returned editing copy without losing mutations to boxing.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_EditClone_RespectsCustomCloneStrategyAndValueTypes()
+        {
+            var department = new JsonIgnoreNavigationInfo { Title = "CustomStrategy" };
+            var item = new JsonIgnoreEditModel(1, null, "secret", null)
+            {
+                Name = "Frank",
+                Department = department
+            };
+
+            JsonIgnoreEditModel? startedRefCopy = null;
+            var customComp = Context.Render<MudDataGrid<JsonIgnoreEditModel>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.CloneStrategy, new DeepCloneDepartmentStrategy())
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<JsonIgnoreEditModel>(this, x => startedRefCopy = x)));
+
+            await customComp.InvokeAsync(() => customComp.Instance.SetEditingItemAsync(item));
+            startedRefCopy.Should().NotBeNull();
+            startedRefCopy!.Department.Should().NotBeSameAs(department);
+            startedRefCopy.Department?.Title.Should().Be("CustomStrategy");
+
+            var structItem = new JsonIgnoreStructModel { Name = "Grace", SecretToken = 42 };
+            JsonIgnoreStructModel? startedStructCopy = null;
+            var structComp = Context.Render<MudDataGrid<JsonIgnoreStructModel>>(p => p
+                .Add(x => x.Items, [structItem])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<JsonIgnoreStructModel>(this, x => startedStructCopy = x)));
+
+            await structComp.InvokeAsync(() => structComp.Instance.SetEditingItemAsync(structItem));
+            startedStructCopy.Should().NotBeNull();
+            startedStructCopy!.Value.Name.Should().Be("Grace");
+            startedStructCopy.Value.SecretToken.Should().Be(42);
+        }
+#nullable restore
+
+        private sealed class BigIntegerRow
+        {
+            public string Name { get; set; }
+
+            public BigInteger Units { get; set; }
+
+            public BigInteger? Reserved { get; set; }
+
+            public BigIntegerDetails Details { get; set; }
+        }
+
+        private sealed class BigIntegerDetails
+        {
+            public BigInteger Total { get; set; }
+        }
+
+        private static readonly BigInteger _bigIntegerAboveDoublePrecision = BigInteger.Parse("123456789012345678901234567890", CultureInfo.InvariantCulture);
+
+        private static BigIntegerRow[] BigIntegerRows() =>
+        [
+            new() { Name = "Small", Units = 42, Details = new() { Total = 1 } },
+            new() { Name = "Large", Units = _bigIntegerAboveDoublePrecision, Reserved = 7, Details = new() { Total = _bigIntegerAboveDoublePrecision } }
+        ];
+
+        private static RenderFragment BigIntegerColumns => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, string>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<BigIntegerRow, string>.Property), (Expression<Func<BigIntegerRow, string>>)(x => x.Name));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger>>(2);
+            builder.AddAttribute(3, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Property), (Expression<Func<BigIntegerRow, BigInteger>>)(x => x.Units));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger?>>(4);
+            builder.AddAttribute(5, nameof(PropertyColumn<BigIntegerRow, BigInteger?>.Property), (Expression<Func<BigIntegerRow, BigInteger?>>)(x => x.Reserved));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<BigIntegerRow, BigInteger>>(6);
+            builder.AddAttribute(7, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Property), (Expression<Func<BigIntegerRow, BigInteger>>)(x => x.Details.Total));
+            builder.AddAttribute(8, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Culture), CultureInfo.GetCultureInfo("de-DE"));
+            builder.AddAttribute(9, nameof(PropertyColumn<BigIntegerRow, BigInteger>.Format), "N0");
+            builder.CloseComponent();
+        };
+
+        /// <summary>
+        /// #11089: BigInteger columns show every digit, and get no built-in editor because it would round values to a double.
+        /// </summary>
+        [TestCase(DataGridEditMode.Form, 0)]
+        [TestCase(DataGridEditMode.Cell, 2)]
+        public void DataGridBigIntegerColumn_ShowsExactValueWithoutEditor(DataGridEditMode editMode, int expectedInputs)
+        {
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, editMode)
+                .Add(p => p.Columns, BigIntegerColumns));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Where((_, index) => index % 4 != 0).Should().Equal(
+                "42", "", "1",
+                "123456789012345678901234567890", "7", "123.456.789.012.345.678.901.234.567.890");
+            // Only the two Name cells are editable.
+            comp.FindAll("tbody input").Count.Should().Be(expectedInputs);
+        }
+
+        /// <summary>
+        /// #11089: Saving a row keeps the BigInteger values the user did not touch, including those in nested objects.
+        /// </summary>
+        [Test]
+        public async Task DataGridBigIntegerColumn_SavingRow_KeepsValues()
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var row = BigIntegerRows()[1];
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, [row])
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, DataGridEditMode.Form)
+                .Add(p => p.Columns, BigIntegerColumns));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(row));
+            comp.Render();
+            await dialogProvider.FindAll("div.mud-dialog input").Should().ContainSingle().Subject.ChangeAsync("Renamed");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            using (new AssertionScope())
+            {
+                row.Name.Should().Be("Renamed");
+                row.Units.Should().Be(_bigIntegerAboveDoublePrecision);
+                row.Reserved.Should().Be(new BigInteger(7));
+                row.Details.Total.Should().Be(_bigIntegerAboveDoublePrecision);
+            }
+        }
+
+        /// <summary>
+        /// #11089: A BigInteger filter value set in code matches exactly and shows in the filter panel, and a number typed there filters the rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridBigIntegerColumn_Filters()
+        {
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.Filterable, true)
+                .Add(p => p.Columns, BigIntegerColumns));
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody tr").Select(x => x.QuerySelector("td").TextContent.Trim());
+
+            await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(new FilterDefinition<BigIntegerRow>
+            {
+                Column = comp.Instance.RenderedColumns[1],
+                Operator = FilterOperator.Number.Equal,
+                Value = _bigIntegerAboveDoublePrecision
+            }));
+
+            VisibleNames().Should().Equal("Large");
+            var valueField = popoverProvider.FindComponent<MudNumericField<double?>>();
+            valueField.Instance.GetState(x => x.Value).Should().Be((double)_bigIntegerAboveDoublePrecision);
+
+            await valueField.Find("input").InputAsync("42");
+
+            VisibleNames().Should().Equal("Small");
+        }
+
+        private static readonly object[] _numberFilterValuesSetInCode = [new BigInteger(42), 42];
+
+        /// <summary>
+        /// #11089: The filter row shows a number set in code whether or not it is a double.
+        /// </summary>
+        [TestCaseSource(nameof(_numberFilterValuesSetInCode))]
+        public async Task DataGridBigIntegerColumn_FilterRow_ShowsValueSetInCode(object value)
+        {
+            var comp = Context.Render<MudDataGrid<BigIntegerRow>>(parameters => parameters
+                .Add(p => p.Items, BigIntegerRows())
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, DataGridFilterMode.ColumnFilterRow)
+                .Add(p => p.Columns, BigIntegerColumns));
+            var unitsCell = comp.FindComponents<FilterHeaderCell<BigIntegerRow>>()[1];
+            var definition = unitsCell.Instance.Column.FilterContext.FilterDefinition!;
+            definition.Operator = FilterOperator.Number.Equal;
+            definition.Value = value;
+
+            await comp.InvokeAsync(() => unitsCell.Instance.ApplyFilterAsync(definition));
+
+            comp.FindAll("tbody tr").Should().ContainSingle();
+            unitsCell.Find("input").GetAttribute("value").Should().Be("42");
         }
     }
 }

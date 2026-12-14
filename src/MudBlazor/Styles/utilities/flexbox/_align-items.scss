@@ -1,4 +1,4 @@
-@import '../../abstracts/variables';
+@use '../../abstracts/variables' as *;
 
 @mixin align-items ($breakpoint) {
   .align-#{$breakpoint}start {

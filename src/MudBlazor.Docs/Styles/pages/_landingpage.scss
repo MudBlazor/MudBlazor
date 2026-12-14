@@ -130,36 +130,36 @@
       left: 128px;
       width: calc(calc(1170px / 4) + 28px);
       height: calc(calc(2432px / 4) + 28px);
-      padding: 4px;
-      border-radius: 32px;
+      padding: 6px;
+      border-radius: 46px;
 
       .lp-device-toolbar {
         width: 100%;
-        height: 50px;
+        height: 64px;
         display: flex;
         justify-content: space-between;
-        padding: 0 24px 0 24px;
+        align-items: center;
+        padding: 0 40px;
+        background-color: var(--mud-palette-background);
+        // Cuts a pill-shaped island out of the status bar so the glass frame shows through.
+        mask-image: linear-gradient(#000, #000), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='46'%3E%3Crect width='170' height='46' rx='23'/%3E%3C/svg%3E");
+        mask-size: 100% 100%, 170px 46px;
+        mask-position: 0 0, 50% 12px;
+        mask-repeat: no-repeat;
+        mask-composite: exclude;
 
         .lp-time, .lp-device-info {
           width: 30%;
         }
 
-        .lp-phone-notch {
-          position: absolute;
-          width: 100%;
-          height: auto;
-          left: 0;
-          fill: var(--mud-palette-background);
-          z-index: -1;
-
-
-          .lp-phone-notch-speaker {
-          }
+        .lp-time .mud-typography {
+          font-weight: 600;
         }
       }
 
       .lp-device-screen {
-        border-radius: 36px;
+        overflow: hidden;
+        border-radius: 40px;
       }
 
       .lp-app-scale {
@@ -173,8 +173,7 @@
       }
 
       .lp-mini-app {
-        height: calc(100% - 50px);
-        border-radius: 0 0 60px 60px;
+        height: calc(100% - 64px);
 
         .mini-drawer {
           top: 42px;
@@ -188,7 +187,31 @@
         .phone-to-home {
           position: absolute;
           width: 100%;
-          bottom: 24px;
+          bottom: 10px;
+
+          .lp-phone-home-bar {
+            width: 36%;
+            height: 30px;
+            padding: 0;
+            border: none;
+            background: none;
+            cursor: pointer;
+
+            &::after {
+              content: "";
+              display: block;
+              width: 100%;
+              height: 9px;
+              border-radius: 9999px;
+              background-color: var(--mud-palette-text-primary);
+            }
+
+            &:focus-visible {
+              outline: 4px solid var(--mud-palette-primary);
+              outline-offset: 4px;
+              border-radius: 9999px;
+            }
+          }
         }
       }
     }
@@ -203,14 +226,34 @@
 
       .lp-device-toolbar {
         display: flex;
+        align-items: center;
+        height: 32px;
         padding-bottom: 8px;
 
         .lp-device-toolbar-button {
-          width: 8px;
-          height: 8px;
-          margin-right: 4px;
-          background-color: #fff;
+          width: 10px;
+          height: 10px;
+          margin-right: 6px;
+          background-color: rgba(255, 255, 255, 0.75);
           border-radius: 100%;
+        }
+
+        .lp-device-address {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          width: 340px;
+          height: 24px;
+          margin-left: 14px;
+          padding: 0 12px;
+          border-radius: 9999px;
+          font-size: 12px;
+          color: var(--mud-palette-text-primary);
+          background-color: rgba(255, 255, 255, 0.45);
+
+          .mud-icon-root {
+            font-size: 12px;
+          }
         }
       }
 
@@ -224,7 +267,7 @@
         transform-origin: 0 0;
         transform: scale(var(--browser-scaler-value));
         width: calc(100% / var(--browser-scaler-value));
-        height: calc(100% / var(--browser-scaler-value) - 18px);
+        height: calc(100% / var(--browser-scaler-value) - 40px);
         top: 0;
         left: 0;
       }

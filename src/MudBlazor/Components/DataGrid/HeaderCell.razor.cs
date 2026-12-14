@@ -280,14 +280,13 @@ namespace MudBlazor
         {
             Debug.Assert(DataGrid is not null);
             await base.OnInitializedAsync();
-            SortDirection = Column?.InitialDirection ?? SortDirection.None;
 
-            if (SortDirection != SortDirection.None)
+            if (Column is { InitialDirection: not SortDirection.None })
             {
                 // set initial sort
-                Debug.Assert(Column is not null);
+                SortDirection = Column.InitialDirection;
                 Debug.Assert(Column.PropertyName is not null);
-                await InvokeAsync(() => DataGrid.ExtendSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc()));
+                await InvokeAsync(() => DataGrid.ExtendSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc(), Column.Comparer));
             }
 
             if (DataGrid != null)
@@ -334,10 +333,6 @@ namespace MudBlazor
             if (null != removedSorts && removedSorts.Contains(Column.PropertyName))
             {
                 MarkAsUnsorted();
-            }
-            else if (activeSorts.TryGetValue(Column.PropertyName, out var sortDefinition))
-            {
-                Column.SortIndex = sortDefinition.Index;
             }
         }
 
@@ -764,9 +759,7 @@ namespace MudBlazor
 
         private void MarkAsUnsorted()
         {
-            Debug.Assert(Column is not null);
             SortDirection = SortDirection.None;
-            Column.SortIndex = -1;
         }
 
         #endregion

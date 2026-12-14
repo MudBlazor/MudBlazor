@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class SwitchTest : BunitTest
+    public class SwitchTests : BunitTest
     {
         [Test]
         public async Task Switch_KeyboardNavigation()
@@ -42,6 +42,26 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Disabled, true));
             await comp.InvokeAsync(() => MudSwitch().KeyDownAsync(new KeyboardEventArgs { Key = "ArrowLeft", Type = "keydown", }));
             await comp.WaitForAssertionAsync(() => switchInstance.ReadValue.Should().Be(true));
+        }
+
+        /// <summary>
+        /// ArrowLeft and ArrowRight follow the mirrored thumb from #14372, so in RTL ArrowLeft checks and ArrowRight unchecks.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task Switch_ArrowKeys_FollowLayoutDirection(bool rightToLeft)
+        {
+            var comp = Context.Render<MudSwitch<bool>>(parameters => parameters
+                .AddCascadingValue("RightToLeft", rightToLeft));
+            IElement Label() => comp.Find("label.mud-switch");
+            var checkKey = rightToLeft ? "ArrowLeft" : "ArrowRight";
+            var uncheckKey = rightToLeft ? "ArrowRight" : "ArrowLeft";
+
+            await comp.InvokeAsync(() => Label().KeyDownAsync(new KeyboardEventArgs { Key = checkKey, Type = "keydown", }));
+            await comp.WaitForAssertionAsync(() => comp.Instance.ReadValue.Should().BeTrue());
+
+            await comp.InvokeAsync(() => Label().KeyDownAsync(new KeyboardEventArgs { Key = uncheckKey, Type = "keydown", }));
+            await comp.WaitForAssertionAsync(() => comp.Instance.ReadValue.Should().BeFalse());
         }
 
         /// <summary>

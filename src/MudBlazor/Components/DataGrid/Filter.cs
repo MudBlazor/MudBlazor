@@ -2,12 +2,10 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
-using System;
 using System.Collections;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Threading.Tasks;
+using System.Globalization;
+using System.Numerics;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Interfaces;
@@ -32,6 +30,9 @@ namespace MudBlazor
 
         internal Column<T>? FilterColumn =>
             _column ?? (_dataGrid.RenderedColumns?.FirstOrDefault(c => c.PropertyName == _filterDefinition.Column?.PropertyName));
+
+        internal CultureInfo DatePickerCulture => FilterColumn?.Culture ?? CultureInfo.CurrentCulture;
+        internal CultureInfo TimePickerCulture => FilterColumn?.Culture ?? CultureInfo.CurrentUICulture;
 
         // The filter editors live in a render fragment owned by MudDataGrid, so binding their ValueChanged straight to a handler makes the grid the callback's receiver, and Blazor then re-renders the whole grid - every header cell, every popover, every visible row - after each keystroke (#13639).
         // Routing them through this non-component receiver opts out of that automatic render; ApplyChangesAsync re-renders deliberately, and only when the edited filter is actually applied to the data.
@@ -61,7 +62,7 @@ namespace MudBlazor
             if (fieldType.IsString)
                 _valueString = _filterDefinition.Value?.ToString();
             else if (fieldType.IsNumber)
-                _valueNumber = _filterDefinition.Value == null ? null : Convert.ToDouble(_filterDefinition.Value);
+                _valueNumber = ToNumberValue(_filterDefinition.Value);
             else if (fieldType.IsEnum && _filterDefinition.Operator == FilterOperator.Enum.IsAnyOf)
                 _valueEnums = ToEnumValues(_filterDefinition.Value);
             else if (fieldType.IsEnum)
@@ -145,6 +146,14 @@ namespace MudBlazor
             _filterDefinition.Value = values is { Count: > 0 } ? values : null;
             return ApplyChangesAsync();
         }
+
+        // A value set in code can be any number type, and BigInteger is the one Convert.ToDouble rejects.
+        internal static double? ToNumberValue(object? value) => value switch
+        {
+            null => null,
+            BigInteger number => (double)number,
+            _ => Convert.ToDouble(value)
+        };
 
         // The select hands back its own collection, which is reused as is so its SelectedValues parameter keeps the same instance across renders.
         // Other collections, such as a List<TEnum> set in code, are copied into the shape the select expects.

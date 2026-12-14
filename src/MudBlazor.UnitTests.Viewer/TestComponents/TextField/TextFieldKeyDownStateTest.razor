@@ -1,0 +1,9 @@
+<MudTextField T="string" HelperText="@($"keys {_keys}")" OnKeyDown="@OnKeyDown" />
+
+@code {
+    public static string __description__ = "A parent that changes its state in OnKeyDown: the text field shows that state after the keystroke.";
+
+    private int _keys;
+
+    private void OnKeyDown(KeyboardEventArgs args) => _keys++;
+}

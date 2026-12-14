@@ -20,7 +20,7 @@ public sealed class SystemTextJsonDeepCloneStrategy<T> : ICloneStrategy<T>
 {
     /// <inheritdoc />
     [UnconditionalSuppressMessage("Trimming", "IL2026: Using member 'System.Text.Json.JsonSerializer.Deserialize<T>(string, System.Text.Json.JsonSerializerOptions?)' which has 'RequiresUnreferencedCodeAttribute' can break functionality when trimming application code. JSON serialization and deserialization might require types that cannot be statically analyzed. Use the overload that takes a JsonTypeInfo or JsonSerializerContext, or make sure all of the required types are preserved.", Justification = "Suppressing because T is a type supplied by the user and it is unlikely that it is not referenced by their code.")]
-    public T? CloneObject(T item) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(item));
+    public T? CloneObject(T item) => JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(item, SystemTextJsonCloneOptions.Instance), SystemTextJsonCloneOptions.Instance);
 
     /// <summary>
     /// Represents a static field providing an instance of <see cref="SystemTextJsonDeepCloneStrategy{T}"/>.

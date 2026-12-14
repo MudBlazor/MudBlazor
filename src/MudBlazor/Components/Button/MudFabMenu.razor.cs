@@ -49,6 +49,7 @@ public partial class MudFabMenu : MudFab
     /// <summary>
     /// The CSS style applied to the menu button.
     /// </summary>
+    [Obsolete("Prefer the ButtonClass property with CSS https://github.com/MudBlazor/MudBlazor/issues/12047")]
     [Parameter, Category(CategoryTypes.Button.Appearance)]
     public string? ButtonStyle { get; set; }
 
@@ -62,8 +63,9 @@ public partial class MudFabMenu : MudFab
     public string? MenuClass { get; set; }
 
     /// <summary>
-    /// The CSS style applied to the  item list.
+    /// The CSS style applied to the item list.
     /// </summary>
+    [Obsolete("Prefer the MenuClass property with CSS https://github.com/MudBlazor/MudBlazor/issues/12047")]
     [Parameter, Category(CategoryTypes.Button.Appearance)]
     public string? MenuStyle { get; set; }
 

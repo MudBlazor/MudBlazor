@@ -24,10 +24,28 @@
         
         <DocsPageSection>
             <SectionHeader Title="Prevent default browser behavior">
-                <Description>Browser will not scroll when <CodeInline>PreventDefault</CodeInline> is set to <CodeInline>true</CodeInline>.</Description>
+                <Description>
+                    <CodeInline>PreventDefault</CodeInline> doesn't control scrolling, see <MudLink Href="/components/swipearea#scrolling">Scrolling</MudLink>.
+                </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(SwipeDirectionsPreventDefaultExample)" ShowCode="false">
                 <SwipeDirectionsPreventDefaultExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Scrolling">
+                <Description>
+                    On a touch screen, the CSS property <CodeInline>touch-action</CodeInline> decides whether the browser scrolls the page.
+                    The swipe area sets it to <CodeInline>none</CodeInline>, so a touch that starts in it never scrolls.
+                    <br /><br />
+                    To handle swipes in one direction and scroll in the other, override it in <CodeInline>Style</CodeInline>.
+                    This example sets it to <CodeInline>pan-y</CodeInline>: a horizontal swipe raises <CodeInline>OnSwipeEnd</CodeInline>, while a vertical one scrolls the page and raises <CodeInline>OnSwipeCancel</CodeInline>.
+                    Use <CodeInline>pan-x</CodeInline> for the opposite.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(SwipeScrollExample)">
+                <SwipeScrollExample />
             </SectionContent>
         </DocsPageSection>
 

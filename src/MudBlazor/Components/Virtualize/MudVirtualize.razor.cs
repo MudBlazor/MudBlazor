@@ -24,6 +24,9 @@ namespace MudBlazor
         // TODO: Remove splatting workaround when .NET 8 support is dropped and pass MaxItemCount directly as an attribute instead (#12701).
         private readonly Dictionary<string, object?> _virtualizeAttributes = new();
 
+        // Virtualize passes each placeholder its index and size, which Placeholder doesn't take.
+        private RenderFragment? PlaceholderTemplate(PlaceholderContext context) => Placeholder;
+
         /// <summary>
         /// Set false to turn off virtualization
         /// </summary>

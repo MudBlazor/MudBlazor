@@ -203,6 +203,207 @@ namespace MudBlazor.UnitTests.Components
             return comp;
         }
 
+        /// <summary>
+        /// Opening a read-only range picker from the keyboard traps focus in its popup, and Escape there closes it (#10568).
+        /// </summary>
+        [TestCase("Enter", false)]
+        [TestCase("NumpadEnter", false)]
+        [TestCase(" ", false)]
+        [TestCase("ArrowDown", false)]
+        [TestCase("ArrowUp", false)]
+        [TestCase("ArrowDown", true)]
+        public async Task KeyboardOpen_TrapsFocusInPopup(string key, bool altKey)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, AltKey = altKey, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+        }
+
+        /// <summary>
+        /// An editable range picker keeps Enter, Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_Editable_OpensOnlyWithAltDown()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Editable, true));
+
+            foreach (var key in new[] { "Enter", "NumpadEnter", " ", "ArrowDown", "ArrowUp" })
+            {
+                await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+                provider.FindAll("div.mud-picker-open").Should().BeEmpty($"'{key}' types into an editable picker");
+            }
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+        }
+
+        /// <summary>
+        /// A disabled or read-only range picker does not open from the keyboard (#10568).
+        /// </summary>
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task KeyboardOpen_DisabledOrReadOnly_StaysClosed(bool disabled, bool readOnly)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Disabled, disabled)
+                .Add(x => x.ReadOnly, readOnly));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            provider.FindAll("div.mud-picker-open").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The popup is a modal dialog while the keyboard-opened focus trap holds it, and not when the mouse opened it (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_PopupIsModalDialog()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Label, "Stay"));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            var popup = provider.Find("div.mud-picker-inline-paper");
+            popup.GetAttribute("role").Should().Be("dialog");
+            popup.GetAttribute("aria-modal").Should().Be("true");
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.Find("input").ClickAsync();
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            popup = provider.Find("div.mud-picker-inline-paper");
+            popup.GetAttribute("role").Should().Be("dialog");
+            popup.HasAttribute("aria-modal").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Both range inputs are comboboxes for the same dialog, and the start and end labels stay their own (#10568).
+        /// </summary>
+        [Test]
+        public async Task Inputs_ExposeComboboxForPopup()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.Label, "Trip dates"));
+
+            var inputs = comp.FindAll("input");
+            inputs.Should().HaveCount(2);
+            inputs.Should().AllSatisfy(input =>
+            {
+                input.GetAttribute("role").Should().Be("combobox");
+                input.GetAttribute("aria-haspopup").Should().Be("dialog");
+                input.GetAttribute("aria-expanded").Should().Be("false");
+            });
+            inputs.Select(input => input.GetAttribute("aria-label")).Should().Equal("Start date", "End date");
+
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+
+            inputs = comp.FindAll("input");
+            inputs.Should().AllSatisfy(input => input.GetAttribute("aria-expanded").Should().Be("true"));
+            var popupId = inputs[0].GetAttribute("aria-controls");
+            inputs[1].GetAttribute("aria-controls").Should().Be(popupId);
+            await provider.WaitForAssertionAsync(() => provider.Find($"#{popupId}").GetAttribute("role").Should().Be("dialog"));
+        }
+
+        /// <summary>
+        /// Opening the range picker with the mouse renders no focus trap, even after a keyboard user opened and closed it (#10568).
+        /// </summary>
+        [Test]
+        public async Task MouseOpen_RendersNoFocusTrap()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-focus-trap").Count.Should().Be(1));
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.Find("input").ClickAsync();
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll(".mud-focus-trap").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Opening from the keyboard marks the range's start day, or today without a range, for the focus trap to focus first, as in the APG date picker dialog.
+        /// </summary>
+        [TestCase(true, "Friday, January 10, 2025")]
+        [TestCase(false, "Wednesday, January 15, 2025")]
+        public async Task KeyboardOpen_MarksStartDayOrTodayForFocus(bool withRange, string expectedDay)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, withRange ? new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17)) : null));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("[data-mud-initial-focus]")
+                .Should().ContainSingle().Which.GetAttribute("aria-label").Should().Be(expectedDay));
+            Context.JSInterop.VerifyInvoke("mudElementRef.focusInitial");
+        }
+
+        /// <summary>
+        /// A range without a start day, or with a disabled one, marks today instead, and marks no day when today is disabled too, leaving the focus trap on its first button.
+        /// </summary>
+        [TestCase(false, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, false, "Wednesday, January 15, 2025")]
+        [TestCase(true, true, null)]
+        public async Task KeyboardOpen_MarksTodayOrNoDayWithoutEnabledStart(bool disabledStart, bool disabledToday, string expectedDay)
+        {
+            var start = new DateTime(2025, 1, 10);
+            var today = new DateTime(2025, 1, 15);
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(today.AddHours(12), TimeSpan.Zero));
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, new DateRange(disabledStart ? start : null, new DateTime(2025, 1, 17)))
+                .Add(x => x.IsDateDisabledFunc, date => date == start || (disabledToday && date == today)));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-focus-trap").Count.Should().Be(1));
+            var markedDays = provider.FindAll("[data-mud-initial-focus]").Select(day => day.GetAttribute("aria-label"));
+            markedDays.Should().BeEquivalentTo(expectedDay is null ? [] : [expectedDay]);
+        }
+
+        /// <summary>
+        /// Opening with the mouse marks no day, since focus stays where the user clicked.
+        /// </summary>
+        [Test]
+        public async Task MouseOpen_MarksNoDayForFocus()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17))));
+
+            await comp.Find("input").ClickAsync();
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            provider.FindAll("[data-mud-initial-focus]").Should().BeEmpty();
+        }
+
         [Test]
         public async Task Open_CloseByClickingOutsidePicker_CheckClosed()
         {
@@ -478,7 +679,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(picker => picker.DateRange, range));
 
             comp.Instance.DateRange.Should().Be(range);
-            wasEventCallbackCalled.Should().BeTrue();
+            wasEventCallbackCalled.Should().BeFalse();
         }
 
         [Test]
@@ -544,6 +745,25 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Instance.DateRange.Should().Be(dr2);
             wasEventCallbackCalled.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A parent assigning DateRange shows the new range without raising DateRangeChanged (#10834).
+        /// </summary>
+        [Test]
+        public async Task DateRangeChanged_NotRaised_WhenParentSetsDateRange()
+        {
+            var changedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.DateRangeChanged, (DateRange _) => changedCount++)
+                .Add(x => x.DateRange, new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29))));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.DateRange, new DateRange(new DateTime(2021, 3, 1), new DateTime(2021, 3, 5))));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("03/01/2021", "03/05/2021");
+            changedCount.Should().Be(0);
         }
 
         // new DateRange() chains to new DateRange(null, null), so both produce an all-null range.
@@ -831,6 +1051,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Backspace clears a closed, non-editable Clearable range picker without raising PickerClosed for a calendar that never opened (#10568).
+        /// </summary>
+        [Test]
+        public async Task DateRangePicker_BackspaceKey_ClearsClosedClearablePicker()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var rangeChanges = new List<DateRange>();
+            var closedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.DateRange, new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29)))
+                .Add(x => x.DateRangeChanged, range => rangeChanges.Add(range))
+                .Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Backspace", Type = "keydown" }));
+
+            comp.Instance.DateRange.Should().BeNull();
+            rangeChanges.Should().ContainSingle().Which.Should().BeNull();
+            comp.FindAll("input").Should().AllSatisfy(input => input.GetAttribute("value").Should().BeNullOrEmpty());
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
         /// Two edits that overlap inside a yielding TextChanged handler still leave Text and DateRange describing the same edit.
         /// </summary>
         [Test]
@@ -953,6 +1196,26 @@ namespace MudBlazor.UnitTests.Components
 
             picker.DateRange.Should().BeNull();
             picker.Text.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Clearing from code outside a render batch reaches the bound DateRange when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task ClearAsync_ClearsBoundDateRange_WhenParentHandlesTextChanged()
+        {
+            var comp = Context.Render<DateRangePickerTextChangedTest>();
+            var picker = comp.FindComponent<MudDateRangePicker>();
+            var input = comp.Instance.Inputs[0];
+            input.HasText.Should().BeTrue();
+
+            // Outside a render batch, as after an await in a parent's handler, the parent's TextChanged re-render runs at once.
+            // It runs before DateRangeChanged has updated the DateRange it hands back.
+            await comp.InvokeAsync(() => picker.Instance.ClearAsync());
+
+            input.DateRange.Should().BeNull();
+            input.HasText.Should().BeFalse();
+            picker.Instance.Text.Should().BeNull();
         }
 
         /// <summary>
@@ -1349,7 +1612,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(picker => picker.DateRange, new DateRange(twoDaysAgo, today)));
 
             comp.Instance.DateRange.Should().Be(range);
-            wasEventCallbackCalled.Should().BeTrue();
+            wasEventCallbackCalled.Should().BeFalse();
         }
 
         [Test]
@@ -1426,6 +1689,65 @@ namespace MudBlazor.UnitTests.Components
             //toolbar should display 2025 and original range
             comp.Find("button.mud-button-year .mud-button-label").InnerHtml.Should().Be("2025");
             comp.Find("button.mud-button-date .mud-button-label").InnerHtml.Should().Be("Fri, 10 Jan - Mon, 20 Jan");
+        }
+
+        /// <summary>
+        /// The toolbar's date button does nothing when pressed, so it is never a Tab stop, and screen readers skip it while it is empty (#10568).
+        /// </summary>
+        [Test]
+        public async Task ToolbarDateButton_IsNotTabStop()
+        {
+            var comp = Context.Render<MudDateRangePicker>(p => p.Add(x => x.PickerVariant, PickerVariant.Static));
+
+            var button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().BeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.GetAttribute("aria-hidden").Should().Be("true");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 20))));
+
+            button = comp.Find("button.mud-button-date");
+            button.TrimmedText().Should().NotBeEmpty();
+            button.GetAttribute("tabindex").Should().Be("-1");
+            button.HasAttribute("aria-hidden").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Day buttons are named with their full date, expose every day of the committed or pending range as pressed, and mark today.
+        /// </summary>
+        [Test]
+        public async Task DayButtons_ExposeFullDateRangeAndToday()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            timeProvider.SetUtcNow(new DateTimeOffset(2025, 1, 15, 12, 0, 0, TimeSpan.Zero));
+            var comp = Context.Render<MudDateRangePicker>(p => p
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.Culture, new CultureInfo("en-US"))
+                .Add(x => x.DateRange, new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 17))));
+
+            IElement Day(string label) => comp.Find($"button.mud-picker-calendar-day[aria-label='{label}']");
+            string Pressed(string label) => Day(label).GetAttribute("aria-pressed");
+
+            Pressed("Thursday, January 9, 2025").Should().Be("false");
+            Pressed("Friday, January 10, 2025").Should().Be("true");
+            Pressed("Monday, January 13, 2025").Should().Be("true");
+            Pressed("Friday, January 17, 2025").Should().Be("true");
+            Pressed("Saturday, January 18, 2025").Should().Be("false");
+            Day("Wednesday, January 15, 2025").GetAttribute("aria-current").Should().Be("date");
+            Day("Monday, January 13, 2025").HasAttribute("aria-current").Should().BeFalse();
+
+            // The first pick of a new range replaces the committed one, as it does on screen.
+            await Day("Monday, January 20, 2025").ClickAsync();
+
+            Pressed("Monday, January 20, 2025").Should().Be("true");
+            Pressed("Monday, January 13, 2025").Should().Be("false");
+
+            await Day("Wednesday, January 22, 2025").ClickAsync();
+
+            Pressed("Monday, January 20, 2025").Should().Be("true");
+            Pressed("Tuesday, January 21, 2025").Should().Be("true");
+            Pressed("Wednesday, January 22, 2025").Should().Be("true");
+            Pressed("Friday, January 17, 2025").Should().Be("false");
         }
 
         [Test]
@@ -1969,58 +2291,49 @@ namespace MudBlazor.UnitTests.Components
             comp.Markup.Should().Contain(comp.Instance.ClearIcon);
         }
 
+        /// <summary>
+        /// Clearing with the clear button and then picking the same range in the calendar raises DateRangeChanged for both changes.
+        /// </summary>
         [Test]
         public async Task DateRangePicker_ClearAndReselectSameDateRange_ShouldFireDateRangeChanged()
         {
             var initialRange = new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29));
             var changedRanges = new List<DateRange>();
 
+            var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudDateRangePicker>(parameters => parameters
                 .Add(p => p.Clearable, true)
                 .Add(p => p.DateRange, initialRange)
                 .Add(p => p.DateRangeChanged, (DateRange range) => changedRanges.Add(range)));
 
-            var picker = comp.Instance;
-            picker.DateRange.Should().Be(initialRange);
-
-            // Clear the date range via the clearable X button
             await comp.Find("button").ClickAsync();
+            await comp.Find("input").ClickAsync();
+            await provider.SelectDateAsync("26");
+            await provider.SelectDateAsync("29");
 
-            // DateRangeChanged should fire on clear
-            changedRanges.Should().HaveCount(1);
-
-            // Reselect the exact same date range (simulating user reselecting after clearing)
-            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DateRange, initialRange));
-
-            // DateRangeChanged should fire again even when reselecting the same range after clearing
-            changedRanges.Should().HaveCount(2);
+            changedRanges.Should().Equal(null, initialRange);
         }
 
+        /// <summary>
+        /// Clearing with ClearAsync and then picking the same range in the calendar raises DateRangeChanged for both changes.
+        /// </summary>
         [Test]
         public async Task DateRangePicker_ClearViaClearAsync_ShouldFireDateRangeChanged()
         {
             var initialRange = new DateRange(new DateTime(2020, 10, 26), new DateTime(2020, 10, 29));
             var changedRanges = new List<DateRange>();
 
+            var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudDateRangePicker>(parameters => parameters
-                .Add(p => p.Clearable, true)
                 .Add(p => p.DateRange, initialRange)
                 .Add(p => p.DateRangeChanged, (DateRange range) => changedRanges.Add(range)));
 
-            var picker = comp.Instance;
-            picker.DateRange.Should().Be(initialRange);
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            await comp.Find("input").ClickAsync();
+            await provider.SelectDateAsync("26");
+            await provider.SelectDateAsync("29");
 
-            // Clear the date range via ClearAsync
-            await comp.InvokeAsync(() => picker.ClearAsync());
-
-            // DateRangeChanged should fire on clear
-            changedRanges.Should().HaveCount(1);
-
-            // Reselect the exact same date range after clearing via ClearAsync
-            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DateRange, initialRange));
-
-            // DateRangeChanged should fire again when reselecting the same range after clearing
-            changedRanges.Should().HaveCount(2);
+            changedRanges.Should().Equal(null, initialRange);
         }
 
         [Test]
@@ -2187,6 +2500,23 @@ namespace MudBlazor.UnitTests.Components
             inputs.Should().OnlyContain(input => input.GetAttribute("aria-invalid") == "true");
             inputs.Should().OnlyContain(input => input.GetAttribute("aria-describedby") == "range-error");
             comp.Find("#range-error").TextContent.Trim().Should().Be("Invalid range");
+        }
+
+        /// <summary>
+        /// A culture assigned after the range, or changed later, re-formats both inputs.
+        /// </summary>
+        [Test]
+        public async Task Culture_AfterDateRange_FormatsText()
+        {
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.DateRange, new DateRange(new DateTime(2026, 12, 15), new DateTime(2026, 12, 20)))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("de-DE")));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("15.12.2026", "20.12.2026");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+            comp.FindAll("input").Select(x => x.GetAttribute("value")).Should().Equal("12/15/2026", "12/20/2026");
         }
     }
     public static class DatePickerRenderedFragmentExtensions

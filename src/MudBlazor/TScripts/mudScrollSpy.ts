@@ -4,6 +4,11 @@
 
 import type { DotNet } from "@microsoft/dotnet-js-interop";
 
+type SpyListener = { handler: EventListener; lastKnownElement: string | null };
+
+// Track keyed listeners outside the class so window.mudScrollSpy keeps its exact JS API surface.
+const listenersByInstance = new WeakMap<MudScrollSpy, Map<string, SpyListener>>();
+
 /**
  * Scroll section tracking for the ScrollSpy service.
  * Updates URL hash and section callbacks directly in JS to minimize interop churn.
@@ -16,22 +21,34 @@ export default class MudScrollSpy {
     /**
      * Starts section tracking for a scroll container and section selector.
      */
-    spying(dotnetReference: DotNet.DotNetObject, containerSelector: string, sectionClassSelector: string) {
+    spying(dotnetReference: DotNet.DotNetObject, containerSelector: string, sectionClassSelector: string, listenerId = "") {
+        this.unspy(listenerId);
         this.lastKnowElement = null;
 
-        this.handlerRef = this.handleScroll.bind(this, dotnetReference, containerSelector, sectionClassSelector);
+        const handler: EventListener = this.handleScroll.bind(this, dotnetReference, containerSelector, sectionClassSelector, listenerId);
+        if (listenerId) {
+            let listeners = listenersByInstance.get(this);
+            if (!listeners) {
+                listeners = new Map<string, SpyListener>();
+                listenersByInstance.set(this, listeners);
+            }
+            listeners.set(listenerId, { handler, lastKnownElement: null });
+        }
+        else {
+            this.handlerRef = handler;
+        }
 
         // add the event for scroll. In case of zooming this event is also fired
-        document.addEventListener('scroll', this.handlerRef, true);
+        document.addEventListener('scroll', handler, true);
 
         // a window resize could change the size of the relevant viewport
-        window.addEventListener('resize', this.handlerRef, true);
+        window.addEventListener('resize', handler, true);
     }
 
     /**
      * Recomputes the active section and notifies .NET when it changes.
      */
-    handleScroll(dotnetReference: DotNet.DotNetObject, containerSelector: string, sectionClassSelector: string) {
+    handleScroll(dotnetReference: DotNet.DotNetObject, containerSelector: string, sectionClassSelector: string, listenerId = "") {
         const container = document.querySelector(containerSelector);
         if (container === null) {
             return;
@@ -73,7 +90,13 @@ export default class MudScrollSpy {
             }
         }
 
-        if (elementId !== this.lastKnowElement) {
+        const listener = listenerId ? listenersByInstance.get(this)?.get(listenerId) : undefined;
+        const lastKnownElement = listener ? listener.lastKnownElement : this.lastKnowElement;
+
+        if (elementId !== lastKnownElement) {
+            if (listener) {
+                listener.lastKnownElement = elementId;
+            }
             this.lastKnowElement = elementId;
             // replaceState updates deep-linking without polluting browser history while scrolling.
             history.replaceState(null, '', window.location.pathname + "#" + elementId);
@@ -84,10 +107,24 @@ export default class MudScrollSpy {
     /**
      * Marks a section as active and updates the URL hash without scrolling.
      */
-    activateSection(sectionId: string) {
+    activateSection(sectionId: string, listenerId = "") {
         const element = document.getElementById(sectionId);
         if (element) {
             this.lastKnowElement = sectionId;
+            if (listenerId) {
+                const listener = listenersByInstance.get(this)?.get(listenerId);
+                if (listener) {
+                    listener.lastKnownElement = sectionId;
+                }
+            }
+            else {
+                const listeners = listenersByInstance.get(this);
+                if (listeners) {
+                    for (const listener of listeners.values()) {
+                        listener.lastKnownElement = sectionId;
+                    }
+                }
+            }
             history.replaceState(null, '', window.location.pathname + "#" + sectionId);
         }
     }
@@ -110,11 +147,25 @@ export default class MudScrollSpy {
     /**
      * Stops section tracking and removes registered listeners.
      */
-    unspy() {
-        // Removing a null listener is a no-op in the browser, so the guard keeps the behavior of an unspy before spying.
-        if (!this.handlerRef) return;
+    unspy(listenerId = "") {
+        let handler: EventListener | null = null;
+        if (listenerId) {
+            const listeners = listenersByInstance.get(this);
+            handler = listeners?.get(listenerId)?.handler ?? null;
+            listeners?.delete(listenerId);
+            if (listeners && listeners.size === 0) {
+                listenersByInstance.delete(this);
+            }
+        }
+        else {
+            handler = this.handlerRef;
+            this.handlerRef = null;
+        }
 
-        document.removeEventListener('scroll', this.handlerRef, true);
-        window.removeEventListener('resize', this.handlerRef, true);
+        // Removing a null listener is a no-op in the browser, so the guard keeps the behavior of an unspy before spying.
+        if (!handler) return;
+
+        document.removeEventListener('scroll', handler, true);
+        window.removeEventListener('resize', handler, true);
     }
 }

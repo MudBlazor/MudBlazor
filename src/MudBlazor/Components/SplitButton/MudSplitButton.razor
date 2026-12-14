@@ -1,0 +1,21 @@
+﻿@namespace MudBlazor
+@inherits MudComponentBase
+
+<div role="group" @attributes="UserAttributes" class="@Classname" style="@Style">
+    <MudButton Class="mud-split-button-primary"
+               StartIcon="@StartIcon"
+               Disabled="@Disabled"
+               Ripple="@Ripple"
+               OnClick="@OnClick">
+        @Label
+    </MudButton>
+    <MudMenu Class="mud-split-button-menu"
+             Icon="@ToggleIcon"
+             AriaLabel="@GetToggleAriaLabel()"
+             Disabled="@Disabled"
+             Ripple="@Ripple"
+             AnchorOrigin="@(RightToLeft ? Origin.BottomLeft : Origin.BottomRight)"
+             TransformOrigin="@(RightToLeft ? Origin.TopLeft : Origin.TopRight)">
+        @ChildContent
+    </MudMenu>
+</div>

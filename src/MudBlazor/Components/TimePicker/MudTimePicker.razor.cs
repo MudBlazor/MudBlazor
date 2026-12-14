@@ -148,6 +148,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when <see cref="Time"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="Time"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<TimeSpan?> TimeChanged { get; set; }
 
@@ -156,7 +159,7 @@ namespace MudBlazor
         /// </summary>
         /// <param name="time">The new value to set.</param>
         /// <param name="updateValue">When <c>true</c>, the <c>Text</c> will also be updated.</param>
-        /// <param name="suppressInteraction">When <c>true</c>, the change is treated as programmatic and does not mark the picker touched or fire <c>FieldChanged</c>.</param>
+        /// <param name="suppressInteraction">When <c>true</c>, the change is treated as programmatic and does not mark the picker touched, raise <see cref="TimeChanged"/>, or fire <c>FieldChanged</c>.</param>
         protected async Task SetTimeAsync(TimeSpan? time, bool updateValue, bool suppressInteraction = false)
         {
             // Text that fails to convert leaves the value null, so a null assignment looks like a no-op and the bad text would stick.
@@ -169,14 +172,23 @@ namespace MudBlazor
                 }
                 TimeIntermediate = time;
                 _value = time;
+                var textChanged = false;
                 if (updateValue)
                 {
                     ResetConverterErrors();
-                    await SetTextAsync(ConvertSet(_value), false);
+                    textChanged = StoreText(ConvertSet(_value));
                 }
 
                 UpdateTimeSetFromTime();
-                await TimeChanged.InvokeAsync(_value);
+                // The parent already knows a time it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await TimeChanged.InvokeAsync(_value);
+                }
+                if (textChanged)
+                {
+                    await TextChanged.InvokeAsync(Text);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {
@@ -296,7 +308,7 @@ namespace MudBlazor
 
         private async Task OnPmClickedAsync()
         {
-            if (_timeSet.Hour <= 12) // "12:-- pm" is "12:--" in 24h.
+            if (_timeSet.Hour < 12) // "12:-- pm" is "12:--" in 24h.
             {
                 _timeSet.Hour += 12;
             }
@@ -607,8 +619,13 @@ namespace MudBlazor
             if (MinuteSelectionStep > 1) // Ignore if step is less than or equal to 1.
             {
                 var interval = MinuteSelectionStep % 60;
+                if (interval == 0)
+                {
+                    return 0;
+                }
+
                 value = (value + (interval / 2)) / interval * interval;
-                if (value == 60) // For when it rounds up to 60.
+                if (value >= 60) // For when it rounds up to or past 60.
                 {
                     value = 0;
                 }
@@ -653,7 +670,7 @@ namespace MudBlazor
                         }
                         else if (args.ShiftKey)
                         {
-                            if (_timeSet.Minute > 55)
+                            if (_timeSet.Minute >= 55)
                             {
                                 await ChangeHourAsync(1);
                             }
@@ -720,7 +737,8 @@ namespace MudBlazor
 
                     break;
                 case "ArrowDown":
-                    if (!Open && !Editable)
+                    // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
+                    if (!Open && (!Editable || args.AltKey))
                     {
                         Open = true;
                     }
@@ -828,6 +846,8 @@ namespace MudBlazor
             Touched = true;
             return SetTextAsync(ConvertSet(_value), false);
         }
+
+        internal override Task FormatTextForCultureAsync() => SetTextAsync(ConvertSet(_value), false);
 
         /// <inheritdoc />
         protected override async ValueTask DisposeAsyncCore()

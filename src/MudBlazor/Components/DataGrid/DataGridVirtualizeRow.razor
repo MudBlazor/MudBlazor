@@ -41,7 +41,8 @@
                 .Build();
             var rowStyle = new StyleBuilder().AddStyle(DataGrid.RowStyle).AddStyle(DataGrid.RowStyleFunc?.Invoke(itemBag.Item, itemBag.Index)).Build();
         }
-        <tr class="mud-table-row @rowClass" Style="@rowStyle" @key="itemBag.Item"
+        @* The row index is part of the key, so items that compare equal never share a key once the rows are siblings. *@
+        <tr class="mud-table-row @rowClass" Style="@rowStyle" @key="(itemBag.Index, itemBag.Item)"
             @attributes="GetRowAttributes(itemBag.Item)"
             @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(args => RowClick.InvokeAsync((args, itemBag.Item, itemBag.Index)))"
             @oncontextmenu="@GetContextMenuCallback(itemBag)"

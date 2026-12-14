@@ -172,6 +172,9 @@ namespace MudBlazor
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
 
+        // Items render through the popover provider, which can sit outside the RightToLeft cascade, so the menu's direction wins.
+        private bool GetRightToLeft() => ParentMenu?.GetRightToLeft() ?? RightToLeft;
+
         /// <summary>
         /// The menu item is acting as the activator for a sub menu.
         /// </summary>

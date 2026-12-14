@@ -324,6 +324,322 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Uppercase letters typed with Shift are accepted by quick search and build a multi-character prefix (#8985).
+        /// </summary>
+        [Test]
+        public async Task Select_QuickSearch_AcceptsShiftedCharacters()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<SelectFocusAndTypeTest>();
+            var select = comp.FindComponent<MudSelect<string>>();
+            var afterInterval = select.Instance.QuickSearchInterval + TimeSpan.FromMilliseconds(10);
+
+            await PressAsync(select, keys, "N", shiftKey: true);
+            await PressAsync(select, keys, "e");
+            await PressAsync(select, keys, "w");
+
+            await comp.WaitForAssertionAsync(() => select.Instance.ReadValue.Should().Be("New Hampshire"));
+
+            // Shift+A must also participate in quick search after the interval expires.
+            timeProvider.Advance(afterInterval);
+            await PressAsync(select, keys, "A", shiftKey: true);
+            await PressAsync(select, keys, "l");
+            await PressAsync(select, keys, "a");
+            await PressAsync(select, keys, "s");
+
+            await comp.WaitForAssertionAsync(() => select.Instance.ReadValue.Should().Be("Alaska"));
+
+            // Ctrl/Alt/Meta modified keys and Shift alone must not trigger quick search.
+            timeProvider.Advance(afterInterval);
+            await PressAsync(select, keys, "A", altKey: true);
+            await PressAsync(select, keys, "A", metaKey: true);
+            await PressAsync(select, keys, "A", ctrlKey: true, shiftKey: true);
+            await PressAsync(select, keys, "n", ctrlKey: true);
+            await PressAsync(select, keys, "n", altKey: true);
+            await PressAsync(select, keys, "n", metaKey: true);
+            await PressAsync(select, keys, "Shift", shiftKey: true);
+            select.Instance.ReadValue.Should().Be("Alaska");
+        }
+
+        /// <summary>
+        /// Typing a character that matches no option while nothing is selected leaves the selection empty (#8985).
+        /// </summary>
+        [Test]
+        public async Task Select_QuickSearch_NonMatchingCharacter_DoesNotSelectFirstItem()
+        {
+            Context.AddFakeTimeProvider();
+            var keys = Context.AddKeyInterceptorService();
+            var comp = Context.Render<SelectFocusAndTypeTest>();
+            var select = comp.FindComponent<MudSelect<string>>();
+
+            await PressAsync(select, keys, "z");
+
+            select.Instance.ReadValue.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Closed keyboard selection and Delete clear refocus the swapped trigger after rendering without stealing focus when no swap occurs (#8985).
+        /// </summary>
+        [Test]
+        public async Task Select_ClosedKeyboardSelectionAndClear_RefocusesAfterRender()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var disableOnValue = false;
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(p => p.Clearable, true)
+                .Add(p => p.QuickSearchInterval, TimeSpan.FromSeconds(5))
+                .Add(p => p.ChildContent, builder =>
+                {
+                    builder.OpenComponent<MudSelectItem<string>>(0);
+                    builder.AddAttribute(1, nameof(MudSelectItem<string>.Value), "Alabama");
+                    builder.AddAttribute(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Alabama")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(3);
+                    builder.AddAttribute(4, nameof(MudSelectItem<string>.Value), "Nebraska");
+                    builder.AddAttribute(5, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Nebraska")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(6);
+                    builder.AddAttribute(7, nameof(MudSelectItem<string>.Value), "New Hampshire");
+                    builder.AddAttribute(8, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "New Hampshire")));
+                    builder.CloseComponent();
+                }));
+
+            var mudInput = comp.FindComponent<MudInput<string>>();
+            var getFocusInvocations = () => Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"];
+            var afterInterval = comp.Instance.QuickSearchInterval + TimeSpan.FromMilliseconds(10);
+
+            // Starts with text input because no value is selected yet.
+            comp.Find("input").GetAttribute("type").Should().Be("text");
+            var textInputRef = mudInput.Instance.ElementReference;
+
+            // Typing "N" swaps <input type="text"> to <div tabindex="0"> and focuses the new presenter after render.
+            var focusCountBefore = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "N", shiftKey: true);
+
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+            comp.Find("input").GetAttribute("type").Should().Be("hidden");
+            comp.Find("div.mud-input-slot").GetAttribute("tabindex").Should().Be("0");
+            getFocusInvocations().Count.Should().Be(focusCountBefore + 1);
+            getFocusInvocations()[^1].Arguments[0].Should().NotBe(textInputRef);
+
+            // Follow-up keys and HandleKeyAAsync while already showing the presenter do not trigger redundant focus calls.
+            var focusCountAfterFirstKey = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "e");
+            await PressAsync(comp, keys, "w");
+
+            comp.Instance.ReadValue.Should().Be("New Hampshire");
+            getFocusInvocations().Count.Should().Be(focusCountAfterFirstKey);
+
+            timeProvider.Advance(afterInterval);
+            await PressAsync(comp, keys, "A", shiftKey: true);
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountAfterFirstKey);
+
+            // Clearing via Delete swaps back to the visible text input, refocuses it, and resets active search state.
+            await PressAsync(comp, keys, "N", shiftKey: true);
+            await PressAsync(comp, keys, "e");
+            await PressAsync(comp, keys, "w");
+            var focusCountBeforeDelete = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Delete");
+
+            comp.Instance.ReadValue.Should().BeNull();
+            comp.Find("input").GetAttribute("type").Should().Be("text");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeDelete + 1);
+            getFocusInvocations()[^1].Arguments[0].Should().Be(mudInput.Instance.ElementReference);
+
+            // Clearing via Delete resets _lastSearchTime and _activeItemId so an immediate "N" within QuickSearchInterval matches "Nebraska" from scratch.
+            await PressAsync(comp, keys, "N", shiftKey: true);
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+
+            // Backspace within QuickSearchInterval clears _activeItemId so an immediate "N" selects "Nebraska" (not cycling to "New Hampshire").
+            await PressAsync(comp, keys, "Backspace");
+            comp.Instance.ReadValue.Should().BeNull();
+            await PressAsync(comp, keys, "N", shiftKey: true);
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+
+            // Programmatic ClearAsync and SelectOption do not steal focus even when the presenter swaps; ClearAsync also resets quick-search state.
+            var focusCountBeforeClearAsync = getFocusInvocations().Count;
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            comp.Instance.ReadValue.Should().BeNull();
+            getFocusInvocations().Count.Should().Be(focusCountBeforeClearAsync);
+
+            await comp.InvokeAsync(() => comp.Instance.SelectOption("Alabama"));
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeClearAsync);
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeProgrammaticSelectIndex = getFocusInvocations().Count;
+            await comp.InvokeAsync(() => comp.Instance.SelectOption(0));
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeProgrammaticSelectIndex);
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+            await PressAsync(comp, keys, "N", shiftKey: true);
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+
+            // External parameter reset to null followed by a non-matching key leaves selection empty (does not resurrect stale _activeItemId).
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Value, "Nebraska"));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Value, null));
+            comp.Instance.ReadValue.Should().BeNull();
+            var focusCountAfterExternalClear = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "z");
+            comp.Instance.ReadValue.Should().BeNull();
+            getFocusInvocations().Count.Should().Be(focusCountAfterExternalClear);
+
+            // Opening an empty select and pressing ArrowDown swaps the presenter and refocuses; a second ArrowDown does not re-focus.
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeArrowDown = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "ArrowDown");
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeArrowDown + 1);
+            await PressAsync(comp, keys, "ArrowDown");
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeArrowDown + 1);
+            await comp.InvokeAsync(() => comp.Instance.CloseMenu(false));
+            await PressAsync(comp, keys, "Delete");
+
+            // Home while empty swaps to presenter and refocuses; End while open swaps when empty and skips refocus when already showing presenter.
+            var focusCountBeforeHome = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Home");
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeHome + 1);
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeNoSwapEnd = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "End");
+            comp.Instance.ReadValue.Should().Be("New Hampshire");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeNoSwapEnd);
+
+            await comp.InvokeAsync(() => comp.Instance.CloseMenu(false));
+            await PressAsync(comp, keys, "Delete");
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeEnd = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "End");
+            comp.Instance.ReadValue.Should().Be("New Hampshire");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeEnd + 1);
+
+            // With SelectionOnEnter=true, Enter from an empty select swaps the presenter and refocuses; Enter while already showing presenter skips refocus.
+            await comp.InvokeAsync(() => comp.Instance.CloseMenu(false));
+            await PressAsync(comp, keys, "Delete");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.SelectionOnEnter, true));
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeSelectionOnEnter = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "ArrowDown");
+            comp.Instance.ReadValue.Should().BeNull();
+            getFocusInvocations().Count.Should().Be(focusCountBeforeSelectionOnEnter);
+            await PressAsync(comp, keys, "Enter");
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeSelectionOnEnter + 1);
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            var focusCountBeforeNoSwapEnter = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "ArrowDown");
+            await PressAsync(comp, keys, "Enter");
+            comp.Instance.ReadValue.Should().Be("Nebraska");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeNoSwapEnter);
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.SelectionOnEnter, false));
+
+            // With Strict=true and ChildContent, both empty and selected use the hidden input so Home does not spuriously refocus.
+            await PressAsync(comp, keys, "Delete");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Strict, true));
+            var focusCountBeforeStrictChildHome = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Home");
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeStrictChildHome);
+
+            // With Strict=true and ToStringFunc, empty uses hidden input while selected uses text input, so Home and Delete both swap and refocus.
+            await PressAsync(comp, keys, "Delete");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ToStringFunc, s => s));
+            var focusCountBeforeStrictTextHome = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Home");
+            comp.Instance.ReadValue.Should().Be("Alabama");
+            getFocusInvocations().Count.Should().Be(focusCountBeforeStrictTextHome + 1);
+            await PressAsync(comp, keys, "Delete");
+            comp.Instance.ReadValue.Should().BeNull();
+            getFocusInvocations().Count.Should().Be(focusCountBeforeStrictTextHome + 2);
+
+            // With Strict=false and ToStringFunc (no presenter swap), Delete clears without triggering a redundant FocusAsync call.
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Strict, false));
+            await PressAsync(comp, keys, "Home");
+            var focusCountBeforeNoSwapDelete = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Delete");
+            comp.Instance.ReadValue.Should().BeNull();
+            getFocusInvocations().Count.Should().Be(focusCountBeforeNoSwapDelete);
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ToStringFunc, null));
+
+            // If ValueChanged disables the select during a presenter swap, post-render FocusAsync is skipped.
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ValueChanged, EventCallback.Factory.Create<string>(this, async _ =>
+                {
+                    if (!disableOnValue)
+                    {
+                        disableOnValue = true;
+                        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+                    }
+                })));
+            var focusCountBeforeDisabledSwap = getFocusInvocations().Count;
+            await PressAsync(comp, keys, "Home");
+            comp.Instance.Disabled.Should().BeTrue();
+            getFocusInvocations().Count.Should().Be(focusCountBeforeDisabledSwap);
+        }
+
+        /// <summary>
+        /// Deselecting all options in an open multi-select preserves the highlighted option and aria-activedescendant.
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_DeselectAllWhileOpen_PreservesKeyboardHighlight()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.SelectAll, true)
+                .Add(p => p.ChildContent, builder =>
+                {
+                    builder.OpenComponent<MudSelectItem<string>>(0);
+                    builder.AddAttribute(1, nameof(MudSelectItem<string>.Value), "Alpha");
+                    builder.AddAttribute(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Alpha")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(3);
+                    builder.AddAttribute(4, nameof(MudSelectItem<string>.Value), "Bravo");
+                    builder.AddAttribute(5, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Bravo")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(6);
+                    builder.AddAttribute(7, nameof(MudSelectItem<string>.Value), "Charlie");
+                    builder.AddAttribute(8, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Charlie")));
+                    builder.CloseComponent();
+                    builder.OpenComponent<MudSelectItem<string>>(9);
+                    builder.AddAttribute(10, nameof(MudSelectItem<string>.Value), "Delta");
+                    builder.AddAttribute(11, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(b => b.AddContent(0, "Delta")));
+                    builder.CloseComponent();
+                }));
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            await PressAsync(comp, keys, "ArrowDown");
+            await PressAsync(comp, keys, "ArrowDown");
+
+            var charlieId = comp.Instance.Items[2].ItemId;
+            var deltaId = comp.Instance.Items[3].ItemId;
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(charlieId);
+
+            // Ctrl+A selects all options, and a second Ctrl+A deselects all via ClearAsync while keeping the open highlight intact.
+            await PressAsync(comp, keys, "a", ctrlKey: true);
+            comp.Instance.GetState(x => x.SelectedValues).Should().HaveCount(4);
+
+            await PressAsync(comp, keys, "a", ctrlKey: true);
+            comp.Instance.GetState(x => x.SelectedValues).Should().BeEmpty();
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(charlieId);
+
+            // Next ArrowDown continues from Charlie to Delta instead of restarting at Alpha.
+            await PressAsync(comp, keys, "ArrowDown");
+            comp.Find("input").GetAttribute("aria-activedescendant").Should().Be(deltaId);
+        }
+
+        /// <summary>
         /// Clicking options in a multi-select toggles them in the text and keeps the menu open.
         /// </summary>
         [Test]
@@ -1018,6 +1334,94 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => select.Instance.ReadValue.Should().BeNull());
             comp.FindAll(".mud-input-clear-button").Should().BeEmpty();
             comp.Instance.ClearButtonClicked.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Delete or Backspace clears a closed Clearable select the way its clear button does, since that button is not a tab stop (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task Select_DeleteKey_ClearsLikeClearButton(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var valueChanges = new List<string>();
+            var clearClicks = 0;
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Value, "Apple")
+                .Add(x => x.ValueChanged, value => valueChanges.Add(value))
+                .Add(x => x.OnClearButtonClick, _ => clearClicks++));
+
+            await PressAsync(select, keys, key);
+
+            select.Instance.ReadValue.Should().BeNull();
+            valueChanges.Should().ContainSingle().Which.Should().BeNull();
+            clearClicks.Should().Be(1);
+            select.FindAll(".mud-input-clear-button").Should().BeEmpty();
+            select.Instance.GetState(x => x.Open).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Delete or Backspace clears every selected value of a closed Clearable multi-select, as its clear button does (#10568).
+        /// </summary>
+        [TestCase("Delete")]
+        [TestCase("Backspace")]
+        public async Task Select_DeleteKey_ClearsAllSelectedValuesInMultiSelection(string key)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            IReadOnlyCollection<string> selectedValues = null;
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, new HashSet<string> { "Apple", "Orange" })
+                .Add(x => x.SelectedValuesChanged, values => selectedValues = values));
+
+            await PressAsync(select, keys, key);
+
+            selectedValues.Should().NotBeNull().And.BeEmpty();
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEmpty();
+            select.FindAll(".mud-input-clear-button").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Delete and Backspace keep the value of a select whose clear button would not show: not Clearable, Disabled or ReadOnly (#10568).
+        /// </summary>
+        [TestCase(false, false, false)]
+        [TestCase(true, true, false)]
+        [TestCase(true, false, true)]
+        public async Task Select_DeleteKey_KeepsValueWithoutClearButton(bool clearable, bool disabled, bool readOnly)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, clearable)
+                .Add(x => x.Disabled, disabled)
+                .Add(x => x.ReadOnly, readOnly)
+                .Add(x => x.Value, "Apple"));
+
+            await PressAsync(select, keys, "Delete");
+            await PressAsync(select, keys, "Backspace");
+
+            select.Instance.ReadValue.Should().Be("Apple");
+        }
+
+        /// <summary>
+        /// Delete and Backspace keep the value while the menu is open, so they clear only from the closed field (#10568).
+        /// </summary>
+        [Test]
+        public async Task Select_DeleteKey_KeepsValueWhileMenuIsOpen()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Value, "Apple"));
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+
+            await PressAsync(select, keys, "Delete");
+            await PressAsync(select, keys, "Backspace");
+
+            select.Instance.ReadValue.Should().Be("Apple");
+            select.Instance.GetState(x => x.Open).Should().BeTrue();
         }
 
         /// <summary>
@@ -2248,6 +2652,93 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Removing an option from a list without <c>@key</c> reuses the option components, and the input still shows the selected option's content.
+        /// </summary>
+        [Test]
+        public async Task Select_EarlierOptionRemoved_KeepsSelectedContent()
+        {
+            var options = new List<string> { "Espresso", "Latte", "Cortado" };
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Cortado")
+                .Add(x => x.ChildContent, OptionsWithoutKeys(options)));
+            comp.Find("div.mud-input-slot").TextContent.Should().Contain("Cortado option");
+
+            options.Remove("Espresso");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, true));
+
+            comp.Find("div.mud-input-slot").TextContent.Should().Contain("Cortado option");
+        }
+
+        /// <summary>
+        /// When the selected option itself is removed, the input falls back to the value instead of the removed option's content.
+        /// </summary>
+        [Test]
+        public async Task Select_SelectedOptionRemoved_DropsItsContent()
+        {
+            var options = new List<string> { "Espresso", "Latte", "Cortado" };
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Cortado")
+                .Add(x => x.ChildContent, OptionsWithoutKeys(options)));
+
+            options.Remove("Cortado");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, true));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, false));
+
+            comp.Find("div.mud-input-slot").TextContent.Should().NotContain("Cortado option");
+            comp.Find("input").GetAttribute("value").Should().Be("Cortado");
+        }
+
+        /// <summary>
+        /// Reloading a keyed list replaces the option components while their values stay the same, and the input still shows the selected option's content.
+        /// </summary>
+        [Test]
+        public async Task Select_KeyedOptionsReloaded_KeepsSelectedContent()
+        {
+            var keys = new Dictionary<string, object> { ["Espresso"] = new(), ["Latte"] = new() };
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Latte")
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var (option, key) in keys)
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.SetKey(key);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), option);
+                        builder.AddComponentParameter(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(content => content.AddContent(0, $"{option} option")));
+                        builder.CloseComponent();
+                    }
+                }));
+
+            keys = new Dictionary<string, object> { ["Espresso"] = new(), ["Latte"] = new() };
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, true));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, false));
+
+            comp.Find("div.mud-input-slot").TextContent.Should().Contain("Latte option");
+        }
+
+        /// <summary>
+        /// Removing an option from an open list without <c>@key</c> leaves the remaining options able to take the highlight.
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_EarlierOptionRemovedWhileOpen_HighlightsClickedOption()
+        {
+            var options = new List<string> { "Espresso", "Latte", "Cortado" };
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.ChildContent, OptionsWithoutKeys(options)));
+            await comp.InvokeAsync(() => comp.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(3));
+
+            options.Remove("Espresso");
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Dense, true));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(2));
+            await provider.FindAll("div.mud-list-item")[1].ClickAsync();
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item")[1].ClassList.Should().Contain("mud-selected-item"));
+        }
+
+        /// <summary>
         /// The input is a combobox that controls a multiselectable listbox and tracks the highlighted option.
         /// </summary>
         [Test]
@@ -2598,6 +3089,20 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Renders an option with its own content for each entry in <paramref name="options"/>, without <c>@key</c>.
+        /// </summary>
+        private static RenderFragment OptionsWithoutKeys(List<string> options) => builder =>
+        {
+            foreach (var option in options)
+            {
+                builder.OpenComponent<MudSelectItem<string>>(0);
+                builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), option);
+                builder.AddComponentParameter(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(content => content.AddContent(0, $"{option} option")));
+                builder.CloseComponent();
+            }
+        };
+
+        /// <summary>
         /// Opens the select with a primary-button press and waits for its options to render.
         /// </summary>
         /// <remarks>
@@ -2623,9 +3128,9 @@ namespace MudBlazor.UnitTests.Components
         /// <summary>
         /// Sends a keydown the way the key interceptor reports a key pressed on the select.
         /// </summary>
-        private static Task PressAsync<T>(IRenderedComponent<MudSelect<T>> select, KeyInterceptorService keys, string key, bool altKey = false, bool ctrlKey = false)
+        private static Task PressAsync<T>(IRenderedComponent<MudSelect<T>> select, KeyInterceptorService keys, string key, bool altKey = false, bool ctrlKey = false, bool shiftKey = false, bool metaKey = false)
         {
-            return select.InvokeAsync(() => keys.OnKeyDown(select.Instance.ElementId, new KeyboardEventArgs { Key = key, AltKey = altKey, CtrlKey = ctrlKey, Type = "keydown" }));
+            return select.InvokeAsync(() => keys.OnKeyDown(select.Instance.ElementId, new KeyboardEventArgs { Key = key, AltKey = altKey, CtrlKey = ctrlKey, ShiftKey = shiftKey, MetaKey = metaKey, Type = "keydown" }));
         }
 
         /// <summary>

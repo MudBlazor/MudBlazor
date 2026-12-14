@@ -66,14 +66,14 @@
                         <Description>Add the following to your HTML head section, it's either <CodeInline>index.html</CodeInline> or <CodeInline>_Layout.cshtml</CodeInline>/<CodeInline>_Host.cshtml</CodeInline>/<CodeInline>App.razor</CodeInline> depending on whether you're running WebAssembly or Server.</Description>
                     </SectionHeader>
                     <SectionContent Codes="@([
-                        new CodeFile(".NET 9", nameof(InstallationManualCssFontsExample)),
+                        new CodeFile(".NET 9+", nameof(InstallationManualCssFontsExample)),
                         new CodeFile("WebAssembly Standalone", nameof(InstallationManualCssFontsExampleWasmStandalone)),
                     ])" />
                     <SectionHeader Class="mt-6">
                         <Description>Next, add the MudBlazor js file next to the default Blazor script at the end:</Description>
                     </SectionHeader>
                     <SectionContent Codes="@([
-                        new CodeFile(".NET 9", nameof(InstallScriptManual)),
+                        new CodeFile(".NET 9+", nameof(InstallScriptManual)),
                         new CodeFile("WebAssembly Standalone", nameof(InstallScriptManualWasmStandalone)),
                     ])" />
                     <SectionHeader Class="mt-6">

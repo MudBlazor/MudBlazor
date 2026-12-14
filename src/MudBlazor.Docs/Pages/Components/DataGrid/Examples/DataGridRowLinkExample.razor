@@ -1,0 +1,20 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudDataGrid T="string" Items="@_components" Hover="true" RowClick="@(args => _clicked = args.Item)">
+    <Columns>
+        <PropertyColumn Property="x => x" Title="Component" />
+        <TemplateColumn Title="Documentation">
+            <CellTemplate>
+                <span @onclick:stopPropagation="true">
+                    <MudButton Href="@($"https://mudblazor.com/components/{context.Item}")" Target="_blank">Open @context.Item</MudButton>
+                </span>
+            </CellTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+<MudText Class="mt-4">Last clicked row: @_clicked</MudText>
+
+@code {
+    private string _clicked;
+    private readonly string[] _components = ["Button", "Link", "Menu"];
+}

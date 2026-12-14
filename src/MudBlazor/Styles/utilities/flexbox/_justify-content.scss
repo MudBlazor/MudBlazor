@@ -1,4 +1,4 @@
-@import '../../abstracts/variables';
+@use '../../abstracts/variables' as *;
 
 @mixin justify-content ($breakpoint) {
   .justify-#{$breakpoint}start {

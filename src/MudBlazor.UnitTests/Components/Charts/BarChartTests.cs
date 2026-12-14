@@ -767,5 +767,37 @@ namespace MudBlazor.UnitTests.Charts
 
             comp.Find("g.svg-tooltip").TextContent.Should().Contain("20h (20)");
         }
+
+        /// <summary>
+        /// Axis labels containing markup characters are HTML-encoded instead of injected as raw SVG elements.
+        /// </summary>
+        [Test]
+        public void BarChart_HtmlEncodesAxisLabels()
+        {
+            const string xLabelPayload = "Q1</text><g data-injected='x'></g><text>";
+            const string xLabelLiteral = "A < B & C";
+            var chartSeries = new List<ChartSeries<double>>
+            {
+                new() { Name = "Series 1", Data = new double[] { 10, 20 } }
+            };
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.ChartLabels, [xLabelPayload, xLabelLiteral])
+                .Add(p => p.ChartSeries, chartSeries)
+                .Add(p => p.ChartOptions, new BarChartOptions
+                {
+                    ChartPalette = _baseChartPalette,
+                    YAxisToStringFunc = value => $"{value}</text><g data-injected='y'></g><text>",
+                }));
+
+            comp.FindAll("g[data-injected]").Should().BeEmpty();
+            comp.FindAll("g.mud-charts-xaxis text").Select(x => x.TextContent)
+                .Should().Contain(xLabelPayload)
+                .And.Contain(xLabelLiteral);
+            comp.FindAll("g.mud-charts-yaxis text").Should().NotBeEmpty();
+            comp.FindAll("g.mud-charts-yaxis text")
+                .Should().AllSatisfy(x => x.TextContent.Should().EndWith("</text><g data-injected='y'></g><text>"));
+        }
     }
 }
