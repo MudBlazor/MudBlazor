@@ -367,6 +367,10 @@ namespace MudBlazor
         internal T? _previousEditingItem;
         internal bool _isEditFormOpen;
 
+        // Identifies the form save in progress.
+        // Canceling the edit clears it.
+        private object? _formSave;
+
         // converters
         private readonly IConverter<bool, bool?> _oppositeBoolConverter = Conversions.From(value => !value, (bool? value) => !value ?? true);
 
@@ -457,6 +461,7 @@ namespace MudBlazor
         /// <remarks>
         /// This event is raised instead of <see cref="CommittedItemChanges"/> and <see cref="CommittedItemChanged"/>
         /// when the edit operation is canceled.
+        /// A save that is already running when the edit is canceled still completes and raises <see cref="CommittedItemChanged"/>.
         /// In <see cref="DataGridEditMode.Form"/> mode, closing the edit dialog by clicking outside it or pressing Escape also cancels the edit.
         /// </remarks>
         [Parameter]
@@ -2574,6 +2579,7 @@ namespace MudBlazor
         {
             _editingItem = default;
             _editingSourceItem = default;
+            _formSave = null;
         }
 
         /// <summary>
@@ -2600,30 +2606,50 @@ namespace MudBlazor
         /// <returns></returns>
         internal async Task CommitItemChangesAsync()
         {
-            Debug.Assert(_editingItem is not null);
             Debug.Assert(_editForm is not null);
-            await _editForm.ValidateAsync();
-            if (!_editForm.IsValid)
+
+            // Canceling during validation and editing another row opens a new form, which this click didn't save.
+            var editForm = _editForm;
+            await editForm.ValidateAsync();
+            if (_editForm != editForm || !editForm.IsValid)
             {
                 return;
             }
 
-            if (_editingSourceItem != null)
+            // The form stays open while saving, so clicking Save again would save the same edit twice.
+            if (_formSave is not null || _editingItem is not { } editingItem || _editingSourceItem is not { } editingSourceItem)
+            {
+                return;
+            }
+
+            var save = _formSave = new object();
+            try
             {
                 if (CommittedItemChanges != null)
                 {
-                    var closeBehavior = await CommittedItemChanges(_editingItem);
+                    var closeBehavior = await CommittedItemChanges(editingItem);
 
                     if (closeBehavior == DataGridEditFormAction.KeepOpen)
                         return;
                 }
 
-                CopyProperties(_editingItem, _editingSourceItem);
+                // The changes are saved by now, so the row is updated even if the edit was canceled in the meantime.
+                CopyProperties(editingItem, editingSourceItem);
 
-                await CommittedItemChanged.InvokeAsync(_editingSourceItem);
+                await CommittedItemChanged.InvokeAsync(editingSourceItem);
 
-                ClearEditingItem();
-                _isEditFormOpen = false;
+                if (_formSave == save)
+                {
+                    ClearEditingItem();
+                    _isEditFormOpen = false;
+                }
+            }
+            finally
+            {
+                if (_formSave == save)
+                {
+                    _formSave = null;
+                }
             }
         }
 
