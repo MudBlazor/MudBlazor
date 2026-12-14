@@ -28,6 +28,7 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
     private double _onTouchStartY;
     private double _onTouchLastX;
     private double _onTouchLastY;
+    private bool _touchMoved;
     private int _dragHandleCount = 0;
 
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
@@ -164,16 +165,22 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
         await OnDragStarted.InvokeAsync();
     }
 
-    internal async Task TouchStartedAsync(TouchEventArgs e)
+    internal Task TouchStartedAsync(TouchEventArgs e)
     {
-        if (Index == -1) return; //the -1 item shouldn't be ever moved.
-        if (Disabled) return; //disabled items shouldn't be moved.
+        if (Index == -1) return Task.CompletedTask; //the -1 item shouldn't be ever moved.
+        if (Disabled) return Task.CompletedTask; //disabled items shouldn't be moved.
 
         _onTouchStartX = e.ChangedTouches[0].ClientX;
         _onTouchStartY = e.ChangedTouches[0].ClientY;
         _onTouchLastX = _onTouchStartX;
         _onTouchLastY = _onTouchStartY;
+        _touchMoved = false;
 
+        return Task.CompletedTask;
+    }
+
+    private async Task StartTouchDragAsync()
+    {
         if (Container is null)
         {
             return;
@@ -222,12 +229,21 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
     {
         if (Index == -1 || Disabled) return;
 
+        // A finger can shift a few pixels during a tap, so the drag starts once it moves further.
+        var startsDrag = !_touchMoved;
+        if (startsDrag && Math.Abs(e.ChangedTouches[0].ClientX - _onTouchStartX) < 5 && Math.Abs(e.ChangedTouches[0].ClientY - _onTouchStartY) < 5) return;
+
+        _touchMoved = true;
+
         //Calculate change from last Move event
         var x = e.ChangedTouches[0].ClientX - _onTouchLastX;
         var y = e.ChangedTouches[0].ClientY - _onTouchLastY;
 
         _onTouchLastX = e.ChangedTouches[0].ClientX;
         _onTouchLastY = e.ChangedTouches[0].ClientY;
+
+        // This is awaited last, so a slow OnDragStarted handler doesn't hold back the move.
+        var dragStart = startsDrag ? StartTouchDragAsync() : Task.CompletedTask;
 
         //Send to JS to move DOM element
         await JsRuntime.InvokeVoidAsyncWithErrorHandling("mudDragAndDrop.moveItemByDifference", ResolvedElementId, x, y);
@@ -241,6 +257,7 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
             }
         }
 
+        await dragStart;
     }
 
     internal async Task TouchEndedAsync(TouchEventArgs e)
@@ -254,13 +271,16 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
         {
             _onTouchLastX = e.ChangedTouches[0].ClientX;
             _onTouchLastY = e.ChangedTouches[0].ClientY;
+            // A tap after an interrupted drag only cancels that drag.
+            // This is read before the lookup, because the next touch can reset it in the meantime.
+            var touchMoved = _touchMoved;
             // A failed lookup leaves no zone to drop on, so the empty identifier cancels the transaction below.
             var (_, dropZoneIdentifier) =
                 await JsRuntime.InvokeAsyncWithErrorHandling(string.Empty, "mudDragAndDrop.getDropZoneIdentifierOnPosition", _onTouchLastX,
                     _onTouchLastY);
 
             var (_, isValidZone) = ItemCanBeDropped(dropZoneIdentifier);
-            if (isValidZone)
+            if (touchMoved && isValidZone)
             {
                 Container?.UpdateTransactionZone(dropZoneIdentifier);
                 var dropZone = Container?.GetDropZone(dropZoneIdentifier);

@@ -72,6 +72,32 @@ public class SnackbarServiceTests : BunitTest
         sut.ShownSnackbars.Should().ContainSingle().Which.SnackbarMessage.Text.Should().Be("Another message");
     }
 
+    /// <summary>
+    /// Navigating removes waiting snackbars that close after navigation without showing them, and the rest keep their order.
+    /// </summary>
+    [Test]
+    public void NavigationManager_LocationChanged_RemovesWaitingSnackbarsWithCloseAfterNavigationEnabled()
+    {
+        // Arrange
+        var configuration = Options.Create(new SnackbarConfiguration { MaxDisplayedSnackbars = 2 });
+        var sut = new SnackbarService(_navigationManager, new FakeTimeProvider(), configuration);
+        sut.Add("Shown, closes", configure: options => options.CloseAfterNavigation = true);
+        sut.Add("Shown, stays");
+        sut.Add("Waiting, closes", configure: options => options.CloseAfterNavigation = true);
+        sut.Add("Waiting, stays");
+        sut.Add("Waiting, stays too");
+        var shown = new List<string>();
+        sut.OnSnackbarsUpdated += () => shown.AddRange(sut.ShownSnackbars.Select(x => x.Message));
+
+        // Act
+        _navigationManager.NavigateTo("/new-location");
+        sut.Remove(sut.ShownSnackbars.First());
+
+        // Assert
+        shown.Should().NotContain("Waiting, closes");
+        sut.ShownSnackbars.Select(x => x.Message).Should().Equal("Waiting, stays", "Waiting, stays too");
+    }
+
     [Test]
     public void ShownSnackbars_ReturnsSnapshotWhenCollectionChanges()
     {

@@ -806,6 +806,113 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("value").Should().Be("00:45");
         }
 
+        /// <summary>
+        /// Closing without accepting drops the picked time, so the picker opens on the saved time and accepting keeps it.
+        /// </summary>
+        [Test]
+        [TestCase("Cancel")]
+        [TestCase("Outside")]
+        [TestCase("Alt+ArrowUp")]
+        public async Task CloseWithoutAccepting_ReopensOnSavedTime(string closeWith)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<AutoCompleteTimePickerTest>();
+            var picker = comp.Instance.Picker;
+            var savedTime = new TimeSpan(0, 45, 0);
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            comp.Find("button.mud-timepicker-button").TextContent.Should().Be("05");
+
+            switch (closeWith)
+            {
+                case "Cancel":
+                    await comp.FindAll("div.mud-picker-actions button")[1].ClickAsync();
+                    break;
+                case "Outside":
+                    await comp.Find("div.mud-overlay").ClickAsync();
+                    break;
+                case "Alt+ArrowUp":
+                    await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowUp", AltKey = true, Type = "keydown" }));
+                    break;
+            }
+
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowDown", Type = "keydown" }));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("button.mud-timepicker-button").TextContent.Should().Be("00"));
+            picker.TimeIntermediate.Should().Be(savedTime);
+
+            await comp.Find("#theCloseButton").ClickAsync();
+
+            picker.Time.Should().Be(savedTime);
+        }
+
+        /// <summary>
+        /// Escape on a picker without a time also resets the clock, so the arrow keys don't step from the dropped hour.
+        /// </summary>
+        [Test]
+        public async Task Escape_WithoutTime_ResetsClock()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MudTimePicker>();
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "Escape", Type = "keydown" }));
+            picker.TimeIntermediate.Should().BeNull();
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowUp", Type = "keydown" }));
+
+            picker.TimeIntermediate.Should().Be(new TimeSpan(1, 0, 0));
+        }
+
+        /// <summary>
+        /// A close that is still saving when the picker opens again leaves the new pick alone.
+        /// </summary>
+        [Test]
+        public async Task Close_WhileSaving_KeepsPickMadeAfterReopening()
+        {
+            var save = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.TimeChanged, _ => save.Task));
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            var closing = comp.InvokeAsync(() => picker.CloseAsync());
+            picker.Time.Should().Be(new TimeSpan(5, 0, 0));
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(8, false));
+            save.SetResult();
+            await closing;
+
+            picker.TimeIntermediate.Should().Be(new TimeSpan(8, 0, 0));
+        }
+
+        /// <summary>
+        /// Closing a static picker without submitting keeps the picked time on the clock.
+        /// </summary>
+        [Test]
+        public async Task Static_CloseWithoutSubmit_KeepsPickedTime()
+        {
+            RenderFragment<MudPicker<TimeSpan?>> actions = _ => _ => { };
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.PickerActions, actions)
+                .Add(x => x.Time, new TimeSpan(0, 45, 0)));
+
+            await comp.InvokeAsync(() => comp.Instance.SelectTimeFromStick(5, false));
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync(false));
+
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(5, 45, 0));
+            comp.Instance.Time.Should().Be(new TimeSpan(0, 45, 0));
+        }
+
         [Test]
         public async Task OnClick_Callback_FiresWhenInputClicked()
         {
