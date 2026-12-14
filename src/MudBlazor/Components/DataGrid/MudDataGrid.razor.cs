@@ -2956,8 +2956,12 @@ namespace MudBlazor
                 return;
             }
 
+            var lastRequest = 0;
+            var storedRequest = 0;
+
             VirtualItemsProvider = async request =>
             {
+                var currentRequest = ++lastRequest;
                 var stateFunc = (int startIndex, int count) => new GridStateVirtualize<T>
                 {
                     StartIndex = startIndex,
@@ -2967,10 +2971,18 @@ namespace MudBlazor
                     FilterDefinitions = FilterDefinitions.ToList()
                 };
 
-                _serverData = await VirtualizeServerData(
+                var serverData = await VirtualizeServerData(
                     stateFunc(request.StartIndex, request.Count),
                     request.CancellationToken
                 );
+
+                // Requests can finish out of order, so an older request must not replace the rows of a newer one (#13943).
+                // Virtualize cancels the grid's first request, but the total, grouping and initial expansion still use its rows when it finishes first.
+                if (currentRequest > storedRequest)
+                {
+                    _serverData = serverData;
+                    storedRequest = currentRequest;
+                }
 
                 //do not reset cache, the current chunk load has been cancelled, we wait for the final load
                 if (!request.CancellationToken.IsCancellationRequested)
@@ -2979,8 +2991,8 @@ namespace MudBlazor
                 }
 
                 return new ItemsProviderResult<IndexBag<T>>(
-                    _serverData.Items.Select((item, index) => new IndexBag<T>(request.StartIndex + index, item)),
-                    _serverData.TotalItems);
+                    serverData.Items.Select((item, index) => new IndexBag<T>(request.StartIndex + index, item)),
+                    serverData.TotalItems);
             };
         }
 
