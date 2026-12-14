@@ -3051,6 +3051,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The next month arrow steps from the current month when PickerMonth is null.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_NextMonth_StepsFromCurrentMonthWithoutPickerMonth()
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTime(2024, 8, 22, 12, 0, 0, DateTimeKind.Utc));
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.PickerMonth, null));
+
+            await comp.Find("button.mud-picker-nav-button-next").ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(new DateTime(2024, 9, 1));
+        }
+
+        /// <summary>
         /// Asserts that the visible day buttons are exactly the days of a month, in order.
         /// </summary>
         private static void AssertShowsDaysOf(IRenderedComponent<MudDatePicker> comp, DateTime month)
