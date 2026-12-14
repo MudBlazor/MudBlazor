@@ -1,16 +1,17 @@
-// Hover, darken and lighten colors are derived from their base color unless something sets them.
-// MudThemeProvider emits one only when the theme sets it explicitly.
+// Hover, darken and lighten colors are derived from their base color with relative color syntax unless something sets them.
+// MudThemeProvider emits a darken or lighten color only when the theme sets it explicitly, and never a hover color.
 // :where() has no specificity, so any other declaration of these variables wins whatever the source order.
 // A variable resolves var() on the element that declares it, so a base color overridden below the root does not re-derive there.
 :where(:root, :host) {
   --mud-palette-hover-opacity: 0.06;
 
   @each $color in $mud-palette-colors {
-    // "none" keeps the hue and saturation of the base color, so only the HSL lightness moves, as MudColor.ColorDarken does.
-    --mud-palette-#{$color}-darken: color-mix(in hsl, var(--mud-palette-#{$color}), #{"hsl(none none 0%)"} 14%);
-    --mud-palette-#{$color}-lighten: color-mix(in hsl, var(--mud-palette-#{$color}), #{"hsl(none none 100%)"} 14.5%);
-    --mud-palette-#{$color}-hover: color-mix(in srgb, var(--mud-palette-#{$color}) calc(var(--mud-palette-hover-opacity) * 100%), transparent);
+    // The same HSL lightness shift as MudColor.ColorRgbDarken and ColorRgbLighten.
+    // "/ 1" makes the result opaque, as the palette's Darken and Lighten properties are for a translucent base color.
+    --mud-palette-#{$color}-darken: hsl(from var(--mud-palette-#{$color}) h s calc(l - 7.5) / 1);
+    --mud-palette-#{$color}-lighten: hsl(from var(--mud-palette-#{$color}) h s calc(l + 7.5) / 1);
+    --mud-palette-#{$color}-hover: rgb(from var(--mud-palette-#{$color}) r g b / var(--mud-palette-hover-opacity));
   }
 
-  --mud-palette-action-default-hover: color-mix(in srgb, var(--mud-palette-action-default) calc(var(--mud-palette-hover-opacity) * 100%), transparent);
+  --mud-palette-action-default-hover: rgb(from var(--mud-palette-action-default) r g b / var(--mud-palette-hover-opacity));
 }

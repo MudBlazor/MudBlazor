@@ -71,7 +71,6 @@ namespace MudBlazor.UnitTests.Components
                 "--mud-palette-text-disabled: rgba(0,0,0,0.3764705882352941);",
                 "--mud-palette-text-disabled-rgb: 0,0,0;",
                 "--mud-palette-action-default: rgba(0,0,0,0.5372549019607843);",
-                "--mud-palette-action-default-hover: rgba(0,0,0,0.058823529411764705);",
                 "--mud-palette-action-disabled: rgba(0,0,0,0.25882352941176473);",
                 "--mud-palette-action-disabled-background: rgba(0,0,0,0.11764705882352941);",
                 "--mud-palette-surface: rgba(255,255,255,1);",
@@ -392,12 +391,7 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public void DerivedColors_NotEmittedByDefault([Values] bool isDarkMode)
         {
-            var theme = new MudTheme
-            {
-                PaletteLight = new PaletteLight { ActionDefault = "#616161" },
-            };
-
-            var styleLines = RenderThemeLines(theme, isDarkMode);
+            var styleLines = RenderThemeLines(new MudTheme(), isDarkMode);
 
             // The table hover color is a palette color of its own, not a derived one.
             styleLines.Where(line => !line.StartsWith("--mud-palette-table-hover:"))
@@ -491,10 +485,10 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Emits the hover color of a translucent base color, because color-mix() would multiply its alpha instead of replacing it.
+        /// Leaves the hover color of a translucent base color to the stylesheet, which replaces its alpha with the hover opacity.
         /// </summary>
         [Test]
-        public void HoverColor_EmittedForTranslucentBaseColor()
+        public void HoverColor_NotEmittedForTranslucentBaseColor()
         {
             var theme = new MudTheme
             {
@@ -503,10 +497,8 @@ namespace MudBlazor.UnitTests.Components
 
             var styleLines = RenderThemeLines(theme, isDarkMode: false);
 
-            styleLines.Should().Contain("--mud-palette-primary-hover: rgba(89,74,226,0.2);");
-            styleLines.Should().Contain("--mud-palette-action-default-hover: rgba(0,0,0,0.2);");
             styleLines.Should().Contain("--mud-palette-hover-opacity: 0.2;");
-            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-secondary-hover:"));
+            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-primary-hover:") || line.StartsWith("--mud-palette-action-default-hover:"));
         }
 
         /// <summary>
