@@ -1557,7 +1557,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Runs a drag step while mudDragAndDrop.resetItem is pending, then completes it, as browser JS interop yields mid-drop.
+        /// A card dropped into a zone with several existing cards lands after them when reordering is off.
         /// </summary>
         [Test]
         public async Task DropZone_Drop_LandsAfterExistingItems()
@@ -1579,6 +1579,9 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".zone-b .name").Select(x => x.TextContent).Should().Equal("Other", "Second", "Draft");
         }
 
+        /// <summary>
+        /// Runs a drag step while mudDragAndDrop.resetItem is pending, then completes it, as browser JS interop yields mid-drop.
+        /// </summary>
         private static async Task RunWithPendingResetItem<TComponent>(IRenderedComponent<TComponent> comp, JSRuntimeInvocationHandler resetItem, Func<Task> dragStep)
             where TComponent : Microsoft.AspNetCore.Components.IComponent
         {
