@@ -213,7 +213,6 @@ namespace MudBlazor.Charts
 
             if (_series.Count == 0 || hasUpdatedList)
             {
-                _series.Clear();
                 _series = chartSeriesList;
             }
         }
