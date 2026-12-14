@@ -25,7 +25,8 @@
                         <button type="button" class="mud-button-root mud-icon-button mud-ripple mud-ripple-icon mud-icon-button-size-small docs-css-variable-copy" aria-label="@($"Copy {variable.Name}")" @onclick="@(() => CopyAsync(variable.Name))">
                             <svg class="mud-icon-root mud-svg-icon mud-icon-size-small" focusable="false" viewBox="0 0 24 24" aria-hidden="true">@((MarkupString)Icons.Material.Outlined.ContentCopy)</svg>
                         </button>
-                        <span dir="ltr" class="docs-css-variable-text">@variable.Name</span>
+                        @* The block takes the page's direction, so a wrapped name stays beside the button, and the name itself reads left to right. *@
+                        <span class="docs-css-variable-text"><span dir="ltr">@variable.Name</span></span>
                     </div>
                 </td>
                 <td>
@@ -35,7 +36,7 @@
                             @* The value is the light theme's, so it is painted over white whatever theme the docs use. *@
                             <span class="docs-css-variable-swatch" aria-hidden="true"><span style="@($"background-color:{variable.Value}")"></span></span>
                         }
-                        <span class="docs-css-variable-text">@variable.Value</span>
+                        <span class="docs-css-variable-text">@BreakAfterCommas(variable.Value)</span>
                     </span>
                 </td>
                 @if (_hasNotes)
@@ -66,6 +67,9 @@
     protected override bool ShouldRender() => !ReferenceEquals(_renderedGroup, Group);
 
     protected override void OnAfterRender(bool firstRender) => _renderedGroup = Group;
+
+    // A color or shadow then wraps between its parts instead of inside a number.
+    private static MarkupString BreakAfterCommas(string value) => new(System.Net.WebUtility.HtmlEncode(value).Replace(",", ",<wbr>"));
 
     private async Task CopyAsync(string name)
     {

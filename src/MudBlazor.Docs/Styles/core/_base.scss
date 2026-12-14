@@ -172,10 +172,27 @@
       &:nth-child(1) {
         width: 40%;
 
-        // Names are longer than most values, and a phone has room for about 20 characters of either.
+        // On a phone an even split fits the longest part of a name and three parts of a color on one line.
         @media (max-width: 599.98px) {
-          width: 55%;
+          width: 50%;
         }
+      }
+
+      // The table's own first and last cell padding is physical, which leaves no gap between the columns in RTL.
+      &:first-child {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        padding-inline-start: 0 !important;
+      }
+
+      &:last-child {
+        padding-left: 16px !important;
+        padding-right: 16px !important;
+        padding-inline-end: 0 !important;
+      }
+
+      &:first-child:last-child {
+        padding-inline: 0 !important;
       }
     }
 
@@ -197,10 +214,10 @@
       max-width: 100%;
     }
 
-    // Names and values break after their hyphens and commas first, and anywhere only when a part is longer than the column.
+    // Names break after their hyphens and values after their commas, and inside a part only when it is longer than the column.
     .docs-css-variable-text {
       min-width: 0;
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     .docs-css-variable-name .docs-css-variable-text {
@@ -213,8 +230,9 @@
 
       // The icon button's own focus style is a faint tint.
       &:focus-visible {
+        // Drawn inside the button, because the cell clips what is outside it.
         outline: 2px solid var(--mud-palette-text-primary);
-        outline-offset: 2px;
+        outline-offset: -2px;
       }
     }
 
