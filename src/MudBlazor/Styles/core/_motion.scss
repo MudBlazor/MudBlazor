@@ -1,7 +1,8 @@
 // Motion tokens, named after the Material Design 3 duration and easing tokens.
 // The durations match Material Design 3, and the easings hold the curves this theme has always used.
 // They are defined here and not by MudThemeProvider, so the stylesheet animates correctly on its own.
-:root {
+// :where() gives the rule zero specificity, so an override wins wherever it sits in the document, and :host keeps the tokens defined inside a shadow root.
+:where(:root, :host) {
   --mud-motion-duration-short1: 50ms;
   --mud-motion-duration-short2: 100ms;
   --mud-motion-duration-short3: 150ms;
@@ -19,7 +20,7 @@
   --mud-motion-duration-extra-long3: 900ms;
   --mud-motion-duration-extra-long4: 1000ms;
 
-  --mud-motion-easing-linear: cubic-bezier(0, 0, 1, 1);
+  --mud-motion-easing-linear: linear;
   --mud-motion-easing-standard: cubic-bezier(0.4, 0, 0.2, 1);
   --mud-motion-easing-standard-accelerate: cubic-bezier(0.4, 0, 1, 1);
   --mud-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0.2, 1);
