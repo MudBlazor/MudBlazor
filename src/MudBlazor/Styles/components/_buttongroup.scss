@@ -29,8 +29,12 @@
         }
       }
 
-      &:focus-visible, &:active {
-        background-color: var(--mud-palette-action-default-hover);
+      &:active {
+        background-color: mud-state-layer(text-primary, active);
+      }
+
+      &:focus-visible {
+        background-color: mud-state-layer(text-primary, focus);
       }
 
       &:disabled {
@@ -124,7 +128,7 @@
 
       &:active:after {
         transform: scale(0,0);
-        opacity: 0.1;
+        opacity: var(--mud-state-pressed-opacity);
         transition: 0s;
       }
     }
@@ -218,8 +222,12 @@
             }
           }
 
-          &:focus-visible, &:active {
-            background-color: var(--mud-palette-#{$color}-hover);
+          &:active {
+            background-color: mud-state-layer($color, active);
+          }
+
+          &:focus-visible {
+            background-color: mud-state-layer($color, focus);
           }
         }
 
@@ -270,8 +278,12 @@
           }
         }
 
-        &:focus-visible, &:active {
-          background-color: var(--mud-palette-#{$color}-hover);
+        &:active {
+          background-color: mud-state-layer($color, active);
+        }
+
+        &:focus-visible {
+          background-color: mud-state-layer($color, focus);
         }
       }
     }

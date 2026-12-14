@@ -4,10 +4,11 @@
  * Licensed under MIT (https://github.com/MudBlazor/MudBlazor/blob/master/LICENSE)
  */
 
-@import 'abstracts/_colors';
 @import 'abstracts/_variables';
 @import 'abstracts/_mixins';
+@import 'abstracts/_colors';
 
+@import 'core/_state';
 @import 'core/_base';
 @import 'core/_blazor';
 @import 'core/_animations';

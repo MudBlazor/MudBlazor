@@ -38,7 +38,7 @@
       right: -12px;
     }
 
-    &:focus {
+    &:focus-visible {
       outline: 2px solid var(--mud-palette-action-default-hover);
       outline-offset: 2px;
     }

@@ -23,8 +23,12 @@
           }
         }
 
-        &:focus-visible, &:active {
-          background-color: var(--mud-palette-action-default-hover);
+        &:active {
+          background-color: mud-state-layer(text-primary, active);
+        }
+
+        &:focus-visible {
+          background-color: mud-state-layer(text-primary, focus);
         }
       }
 

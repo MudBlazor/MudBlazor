@@ -98,7 +98,7 @@
     }
 
     &:focus-visible {
-      background-color: var(--mud-palette-action-default-hover);
+      background-color: mud-state-layer(text-primary, focus);
     }
 
     & .mud-expand-panel-text {

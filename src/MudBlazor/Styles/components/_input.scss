@@ -75,7 +75,7 @@
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {
-        background-color: rgba(0, 0, 0, 0.13);
+        background-color: rgba(0, 0, 0, calc(0.09 + var(--mud-state-hover-opacity)));
       }
     }
 

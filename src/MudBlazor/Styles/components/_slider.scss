@@ -88,6 +88,9 @@
       }
 
 
+      // The halo is a thin ring around the thumb rather than a full layer, so it is twice as strong as the focus layer.
+      $halo: rgba(var(--mud-palette-#{$color}-rgb), calc(var(--mud-state-focus-opacity) * 2));
+
       .mud-slider-input {
         @include slider-track {
           background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.30);
@@ -101,7 +104,7 @@
         @include slider-thumb {
           @media(hover: hover) and (pointer: fine) {
             &:hover {
-              box-shadow: 0px 1px 2px -1px rgba(var(--mud-palette-#{$color}-rgb),0.3),0 0 0 1px rgba(var(--mud-palette-#{$color}-rgb), 0.24);
+              box-shadow: 0px 1px 2px -1px rgba(var(--mud-palette-#{$color}-rgb),0.3),0 0 0 1px $halo;
             }
           }
         }
@@ -109,7 +112,7 @@
 
         &:focus-visible, &:active {
           @include slider-thumb {
-            box-shadow: 0px 1px 2px -1px rgba(var(--mud-palette-#{$color}-rgb),0.3),0 0 0 2px rgba(var(--mud-palette-#{$color}-rgb), 0.24);
+            box-shadow: 0px 1px 2px -1px rgba(var(--mud-palette-#{$color}-rgb),0.3),0 0 0 2px $halo;
           }
         }
       }

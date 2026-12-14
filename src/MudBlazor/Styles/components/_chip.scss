@@ -142,9 +142,14 @@
       }
     }
 
-    &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
+    &:active:not(.mud-disabled) {
       opacity: .70;
-      background-color: var(--mud-palette-action-default-hover);
+      background-color: mud-state-layer(text-primary, active);
+    }
+
+    &:focus-visible:not(.mud-disabled) {
+      opacity: .70;
+      background-color: mud-state-layer(text-primary, focus);
     }
   }
 
@@ -210,8 +215,12 @@
       }
     }
 
-    &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
-      background-color: var(--mud-palette-action-default-hover);
+    &:active:not(.mud-disabled) {
+      background-color: mud-state-layer(text-primary, active);
+    }
+
+    &:focus-visible:not(.mud-disabled) {
+      background-color: mud-state-layer(text-primary, focus);
     }
   }
 
@@ -228,8 +237,12 @@
           }
         }
 
-        &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
-          background-color: var(--mud-palette-#{$color}-hover);
+        &:active:not(.mud-disabled) {
+          background-color: mud-state-layer($color, active);
+        }
+
+        &:focus-visible:not(.mud-disabled) {
+          background-color: mud-state-layer($color, focus);
         }
       }
 
@@ -238,12 +251,16 @@
 
         @media(hover: hover) and (pointer: fine) {
           &:hover:not(.mud-disabled) {
-            background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+            background-color: mud-state-layer-tinted($color, hover);
           }
         }
 
-        &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
-          background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+        &:active:not(.mud-disabled) {
+          background-color: mud-state-layer-tinted($color, active);
+        }
+
+        &:focus-visible:not(.mud-disabled) {
+          background-color: mud-state-layer-tinted($color, focus);
         }
       }
     }
@@ -275,12 +292,16 @@
       &.mud-clickable {
         @media(hover: hover) and (pointer: fine) {
           &:hover:not(.mud-disabled) {
-            background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+            background-color: mud-state-layer-tinted($color, hover);
           }
         }
 
-        &:focus-visible:not(.mud-disabled), &:active:not(.mud-disabled) {
-          background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+        &:active:not(.mud-disabled) {
+          background-color: mud-state-layer-tinted($color, active);
+        }
+
+        &:focus-visible:not(.mud-disabled) {
+          background-color: mud-state-layer-tinted($color, focus);
         }
       }
     }

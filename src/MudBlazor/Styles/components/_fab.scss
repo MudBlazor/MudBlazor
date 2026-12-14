@@ -116,9 +116,14 @@
     }
   }
 
-  &:focus-visible, &:active {
+  &:active {
     box-shadow: none;
-    background-color: var(--mud-palette-action-default-hover);
+    background-color: mud-state-layer(text-primary, active);
+  }
+
+  &:focus-visible {
+    box-shadow: none;
+    background-color: mud-state-layer(text-primary, focus);
   }
 
   &:disabled {
@@ -136,8 +141,12 @@
         }
       }
 
-      &:focus-visible, &:active {
-        background-color: var(--mud-palette-#{$color}-hover);
+      &:active {
+        background-color: mud-state-layer($color, active);
+      }
+
+      &:focus-visible {
+        background-color: mud-state-layer($color, focus);
       }
     }
   }
@@ -157,9 +166,14 @@
     }
   }
 
-  &:focus-visible, &:active {
+  &:active {
     box-shadow: none;
-    background-color: var(--mud-palette-action-default-hover);
+    background-color: mud-state-layer(text-primary, active);
+  }
+
+  &:focus-visible {
+    box-shadow: none;
+    background-color: mud-state-layer(text-primary, focus);
   }
 
   @each $color in $mud-palette-colors {
@@ -175,9 +189,14 @@
         }
       }
 
-      &:focus-visible, &:active {
+      &:active {
         border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
-        background-color: var(--mud-palette-#{$color}-hover);
+        background-color: mud-state-layer($color, active);
+      }
+
+      &:focus-visible {
+        border: 1px solid rgba(var(--mud-palette-#{$color}-rgb), var(--mud-palette-border-opacity));
+        background-color: mud-state-layer($color, focus);
       }
     }
   }

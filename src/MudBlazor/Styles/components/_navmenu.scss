@@ -46,12 +46,16 @@
 
       @media(hover: hover) and (pointer: fine) {
         &:hover:not(.mud-nav-link-disabled) {
-          background-color: var(--mud-palette-action-default-hover);
+          background-color: mud-state-layer-tinted(text-primary, hover);
         }
       }
 
-      &:focus-visible:not(.mud-nav-link-disabled), &:active:not(.mud-nav-link-disabled) {
-        background-color: var(--mud-palette-action-default-hover);
+      &:active:not(.mud-nav-link-disabled) {
+        background-color: mud-state-layer-tinted(text-primary, active);
+      }
+
+      &:focus-visible:not(.mud-nav-link-disabled) {
+        background-color: mud-state-layer-tinted(text-primary, focus);
       }
     }
 
@@ -69,12 +73,16 @@
 
         @media(hover: hover) and (pointer: fine) {
           &:hover:not(.mud-nav-link-disabled) {
-            background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+            background-color: mud-state-layer-tinted($color, hover);
           }
         }
 
-        &:focus-visible:not(.mud-nav-link-disabled), &:active:not(.mud-nav-link-disabled) {
-          background-color: rgba(var(--mud-palette-#{$color}-rgb), 0.12);
+        &:active:not(.mud-nav-link-disabled) {
+          background-color: mud-state-layer-tinted($color, active);
+        }
+
+        &:focus-visible:not(.mud-nav-link-disabled) {
+          background-color: mud-state-layer-tinted($color, focus);
         }
 
         .mud-nav-link-icon {
@@ -157,8 +165,12 @@
     }
   }
 
+  &:active:not(.mud-nav-link-disabled) {
+    background-color: mud-state-layer(text-primary, active);
+  }
+
   &:focus-visible:not(.mud-nav-link-disabled) {
-    background-color: var(--mud-palette-action-default-hover);
+    background-color: mud-state-layer(text-primary, focus);
   }
 
   &.active:not(.mud-nav-link-disabled) {

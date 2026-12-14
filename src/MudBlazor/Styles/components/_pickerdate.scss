@@ -105,7 +105,7 @@
 
     // The years have no outline, so keyboard focus shows the way it does on buttons.
     &:focus-visible {
-      background-color: var(--mud-palette-action-default-hover);
+      background-color: mud-state-layer(text-primary, focus);
     }
 
     & .mud-picker-year-selected {
@@ -135,6 +135,11 @@
       &:hover {
         background-color: var(--mud-palette-action-default-hover);
       }
+    }
+
+    // The months have no outline, so keyboard focus shows the way it does on buttons.
+    &:focus-visible {
+      background-color: mud-state-layer(text-primary, focus);
     }
 
     & .mud-picker-month-selected {

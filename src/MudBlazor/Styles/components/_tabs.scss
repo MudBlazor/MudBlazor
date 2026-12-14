@@ -182,6 +182,14 @@
     }
   }
 
+  &:active {
+    background-color: mud-state-layer(text-primary, active);
+  }
+
+  &:focus-visible {
+    background-color: mud-state-layer(text-primary, focus);
+  }
+
   &.mud-tab-active {
     color: var(--mud-palette-primary);
 
@@ -189,6 +197,14 @@
       &:hover {
         background-color: var(--mud-palette-primary-hover);
       }
+    }
+
+    &:active {
+      background-color: mud-state-layer(primary, active);
+    }
+
+    &:focus-visible {
+      background-color: mud-state-layer(primary, focus);
     }
   }
 
@@ -271,6 +287,10 @@
           &:hover {
             background-color: var(--mud-palette-#{$color}-lighten);
           }
+        }
+
+        &:active, &:focus-visible {
+          background-color: var(--mud-palette-#{$color}-lighten);
         }
       }
     }

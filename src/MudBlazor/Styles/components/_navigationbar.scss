@@ -47,9 +47,12 @@
     cursor: default;
   }
 
-  &.mud-hoverable:hover:not(.mud-disabled),
-  &:focus-visible:not(.mud-disabled) {
+  &.mud-hoverable:hover:not(.mud-disabled) {
     background-color: var(--mud-palette-action-default-hover);
+  }
+
+  &:focus-visible:not(.mud-disabled) {
+    background-color: mud-state-layer(text-primary, focus);
   }
 
   &:focus {

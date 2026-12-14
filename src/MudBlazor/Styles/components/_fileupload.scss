@@ -51,8 +51,13 @@
       }
     }
 
-    &:focus-visible, &:active {
-      background-color: var(--mud-palette-action-default-hover);
+    &:active {
+      background-color: mud-state-layer(text-primary, active);
+      border-color: var(--mud-palette-primary);
+    }
+
+    &:focus-visible {
+      background-color: mud-state-layer(text-primary, focus);
       border-color: var(--mud-palette-primary);
     }
   }

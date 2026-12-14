@@ -19,9 +19,15 @@
     }
   }
 
-  &:focus-visible, &:has(:focus-visible), &:active {
-    background-color: var(--mud-palette-action-default-hover);
+  &:active {
+    background-color: mud-state-layer(text-primary, active);
+  }
 
+  &:focus-visible, &:has(:focus-visible) {
+    background-color: mud-state-layer(text-primary, focus);
+  }
+
+  &:active, &:focus-visible, &:has(:focus-visible) {
     @each $color in $mud-palette-colors {
       &.mud-button-filled-#{$color} {
         background-color: var(--mud-palette-#{$color}-darken);
@@ -48,8 +54,12 @@
     }
   }
 
-  &:focus-visible, &:has(:focus-visible), &:active {
-    background-color: var(--mud-palette-action-default-hover);
+  &:active {
+    background-color: mud-state-layer(text-primary, active);
+  }
+
+  &:focus-visible, &:has(:focus-visible) {
+    background-color: mud-state-layer(text-primary, focus);
   }
 }
 
