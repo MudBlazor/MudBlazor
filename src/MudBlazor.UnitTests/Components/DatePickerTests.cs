@@ -3509,6 +3509,78 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Arrow keys stay in the month of the culture's calendar, and Shift with ArrowUp or ArrowDown keeps its month and day in another year.
+        /// </summary>
+        [Test]
+        [TestCase("1403-01-12", "ArrowRight", false, "1403-01-13")]
+        [TestCase("1403-01-13", "ArrowLeft", false, "1403-01-12")]
+        [TestCase("1403-01-08", "ArrowDown", false, "1403-01-15")]
+        [TestCase("1403-01-15", "ArrowUp", false, "1403-01-08")]
+        [TestCase("1403-01-31", "ArrowRight", false, "1403-01-01")]
+        [TestCase("1403-01-01", "ArrowLeft", false, "1403-01-31")]
+        [TestCase("1403-01-28", "ArrowDown", false, "1403-01-07")]
+        [TestCase("1403-01-03", "ArrowUp", false, "1403-01-31")]
+        [TestCase("1403-01-01", "ArrowDown", true, "1404-01-01")]
+        [TestCase("1403-01-01", "ArrowUp", true, "1402-01-01")]
+        public async Task KeyboardNavigation_DateViewUsesCultureCalendar(string startDate, string key, bool shift, string expectedDate)
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.Date, DateTime.ParseExact(startDate, "yyyy-MM-dd", culture)));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(DateTime.ParseExact(expectedDate, "yyyy-MM-dd", culture));
+        }
+
+        /// <summary>
+        /// Moving by a year with the keyboard keeps the time and <see cref="DateTimeKind"/> of the date.
+        /// </summary>
+        [Test]
+        public async Task KeyboardNavigation_YearKeysKeepTimeAndKind()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.Date, new DateTime(2024, 2, 29, 13, 30, 0, DateTimeKind.Utc)));
+            var datePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(datePicker.ElementId, new KeyboardEventArgs { Key = "ArrowDown", ShiftKey = true, Type = "keydown" }));
+
+            datePicker.HighlightedDate.Should().Be(new DateTime(2025, 2, 28, 13, 30, 0));
+            datePicker.HighlightedDate!.Value.Kind.Should().Be(DateTimeKind.Utc);
+        }
+
+        /// <summary>
+        /// The year buttons keep the month of the culture's calendar.
+        /// </summary>
+        [Test]
+        [TestCase("1403-01-01", "Next year", "1404-01-01")]
+        [TestCase("1404-01-01", "Previous year", "1403-01-01")]
+        public async Task YearButtons_UseCultureCalendar(string startMonth, string button, string expectedMonth)
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDatePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.StartMonth, DateTime.ParseExact(startMonth, "yyyy-MM-dd", culture)));
+
+            await comp.Find($"button[aria-label^='{button}']").ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(DateTime.ParseExact(expectedMonth, "yyyy-MM-dd", culture));
+        }
+
+        /// <summary>
         /// ArrowLeft and ArrowRight follow the direction the calendar is drawn in, which depends on whether MudPopoverProvider is inside the RTL cascade.
         /// </summary>
         [TestCase(false, false, "ArrowRight", false, 6, 16)]
