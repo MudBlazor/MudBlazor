@@ -957,6 +957,23 @@ namespace MudBlazor.UnitTests.Components
             TabStops(comp).Should().Equal("Mocha");
         }
 
+        /// <summary>
+        /// A list that is first rendered disabled keeps the Tab stop on its selected item for when it is enabled.
+        /// </summary>
+        [Test]
+        public async Task TabStop_ListDisabledAtFirst_IsOnSelectedItemWhenEnabled()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.Disabled, true)
+                .Add(x => x.SelectedValue, "Mocha")
+                .Add(x => x.ChildContent, Items("Espresso", "Cortado", "Mocha")));
+            TabStops(comp).Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Disabled, false));
+
+            TabStops(comp).Should().Equal("Mocha");
+        }
+
         [Test]
         public async Task Keyboard_ArrowDown_SkipsDisabledItem()
         {
