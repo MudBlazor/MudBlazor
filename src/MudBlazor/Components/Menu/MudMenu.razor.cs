@@ -947,7 +947,8 @@ namespace MudBlazor
                         }
                         break;
 
-                    case MudMenu menu:
+                    // An open submenu moves focus into itself, and opening it again would lose that focus.
+                    case MudMenu menu when !menu._openState.Value:
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
                         break;
                 }
@@ -1013,8 +1014,8 @@ namespace MudBlazor
                         }
                         break;
 
-                    case MudMenu menu:
-                        // For MudMenu items, always open the submenu
+                    // An open submenu moves focus into itself, and opening it again would lose that focus.
+                    case MudMenu menu when !menu._openState.Value:
                         menu._lastKeyboardActivation = TimeProvider.GetUtcNow();
                         menu._lastInteractionWasKeyboard = true;
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
@@ -1114,8 +1115,7 @@ namespace MudBlazor
             // Without a keyboard position, keys typed into a control inside an item must not start running the item.
             if (_focusedIndex != -1)
             {
-                // An open submenu handles the keys pressed on its own row.
-                _focusedIndex = FindSubmenuForItem(item) is null ? _menuItems.IndexOf(item) : -1;
+                _focusedIndex = _menuItems.FindIndex(x => x == item || (x is MudMenu menu && menu._menuItemActivator == item));
             }
         }
 
