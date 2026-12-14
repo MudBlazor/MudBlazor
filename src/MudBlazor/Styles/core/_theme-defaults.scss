@@ -1,8 +1,7 @@
 // Defaults for every CSS variable MudThemeProvider emits, taken from the default light theme, so the stylesheet works without the provider.
 // :where() gives the rule zero specificity, so the provider's rule and any app rule win wherever they sit in the document.
-// :host defines them on the host element when the stylesheet is loaded inside a shadow root, where :root matches nothing.
 // ThemeProviderTests.StylesheetDefaults_ShouldMatchDefaultTheme fails when these values differ from the provider's output for a default MudTheme.
-:where(:root, :host) {
+:where(:root) {
   // Palette
   --mud-palette-black: rgba(39,44,52,1);
   --mud-palette-white: rgba(255,255,255,1);

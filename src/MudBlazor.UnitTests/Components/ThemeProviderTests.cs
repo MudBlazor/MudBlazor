@@ -274,7 +274,7 @@ namespace MudBlazor.UnitTests.Components
             var stylesheet = reader.ReadToEnd();
 
             // Zero specificity is what lets the provider's rule win wherever its style element sits.
-            stylesheet.Should().Contain(":where(:root, :host) {");
+            stylesheet.Should().Contain(":where(:root) {");
             var defaults = ParseCssVariables(stylesheet);
             var emitted = ParseCssVariables(providerCss);
             emitted.Except(defaults).Should().BeEmpty("_theme-defaults.scss needs the value the provider emits for a default theme");
