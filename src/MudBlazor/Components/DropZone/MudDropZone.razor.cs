@@ -214,7 +214,15 @@ namespace MudBlazor
         }
 
         // Every drop ends in TransactionEnded, which renders all zones, so the drop handler's own renders at each await only repeat that work.
-        private Func<Task> DropHandler => _dropHandler ??= this.AsNonRenderingEventHandler(HandleDrop);
+        private Func<Task> DropHandler => _dropHandler ??= this.AsNonRenderingEventHandler(DropAsync);
+
+        private async Task DropAsync()
+        {
+            var drop = HandleDrop();
+            // AllowReorder false clears _indices inside HandleDrop before its first await. Number the cards already in the zone before ItemDropped adds the dropped one. GetItems does not render.
+            _ = GetItems();
+            await drop;
+        }
 
         // An item reports the end of its drag from the commit or cancel callback, before TransactionEnded renders every zone.
         // The dragend that follows a drop finds the dragging class already cleared, so it has nothing to render.

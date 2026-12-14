@@ -1559,6 +1559,26 @@ namespace MudBlazor.UnitTests.Components
         /// <summary>
         /// Runs a drag step while mudDragAndDrop.resetItem is pending, then completes it, as browser JS interop yields mid-drop.
         /// </summary>
+        [Test]
+        public async Task DropZone_Drop_LandsAfterExistingItems()
+        {
+            var resetItem = Context.JSInterop.SetupVoid("mudDragAndDrop.resetItem", _ => true);
+            var items = new List<RenamedDropItem> { new() { Name = "Draft", Zone = "a" }, new() { Name = "Other", Zone = "b" }, new() { Name = "Second", Zone = "b" } };
+            var comp = Context.Render<MudDropContainer<RenamedDropItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ItemsSelector, (item, zone) => item.Zone == zone)
+                .Add(x => x.ItemRenderer, item => $"<span class=\"name\">{item.Name}</span>")
+                .Add(x => x.ItemDropped, info => info.Item.Zone = info.DropzoneIdentifier)
+                .AddChildContent<MudDropZone<RenamedDropItem>>(z => z.Add(x => x.Identifier, "a").Add(x => x.Class, "zone-a"))
+                .AddChildContent<MudDropZone<RenamedDropItem>>(z => z.Add(x => x.Identifier, "b").Add(x => x.Class, "zone-b")));
+
+            await comp.Find(".zone-a .mud-drop-item").DragStartAsync(new DragEventArgs());
+            await comp.Find(".zone-b").DragEnterAsync(new DragEventArgs());
+            await RunWithPendingResetItem(comp, resetItem, () => comp.Find(".zone-b").DropAsync(new DragEventArgs()));
+
+            comp.FindAll(".zone-b .name").Select(x => x.TextContent).Should().Equal("Other", "Second", "Draft");
+        }
+
         private static async Task RunWithPendingResetItem<TComponent>(IRenderedComponent<TComponent> comp, JSRuntimeInvocationHandler resetItem, Func<Task> dragStep)
             where TComponent : Microsoft.AspNetCore.Components.IComponent
         {
