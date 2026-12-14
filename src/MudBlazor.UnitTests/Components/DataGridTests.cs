@@ -10042,6 +10042,36 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clearing SelectedItem when no row is selected anymore, after a click on the row or after the app cleared SelectedItems, reports nothing new.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldNotReportSelectionWhenNothingIsSelected([Values] bool deselectByClick)
+        {
+            string selectedItem = null;
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item)
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+
+            if (deselectByClick)
+            {
+                await comp.FindAll("tbody tr")[0].ClickAsync();
+            }
+            else
+            {
+                await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, null));
+            }
+
+            selections.Clear();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, null));
+
+            comp.Instance.Selection.Should().BeEmpty();
+            selections.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// With MultiSelection, SelectedItem is only the last clicked row, so clearing it keeps the selected rows.
         /// </summary>
         [Test]
