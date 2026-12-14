@@ -1088,7 +1088,12 @@ namespace MudBlazor
                 // The popover has not been placed yet, so letting the browser scroll to the item would jump the page.
                 if (_lastInteractionWasKeyboard && _menuItems.Count > 0)
                 {
-                    _focusedIndex = 0;
+                    // An arrow key may have moved to an item while the container was being focused.
+                    if (_focusedIndex == -1)
+                    {
+                        _focusedIndex = 0;
+                    }
+
                     await FocusItemAsync(_focusedIndex, preventScroll: true);
                 }
             }
