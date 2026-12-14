@@ -66,5 +66,12 @@
         /// <param name="formControl"></param>
         /// <remarks>Triggers form evaluation and validation. Does not propagate a new value.</remarks>
         internal void Update(IFormComponent formControl);
+
+        /// <summary>
+        /// Used by a required <see cref="IFormComponent"/> to inform the parent form that code gave it a value or removed it.
+        /// </summary>
+        /// <param name="formControl">The <see cref="IFormComponent"/> that was filled or emptied.</param>
+        /// <remarks>Only refreshes <see cref="IsValid"/>. Nothing is validated, and <see cref="Errors"/> and the touched state stay as they are.</remarks>
+        internal void UpdateValidity(IFormComponent formControl) { }
     }
 }
