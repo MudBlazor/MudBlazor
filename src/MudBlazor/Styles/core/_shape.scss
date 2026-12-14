@@ -1,7 +1,8 @@
 // Corner radius tokens, named after the Material Design 3 shape scale.
 // :host keeps them defined when the stylesheet is loaded inside a shadow root.
+// :where gives the block zero specificity, so an app's override wins wherever it sits in the document.
 // Extra small has no declaration: components read var(--mud-shape-corner-extra-small, var(--mud-default-borderradius)), so the theme's default border radius still resolves on the element that uses it.
-:root, :host {
+:where(:root, :host) {
   --mud-shape-corner-none: 0px;
   --mud-shape-corner-small: 8px;
   --mud-shape-corner-medium: 12px;
