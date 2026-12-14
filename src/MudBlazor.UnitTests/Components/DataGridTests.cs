@@ -5270,6 +5270,56 @@ namespace MudBlazor.UnitTests.Components
                  .And.Contain("contains");
         }
 
+        /// <summary>
+        /// A filter from the panel's Add filter button starts with the column's default operator, so it filters as soon as it has a value.
+        /// </summary>
+        [Test]
+        public async Task AddFilterButton_TypedValue_FiltersWithDefaultOperator()
+        {
+            var comp = Context.Render<DataGridFilterChangedCallbacksTest>(parameters => parameters
+                .Add(x => x.FilterMode, DataGridFilterMode.Simple));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFilterChangedCallbacksTest.Item>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.OpenFilters());
+
+            await comp.Find(".filters-panel-content > button").ClickAsync();
+
+            comp.Find(".filter-operator .mud-select-input").TrimmedText().Should().Be("contains");
+            dataGrid.FindAll("tbody tr").Count.Should().Be(3, "a filter without a value matches every row");
+
+            await comp.Find(".filter-input input").InputAsync("sec");
+
+            dataGrid.FindAll("tbody tr").Should().ContainSingle().Which.TextContent.Should().Contain("second");
+        }
+
+        /// <summary>
+        /// A filter from the panel's Add filter button starts with the first of the column's own operators.
+        /// </summary>
+        [Test]
+        public async Task AddFilter_ColumnWithOwnOperators_StartsWithTheFirst()
+        {
+            var comp = Context.Render<DataGridFilterPerColumnTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFilterPerColumnTest.Model>>();
+
+            await comp.InvokeAsync(() => dataGrid.Instance.AddFilter());
+
+            dataGrid.Instance.FilterDefinitions.Should().ContainSingle().Which.Operator.Should().Be(FilterOperator.String.StartsWith);
+        }
+
+        /// <summary>
+        /// An operator set by a custom default filter definition is kept when a filter is added.
+        /// </summary>
+        [Test]
+        public async Task AddFilter_OperatorFromDefaultFilterDefinition_IsKept()
+        {
+            var comp = Context.Render<DataGridFiltersTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFiltersTest.Model>>();
+            dataGrid.Instance.SetDefaultFilterDefinition(() => new FilterDefinition<DataGridFiltersTest.Model> { Operator = FilterOperator.String.EndsWith });
+
+            await comp.InvokeAsync(() => dataGrid.Instance.AddFilter());
+
+            dataGrid.Instance.FilterDefinitions.Should().ContainSingle().Which.Operator.Should().Be(FilterOperator.String.EndsWith);
+        }
+
         [Test]
         public void DataGridInvalidFilterPerColumn()
         {
