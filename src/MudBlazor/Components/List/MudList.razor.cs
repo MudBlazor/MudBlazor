@@ -338,10 +338,15 @@ namespace MudBlazor
         {
             // Items register once, from OnInitializedAsync, so checking for a duplicate would only make mounting n items cost n².
             _items.Add(item);
+            if (TopLevelList.SelectionMode == SelectionMode.MultiSelection && item.GetValue() is { } value && TopLevelList._selection.Contains(value))
+            {
+                item.SetSelected(true);
+            }
+
             if (HasSingleSelection && _selectedValueState.Value is not null && Equals(item.GetValue(), _selectedValueState.Value))
             {
                 item.SetSelected(true);
-                _activeItem = item;
+                SetActiveItem(item);
                 await _selectedValueState.SetValueAsync(item.GetValue());
                 return;
             }
@@ -364,7 +369,12 @@ namespace MudBlazor
             if (ReferenceEquals(_activeItem, item))
             {
                 _activeItem = null;
-                EnsureActiveItem();
+                var next = EnsureActiveItem();
+                if (TopLevelList == this && !_disposed)
+                {
+                    // Removing an item doesn't render the others, so the one that takes over the Tab stop has to render itself.
+                    ((IMudStateHasChanged?)next)?.StateHasChanged();
+                }
             }
         }
 
@@ -543,13 +553,9 @@ namespace MudBlazor
 
         internal void SetActiveItem(MudListItem<T> item)
         {
-            if (TopLevelList != this)
-            {
-                TopLevelList.SetActiveItem(item);
-                return;
-            }
-
-            if (ReferenceEquals(_activeItem, item))
+            // Only an enabled item of the outermost list can hold the Tab stop, so any other item leaves it where it is.
+            // An item that is disabled only because the whole list is disabled is still recorded, for when the list is enabled again.
+            if (TopLevelList != this || item.Disabled || ReferenceEquals(_activeItem, item))
             {
                 return;
             }
@@ -605,7 +611,8 @@ namespace MudBlazor
                 return TopLevelList.EnsureActiveItem();
             }
 
-            if (_activeItem?.IsEnabled() == true && _items.Contains(_activeItem))
+            // While the whole list is disabled, no item is tabbable, but the recorded one is kept for when the list is enabled again.
+            if (_activeItem is { Disabled: false } && _items.Contains(_activeItem))
             {
                 return _activeItem;
             }

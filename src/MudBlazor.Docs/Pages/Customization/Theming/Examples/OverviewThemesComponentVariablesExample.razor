@@ -1,0 +1,12 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudTextField @bind-Value="_city" Label="City" Variant="Variant.Filled"
+              Style="--mud-input-filled-container-color: rgba(var(--mud-palette-primary-rgb), 0.08);
+                     --mud-input-filled-container-color-hover: rgba(var(--mud-palette-primary-rgb), 0.16);" />
+
+<MudButton Variant="Variant.Outlined" Color="Color.Primary"
+           Style="--mud-button-outlined-outline-color: var(--mud-palette-lines-inputs);">Save</MudButton>
+
+@code {
+    private string _city = "Lisbon";
+}

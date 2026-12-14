@@ -536,6 +536,8 @@ namespace MudBlazor
                 await InvokeAsync(() => DataGrid.ExtendSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc(), Column.Comparer));
             else
                 await InvokeAsync(() => DataGrid.SetSortAsync(Column.PropertyName, SortDirection, Column.GetLocalSortFunc(), Column.Comparer));
+
+            await DataGrid.ReloadDuringFirstLoadAsync(sortChanged: true);
         }
 
         internal async Task RemoveSortAsync()
@@ -544,6 +546,7 @@ namespace MudBlazor
             await InvokeAsync(() => DataGrid.RemoveSortAsync(Column?.PropertyName));
             MarkAsUnsorted();
             DataGrid.DropContainerHasChanged();
+            await DataGrid.ReloadDuringFirstLoadAsync(sortChanged: true);
         }
 
         internal void AddFilter(MouseEventArgs args)
