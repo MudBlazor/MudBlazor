@@ -364,8 +364,8 @@ namespace MudBlazor
 
         private async Task FinishEdit(MouseEventArgs ev)
         {
-            if (Context?.Table is not { } table) return;
-
+            // The button that calls this is only rendered in an editable table.
+            var table = Context!.Table!;
             var editFinished = table._editFinished;
 
             // Gating the commit on the synchronous IsValid alone let an async validator's errors arrive after the check, committing an invalid row.
@@ -410,10 +410,8 @@ namespace MudBlazor
 
         private void CancelEdit(MouseEventArgs ev)
         {
-            if (Context?.Table is { } table)
-            {
-                table._editFinished.Value = true;
-            }
+            // The button that calls this is only rendered in an editable table.
+            Context!.Table!._editFinished.Value = true;
 
             // Set the item value to cancel edit mode
             Context?.Table?.SetEditingItem(null);
