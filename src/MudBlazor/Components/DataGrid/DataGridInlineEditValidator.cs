@@ -26,8 +26,14 @@ namespace MudBlazor
             _outerValidator = outerValidator;
         }
 
+        /// <summary>
+        /// The number of times a value was changed in an editor.
+        /// </summary>
+        public int FieldChanges { get; private set; }
+
         void IForm.FieldChanged(IFormComponent formControl, object? newValue)
         {
+            FieldChanges++;
             if (_outerRegistrations.TryGetValue(formControl, out var outer))
             {
                 outer.FieldChanged(formControl, newValue);

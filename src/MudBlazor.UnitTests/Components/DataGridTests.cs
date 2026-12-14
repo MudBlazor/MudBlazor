@@ -12492,6 +12492,210 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("tbody input").Should().BeEmpty();
         }
 
+        /// <summary>
+        /// Renders a grid where clicking a row starts an inline edit of a nested value.
+        /// </summary>
+        private IRenderedComponent<MudDataGrid<NestedOrder>> RenderNestedInlineGrid(NestedOrder order, Func<NestedOrder, Task<DataGridEditFormAction>> save, Func<string, Task<string>> validation = null)
+        {
+            return Context.Render<MudDataGrid<NestedOrder>>(parameters => parameters
+                .Add(x => x.Items, [order])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.EditTrigger, DataGridEditTrigger.OnRowClick)
+                .Add(x => x.CommittedItemChanges, save)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<NestedOrder, string>>(0);
+                    builder.AddAttribute(1, "Property", (Expression<Func<NestedOrder, string>>)(x => x.Customer.Name));
+                    if (validation is not null)
+                    {
+                        builder.AddAttribute(2, "EditTemplate", (RenderFragment<CellContext<NestedOrder>>)(context => editor =>
+                        {
+                            editor.OpenComponent<MudTextField<string>>(0);
+                            editor.AddAttribute(1, "Value", context.Item.Customer.Name);
+                            editor.AddAttribute(2, "Validation", validation);
+                            editor.CloseComponent();
+                        }));
+                    }
+
+                    builder.CloseComponent();
+                }));
+        }
+
+        /// <summary>
+        /// Clicking Save again while an inline edit is being saved doesn't save it twice, and works again once that save failed or kept the row open.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DataGridInlineEdit_SaveAgainWhileSaving_SavesOnce(bool fails)
+        {
+            var saves = 0;
+            var firstResult = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var order = new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } };
+            var comp = RenderNestedInlineGrid(order, _ =>
+            {
+                saves++;
+                return saves == 1 ? firstResult.Task : Task.FromResult(DataGridEditFormAction.Close);
+            });
+
+            await comp.Find("tbody tr").ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Alicia");
+            var firstSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            await comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+
+            saves.Should().Be(1);
+
+            if (fails)
+            {
+                firstResult.SetException(new InvalidOperationException("Offline"));
+                await firstSave.Invoking(save => save).Should().ThrowAsync<InvalidOperationException>();
+            }
+            else
+            {
+                firstResult.SetResult(DataGridEditFormAction.KeepOpen);
+                await firstSave;
+            }
+
+            order.Customer.Name.Should().Be("Alice");
+
+            await comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+
+            saves.Should().Be(2);
+            order.Customer.Name.Should().Be("Alicia");
+        }
+
+        /// <summary>
+        /// Clicking Save twice saves once when the app changes the item before saving it, such as setting who changed it.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_SaveAgainWhileSavingItemChangedByCallback_SavesOnce()
+        {
+            var saves = 0;
+            var result = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderNestedInlineGrid(new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } }, order =>
+            {
+                saves++;
+                order.Customer = new NestedCustomer { Name = "Alicia" };
+                return result.Task;
+            });
+
+            await comp.Find("tbody tr").ClickAsync();
+            var firstSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            var secondSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            result.SetResult(DataGridEditFormAction.Close);
+            await Task.WhenAll(firstSave, secondSave);
+
+            saves.Should().Be(1);
+        }
+
+        /// <summary>
+        /// Editing a row again and saving it unchanged is a new save, even though the values are the ones saved last.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_SaveUnchangedRowAgain_SavesAgain()
+        {
+            // A nested object would be a new copy in each edit, which already makes the values different.
+            var order = new NestedOrder { Customer = null };
+            var saves = 0;
+            var comp = RenderNestedInlineGrid(order, _ =>
+            {
+                saves++;
+                return Task.FromResult(DataGridEditFormAction.Close);
+            });
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(order));
+            await comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(order));
+            await comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+
+            saves.Should().Be(2);
+        }
+
+        /// <summary>
+        /// A value changed while an inline edit is being saved is saved as well when Save is clicked again, whether an editor or the app changed it.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task DataGridInlineEdit_SaveNewValueWhileSaving_SavesNewValue(bool changedInEditor)
+        {
+            var result = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var savedNames = new List<string>();
+            var comp = RenderNestedInlineGrid(new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } }, order =>
+            {
+                savedNames.Add(order.Customer.Name);
+                return result.Task;
+            });
+
+            await comp.Find("tbody tr").ClickAsync();
+            var firstSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            if (changedInEditor)
+            {
+                await comp.Find("tbody input").ChangeAsync("Alicia");
+            }
+            else
+            {
+                comp.Instance._editingItem.Customer = new NestedCustomer { Name = "Alicia" };
+            }
+
+            var secondSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            var thirdSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            result.SetResult(DataGridEditFormAction.Close);
+            await Task.WhenAll(firstSave, secondSave, thirdSave);
+
+            savedNames.Should().Equal("Alice", "Alicia");
+        }
+
+        /// <summary>
+        /// Clicking Save twice while the row is still being validated saves it once.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_SaveAgainWhileValidating_SavesOnce()
+        {
+            var saves = 0;
+            var validation = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderNestedInlineGrid(new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } }, _ =>
+            {
+                saves++;
+                return Task.FromResult(DataGridEditFormAction.Close);
+            }, _ => validation.Task);
+
+            await comp.Find("tbody tr").ClickAsync();
+            var firstSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            var secondSave = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            validation.SetResult(null);
+            await Task.WhenAll(firstSave, secondSave);
+
+            saves.Should().Be(1);
+        }
+
+        /// <summary>
+        /// Another row can be edited and saved while the first one is still being saved.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_SaveAnotherRowWhileSaving_SavesBoth()
+        {
+            var result = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => result.Task));
+            var firstSave = dataGrid.InvokeAsync(dataGrid.Instance.CommitInlineEditAsync);
+            await comp.Find(".edit-btn").ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Joan");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => Task.FromResult(DataGridEditFormAction.Close)));
+            await dataGrid.InvokeAsync(dataGrid.Instance.CommitInlineEditAsync);
+
+            comp.Instance.Items[0].Name.Should().Be("John");
+            comp.Instance.Items[1].Name.Should().Be("Joan");
+
+            result.SetResult(DataGridEditFormAction.Close);
+            await firstSave;
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+        }
+
         private sealed record RowClickRow
         {
             public string Name { get; set; }
