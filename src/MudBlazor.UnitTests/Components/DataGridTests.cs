@@ -9485,6 +9485,61 @@ namespace MudBlazor.UnitTests.Components
             selectedItem.Should().Be(4);
         }
 
+        /// <summary>
+        /// With a bound SelectedItem, clicked rows stay selected, and so does a selected row that the app assigns again.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldKeepRowsSelected()
+        {
+            string selectedItem = null;
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte");
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, "Latte"));
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+        }
+
+        /// <summary>
+        /// Deselecting a value-type row leaves nothing selected when SelectedItem is bound, although the cleared value is an item like 0.
+        /// The app can still select that item by assigning it.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldClearValueType([Values] bool multiSelection)
+        {
+            var selectedItem = 0;
+            var comp = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1])
+                .Add(x => x.MultiSelection, multiSelection)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo([1]);
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEmpty();
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, 0));
+            comp.Instance.Selection.Should().Contain(0);
+        }
+
+        /// <summary>
+        /// Clicks a row, then sets SelectedItem to the reported value as a page with <c>@bind-SelectedItem</c> does.
+        /// </summary>
+        private static async Task ClickRowAndPassBackSelectedItemAsync<T>(IRenderedComponent<MudDataGrid<T>> comp, int index, Func<T> selectedItem)
+        {
+            await comp.FindAll("tbody tr")[index].ClickAsync();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, selectedItem()));
+        }
+
         [Test]
         public async Task DataGridSelectedItemEvents()
         {
