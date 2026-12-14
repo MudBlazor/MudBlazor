@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Diagnostics.CodeAnalysis;
+using MudBlazor.Utilities.Expressions;
 
 namespace MudBlazor
 {
@@ -70,6 +71,15 @@ namespace MudBlazor
             }
 
             var filterExpression = FilterExpressionGenerator.GenerateExpression(this, filterOptions);
+
+            if (propertyExpression is not null)
+            {
+                // A missing parent object in a nested property counts as the property's default value, which is what the cell shows.
+                // The null checks stay out of FilterExpressionGenerator because query providers such as EF Core can't translate the blocks and variables they use.
+                var nullSafeProperty = ExpressionNull.AddNullChecks(propertyExpression.Body, keepNullableResults: true);
+                filterExpression = new ExpressionReplacer(propertyExpression.Body, nullSafeProperty).VisitAndConvert(filterExpression, nameof(GenerateFilterFunction));
+            }
+
             var function = filterExpression.Compile();
             _cachedExpressionHashCode = hash;
             _cachedFilterFunction = function;
