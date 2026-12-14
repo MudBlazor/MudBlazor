@@ -476,13 +476,15 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         {
             for (var i = 0; i < overlay.ChartSeries.Count; i++)
             {
+                // The handler runs after the loop has ended, so it needs its own copy of the index.
+                var index = i;
                 var series = overlay.ChartSeries[i];
                 var legend = new SvgLegend()
                 {
                     Index = Series.Count + i,
                     Labels = series.Name,
                     Visible = series.Visible,
-                    OnVisibilityChanged = EventCallback.Factory.Create<SvgLegend>(this, args => HandleOverlayChartLegendVisibility(overlay, i, args.Visible))
+                    OnVisibilityChanged = EventCallback.Factory.Create<SvgLegend>(this, args => HandleOverlayChartLegendVisibility(overlay, index, args.Visible))
                 };
                 Legends.Add(legend);
             }
@@ -604,8 +606,7 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
         if (overlayChart?.ChartSeries != null && index >= 0 && index < overlayChart.ChartSeries.Count)
         {
             overlayChart.ChartSeries[index].Visible = isVisible;
-            overlayChart.RebuildChart();
-            StateHasChanged();
+            RebuildChart();
         }
     }
 

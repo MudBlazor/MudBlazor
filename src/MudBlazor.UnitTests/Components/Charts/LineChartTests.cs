@@ -460,6 +460,64 @@ namespace MudBlazor.UnitTests.Charts
         }
 
         /// <summary>
+        /// The legend checkbox of an overlay series hides and shows only that series.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendCheckboxTogglesItsOwnSeries()
+        {
+            var overlay = new List<ChartSeries<double>>
+            {
+                new() { Name = "Target", Data = new double[] { 50, 60, 40 } },
+                new() { Name = "Average", Data = new double[] { 70, 80, 90 } }
+            };
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.StackedBar)
+                .Add(p => p.CanHideSeries, true)
+                .Add(p => p.ChartSeries, [new() { Name = "Sales", Data = new double[] { 100, 120, 90 } }])
+                .AddChildContent<Line<double>>(line => line
+                    .Add(p => p.ChartSeries, overlay)
+                    .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = ["#111111", "#222222"] })));
+
+            // Without the browser's size measurements, the outer chart has to rebuild once to pick up its overlay.
+            await comp.InvokeAsync(() => comp.FindComponent<StackedBar<double>>().Instance.RebuildChart());
+
+            string[] LineColors() => comp.FindAll("path.mud-chart-line").Select(line => line.GetAttribute("stroke")!).ToArray();
+            LineColors().Should().Equal("#111111", "#222222");
+
+            // The first checkbox belongs to the bars.
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(false);
+            LineColors().Should().Equal("#222222");
+            overlay.Select(series => series.Visible).Should().Equal(false, true);
+
+            await comp.FindAll(".mud-checkbox-input")[2].ChangeAsync(false);
+            LineColors().Should().BeEmpty();
+
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(true);
+            LineColors().Should().Equal("#111111");
+            overlay.Select(series => series.Visible).Should().Equal(true, false);
+        }
+
+        /// <summary>
+        /// When bars and an overlay line share a series, the line's legend checkbox hides both and unchecks both.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendCheckboxUpdatesBarsSharingTheSeries()
+        {
+            var sales = new List<ChartSeries<double>> { new() { Name = "Sales", Data = new double[] { 100, 120, 90 } } };
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.CanHideSeries, true)
+                .Add(p => p.ChartSeries, sales)
+                .AddChildContent<Line<double>>(line => line.Add(p => p.ChartSeries, sales)));
+            await comp.InvokeAsync(() => comp.FindComponent<Bar<double>>().Instance.RebuildChart());
+
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(false);
+
+            comp.FindAll("path.mud-chart-bar, path.mud-chart-line").Should().BeEmpty();
+            comp.FindAll(".mud-checkbox-input").Select(checkbox => checkbox.IsChecked()).Should().Equal(false, false);
+        }
+
+        /// <summary>
         /// A line chart with no overlay draws its inner chart without the extra mount render that only overlays need.
         /// </summary>
         [Test]
