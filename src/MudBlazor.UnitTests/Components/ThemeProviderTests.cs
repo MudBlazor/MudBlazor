@@ -428,6 +428,55 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Emits every darken and lighten color of the palette when the theme sets all of them explicitly.
+        /// </summary>
+        [Test]
+        public void DerivedColors_AllEmittedWhenSetExplicitly()
+        {
+            var theme = new MudTheme
+            {
+                PaletteLight = new PaletteLight
+                {
+                    PrimaryDarken = "rgb(1,101,201)",
+                    PrimaryLighten = "rgb(2,102,202)",
+                    SecondaryDarken = "rgb(3,103,203)",
+                    SecondaryLighten = "rgb(4,104,204)",
+                    TertiaryDarken = "rgb(5,105,205)",
+                    TertiaryLighten = "rgb(6,106,206)",
+                    InfoDarken = "rgb(7,107,207)",
+                    InfoLighten = "rgb(8,108,208)",
+                    SuccessDarken = "rgb(9,109,209)",
+                    SuccessLighten = "rgb(10,110,210)",
+                    WarningDarken = "rgb(11,111,211)",
+                    WarningLighten = "rgb(12,112,212)",
+                    ErrorDarken = "rgb(13,113,213)",
+                    ErrorLighten = "rgb(14,114,214)",
+                    DarkDarken = "rgb(15,115,215)",
+                    DarkLighten = "rgb(16,116,216)",
+                },
+            };
+
+            var styleLines = RenderThemeLines(theme, isDarkMode: false);
+
+            styleLines.Should().Contain("--mud-palette-primary-darken: rgb(1,101,201);");
+            styleLines.Should().Contain("--mud-palette-primary-lighten: rgb(2,102,202);");
+            styleLines.Should().Contain("--mud-palette-secondary-darken: rgb(3,103,203);");
+            styleLines.Should().Contain("--mud-palette-secondary-lighten: rgb(4,104,204);");
+            styleLines.Should().Contain("--mud-palette-tertiary-darken: rgb(5,105,205);");
+            styleLines.Should().Contain("--mud-palette-tertiary-lighten: rgb(6,106,206);");
+            styleLines.Should().Contain("--mud-palette-info-darken: rgb(7,107,207);");
+            styleLines.Should().Contain("--mud-palette-info-lighten: rgb(8,108,208);");
+            styleLines.Should().Contain("--mud-palette-success-darken: rgb(9,109,209);");
+            styleLines.Should().Contain("--mud-palette-success-lighten: rgb(10,110,210);");
+            styleLines.Should().Contain("--mud-palette-warning-darken: rgb(11,111,211);");
+            styleLines.Should().Contain("--mud-palette-warning-lighten: rgb(12,112,212);");
+            styleLines.Should().Contain("--mud-palette-error-darken: rgb(13,113,213);");
+            styleLines.Should().Contain("--mud-palette-error-lighten: rgb(14,114,214);");
+            styleLines.Should().Contain("--mud-palette-dark-darken: rgb(15,115,215);");
+            styleLines.Should().Contain("--mud-palette-dark-lighten: rgb(16,116,216);");
+        }
+
+        /// <summary>
         /// Stops emitting a derived color once it is set back to what the base color derives to.
         /// </summary>
         [Test]
