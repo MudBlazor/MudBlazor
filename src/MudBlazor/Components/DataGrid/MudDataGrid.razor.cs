@@ -7,7 +7,6 @@ using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Reflection;
-using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -372,9 +371,9 @@ namespace MudBlazor
         // Canceling the edit clears it.
         private object? _formSave;
 
-        // The values being saved for the current inline edit.
-        // Every edit gets its own, because another row can be edited and saved in the meantime.
-        private StrongBox<object?[]?> _inlineSave = new();
+        // Identifies the inline save in progress.
+        // Canceling the edit or editing another row clears it, so that row can be saved in the meantime.
+        private object? _inlineSave;
 
         // converters
         private readonly IConverter<bool, bool?> _oppositeBoolConverter = Conversions.From(value => !value, (bool? value) => !value ?? true);
@@ -2609,6 +2608,7 @@ namespace MudBlazor
             _editingItem = default;
             _editingSourceItem = default;
             _formSave = null;
+            _inlineSave = null;
         }
 
         /// <summary>
@@ -2729,7 +2729,7 @@ namespace MudBlazor
         /// The row's editors are validated first, and the commit is abandoned when any of them reports an error.
         /// Use the <see cref="CommittedItemChanges"/> callback for validation the editors cannot express.
         /// Return <see cref="DataGridEditFormAction.KeepOpen"/> to prevent the commit and keep the row in edit mode.
-        /// Calling this again while the same values are being saved does nothing.
+        /// Calling this again while the row is being saved does nothing.
         /// </remarks>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task CommitInlineEditAsync()
@@ -2737,38 +2737,23 @@ namespace MudBlazor
             if (EditMode != DataGridEditMode.Inline || _editingItem is not { } editingItem || _editingSourceItem is not { } editingSourceItem)
                 return;
 
-            var inlineSave = _inlineSave;
-
-            // Mirror Form mode, which validates before copying anything back to the source item.
-            // Errors is read instead of IsValid because that getter starts a second, unawaited validation pass which would clear the errors this one just collected.
-            await _inlineEditValidator.ValidateAsync();
-            if (_inlineEditValidator.Errors.Length > 0)
-                return;
-
             // The row stays open while saving, so clicking Save again would save the same edit twice.
-            // Values changed since the first click still have to be saved, including nested ones that only the editors report.
-            var values = GetInlineEditValues(editingItem);
-            if (inlineSave.Value is { } savingValues && savingValues.SequenceEqual(values))
+            if (_inlineSave is not null)
                 return;
 
-            inlineSave.Value = values;
-            var isSaved = false;
+            var save = _inlineSave = new object();
             try
             {
+                // Mirror Form mode, which validates before copying anything back to the source item.
+                // Errors is read instead of IsValid because that getter starts a second, unawaited validation pass which would clear the errors this one just collected.
+                await _inlineEditValidator.ValidateAsync();
+                if (_inlineEditValidator.Errors.Length > 0)
+                    return;
+
                 // Allow consumer to validate/persist
                 if (CommittedItemChanges != null)
                 {
-                    var save = CommittedItemChanges(editingItem);
-
-                    // The callback can change the item before it starts waiting, for example to set a modified date.
-                    if (inlineSave.Value == values)
-                    {
-                        var changedValues = GetInlineEditValues(editingItem);
-                        _inlineEditValidator.CallbackValues = [.. changedValues.Except(values)];
-                        inlineSave.Value = values = changedValues;
-                    }
-
-                    var closeBehavior = await save;
+                    var closeBehavior = await CommittedItemChanges(editingItem);
 
                     if (closeBehavior == DataGridEditFormAction.KeepOpen)
                         return;
@@ -2778,7 +2763,6 @@ namespace MudBlazor
                 CopyProperties(editingItem, editingSourceItem);
 
                 await CommittedItemChanged.InvokeAsync(editingSourceItem);
-                isSaved = true;
 
                 // Another row can be edited while this one is being saved, and that edit has to stay open.
                 // The callbacks can put the saved copy in the list, so editing the copy is still editing this row.
@@ -2790,17 +2774,12 @@ namespace MudBlazor
             }
             finally
             {
-                // A second click can still be waiting for validation after this save is done, so only a save that kept the row open can be repeated.
-                if (!isSaved && inlineSave.Value == values)
+                if (_inlineSave == save)
                 {
-                    inlineSave.Value = null;
+                    _inlineSave = null;
                 }
             }
         }
-
-        // A changed nested value leaves the property holding the object the same, so the values shown by the columns are read too.
-        private object?[] GetInlineEditValues(T item)
-            => [_inlineEditValidator.FieldChanges, .. _properties.Where(IsCopyableProperty).Select(property => property.GetValue(item)), .. RenderedColumns.Select(column => column.CellContent(item))];
 
         internal async Task OnRowClickedAsync(MouseEventArgs args, T item, int rowIndex)
         {
@@ -3107,7 +3086,7 @@ namespace MudBlazor
             if (ReadOnly) return;
 
             _editingSourceItem = item;
-            _inlineSave = new();
+            _inlineSave = null;
             EditingCanceledEvent?.Invoke();
             _previousEditingItem = _editingItem;
 
