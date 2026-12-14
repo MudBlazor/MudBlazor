@@ -518,6 +518,29 @@ namespace MudBlazor.UnitTests.Charts
         }
 
         /// <summary>
+        /// The legend marks bars and overlay lines with the colors they are drawn in, however many colors each palette has.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendUsesTheDrawnColors([Values] bool canHideSeries, [Values(1, 2, 5)] int barColors, [Values(0, 1, 3, 5)] int lineColors)
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.CanHideSeries, canHideSeries)
+                .Add(p => p.ChartOptions, new BarChartOptions { ChartPalette = Enumerable.Range(0, barColors).Select(i => $"#B{i}B{i}B{i}").ToArray() })
+                .Add(p => p.ChartSeries, [new() { Name = "Coffee", Data = new double[] { 100 } }, new() { Name = "Tea", Data = new double[] { 120 } }])
+                .AddChildContent<Line<double>>(line => line
+                    .Add(p => p.ChartSeries, [new() { Name = "Target", Data = new double[] { 50, 60 } }, new() { Name = "Average", Data = new double[] { 70, 80 } }, new() { Name = "Last year", Data = new double[] { 90, 85 } }])
+                    .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = Enumerable.Range(0, lineColors).Select(i => $"#A{i}A{i}A{i}").ToArray() })));
+            await comp.InvokeAsync(() => comp.FindComponent<Bar<double>>().Instance.RebuildChart());
+
+            var drawn = comp.FindAll("path.mud-chart-bar, path.mud-chart-line").Select(path => path.GetAttribute("stroke")!).ToArray();
+            var legend = comp.FindAll(".mud-chart-legend-marker, .mud-chart-legend-checkbox").Select(entry => entry.GetAttribute("style")!.Split(':')[1].Trim(' ', ';'));
+
+            drawn.Should().HaveCount(5);
+            legend.Should().Equal(drawn);
+        }
+
+        /// <summary>
         /// A line chart with no overlay draws its inner chart without the extra mount render that only overlays need.
         /// </summary>
         [Test]

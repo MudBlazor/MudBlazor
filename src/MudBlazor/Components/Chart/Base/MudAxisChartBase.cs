@@ -95,6 +95,10 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     /// </summary>
     protected readonly List<SvgLegend> Legends = [];
 
+    // How many legend entries this chart and its overlay have.
+    private int _ownLegendCount;
+    private int _overlayLegendCount;
+
     /// <summary>
     /// Wraps a tooltip so the <see cref="ChartTooltip"/> inside it, including one from a <c>TooltipTemplate</c>, knows the room around the hovered point.
     /// </summary>
@@ -210,7 +214,29 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
     /// <summary>
     /// The palette used for the legends.
     /// </summary>
-    public override string[] LegendPalette => [.. ChartOptions?.ChartPalette ?? [], .. OverlayChart?.LegendPalette ?? []];
+    /// <remarks>
+    /// When the chart has an overlay, this holds one color per legend entry.
+    /// </remarks>
+    public override string[] LegendPalette
+    {
+        get
+        {
+            var palette = ChartOptions?.ChartPalette ?? [];
+            var overlayPalette = OverlayChart?.LegendPalette ?? [];
+
+            if (OverlayChart is null || _ownLegendCount + _overlayLegendCount == 0)
+            {
+                return [.. palette, .. overlayPalette];
+            }
+
+            // The legend picks colors by entry, but an overlay draws its series from the start of its own palette.
+            // One color per entry keeps both charts in step with the legend, however many colors their palettes have.
+            return [.. GetSeriesColors(palette, _ownLegendCount), .. GetSeriesColors(overlayPalette, _overlayLegendCount)];
+        }
+    }
+
+    private static IEnumerable<string> GetSeriesColors(string[] palette, int seriesCount) =>
+        Enumerable.Range(0, seriesCount).Select(index => palette.Length > 0 ? palette[index % palette.Length] : string.Empty);
 
     /// <summary>
     /// Gets or sets the content to be rendered as an overlay.
@@ -472,6 +498,8 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
             Legends.Add(legend);
         }
 
+        _ownLegendCount = Legends.Count;
+
         if (OverlayChart is IMudAxisChart<T> overlay)
         {
             for (var i = 0; i < overlay.ChartSeries.Count; i++)
@@ -489,6 +517,8 @@ public abstract class MudAxisChartBase<T, TOptions> : MudChartBase<T, TOptions>,
                 Legends.Add(legend);
             }
         }
+
+        _overlayLegendCount = Legends.Count - _ownLegendCount;
     }
 
     /// <summary>
