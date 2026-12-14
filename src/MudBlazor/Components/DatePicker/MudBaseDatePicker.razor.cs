@@ -604,8 +604,10 @@ namespace MudBlazor
         /// <param name="year"></param>
         protected virtual Task OnYearClickedAsync(int year)
         {
-            var current = GetMonthStart(0);
-            PickerMonth = new DateTime(year, current.Month, 1, GetCulture().Calendar);
+            var calendar = GetCulture().Calendar;
+            // Only some Hebrew years have a 13th month.
+            var month = Math.Min(calendar.GetMonth(GetMonthStart(0)), calendar.GetMonthsInYear(year));
+            PickerMonth = new DateTime(year, month, 1, calendar);
             var nextView = GetNextView();
             if (nextView != null)
             {
@@ -623,7 +625,7 @@ namespace MudBlazor
             // Outside the date view, `month` is relative to the column that already shows the month or year view.
             _monthViewColumn = MonthViewColumn + month;
             CurrentView = OpenTo.Month;
-            _picker_month = _picker_month?.AddMonths(month);
+            _picker_month = _picker_month is { } firstMonth ? GetCulture().Calendar.AddMonths(firstMonth, month) : null;
             StateHasChanged();
         }
 
@@ -739,7 +741,7 @@ namespace MudBlazor
             {
                 return;
             }
-            PickerMonth = GetMonthStart(0).AddYears(-1);
+            PickerMonth = AddYears(GetMonthStart(0), -1);
         }
 
         private void OnNextYearClick()
@@ -751,7 +753,15 @@ namespace MudBlazor
             {
                 return;
             }
-            PickerMonth = GetMonthStart(0).AddYears(1);
+            PickerMonth = AddYears(GetMonthStart(0), 1);
+        }
+
+        /// <summary>
+        /// Moves a date by years of the culture's calendar, where the date a Gregorian year later can fall in another month.
+        /// </summary>
+        private protected DateTime AddYears(DateTime date, int years)
+        {
+            return DateTime.SpecifyKind(GetCulture().Calendar.AddYears(date, years), date.Kind);
         }
 
         // The title button of each column's month or year header, which takes focus when a key press switches that column's view.
