@@ -3260,6 +3260,31 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Pressing the clear button blurs the input, which empties uncommitted text and removes the button before its click lands; the next text must still search.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_ClearButtonWithUncommittedText_KeepsSearching()
+        {
+            var searches = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Clearable, true)
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.SearchFunc, (text, _) =>
+                {
+                    searches.Add(text);
+                    return Task.FromResult<IEnumerable<string>>([]);
+                }));
+
+            await comp.Find("input").InputAsync("zzz");
+            await comp.Find("button.mud-input-clear-button").MouseDownAsync();
+            await comp.Find("input").BlurAsync();
+            comp.FindAll("button.mud-input-clear-button").Should().BeEmpty();
+
+            await comp.Find("input").InputAsync("al");
+            searches.Should().Equal("zzz", "al");
+        }
+
+        /// <summary>
         /// Enter activates the clear button on keydown and its keyup lands on the input focused by the clear handler; that stray keyup must not reopen the menu, while a subsequent full Enter keystroke still opens it (follow-up to #13529).
         /// </summary>
         [Test]
