@@ -1414,7 +1414,8 @@ namespace MudBlazor
         {
             if (args.CtrlKey)
             {
-                if (MultiSelection)
+                // Items is empty while the list is closed, so selecting all of them would clear the selection.
+                if (MultiSelection && _openState.Value)
                 {
                     await SelectAllClickAsync();
                     StateHasChanged();
