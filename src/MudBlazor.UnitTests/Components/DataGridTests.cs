@@ -1143,6 +1143,179 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Sorting while the first ServerData load runs asks for sorted rows, and the first load's late answer does not replace them.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridServerData_SortDuringFirstLoad_LoadsSortedRows()
+        {
+            var loads = new List<(GridState<string> State, TaskCompletionSource<GridData<string>> Result)>();
+            var sortChanges = 0;
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    loads.Add((state, new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously)));
+                    return loads[^1].Result.Task;
+                })
+                .Add(x => x.SortChanged, () => sortChanges++)
+                .Add(x => x.Columns, RecipeColumn()));
+            await dataGrid.WaitForAssertionAsync(() => loads.Should().HaveCount(1));
+
+            var sorting = dataGrid.Find("th .sortable-column-header").ClickAsync();
+            await dataGrid.WaitForAssertionAsync(() => loads.Should().HaveCount(2));
+            loads[1].State.SortDefinitions.Should().ContainSingle().Which.Descending.Should().BeFalse();
+            sortChanges.Should().Be(1);
+
+            loads[1].Result.SetResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 2 });
+            await sorting.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            loads[0].Result.SetResult(new GridData<string> { Items = ["Pancakes", "Apple Pie"], TotalItems = 2 });
+            await dataGrid.InvokeAsync(() => loads[0].Result.Task);
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal("Apple Pie", "Pancakes");
+            dataGrid.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Removing the initial sort while the first ServerData load runs asks for unsorted rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_RemoveSortDuringFirstLoad_LoadsUnsortedRows()
+        {
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) => state.SortDefinitions.Count > 0
+                    ? firstLoad.Task
+                    : Task.FromResult(new GridData<string> { Items = ["Pancakes", "Apple Pie"], TotalItems = 2 }))
+                .Add(x => x.Columns, RecipeColumn(SortDirection.Ascending)));
+            dataGrid.Instance.ServerItems.Should().BeEmpty();
+
+            await dataGrid.Find("th .sortable-column-header").ClickAsync(new MouseEventArgs { AltKey = true });
+
+            dataGrid.Instance.ServerItems.Should().Equal("Pancakes", "Apple Pie");
+        }
+
+        /// <summary>
+        /// A page or page size picked in the pager while the first ServerData load runs is loaded, and the grid then works normally even when that first load never ends.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_PagingDuringFirstLoad_LoadsThatPage([Values] bool changePageSize)
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var dataGrid = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.CurrentPage, 2)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add((state.Page, state.PageSize));
+                    return requests.Count == 1
+                        ? new TaskCompletionSource<GridData<int>>(TaskCreationOptions.RunContinuationsAsynchronously).Task
+                        : Task.FromResult(new GridData<int> { Items = Enumerable.Range(state.Page * state.PageSize, state.PageSize), TotalItems = 100 });
+                })
+                .Add(x => x.PagerContent, builder =>
+                {
+                    builder.OpenComponent<MudDataGridPager<int>>(0);
+                    builder.CloseComponent();
+                }));
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().Equal((2, 10)));
+
+            if (changePageSize)
+                await dataGrid.InvokeAsync(() => dataGrid.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(25));
+            else
+                await dataGrid.Find("button[aria-label='Previous page']").ClickAsync();
+
+            var expected = changePageSize ? (Page: 0, PageSize: 25) : (Page: 1, PageSize: 10);
+            requests.Should().Equal((2, 10), expected);
+            dataGrid.Instance.ServerItems.Should().Equal(Enumerable.Range(expected.Page * expected.PageSize, expected.PageSize));
+            dataGrid.Instance.Loading.Should().BeFalse();
+
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.NavigateTo(Page.Next));
+            requests.Should().Equal((2, 10), expected, (expected.Page + 1, expected.PageSize));
+        }
+
+        /// <summary>
+        /// Sorting while the first VirtualizeServerData load runs asks for sorted rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridVirtualizeServerData_SortDuringFirstLoad_LoadsSortedRows([Values] bool virtualize)
+        {
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, virtualize)
+                .Add(x => x.VirtualizeServerData, (state, _) => state.SortDefinitions.Count == 0
+                    ? firstLoad.Task
+                    : Task.FromResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 2 }))
+                .Add(x => x.Columns, RecipeColumn()));
+
+            await dataGrid.Find("th .sortable-column-header").ClickAsync();
+
+            await dataGrid.WaitForAssertionAsync(() => dataGrid.Instance.ServerItems.Should().Equal("Apple Pie", "Pancakes"));
+        }
+
+        /// <summary>
+        /// Opening with an initial sort and a pager that only shows once the total is known asks ServerData for the rows once.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_PagerShownWithFirstRows_LoadsOnce()
+        {
+            var requests = new List<GridState<string>>();
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add(state);
+                    return firstLoad.Task;
+                })
+                .Add(x => x.Columns, RecipeColumn(SortDirection.Ascending))
+                .Add(x => x.PagerContent, builder =>
+                {
+                    if (!firstLoad.Task.IsCompleted)
+                        return;
+
+                    builder.OpenComponent<MudDataGridPager<string>>(0);
+                    builder.CloseComponent();
+                }));
+
+            firstLoad.SetResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 20 });
+            await dataGrid.WaitForAssertionAsync(() => dataGrid.FindAll(".mud-table-pagination-caption")[^1].TextContent.Trim().Should().Be("1-10 of 20"));
+
+            requests.Should().ContainSingle().Which.SortDefinitions.Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// An app that sets the saved sort before it answers the first ServerData request isn't kept waiting for that request.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridServerData_SetSortDuringFirstLoad_DoesNotWaitForTheLoad()
+        {
+            var requests = 0;
+            var restored = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (_, _) =>
+                {
+                    requests++;
+                    return restored.Task;
+                })
+                .Add(x => x.Columns, RecipeColumn()));
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().Be(1));
+
+            var sorting = dataGrid.InvokeAsync(() => dataGrid.Instance.SetSortAsync("Name", SortDirection.Ascending, x => x));
+            await sorting.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            requests.Should().Be(1);
+        }
+
+        /// <summary>
+        /// A sortable column for a grid of recipe names.
+        /// </summary>
+        private static RenderFragment RecipeColumn(SortDirection initialDirection = SortDirection.None) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<string, string>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<string, string>.Property), (Expression<Func<string, string>>)(x => x));
+            builder.AddAttribute(2, nameof(PropertyColumn<string, string>.InitialDirection), initialDirection);
+            builder.CloseComponent();
+        };
+
+        /// <summary>
         /// Disposing the grid cancels a ServerData load that is still running.
         /// </summary>
         [Test]
