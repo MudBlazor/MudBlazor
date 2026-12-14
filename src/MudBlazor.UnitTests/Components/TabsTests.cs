@@ -1981,6 +1981,49 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Arrow keys skip hidden tabs, also when wrapping past a hidden first or last tab.
+        /// </summary>
+        [TestCase("ArrowRight", 1, 0, 2)]
+        [TestCase("ArrowLeft", 1, 2, 0)]
+        [TestCase("ArrowRight", 2, 1, 0)]
+        [TestCase("ArrowLeft", 0, 1, 2)]
+        public async Task KeyboardNavigation_ArrowKeys_SkipHiddenTabs(string key, int hiddenIndex, int startIndex, int expectedIndex)
+        {
+            var comp = Context.Render<MudTabs>(parameters => parameters
+                .Add(x => x.ActivePanelIndex, startIndex)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "One").Add(x => x.Visible, hiddenIndex != 0))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Two").Add(x => x.Visible, hiddenIndex != 1))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Three").Add(x => x.Visible, hiddenIndex != 2)));
+
+            await comp.FindAll("div.mud-tab")[startIndex].KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            var focused = (ElementReference)Context.JSInterop.VerifyFocusAsyncInvoke().Arguments[0];
+            focused.Id.Should().Be(comp.FindComponents<MudTabPanel>()[expectedIndex].Instance.PanelRef.Id);
+        }
+
+        /// <summary>
+        /// Arrow keys move from an active tab that became disabled to its neighbor on that side, also when only one other tab can be reached.
+        /// </summary>
+        [TestCase("ArrowRight", true, 2)]
+        [TestCase("ArrowLeft", true, 0)]
+        [TestCase("ArrowRight", false, 0)]
+        public async Task KeyboardNavigation_ArrowKeys_LeaveDisabledTab(string key, bool lastVisible, int expectedIndex)
+        {
+            var comp = Context.Render<MudTabs>(parameters => parameters
+                .Add(x => x.ActivePanelIndex, 1)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "One"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Two"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Three").Add(x => x.Visible, lastVisible)));
+            await comp.FindComponents<MudTabPanel>()[1].SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Disabled, true));
+            comp.FindAll("div.mud-tab")[1].GetAttribute("tabindex").Should().Be("0");
+
+            await comp.FindAll("div.mud-tab")[1].KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            var focused = (ElementReference)Context.JSInterop.VerifyFocusAsyncInvoke().Arguments[0];
+            focused.Id.Should().Be(comp.FindComponents<MudTabPanel>()[expectedIndex].Instance.PanelRef.Id);
+        }
+
+        /// <summary>
         /// Code coverage test showed a missing test line, this tests the return tabListId returns the correct ID.
         /// </summary>
         [Test]
