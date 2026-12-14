@@ -218,6 +218,43 @@ namespace MudBlazor.UnitTests.Components
             CheckBoxValue(comp, "Cafe Latte").Should().Be(true);
         }
 
+        /// <summary>
+        /// An item added after the first render is checked when its value is in SelectedValues, and adding it raises no change.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_ItemAddedLater_IsCheckedWhenItsValueIsSelected()
+        {
+            var changes = 0;
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
+                .Add(x => x.SelectedValues, ["Espresso", "Cortado"])
+                .Add(x => x.SelectedValuesChanged, (IReadOnlyCollection<string>? _) => changes++)
+                .Add(x => x.ChildContent, Items("Espresso")));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Items("Espresso", "Cortado", "Mocha")));
+
+            ItemRow(comp, "Espresso").GetAttribute("aria-selected").Should().Be("true");
+            ItemRow(comp, "Cortado").GetAttribute("aria-selected").Should().Be("true");
+            ItemRow(comp, "Mocha").GetAttribute("aria-selected").Should().Be("false");
+            changes.Should().Be(0);
+        }
+
+        /// <summary>
+        /// An item in a nested list that is added later is checked when its value is in the outer list's SelectedValues.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_NestedItemAddedLater_IsCheckedWhenItsValueIsSelected()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
+                .Add(x => x.SelectedValues, ["Starred"])
+                .Add(x => x.ChildContent, MailboxItems(withInbox: false)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, MailboxItems(withInbox: true)));
+
+            ItemRow(comp, "Starred").GetAttribute("aria-selected").Should().Be("true");
+        }
+
         [Test]
         public async Task MultiSelection_DisabledItems_IgnoreClicks_WhileEnabledItemsToggle()
         {
@@ -856,6 +893,20 @@ namespace MudBlazor.UnitTests.Components
                 builder.AddAttribute(3, nameof(MudListItem<string>.Text), "Inbox");
                 builder.AddAttribute(4, nameof(MudListItem<string>.Expanded), true);
                 builder.AddAttribute(5, nameof(MudListItem<string>.NestedList), nestedList);
+                builder.CloseComponent();
+            }
+        };
+
+        /// <summary>
+        /// Builds one keyed item per text, so an item keeps its instance when others are added or removed.
+        /// </summary>
+        private static RenderFragment Items(params string[] texts) => builder =>
+        {
+            foreach (var text in texts)
+            {
+                builder.OpenComponent<MudListItem<string>>(0);
+                builder.SetKey(text);
+                builder.AddAttribute(1, nameof(MudListItem<string>.Text), text);
                 builder.CloseComponent();
             }
         };
