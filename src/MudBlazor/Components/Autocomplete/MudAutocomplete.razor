@@ -63,7 +63,8 @@
                     }
                     else
                     {
-                        <div class="@CircularProgressClassname">
+                        @* This covers the field, so without preventDefault a click would blur the input and cancel the search. *@
+                        <div class="@CircularProgressClassname" @onmousedown:preventDefault>
                             <MudProgressCircular Color="ProgressIndicatorColor" Indeterminate="true" Size="Size.Small" />
                         </div>
                     }

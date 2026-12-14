@@ -1565,6 +1565,8 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
             comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().ContainSingle();
+            // The indicator covers the field, so a click on it must not blur the input and cancel the search.
+            comp.Find(".progress-indicator-circular").HasAttribute("blazor:onmousedown:preventDefault").Should().BeTrue();
 
             searchCompletion.SetResult(["California"]);
             await inputTask;
