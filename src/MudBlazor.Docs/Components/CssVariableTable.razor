@@ -19,19 +19,23 @@
         {
             <tr>
                 <td>
-                    @* A plain button, because a MudIconButton per row would add two components for each of a few hundred rows. *@
-                    <button type="button" class="mud-button-root mud-icon-button mud-ripple mud-ripple-icon mud-icon-button-size-small docs-css-variable-copy" aria-label="@($"Copy {variable.Name}")" @onclick="@(() => CopyAsync(variable.Name))">
-                        <svg class="mud-icon-root mud-svg-icon mud-icon-size-small" focusable="false" viewBox="0 0 24 24" aria-hidden="true">@((MarkupString)Icons.Material.Outlined.ContentCopy)</svg>
-                    </button>
-                    <span dir="ltr">@variable.Name</span>
+                    @* The button and the name are flex items, so a name that wraps stays beside the button. *@
+                    <div class="docs-css-variable-name">
+                        @* A plain button, because a MudIconButton per row would add two components for each of a few hundred rows. *@
+                        <button type="button" class="mud-button-root mud-icon-button mud-ripple mud-ripple-icon mud-icon-button-size-small docs-css-variable-copy" aria-label="@($"Copy {variable.Name}")" @onclick="@(() => CopyAsync(variable.Name))">
+                            <svg class="mud-icon-root mud-svg-icon mud-icon-size-small" focusable="false" viewBox="0 0 24 24" aria-hidden="true">@((MarkupString)Icons.Material.Outlined.ContentCopy)</svg>
+                        </button>
+                        <span dir="ltr" class="docs-css-variable-text">@variable.Name</span>
+                    </div>
                 </td>
                 <td>
-                    <span dir="ltr">
+                    <span dir="ltr" class="docs-css-variable-value">
                         @if (variable.IsColor)
                         {
-                            <span class="docs-css-variable-swatch" style="@($"background-color:{variable.Value}")" aria-hidden="true"></span>
+                            @* The value is the light theme's, so it is painted over white whatever theme the docs use. *@
+                            <span class="docs-css-variable-swatch" aria-hidden="true"><span style="@($"background-color:{variable.Value}")"></span></span>
                         }
-                        @variable.Value
+                        <span class="docs-css-variable-text">@variable.Value</span>
                     </span>
                 </td>
                 @if (_hasNotes)

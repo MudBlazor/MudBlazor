@@ -168,15 +168,72 @@
   }
 
   &.docs-css-variables {
-    // Shadow and font values are too long for one line.
-    td {
-      white-space: normal;
-      overflow-wrap: anywhere;
-    }
-
     td, th {
       &:nth-child(1) {
         width: 40%;
+
+        // Names are longer than most values, and a phone has room for about 20 characters of either.
+        @media (max-width: 599.98px) {
+          width: 55%;
+        }
+      }
+    }
+
+    td {
+      white-space: normal;
+    }
+
+    .docs-css-variable-name {
+      display: flex;
+      align-items: flex-start;
+      gap: 4px;
+    }
+
+    // Inline, so the cell's direction decides which side it starts on while the swatch and value keep their order.
+    .docs-css-variable-value {
+      display: inline-flex;
+      align-items: flex-start;
+      gap: 8px;
+      max-width: 100%;
+    }
+
+    // Names and values break after their hyphens and commas first, and anywhere only when a part is longer than the column.
+    .docs-css-variable-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .docs-css-variable-name .docs-css-variable-text {
+      // Centers the first line on the button.
+      padding-top: 5px;
+    }
+
+    .docs-css-variable-copy {
+      flex: none;
+
+      // The icon button's own focus style is a faint tint.
+      &:focus-visible {
+        outline: 2px solid var(--mud-palette-text-primary);
+        outline-offset: 2px;
+      }
+    }
+
+    // The values are the light theme's, so each color is painted over white, as it looks on that theme's surface.
+    // The text color is the one border color that stands out from the row in both docs themes, and from a white swatch.
+    .docs-css-variable-swatch {
+      flex: none;
+      display: block;
+      width: 16px;
+      height: 16px;
+      margin-top: 1px;
+      overflow: hidden;
+      background-color: var(--mud-palette-white);
+      border: 1px solid var(--mud-palette-text-primary);
+      border-radius: var(--mud-default-borderradius);
+
+      span {
+        display: block;
+        height: 100%;
       }
     }
 
@@ -185,21 +242,6 @@
       user-select: text;
     }
   }
-}
-
-.docs-css-variable-copy {
-  margin-inline-end: 4px;
-  vertical-align: middle;
-}
-
-.docs-css-variable-swatch {
-  display: inline-block;
-  width: 16px;
-  height: 16px;
-  margin-inline-end: 8px;
-  vertical-align: text-bottom;
-  border: 1px solid var(--mud-palette-lines-default);
-  border-radius: var(--mud-default-borderradius);
 }
 
 ol,

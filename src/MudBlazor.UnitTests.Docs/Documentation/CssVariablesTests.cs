@@ -263,9 +263,10 @@ public sealed partial class CssVariablesTests : BunitTest
         comp.FindAll("thead th").Select(th => (th.TextContent, th.GetAttribute("scope"))).Should().Equal(("Variable", "col"), ("Default", "col"));
         var rows = comp.FindAll("tbody tr");
         rows[0].Children.Select(td => td.TextContent.Trim()).Should().Equal("--mud-palette-primary", "rgba(89,74,226,1)");
-        rows[0].QuerySelectorAll("td > span").Select(span => span.GetAttribute("dir")).Should().Equal("ltr", "ltr");
+        rows[0].QuerySelectorAll("[dir]").Select(element => (element.TextContent.Trim(), element.GetAttribute("dir")))
+            .Should().Equal(("--mud-palette-primary", "ltr"), ("rgba(89,74,226,1)", "ltr"));
         rows[0].QuerySelector(".docs-css-variable-swatch")!.GetAttribute("aria-hidden").Should().Be("true");
-        rows[0].QuerySelector(".docs-css-variable-swatch")!.GetAttribute("style").Should().Be("background-color:rgba(89,74,226,1)");
+        rows[0].QuerySelector(".docs-css-variable-swatch > span")!.GetAttribute("style").Should().Be("background-color:rgba(89,74,226,1)");
         rows[1].QuerySelector(".docs-css-variable-swatch").Should().BeNull();
 
         var withNote = Context.Render<CssVariableTable>(parameters => parameters
