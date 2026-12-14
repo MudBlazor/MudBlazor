@@ -1,0 +1,16 @@
+// Hover, darken and lighten colors are derived from their base color unless something sets them.
+// MudThemeProvider emits one only when the theme sets it explicitly.
+// :where() has no specificity, so any other declaration of these variables wins whatever the source order.
+// A variable resolves var() on the element that declares it, so a base color overridden below the root does not re-derive there.
+:where(:root, :host) {
+  --mud-palette-hover-opacity: 0.06;
+
+  @each $color in $mud-palette-colors {
+    // "none" keeps the hue and saturation of the base color, so only the HSL lightness moves, as MudColor.ColorDarken does.
+    --mud-palette-#{$color}-darken: color-mix(in hsl, var(--mud-palette-#{$color}), #{"hsl(none none 0%)"} 14%);
+    --mud-palette-#{$color}-lighten: color-mix(in hsl, var(--mud-palette-#{$color}), #{"hsl(none none 100%)"} 14.5%);
+    --mud-palette-#{$color}-hover: color-mix(in srgb, var(--mud-palette-#{$color}) calc(var(--mud-palette-hover-opacity) * 100%), transparent);
+  }
+
+  --mud-palette-action-default-hover: color-mix(in srgb, var(--mud-palette-action-default) calc(var(--mud-palette-hover-opacity) * 100%), transparent);
+}

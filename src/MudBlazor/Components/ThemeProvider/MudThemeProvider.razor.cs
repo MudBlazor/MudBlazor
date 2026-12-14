@@ -254,66 +254,42 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
         themeStringBuilder.AppendLine(
             $"--{Palette}-primary-rgb: {palette.Primary.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-primary-text: {palette.PrimaryContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-primary-darken: {palette.PrimaryDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-primary-lighten: {palette.PrimaryLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-primary-hover: {palette.Primary.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "primary", palette.Primary, palette.PrimaryDarken, palette.PrimaryLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-secondary: {palette.Secondary};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-secondary-rgb: {palette.Secondary.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-secondary-text: {palette.SecondaryContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-secondary-darken: {palette.SecondaryDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-secondary-lighten: {palette.SecondaryLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-secondary-hover: {palette.Secondary.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "secondary", palette.Secondary, palette.SecondaryDarken, palette.SecondaryLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-tertiary: {palette.Tertiary};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-tertiary-rgb: {palette.Tertiary.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-tertiary-text: {palette.TertiaryContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-tertiary-darken: {palette.TertiaryDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-tertiary-lighten: {palette.TertiaryLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-tertiary-hover: {palette.Tertiary.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "tertiary", palette.Tertiary, palette.TertiaryDarken, palette.TertiaryLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-info: {palette.Info};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-info-rgb: {palette.Info.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-info-text: {palette.InfoContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-info-darken: {palette.InfoDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-info-lighten: {palette.InfoLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-info-hover: {palette.Info.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "info", palette.Info, palette.InfoDarken, palette.InfoLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-success: {palette.Success};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-success-rgb: {palette.Success.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-success-text: {palette.SuccessContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-success-darken: {palette.SuccessDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-success-lighten: {palette.SuccessLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-success-hover: {palette.Success.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "success", palette.Success, palette.SuccessDarken, palette.SuccessLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-warning: {palette.Warning};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-warning-rgb: {palette.Warning.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-warning-text: {palette.WarningContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-warning-darken: {palette.WarningDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-warning-lighten: {palette.WarningLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-warning-hover: {palette.Warning.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "warning", palette.Warning, palette.WarningDarken, palette.WarningLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-error: {palette.Error};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-error-rgb: {palette.Error.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-error-text: {palette.ErrorContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-error-darken: {palette.ErrorDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-error-lighten: {palette.ErrorLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-error-hover: {palette.Error.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "error", palette.Error, palette.ErrorDarken, palette.ErrorLighten, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-dark: {palette.Dark};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-dark-rgb: {palette.Dark.ToString(MudColorOutputFormats.ColorElements)};");
         themeStringBuilder.AppendLine($"--{Palette}-dark-text: {palette.DarkContrastText};");
-        themeStringBuilder.AppendLine($"--{Palette}-dark-darken: {palette.DarkDarken};");
-        themeStringBuilder.AppendLine($"--{Palette}-dark-lighten: {palette.DarkLighten};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-dark-hover: {palette.Dark.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendDerivedColors(themeStringBuilder, "dark", palette.Dark, palette.DarkDarken, palette.DarkLighten, palette.HoverOpacity);
 
         themeStringBuilder.AppendLine($"--{Palette}-text-primary: {palette.TextPrimary};");
         themeStringBuilder.AppendLine(
@@ -326,8 +302,7 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
             $"--{Palette}-text-disabled-rgb: {palette.TextDisabled.ToString(MudColorOutputFormats.ColorElements)};");
 
         themeStringBuilder.AppendLine($"--{Palette}-action-default: {palette.ActionDefault};");
-        themeStringBuilder.AppendLine(
-            $"--{Palette}-action-default-hover: {palette.ActionDefault.SetAlpha(palette.HoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        AppendHoverColor(themeStringBuilder, "action-default", palette.ActionDefault, palette.HoverOpacity);
         themeStringBuilder.AppendLine($"--{Palette}-action-disabled: {palette.ActionDisabled};");
         themeStringBuilder.AppendLine(
             $"--{Palette}-action-disabled-background: {palette.ActionDisabledBackground};");
@@ -366,6 +341,7 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
         themeStringBuilder.AppendLine($"--{Palette}-overlay-light: {palette.OverlayLight};");
 
         themeStringBuilder.AppendLine($"--{Palette}-border-opacity: {palette.BorderOpacity.ToString(CultureInfo.InvariantCulture)};");
+        themeStringBuilder.AppendLine($"--{Palette}-hover-opacity: {palette.HoverOpacity.ToString(CultureInfo.InvariantCulture)};");
 
         //Ripple
         themeStringBuilder.AppendLine($"--{Ripple}-color: var(--{Palette}-text-primary);");
@@ -548,6 +524,32 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
 
         // Native HTML control light/dark mode
         themeStringBuilder.AppendLine($"--mud-native-html-color-scheme: {(_isDarkModeState.Value ? "dark" : "light")};");
+    }
+
+    private static void AppendDerivedColors(StringBuilder themeStringBuilder, string name, MudColor color, string darken, string lighten, double hoverOpacity)
+    {
+        // The stylesheet derives these variables from the base color, so only a value that differs from the default derivation is emitted.
+        if (darken != color.ColorRgbDarken().ToString(MudColorOutputFormats.RGB))
+        {
+            themeStringBuilder.AppendLine($"--{Palette}-{name}-darken: {darken};");
+        }
+
+        if (lighten != color.ColorRgbLighten().ToString(MudColorOutputFormats.RGB))
+        {
+            themeStringBuilder.AppendLine($"--{Palette}-{name}-lighten: {lighten};");
+        }
+
+        AppendHoverColor(themeStringBuilder, name, color, hoverOpacity);
+    }
+
+    private static void AppendHoverColor(StringBuilder themeStringBuilder, string name, MudColor color, double hoverOpacity)
+    {
+        // The stylesheet's color-mix() multiplies the alpha of the base color by the hover opacity.
+        // A translucent base color needs its alpha replaced instead, which only relative color syntax can do in CSS.
+        if (color.A != byte.MaxValue)
+        {
+            themeStringBuilder.AppendLine($"--{Palette}-{name}-hover: {color.SetAlpha(hoverOpacity).ToString(MudColorOutputFormats.RGBA)};");
+        }
     }
 
     protected MudTheme GetTheme() => Theme ?? _originalMudTheme;

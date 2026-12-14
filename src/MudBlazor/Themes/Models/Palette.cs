@@ -233,161 +233,161 @@ namespace MudBlazor
 
         /// <summary>
         /// The darkened value of the primary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string PrimaryDarken
         {
-            get => (_primaryDarken ??= Primary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_primaryDarken ?? Primary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _primaryDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the primary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string PrimaryLighten
         {
-            get => (_primaryLighten ??= Primary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_primaryLighten ?? Primary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _primaryLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the secondary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string SecondaryDarken
         {
-            get => (_secondaryDarken ??= Secondary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_secondaryDarken ?? Secondary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _secondaryDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the secondary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string SecondaryLighten
         {
-            get => (_secondaryLighten ??= Secondary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_secondaryLighten ?? Secondary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _secondaryLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the tertiary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string TertiaryDarken
         {
-            get => (_tertiaryDarken ??= Tertiary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_tertiaryDarken ?? Tertiary.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _tertiaryDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the tertiary color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string TertiaryLighten
         {
-            get => (_tertiaryLighten ??= Tertiary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_tertiaryLighten ?? Tertiary.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _tertiaryLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the info color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string InfoDarken
         {
-            get => (_infoDarken ??= Info.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_infoDarken ?? Info.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _infoDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the info color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string InfoLighten
         {
-            get => (_infoLighten ??= Info.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_infoLighten ?? Info.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _infoLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the success color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string SuccessDarken
         {
-            get => (_successDarken ??= Success.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_successDarken ?? Success.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _successDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the success color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string SuccessLighten
         {
-            get => (_successLighten ??= Success.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_successLighten ?? Success.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _successLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the warning color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string WarningDarken
         {
-            get => (_warningDarken ??= Warning.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_warningDarken ?? Warning.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _warningDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the warning color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string WarningLighten
         {
-            get => (_warningLighten ??= Warning.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_warningLighten ?? Warning.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _warningLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the error color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string ErrorDarken
         {
-            get => (_errorDarken ??= Error.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_errorDarken ?? Error.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _errorDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the error color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string ErrorLighten
         {
-            get => (_errorLighten ??= Error.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_errorLighten ?? Error.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _errorLighten = value;
         }
 
         /// <summary>
         /// The darkened value of the dark color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbDarken"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbDarken"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string DarkDarken
         {
-            get => (_darkDarken ??= Dark.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
+            get => (_darkDarken ?? Dark.ColorRgbDarken()).ToString(MudColorOutputFormats.RGB);
             set => _darkDarken = value;
         }
 
         /// <summary>
         /// The lightened value of the dark color.<br/>
-        /// This is calculated using <see cref="MudColor.ColorRgbLighten"/> if not set.
+        /// If not set, this is calculated using <see cref="MudColor.ColorRgbLighten"/> and the stylesheet derives the CSS variable from the base color.
         /// </summary>
         public virtual string DarkLighten
         {
-            get => (_darkLighten ??= Dark.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
+            get => (_darkLighten ?? Dark.ColorRgbLighten()).ToString(MudColorOutputFormats.RGB);
             set => _darkLighten = value;
         }
 

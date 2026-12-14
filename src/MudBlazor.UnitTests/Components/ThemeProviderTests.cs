@@ -43,51 +43,27 @@ namespace MudBlazor.UnitTests.Components
                 "--mud-palette-primary: rgba(89,74,226,1);",
                 "--mud-palette-primary-rgb: 89,74,226;",
                 "--mud-palette-primary-text: rgba(255,255,255,1);",
-                "--mud-palette-primary-darken: rgb(62,44,221);",
-                "--mud-palette-primary-lighten: rgb(118,106,231);",
-                "--mud-palette-primary-hover: rgba(89,74,226,0.058823529411764705);",
                 "--mud-palette-secondary: rgba(255,64,129,1);",
                 "--mud-palette-secondary-rgb: 255,64,129;",
                 "--mud-palette-secondary-text: rgba(255,255,255,1);",
-                "--mud-palette-secondary-darken: rgb(255,31,105);",
-                "--mud-palette-secondary-lighten: rgb(255,102,153);",
-                "--mud-palette-secondary-hover: rgba(255,64,129,0.058823529411764705);",
                 "--mud-palette-tertiary: rgba(30,200,165,1);",
                 "--mud-palette-tertiary-rgb: 30,200,165;",
                 "--mud-palette-tertiary-text: rgba(255,255,255,1);",
-                "--mud-palette-tertiary-darken: rgb(25,169,140);",
-                "--mud-palette-tertiary-lighten: rgb(42,223,187);",
-                "--mud-palette-tertiary-hover: rgba(30,200,165,0.058823529411764705);",
                 "--mud-palette-info: rgba(33,150,243,1);",
                 "--mud-palette-info-rgb: 33,150,243;",
                 "--mud-palette-info-text: rgba(255,255,255,1);",
-                "--mud-palette-info-darken: rgb(12,128,223);",
-                "--mud-palette-info-lighten: rgb(71,167,245);",
-                "--mud-palette-info-hover: rgba(33,150,243,0.058823529411764705);",
                 "--mud-palette-success: rgba(0,200,83,1);",
                 "--mud-palette-success-rgb: 0,200,83;",
                 "--mud-palette-success-text: rgba(255,255,255,1);",
-                "--mud-palette-success-darken: rgb(0,163,68);",
-                "--mud-palette-success-lighten: rgb(0,235,98);",
-                "--mud-palette-success-hover: rgba(0,200,83,0.058823529411764705);",
                 "--mud-palette-warning: rgba(255,152,0,1);",
                 "--mud-palette-warning-rgb: 255,152,0;",
                 "--mud-palette-warning-text: rgba(255,255,255,1);",
-                "--mud-palette-warning-darken: rgb(214,129,0);",
-                "--mud-palette-warning-lighten: rgb(255,167,36);",
-                "--mud-palette-warning-hover: rgba(255,152,0,0.058823529411764705);",
                 "--mud-palette-error: rgba(244,67,54,1);",
                 "--mud-palette-error-rgb: 244,67,54;",
                 "--mud-palette-error-text: rgba(255,255,255,1);",
-                "--mud-palette-error-darken: rgb(242,28,13);",
-                "--mud-palette-error-lighten: rgb(246,96,85);",
-                "--mud-palette-error-hover: rgba(244,67,54,0.058823529411764705);",
                 "--mud-palette-dark: rgba(66,66,66,1);",
                 "--mud-palette-dark-rgb: 66,66,66;",
                 "--mud-palette-dark-text: rgba(255,255,255,1);",
-                "--mud-palette-dark-darken: rgb(46,46,46);",
-                "--mud-palette-dark-lighten: rgb(87,87,87);",
-                "--mud-palette-dark-hover: rgba(66,66,66,0.058823529411764705);",
                 "--mud-palette-text-primary: rgba(66,66,66,1);",
                 "--mud-palette-text-primary-rgb: 66,66,66;",
                 "--mud-palette-text-secondary: rgba(0,0,0,0.5372549019607843);",
@@ -124,6 +100,7 @@ namespace MudBlazor.UnitTests.Components
                 "--mud-palette-overlay-dark: rgba(33,33,33,0.4980392156862745);",
                 "--mud-palette-overlay-light: rgba(255,255,255,0.4980392156862745);",
                 "--mud-palette-border-opacity: 1;",
+                "--mud-palette-hover-opacity: 0.06;",
                 "--mud-ripple-color: var(--mud-palette-text-primary);",
                 "--mud-ripple-opacity: 0.1;",
                 "--mud-ripple-opacity-secondary: 0.2;",
@@ -406,10 +383,107 @@ namespace MudBlazor.UnitTests.Components
             var expectedPrimaryColorAsRgba = new MudColor(expectedPrimaryColor).ToString(MudColorOutputFormats.RGBA);
             var expectedPrimaryLine = $"--mud-palette-primary: {expectedPrimaryColorAsRgba};";
             styleLines.Should().Contain(expectedPrimaryLine);
-            var expectedPrimaryDarkenColor = new MudColor(expectedPrimaryColor).ColorRgbDarken();
-            var expectedPrimaryDarkenColorAsRgb = expectedPrimaryDarkenColor.ToString(MudColorOutputFormats.RGB);
-            var expectedPrimaryDarkenLine = $"--mud-palette-primary-darken: {expectedPrimaryDarkenColorAsRgb};";
-            styleLines.Should().Contain(expectedPrimaryDarkenLine);
+            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-primary-darken:"), "the stylesheet derives it from the base color");
+        }
+
+        /// <summary>
+        /// Leaves hover, darken and lighten colors to the stylesheet when the theme does not set them.
+        /// </summary>
+        [Test]
+        public void DerivedColors_NotEmittedByDefault([Values] bool isDarkMode)
+        {
+            var theme = new MudTheme
+            {
+                PaletteLight = new PaletteLight { ActionDefault = "#616161" },
+            };
+
+            var styleLines = RenderThemeLines(theme, isDarkMode);
+
+            // The table hover color is a palette color of its own, not a derived one.
+            styleLines.Where(line => !line.StartsWith("--mud-palette-table-hover:"))
+                .Should().NotContain(line => line.Contains("-darken:") || line.Contains("-lighten:") || line.Contains("-hover:"));
+            styleLines.Should().Contain("--mud-palette-hover-opacity: 0.06;");
+        }
+
+        /// <summary>
+        /// Emits a darken or lighten color the theme sets explicitly, so it wins over the stylesheet's derivation.
+        /// </summary>
+        [Test]
+        public void DerivedColors_EmittedWhenSetExplicitly()
+        {
+            var theme = new MudTheme
+            {
+                PaletteLight = new PaletteLight
+                {
+                    PrimaryDarken = "#010203",
+                    ErrorLighten = "rgb(4,5,6)",
+                },
+            };
+
+            var styleLines = RenderThemeLines(theme, isDarkMode: false);
+
+            styleLines.Should().Contain("--mud-palette-primary-darken: rgb(1,2,3);");
+            styleLines.Should().Contain("--mud-palette-error-lighten: rgb(4,5,6);");
+            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-primary-lighten:") || line.StartsWith("--mud-palette-error-darken:"));
+        }
+
+        /// <summary>
+        /// Stops emitting a derived color once it is set back to what the base color derives to.
+        /// </summary>
+        [Test]
+        public void DerivedColors_NotEmittedWhenEqualToDerivation()
+        {
+            var theme = new MudTheme();
+            theme.PaletteLight.PrimaryDarken = theme.PaletteLight.Primary.ColorRgbDarken().ToString(MudColorOutputFormats.RGB);
+
+            var styleLines = RenderThemeLines(theme, isDarkMode: false);
+
+            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-primary-darken:"));
+        }
+
+        /// <summary>
+        /// Emits the hover color of a translucent base color, because color-mix() would multiply its alpha instead of replacing it.
+        /// </summary>
+        [Test]
+        public void HoverColor_EmittedForTranslucentBaseColor()
+        {
+            var theme = new MudTheme
+            {
+                PaletteLight = new PaletteLight { Primary = "rgba(89,74,226,0.5)", HoverOpacity = 0.2 },
+            };
+
+            var styleLines = RenderThemeLines(theme, isDarkMode: false);
+
+            styleLines.Should().Contain("--mud-palette-primary-hover: rgba(89,74,226,0.2);");
+            styleLines.Should().Contain("--mud-palette-action-default-hover: rgba(0,0,0,0.2);");
+            styleLines.Should().Contain("--mud-palette-hover-opacity: 0.2;");
+            styleLines.Should().NotContain(line => line.StartsWith("--mud-palette-secondary-hover:"));
+        }
+
+        /// <summary>
+        /// Returns a darken color that follows the base color until it is set explicitly.
+        /// </summary>
+        [Test]
+        public void PaletteDarken_FollowsBaseColorUntilSet()
+        {
+            var palette = new PaletteLight();
+            palette.PrimaryDarken.Should().Be("rgb(62,44,221)");
+
+            palette.Primary = Colors.Green.Darken1;
+            palette.PrimaryDarken.Should().Be(new MudColor(Colors.Green.Darken1).ColorRgbDarken().ToString(MudColorOutputFormats.RGB));
+
+            palette.PrimaryDarken = "#010203";
+            palette.Primary = Colors.Blue.Default;
+            palette.PrimaryDarken.Should().Be("rgb(1,2,3)");
+        }
+
+        private string[] RenderThemeLines(MudTheme theme, bool isDarkMode)
+        {
+            var comp = Context.Render<MudThemeProvider>(parameters => parameters
+                .Add(p => p.Theme, theme)
+                .Add(p => p.IsDarkMode, isDarkMode));
+
+            return comp.Nodes.OfType<IHtmlStyleElement>().Last().InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries);
         }
 
         [Test]
