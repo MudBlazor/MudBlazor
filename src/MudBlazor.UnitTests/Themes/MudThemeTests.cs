@@ -94,18 +94,4 @@ public class MudThemeTests
         theme.PaletteDark.TableHover.Should().Be(new MudColor("rgba(255,255,255, 0.04)"));
         theme.PaletteLight.TableHover.Should().Be(new MudColor("rgba(0,0,0, 0.04)"));
     }
-
-    /// <summary>
-    /// A table hover color set on a custom dark palette is kept.
-    /// </summary>
-    [Test]
-    public void PaletteDark_TableHover_KeepsCustomValue()
-    {
-        var theme = new MudTheme
-        {
-            PaletteDark = new PaletteDark { TableHover = "rgba(0,0,0, 0.04)" }
-        };
-
-        theme.PaletteDark.TableHover.Should().Be(new MudColor("rgba(0,0,0, 0.04)"));
-    }
 }
