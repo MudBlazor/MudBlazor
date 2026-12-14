@@ -67,7 +67,7 @@
 }
 
 .mud-badge {
-  border-radius: 10px;
+  border-radius: var(--mud-shape-corner-full);
   font-size: 12px;
   height: 20px;
   letter-spacing: 0;
@@ -109,7 +109,7 @@
   }
 
   &.mud-badge-dot {
-    border-radius: 50%;
+    border-radius: var(--mud-shape-corner-full);
     height: 9px;
     min-width: 0;
     padding: 0;

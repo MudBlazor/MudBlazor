@@ -15,7 +15,7 @@
       margin: 0 3px;
       padding: 0 6px;
       text-align: center;
-      border-radius: 16px;
+      border-radius: var(--mud-shape-corner-full);
     }
 
     :not(mud-pagination-item-selected) > * {
@@ -72,7 +72,7 @@
         min-width: 26px;
         margin: 0 1px;
         padding: 0 4px;
-        border-radius: 13px;
+        border-radius: var(--mud-shape-corner-full);
       }
     }
   }
@@ -83,7 +83,7 @@
         height: 40px;
         min-width: 40px;
         padding: 0 10px;
-        border-radius: 20px;
+        border-radius: var(--mud-shape-corner-full);
       }
     }
   }

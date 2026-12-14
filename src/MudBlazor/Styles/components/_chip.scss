@@ -27,7 +27,7 @@
   }
 
   &.mud-chip-size-small {
-    border-radius: 12px;
+    border-radius: var(--mud-shape-corner-full);
     font-size: 12px;
     height: 24px;
     padding: 0 8px;
@@ -57,7 +57,7 @@
   &.mud-chip-size-medium {
     height: 32px;
     font-size: 14px;
-    border-radius: 16px;
+    border-radius: var(--mud-shape-corner-full);
 
     .mud-avatar {
       margin-left: -8px;
@@ -73,7 +73,7 @@
   &.mud-chip-size-large {
     height: 40px;
     font-size: 16px;
-    border-radius: 20px;
+    border-radius: var(--mud-shape-corner-full);
     padding: 0 16px;
 
     .mud-avatar {
