@@ -25,8 +25,9 @@ internal static class ExpressionNull
     /// Recursively adds null checks to the expression body.
     /// </summary>
     /// <param name="expression">The expression body.</param>
+    /// <param name="keepNullableResults">Keeps the result of a member that works on a nullable value type without a value, such as <c>ToString()</c>, instead of returning the default value.</param>
     /// <returns>A new expression with null checks added.</returns>
-    public static Expression AddNullChecks(Expression expression)
+    public static Expression AddNullChecks(Expression expression, bool keepNullableResults = false)
     {
         var chain = new List<Expression>();
         var current = expression;
@@ -87,7 +88,7 @@ internal static class ExpressionNull
         for (var i = chain.Count - 1; i >= 0; i--)
         {
             var receiver = i == 0 ? rootReceiver : stepVariables[i - 1];
-            if (CanBeNull(receiver.Type))
+            if (CanBeNull(receiver.Type) && !(keepNullableResults && WorksWithoutValue(receiver.Type, chain[i])))
             {
                 continuation = Expression.Condition(CreateNullCheck(receiver), defaultValue, continuation);
             }
@@ -125,6 +126,9 @@ internal static class ExpressionNull
 
     private static bool CanBeNull(Type type) =>
         !type.IsValueType || Nullable.GetUnderlyingType(type) is not null;
+
+    private static bool WorksWithoutValue(Type receiverType, Expression step) =>
+        Nullable.GetUnderlyingType(receiverType) is not null && step is not MemberExpression { Member.Name: nameof(Nullable<int>.Value) };
 
     /// <summary>
     /// Creates a null check expression for the given expression.
