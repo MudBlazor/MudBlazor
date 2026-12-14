@@ -324,6 +324,11 @@ namespace MudBlazor
         {
             SortLabels.Add(label);
 
+            if (SortLabels.All(x => x.InitialDirection == SortDirection.None))
+            {
+                return;
+            }
+
             if (_chosenSortLabel is null || !SortLabels.Contains(_chosenSortLabel))
             {
                 InitializeSorting();
