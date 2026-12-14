@@ -950,7 +950,7 @@ namespace MudBlazor
                         }
                         else if (!menuItem.GetDisabled())
                         {
-                            await menuItem.OnClick.InvokeAsync();
+                            await menuItem.OnClick.InvokeAsync(new MouseEventArgs());
                         }
                         break;
 
