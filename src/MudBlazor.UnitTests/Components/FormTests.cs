@@ -1066,6 +1066,28 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A field whose value changes while its form is being removed doesn't make the removed form report a new validity.
+        /// </summary>
+        [Test]
+        public async Task Form_FieldFilledAfterDispose_DoesNotRaiseIsValidChanged()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid))
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required")));
+            IForm form = comp.Instance;
+            var field = comp.FindComponent<MudTextField<string>>().Instance;
+
+            comp.Instance.Dispose();
+            form.Remove(field);
+            form.UpdateValidity(field);
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+
+            isValidChanges.Should().Equal(false);
+        }
+
+        /// <summary>
         /// Every kind of required field, each built by a function that takes whether the field is filled.
         /// </summary>
         private static IEnumerable<TestCaseData> FieldsFilledByCode()

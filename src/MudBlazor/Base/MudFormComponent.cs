@@ -990,12 +990,12 @@ namespace MudBlazor
         public override Task SetParametersAsync(ParameterView parameters)
         {
             // The form is unknown until the first parameters are set, and it counts those values itself when the field is added.
-            return Form is null || !SubscribeToParentForm || !Required
-                ? base.SetParametersAsync(parameters)
-                : SetParametersAndUpdateFormAsync(parameters);
+            return Form is { } form && SubscribeToParentForm && Required
+                ? SetParametersAndUpdateFormAsync(form, parameters)
+                : base.SetParametersAsync(parameters);
         }
 
-        private async Task SetParametersAndUpdateFormAsync(ParameterView parameters)
+        private async Task SetParametersAndUpdateFormAsync(IForm form, ParameterView parameters)
         {
             var hadValue = HasValue(ReadValue);
 
@@ -1005,7 +1005,7 @@ namespace MudBlazor
             // A change made by the user is already in ReadValue when the parent passes it back.
             if (HasValue(ReadValue) != hadValue)
             {
-                Form?.UpdateValidity(this);
+                form.UpdateValidity(this);
             }
         }
 

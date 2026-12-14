@@ -76,6 +76,24 @@ public class RowValidatorTests
     }
 
     /// <summary>
+    /// Row validators only check a row on commit, so code filling a required field changes nothing in them when there is no form around the grid.
+    /// </summary>
+    [Test]
+    public void RowValidators_UpdateValidity_WithoutOuterForm_IsANoOp()
+    {
+        var component = new TestFormComponent(isAsync: false);
+
+        foreach (var validator in new IForm[] { new TableRowValidator(), new DataGridRowValidator(), new DataGridInlineEditValidator(() => null) })
+        {
+            validator.Add(component);
+            validator.UpdateValidity(component);
+
+            validator.IsValid.Should().BeTrue();
+            validator.Errors.Should().BeEmpty();
+        }
+    }
+
+    /// <summary>
     /// An <see cref="IFormComponent"/> implementation that predates <see cref="IFormComponent.HasValue"/> must keep compiling and running: the default implementation falls back to <see cref="IFormComponent.Touched"/>.
     /// </summary>
     [Test]
