@@ -87,7 +87,7 @@
     }
 
     &.mud-disabled {
-      background-color: light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12));
+      background-color: var(--mud-palette-action-disabled-background);
     }
 
     &.mud-input-adorned-start {
