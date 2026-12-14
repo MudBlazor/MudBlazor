@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Text.RegularExpressions;
 using AngleSharp.Html.Dom;
 using AwesomeAssertions;
 using Bunit;
@@ -256,6 +257,39 @@ namespace MudBlazor.UnitTests.Components
             var styleLines = rootStyleNode.InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries);
 
             styleLines.Should().BeEquivalentTo(expectedLines);
+        }
+
+        /// <summary>
+        /// The stylesheet's variable defaults match what the provider emits for a default theme, so the two cannot drift.
+        /// </summary>
+        [Test]
+        public void StylesheetDefaults_ShouldMatchDefaultTheme()
+        {
+            var comp = Context.Render<MudThemeProvider>();
+            var providerCss = comp.Find("style.mud-theme-provider").InnerHtml;
+
+            using var stream = typeof(ThemeProviderTests).Assembly.GetManifestResourceStream("ThemeDefaults.scss");
+            stream.Should().NotBeNull();
+            using var reader = new StreamReader(stream!);
+            var stylesheet = reader.ReadToEnd();
+
+            // Zero specificity is what lets the provider's rule win wherever its style element sits.
+            stylesheet.Should().Contain(":where(:root) {");
+            var defaults = ParseCssVariables(stylesheet);
+            var emitted = ParseCssVariables(providerCss);
+            emitted.Except(defaults).Should().BeEmpty("_theme-defaults.scss needs the value the provider emits for a default theme");
+            defaults.Except(emitted).Should().BeEmpty("_theme-defaults.scss only holds what the provider emits for a default theme");
+            defaults.Should().Equal(emitted);
+        }
+
+        /// <summary>
+        /// Returns each custom property declaration in the CSS as a <c>name: value</c> string, in source order.
+        /// </summary>
+        private static string[] ParseCssVariables(string css)
+        {
+            return Regex.Matches(css, @"^\s*(--[\w-]+):\s*(.*?);\s*$", RegexOptions.Multiline)
+                .Select(match => $"{match.Groups[1].Value}: {match.Groups[2].Value}")
+                .ToArray();
         }
 
         [Test]
