@@ -12409,6 +12409,182 @@ namespace MudBlazor.UnitTests.Components
             item.Discount.Should().Be(0.1m);
         }
 
+        private sealed class NumberRow<TNumber> where TNumber : struct
+        {
+            public TNumber Amount { get; set; }
+
+            public TNumber? OptionalAmount { get; set; }
+        }
+
+        private static RenderFragment NumberColumns<TNumber>() where TNumber : struct => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<NumberRow<TNumber>, TNumber>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<NumberRow<TNumber>, TNumber>.Property), (Expression<Func<NumberRow<TNumber>, TNumber>>)(x => x.Amount));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<NumberRow<TNumber>, TNumber?>>(2);
+            builder.AddAttribute(3, nameof(PropertyColumn<NumberRow<TNumber>, TNumber?>.Property), (Expression<Func<NumberRow<TNumber>, TNumber?>>)(x => x.OptionalAmount));
+            builder.CloseComponent();
+        };
+
+        private IRenderedComponent<MudDataGrid<NumberRow<TNumber>>> RenderNumberGrid<TNumber>(NumberRow<TNumber> row, DataGridEditMode editMode) where TNumber : struct =>
+            Context.Render<MudDataGrid<NumberRow<TNumber>>>(parameters => parameters
+                .Add(x => x.Items, [row])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, editMode)
+                .Add(x => x.Columns, NumberColumns<TNumber>()));
+
+        /// <summary>
+        /// A number the column's type can't hold becomes the closest one it can, and the editor shows the stored number.
+        /// </summary>
+        [TestCase((sbyte)1)]
+        [TestCase((byte)1)]
+        [TestCase((short)1)]
+        [TestCase((ushort)1)]
+        [TestCase(1)]
+        [TestCase(1u)]
+        [TestCase(1L)]
+        [TestCase(1ul)]
+        public async Task NumberEditor_ValueOutsideTypeRange_StoresClosestValue<TNumber>(TNumber value) where TNumber : struct, IMinMaxValue<TNumber>
+        {
+            var row = new NumberRow<TNumber> { Amount = value, OptionalAmount = value };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            foreach (var (typed, stored) in new[] { ("99999999999999999999", TNumber.MaxValue), ("-99999999999999999999", TNumber.MinValue) })
+            {
+                await comp.FindAll("tbody input")[0].ChangeAsync(typed);
+                await comp.FindAll("tbody input")[1].ChangeAsync(typed);
+
+                using var scope = new AssertionScope();
+                row.Amount.Should().Be(stored);
+                row.OptionalAmount.Should().Be(stored);
+                comp.FindAll("tbody input").Select(x => x.GetAttribute("value")).Should().AllBe(Convert.ToDouble(stored).ToString(CultureInfo.InvariantCulture));
+            }
+        }
+
+        /// <summary>
+        /// A decimal column limits a typed number too. The editor works in double, so the limit has the 15 digits a double keeps.
+        /// </summary>
+        [Test]
+        public async Task NumberEditor_ValueOutsideDecimalRange_StoresClosestValue()
+        {
+            var row = new NumberRow<decimal>();
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            await comp.FindAll("tbody input")[0].ChangeAsync("99999999999999999999999999999");
+            await comp.FindAll("tbody input")[1].ChangeAsync("-99999999999999999999999999999");
+
+            row.Amount.Should().Be(79228162514264300000000000000m);
+            row.OptionalAmount.Should().Be(-79228162514264300000000000000m);
+        }
+
+        /// <summary>
+        /// The limits of integer and decimal columns don't apply to float and double columns.
+        /// </summary>
+        [TestCase(1.5f, 1e30f)]
+        [TestCase(1.5d, 1e30d)]
+        public async Task NumberEditor_FloatingPointColumn_StoresTypedValue<TNumber>(TNumber value, TNumber typed) where TNumber : struct
+        {
+            var row = new NumberRow<TNumber> { Amount = value, OptionalAmount = value };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            await comp.FindAll("tbody input")[0].ChangeAsync("1000000000000000000000000000000");
+            await comp.FindAll("tbody input")[1].ChangeAsync("1000000000000000000000000000000");
+
+            row.Amount.Should().Be(typed);
+            row.OptionalAmount.Should().Be(typed);
+        }
+
+        /// <summary>
+        /// Going past the limit a cell already holds keeps the value, and the editor goes back to showing it.
+        /// </summary>
+        [TestCase((byte)255, "ArrowUp", "256")]
+        [TestCase((byte)0, "ArrowDown", "-1")]
+        [TestCase(int.MaxValue, "ArrowUp", "2147483648")]
+        public async Task NumberEditor_ValueAlreadyAtLimit_ShowsStoredValue<TNumber>(TNumber limit, string key, string typed) where TNumber : struct
+        {
+            var row = new NumberRow<TNumber> { Amount = limit };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            await comp.Find("tbody input").KeyDownAsync(new KeyboardEventArgs { Key = key, Type = "keydown" });
+
+            row.Amount.Should().Be(limit);
+            comp.Find("tbody input").GetAttribute("value").Should().Be(limit.ToString());
+
+            await comp.Find("tbody input").ChangeAsync(typed);
+            await comp.Find("tbody input").BlurAsync();
+
+            row.Amount.Should().Be(limit);
+            comp.Find("tbody input").GetAttribute("value").Should().Be(limit.ToString());
+        }
+
+        private static readonly object[][] _numberLimits =
+        [
+            [int.MaxValue, int.MaxValue],
+            [long.MaxValue, long.MaxValue],
+            [ulong.MaxValue, ulong.MaxValue],
+            [decimal.MaxValue, 79228162514264300000000000000m]
+        ];
+
+        /// <summary>
+        /// Saving a row in the edit form limits a typed number, and keeps the largest value of the type when it was not touched.
+        /// </summary>
+        [TestCaseSource(nameof(_numberLimits))]
+        public async Task NumberEditor_EditForm_LimitsTypedValueAndKeepsUntouchedLimit<TNumber>(TNumber max, TNumber typedMax) where TNumber : struct
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var row = new NumberRow<TNumber> { OptionalAmount = max };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Form);
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(row));
+            comp.Render();
+            await dialogProvider.FindAll("div.mud-dialog input")[0].ChangeAsync("99999999999999999999999999999");
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            row.Amount.Should().Be(typedMax);
+            row.OptionalAmount.Should().Be(max);
+        }
+
+        /// <summary>
+        /// A column that shows a scaled value, which can be larger than its own type allows.
+        /// </summary>
+        private sealed class CentsColumn : Column<NumberRow<int>>
+        {
+            public override string PropertyName => nameof(NumberRow<int>.Amount);
+
+            protected internal override Type PropertyType => typeof(int);
+
+            protected internal override object CellContent(NumberRow<int> item) => item.Amount * 100L;
+
+            protected internal override object PropertyFunc(NumberRow<int> item) => CellContent(item);
+
+            protected internal override void SetProperty(object item, object value) => ((NumberRow<int>)item).Amount = (int)((double)value / 100);
+        }
+
+        /// <summary>
+        /// Saving a row does not limit the value of a custom column, which decides itself what it can store.
+        /// </summary>
+        [Test]
+        public async Task NumberEditor_CustomColumn_KeepsUntouchedValue()
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var row = new NumberRow<int> { Amount = 50_000_000 };
+            var comp = Context.Render<MudDataGrid<NumberRow<int>>>(parameters => parameters
+                .Add(x => x.Items, [row])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Form)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<CentsColumn>(0);
+                    builder.CloseComponent();
+                }));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(row));
+            comp.Render();
+            await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            row.Amount.Should().Be(50_000_000);
+        }
+
         private sealed class NestedOrder
         {
             public NestedCustomer Customer { get; set; }
