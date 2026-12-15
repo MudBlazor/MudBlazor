@@ -705,5 +705,52 @@ namespace MudBlazor.UnitTests.Components
 
             loggerMock.VerifyLogging(MudThemeProvider.MissingScriptMessage, LogLevel.Error, Times.Never());
         }
+
+        /// <summary>
+        /// The static stylesheet carries every variable the provider renders in light mode and only the dark values that differ.
+        /// </summary>
+        [Test]
+        public void BuildStaticStylesheet_MatchesProviderVariables()
+        {
+            var theme = new MudTheme();
+            var lightVariables = RenderedVariables(isDarkMode: false);
+            var darkVariables = RenderedVariables(isDarkMode: true);
+
+            var css = MudThemeProvider.BuildStaticStylesheet(theme);
+
+            var mediaIndex = css.IndexOf("@media (prefers-color-scheme: dark)", StringComparison.Ordinal);
+            mediaIndex.Should().BePositive();
+            var rootBlock = css[..mediaIndex];
+            var darkBlock = css[mediaIndex..];
+
+            rootBlock.Should().StartWith(":root {");
+            foreach (var variable in lightVariables)
+            {
+                rootBlock.Should().Contain(variable);
+            }
+
+            var darkOverrides = darkVariables.Except(lightVariables).ToArray();
+            darkOverrides.Should().Contain("--mud-palette-primary: rgba(119,107,231,1);");
+            darkOverrides.Should().Contain("--mud-native-html-color-scheme: dark;");
+            foreach (var variable in darkOverrides)
+            {
+                darkBlock.Should().Contain(variable);
+            }
+
+            darkBlock.Should().NotContain("--mud-elevation-1:");
+            css.Should().Contain(".mud-chart-serie:hover, .mud-chart-serie-hovered {filter: url(#lighten);}");
+            css.Should().Contain("::-webkit-scrollbar {width: 8px;height: 8px;z-index: 1;}");
+
+            string[] RenderedVariables(bool isDarkMode)
+            {
+                var comp = Context.Render<MudThemeProvider>(parameters => parameters
+                    .Add(p => p.Theme, theme)
+                    .Add(p => p.IsDarkMode, isDarkMode));
+                var rootStyle = comp.Nodes.OfType<IHtmlStyleElement>().Single(x => x.ClassName == "mud-theme-provider");
+                return rootStyle.InnerHtml.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                    .Where(line => line.StartsWith("--", StringComparison.Ordinal))
+                    .ToArray();
+            }
+        }
     }
 }
