@@ -238,6 +238,10 @@ namespace MudBlazor
         protected HashSet<string> _errors = [];
         private bool _disposed;
 
+        // Null when no evaluation is pending, true while every pending one comes from a removed field.
+        // Those recompute IsValid and Errors but leave IsTouched as it was, because removing a field is not a reset.
+        private bool? _keepTouched;
+
         protected bool GetDisabledState() => Disabled || ParentDisabled;
 
         protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
@@ -246,13 +250,18 @@ namespace MudBlazor
 
         protected async Task OnEvaluateForm()
         {
+            var keepTouched = _keepTouched == true;
+            _keepTouched = null;
             _errors.Clear();
             foreach (var error in _formControls.SelectMany(control => control.ValidationErrors))
                 _errors.Add(error);
             var valid = EvaluateIsValid();
 
             var oldTouched = _touched;
-            _touched = _formControls.Any(x => x.Touched);
+            if (!keepTouched)
+            {
+                _touched = _formControls.Any(x => x.Touched);
+            }
             try
             {
                 _shouldRender = false;
@@ -425,8 +434,10 @@ namespace MudBlazor
             IsValidChanged.InvokeAsync(IsValid).CatchAndLog();
         }
 
-        private void EvaluateForm(bool debounce = true)
+        private void EvaluateForm(bool debounce = true, bool keepTouched = false)
         {
+            // A pending evaluation from anything else still recomputes IsTouched when a removal joins it.
+            _keepTouched = keepTouched && _keepTouched is not false;
             _timer?.Dispose();
             if (debounce && ValidationDelay > 0)
                 _timer = TimeProvider.CreateTimer(OnTimerComplete, null, TimeSpan.FromMilliseconds(ValidationDelay), Timeout.InfiniteTimeSpan);
@@ -471,7 +482,7 @@ namespace MudBlazor
             // A removed field can hold the only error or the only empty required value, so validity must be recomputed without it.
             if (formControl.HasErrors || formControl.Required)
             {
-                EvaluateForm();
+                EvaluateForm(keepTouched: true);
             }
         }
 
