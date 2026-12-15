@@ -2746,7 +2746,7 @@ namespace MudBlazor
         /// The row's editors are validated first, and the commit is abandoned when any of them reports an error.
         /// Use the <see cref="CommittedItemChanges"/> callback for validation the editors cannot express.
         /// Return <see cref="DataGridEditFormAction.KeepOpen"/> to prevent the commit and keep the row in edit mode.
-        /// Calling this again while the row is being saved does nothing.
+        /// Calling this again while the row is being validated or saved does nothing.
         /// </remarks>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task CommitInlineEditAsync()
