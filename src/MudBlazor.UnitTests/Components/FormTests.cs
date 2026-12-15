@@ -3089,6 +3089,9 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
             await comp.Find("input").BlurAsync();
 
+            // bUnit's Bind only updates the local, so hand the committed value back as the parent's two-way binding would.
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
             field.ConversionError.Should().BeTrue();
             field.HasErrors.Should().BeTrue();
             form.IsValid.Should().BeFalse();
@@ -3131,6 +3134,30 @@ namespace MudBlazor.UnitTests.Components
             field.ConversionError.Should().BeTrue();
             field.HasErrors.Should().BeTrue();
             field.GetErrorText().Should().NotBeNullOrEmpty();
+        }
+
+        /// <summary>
+        /// A parent that stores a different value for a failed conversion's fallback keeps the conversion error, and a later value set by the app still clears it.
+        /// </summary>
+        [Test]
+        public async Task ConversionError_ParentCoercesFallbackValue_KeepsError()
+        {
+            var comp = Context.Render<FormCoercedValueTest>();
+            var form = comp.FindComponent<MudForm>().Instance;
+            var field = comp.FindComponent<MudTextField<int?>>().Instance;
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "1..2" });
+
+            comp.Find("#age").TextContent.Should().Be("0");
+            field.ConversionError.Should().BeTrue();
+            comp.Find("input").GetAttribute("aria-invalid").Should().Be("true");
+            form.IsValid.Should().BeFalse();
+
+            await comp.InvokeAsync(() => comp.Instance.SetAge(9));
+
+            field.ConversionError.Should().BeFalse();
+            comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
+            form.IsValid.Should().BeTrue();
         }
 
         /// <summary>
