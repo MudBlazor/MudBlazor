@@ -628,10 +628,6 @@ namespace MudBlazor
             if (Parent != null)
             {
                 Parent.AddChild(this);
-                if (MudTreeRoot is not null)
-                {
-                    await MudTreeRoot.AddNestedChildAsync(this);
-                }
             }
             else
             {
@@ -641,32 +637,6 @@ namespace MudBlazor
                 }
             }
             await base.OnInitializedAsync();
-        }
-
-        /// <summary>
-        /// Shows the tree's selection on this item when it loads after its parents rendered.
-        /// </summary>
-        internal async Task ShowLoadedSelectionAsync(bool selected)
-        {
-            var becameSelected = selected && !_selectedState.Value;
-            // The parents are updated before this is awaited, so a slow SelectedChanged handler doesn't hold them back.
-            var selectTask = becameSelected ? _selectedState.SetValueAsync(true) : Task.CompletedTask;
-
-            for (var parent = Parent; parent is not null; parent = parent.Parent)
-            {
-                if (becameSelected && GetAutoExpand() && parent.GetCanExpand() && !parent._expandedState)
-                {
-                    await parent._expandedState.SetValueAsync(true);
-                    parent.StateHasChanged();
-                }
-                else if (MultiSelection && parent._renderedCheckBoxState is { } rendered && rendered != _selectedState.Value)
-                {
-                    // The other parents already show the right checkbox, so loading items doesn't render them.
-                    parent.StateHasChanged();
-                }
-            }
-
-            await selectTask;
         }
 
         private Task OnSelectedParameterChangedAsync(ParameterChangedEventArgs<bool> arg)
@@ -691,15 +661,6 @@ namespace MudBlazor
             if (selected)
             {
                 return MudTreeRoot.SelectAsync(value);
-            }
-            if (MultiSelection && !arg.IsChildOriginatedChange)
-            {
-                // The checkbox of every parent depends on this item, but the parents rendered before it was deselected.
-                // Selecting or clicking an item doesn't need this, because the tree then updates every item itself.
-                for (var parent = Parent; parent is not null; parent = parent.Parent)
-                {
-                    parent.StateHasChanged();
-                }
             }
             return MudTreeRoot.UnselectAsync(value);
         }
