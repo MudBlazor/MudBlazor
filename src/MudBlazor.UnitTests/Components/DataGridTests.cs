@@ -12829,6 +12829,52 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Cancel while an inline edit is still being validated keeps it from being saved.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_CancelWhileValidating_DoesNotSave()
+        {
+            var saves = 0;
+            var validation = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderNestedInlineGrid(new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } }, _ =>
+            {
+                saves++;
+                return Task.FromResult(DataGridEditFormAction.Close);
+            }, _ => validation.Task);
+
+            await comp.Find("tbody tr").ClickAsync();
+            var save = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            await comp.InvokeAsync(comp.Instance.CancelEditingItemAsync);
+            validation.SetResult(null);
+            await save;
+
+            saves.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Editing another row while an inline edit is still being validated doesn't stop that edit from being saved.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditAnotherRowWhileValidating_Saves()
+        {
+            var saves = 0;
+            var validation = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = RenderNestedInlineGrid(new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } }, _ =>
+            {
+                saves++;
+                return Task.FromResult(DataGridEditFormAction.Close);
+            }, _ => validation.Task);
+
+            await comp.Find("tbody tr").ClickAsync();
+            var save = comp.InvokeAsync(comp.Instance.CommitInlineEditAsync);
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(new NestedOrder { Customer = new NestedCustomer { Name = "Bob" } }));
+            validation.SetResult(null);
+            await save;
+
+            saves.Should().Be(1);
+        }
+
+        /// <summary>
         /// Another row can be edited and saved while the first one is still being saved.
         /// </summary>
         [Test]

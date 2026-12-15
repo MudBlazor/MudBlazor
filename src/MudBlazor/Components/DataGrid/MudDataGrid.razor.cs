@@ -376,6 +376,9 @@ namespace MudBlazor
         // Canceling the edit or editing another row clears it, so that row can be saved in the meantime.
         private object? _inlineSave;
 
+        // The inline save that was still being validated when the edit was canceled, so it must not save anything.
+        private object? _canceledInlineSave;
+
         // converters
         private readonly IConverter<bool, bool?> _oppositeBoolConverter = Conversions.From(value => !value, (bool? value) => !value ?? true);
 
@@ -2761,7 +2764,7 @@ namespace MudBlazor
                 // Mirror Form mode, which validates before copying anything back to the source item.
                 // Errors is read instead of IsValid because that getter starts a second, unawaited validation pass which would clear the errors this one just collected.
                 await _inlineEditValidator.ValidateAsync();
-                if (_inlineEditValidator.Errors.Length > 0)
+                if (_canceledInlineSave == save || _inlineEditValidator.Errors.Length > 0)
                     return;
 
                 // Allow consumer to validate/persist
@@ -3218,6 +3221,7 @@ namespace MudBlazor
         /// </summary>
         public async Task CancelEditingItemAsync()
         {
+            _canceledInlineSave = _inlineSave;
             EditingCanceledEvent?.Invoke();
             await CanceledEditingItem.InvokeAsync(_editingItem);
             ClearEditingItem();
