@@ -370,7 +370,7 @@ namespace MudBlazor
 
             // Gating the commit on the synchronous IsValid alone let an async validator's errors arrive after the check, committing an invalid row.
             // Read Errors directly: the IsValid getter starts a fresh fire-and-forget validation pass, which would clear the errors just gathered.
-            var validator = Context?.Table?.Validator;
+            var validator = table.Validator;
             if (validator is not null)
             {
                 await validator.ValidateAsync();
@@ -411,16 +411,17 @@ namespace MudBlazor
         private void CancelEdit(MouseEventArgs ev)
         {
             // The button that calls this is only rendered in an editable table.
-            Context!.Table!._editFinished.Value = true;
+            var table = Context!.Table!;
+            table._editFinished.Value = true;
 
             // Set the item value to cancel edit mode
-            Context?.Table?.SetEditingItem(null);
+            table.SetEditingItem(null);
 
             // Trigger the cancel event
-            Context?.Table?.OnCancelEditHandler(ev);
+            table.OnCancelEditHandler(ev);
 
             // Trigger the row edit cancel event
-            Context?.Table?.RowEditCancel?.Invoke(Item);
+            table.RowEditCancel?.Invoke(Item);
 
             // Set to true that the item has been canceled
             // Set to false that the items has been committed
