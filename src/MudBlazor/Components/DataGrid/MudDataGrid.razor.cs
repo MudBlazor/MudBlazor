@@ -372,6 +372,13 @@ namespace MudBlazor
         // Canceling the edit clears it.
         private object? _formSave;
 
+        // Identifies the inline save in progress.
+        // Canceling the edit or editing another row clears it, so that row can be saved in the meantime.
+        private object? _inlineSave;
+
+        // The inline save that was still being validated when the edit was canceled, so it must not save anything.
+        private object? _canceledInlineSave;
+
         // converters
         private readonly IConverter<bool, bool?> _oppositeBoolConverter = Conversions.From(value => !value, (bool? value) => !value ?? true);
 
@@ -2618,6 +2625,7 @@ namespace MudBlazor
             _editingItem = default;
             _editingSourceItem = default;
             _formSave = null;
+            _inlineSave = null;
         }
 
         /// <summary>
@@ -2738,6 +2746,7 @@ namespace MudBlazor
         /// The row's editors are validated first, and the commit is abandoned when any of them reports an error.
         /// Use the <see cref="CommittedItemChanges"/> callback for validation the editors cannot express.
         /// Return <see cref="DataGridEditFormAction.KeepOpen"/> to prevent the commit and keep the row in edit mode.
+        /// Calling this again while the row is being validated or saved does nothing.
         /// </remarks>
         /// <returns>A task that represents the asynchronous operation.</returns>
         public async Task CommitInlineEditAsync()
@@ -2745,32 +2754,47 @@ namespace MudBlazor
             if (EditMode != DataGridEditMode.Inline || _editingItem is not { } editingItem || _editingSourceItem is not { } editingSourceItem)
                 return;
 
-            // Mirror Form mode, which validates before copying anything back to the source item.
-            // Errors is read instead of IsValid because that getter starts a second, unawaited validation pass which would clear the errors this one just collected.
-            await _inlineEditValidator.ValidateAsync();
-            if (_inlineEditValidator.Errors.Length > 0)
+            // The row stays open while saving, so clicking Save again would save the same edit twice.
+            if (_inlineSave is not null)
                 return;
 
-            // Allow consumer to validate/persist
-            if (CommittedItemChanges != null)
+            var save = _inlineSave = new object();
+            try
             {
-                var closeBehavior = await CommittedItemChanges(editingItem);
-
-                if (closeBehavior == DataGridEditFormAction.KeepOpen)
+                // Mirror Form mode, which validates before copying anything back to the source item.
+                // Errors is read instead of IsValid because that getter starts a second, unawaited validation pass which would clear the errors this one just collected.
+                await _inlineEditValidator.ValidateAsync();
+                if (_canceledInlineSave == save || _inlineEditValidator.Errors.Length > 0)
                     return;
+
+                // Allow consumer to validate/persist
+                if (CommittedItemChanges != null)
+                {
+                    var closeBehavior = await CommittedItemChanges(editingItem);
+
+                    if (closeBehavior == DataGridEditFormAction.KeepOpen)
+                        return;
+                }
+
+                // Copy values from editing copy back to source
+                CopyProperties(editingItem, editingSourceItem);
+
+                await CommittedItemChanged.InvokeAsync(editingSourceItem);
+
+                // Another row can be edited while this one is being saved, and that edit has to stay open.
+                // The callbacks can put the saved copy in the list, so editing the copy is still editing this row.
+                var comparer = Comparer ?? EqualityComparer<T>.Default;
+                if (_editingSourceItem is { } currentItem && (comparer.Equals(currentItem, editingSourceItem) || comparer.Equals(currentItem, editingItem)))
+                {
+                    ClearEditingItem();
+                }
             }
-
-            // Copy values from editing copy back to source
-            CopyProperties(editingItem, editingSourceItem);
-
-            await CommittedItemChanged.InvokeAsync(editingSourceItem);
-
-            // Another row can be edited while this one is being saved, and that edit has to stay open.
-            // The callbacks can put the saved copy in the list, so editing the copy is still editing this row.
-            var comparer = Comparer ?? EqualityComparer<T>.Default;
-            if (_editingSourceItem is { } currentItem && (comparer.Equals(currentItem, editingSourceItem) || comparer.Equals(currentItem, editingItem)))
+            finally
             {
-                ClearEditingItem();
+                if (_inlineSave == save)
+                {
+                    _inlineSave = null;
+                }
             }
         }
 
@@ -3079,6 +3103,7 @@ namespace MudBlazor
             if (ReadOnly) return;
 
             _editingSourceItem = item;
+            _inlineSave = null;
             EditingCanceledEvent?.Invoke();
             _previousEditingItem = _editingItem;
 
@@ -3230,6 +3255,7 @@ namespace MudBlazor
         /// </summary>
         public async Task CancelEditingItemAsync()
         {
+            _canceledInlineSave = _inlineSave;
             EditingCanceledEvent?.Invoke();
             await CanceledEditingItem.InvokeAsync(_editingItem);
             ClearEditingItem();
