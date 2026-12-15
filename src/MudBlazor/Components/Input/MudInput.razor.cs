@@ -359,6 +359,7 @@ namespace MudBlazor
             try
             {
                 await SetTextAndUpdateValueAsync(string.Empty, updateValue: true);
+                await ClearBadInputAsync();
                 await ElementReference.FocusAsync();
                 await OnClearButtonClick.InvokeAsync(e);
             }
@@ -521,6 +522,18 @@ namespace MudBlazor
         {
             _internalText = text;
             return SetTextAndUpdateValueAsync(text, updateValue);
+        }
+
+        /// <summary>
+        /// Clears the text displayed by the browser when it rejected that text as input for the native element,
+        /// such as "e1234" in a number input, where updating the bound value alone cannot refresh the display.
+        /// </summary>
+        internal async Task ClearBadInputAsync()
+        {
+            if (IsJSRuntimeAvailable)
+            {
+                await JsRuntime.InvokeVoidAsyncWithErrorHandling("mudInput.clearValueIfBadInput", ElementReference);
+            }
         }
 
         // Certain HTML5 inputs (dates and color) have a native placeholder

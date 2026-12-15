@@ -171,6 +171,7 @@ namespace MudBlazor
             if (!HasMask)
             {
                 await InputReference.ResetAsync();
+                await InputReference.ClearBadInputAsync();
             }
             else
             {
@@ -183,14 +184,16 @@ namespace MudBlazor
         /// <summary>
         /// Clears the <see cref="MudBaseInput{T}.Text"/> and sets <see cref="MudBaseInput{T}.Value"/> to <c>default(T)</c>.
         /// </summary>
-        public Task ClearAsync()
+        public async Task ClearAsync()
         {
             if (!HasMask)
             {
-                return InputReference.SetText(null);
+                await InputReference.SetText(null);
+                await InputReference.ClearBadInputAsync();
+                return;
             }
 
-            return _maskReference.Clear();
+            await _maskReference.Clear();
         }
 
         /// <summary>

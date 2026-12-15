@@ -40,6 +40,19 @@ test("resetValue clears the input with the given id and ignores unknown ids", ()
     expect(input.value).toBe("");
 });
 
+test("clearValueIfBadInput clears only while the browser reports bad input", () => {
+    const { input } = renderInput("draft");
+    input.id = "field";
+
+    Object.defineProperty(input, "validity", { value: { badInput: false }, configurable: true });
+    mudInput.clearValueIfBadInput(input);
+    expect(input.value).toBe("draft");
+
+    Object.defineProperty(input, "validity", { value: { badInput: true }, configurable: true });
+    mudInput.clearValueIfBadInput(input);
+    expect(input.value).toBe("");
+});
+
 test("getCaretPosition returns the selection start", () => {
     const { input } = renderInput("hello", 2, 4);
 

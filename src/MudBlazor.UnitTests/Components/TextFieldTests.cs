@@ -1124,6 +1124,39 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task TextField_ClearAsync_ClearsUnparsableNumberText()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters.Add(p => p.InputType, InputType.Number));
+
+            await comp.InvokeAsync(() => comp.Instance.ClearAsync());
+
+            Context.JSInterop.Invocations["mudInput.clearValueIfBadInput"].Should().HaveCount(1);
+        }
+
+        [Test]
+        public async Task TextField_ResetAsync_ClearsUnparsableNumberText()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters.Add(p => p.InputType, InputType.Number));
+
+            await comp.InvokeAsync(() => comp.Instance.ResetAsync());
+
+            Context.JSInterop.Invocations["mudInput.clearValueIfBadInput"].Should().HaveCount(1);
+        }
+
+        [Test]
+        public async Task TextField_ClearButton_ClearsUnparsableNumberText()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Clearable, true)
+                .Add(p => p.Text, "17")
+                .Add(p => p.InputType, InputType.Number));
+
+            await comp.Find(".mud-input-clear-button").ClickAsync();
+
+            Context.JSInterop.Invocations["mudInput.clearValueIfBadInput"].Should().HaveCount(1);
+        }
+
+        [Test]
         public async Task TextField_CharacterCount()
         {
             var comp = Context.Render<MudTextField<string>>();

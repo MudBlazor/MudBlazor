@@ -20,6 +20,17 @@ export default class MudInput {
     }
 
     /**
+     * Clears the value of an input element when the browser rejected its text as invalid input,
+     * such as "e1234" in an <input type="number">. The element's value is already empty in that
+     * state, so updating the bound value from Blazor alone never removes the displayed text.
+     */
+    clearValueIfBadInput(element: TextInputElement | null) {
+        if (element?.validity?.badInput) {
+            element.value = '';
+        }
+    }
+
+    /**
      * Returns the current caret start position.
      */
     getCaretPosition(element: TextInputElement) {
