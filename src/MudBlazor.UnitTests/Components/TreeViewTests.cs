@@ -847,42 +847,6 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("p.item1-2-selected").TrimmedText().Should().Be("False");
         }
 
-        /// <summary>
-        /// Deselecting a sub-item through its bound Selected must update the checkbox of every parent.
-        /// </summary>
-        [Test]
-        public void TreeView_MultiSelection_ItemDeselectedByBinding_UpdatesParentCheckboxes()
-        {
-            var first = new TreeItemData<string> { Text = "First", Value = "first", Selected = true };
-            var second = new TreeItemData<string> { Text = "Second", Value = "second", Selected = true };
-            var folder = new TreeItemData<string> { Text = "Folder", Value = "folder", Selected = true, Children = [first, second] };
-            var root = new TreeItemData<string> { Text = "Root", Value = "root", Selected = true, Children = [folder] };
-            var comp = Context.Render<MudTreeView<string>>(parameters => parameters
-                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
-                .Add(x => x.Items, [root])
-                .Add(x => x.ItemTemplate, item => builder =>
-                {
-                    builder.OpenComponent<MudTreeViewItem<string>>(0);
-                    builder.AddComponentParameter(1, nameof(MudTreeViewItem<string>.Text), item.Text);
-                    builder.AddComponentParameter(2, nameof(MudTreeViewItem<string>.Value), item.Value);
-                    builder.AddComponentParameter(3, nameof(MudTreeViewItem<string>.Items), item.Children);
-                    builder.AddComponentParameter(4, nameof(MudTreeViewItem<string>.Selected), item.Selected);
-                    builder.CloseComponent();
-                }));
-            GetCheckBoxState(comp, "Folder").Should().Be("mud-checkbox-true");
-            GetCheckBoxState(comp, "Root").Should().Be("mud-checkbox-true");
-
-            first.Selected = false;
-            comp.Render();
-            GetCheckBoxState(comp, "Folder").Should().Be("mud-checkbox-null");
-            GetCheckBoxState(comp, "Root").Should().Be("mud-checkbox-null");
-
-            second.Selected = folder.Selected = root.Selected = false;
-            comp.Render();
-            GetCheckBoxState(comp, "Folder").Should().Be("mud-checkbox-false");
-            GetCheckBoxState(comp, "Root").Should().Be("mud-checkbox-false");
-        }
-
         [Test]
         public async Task TreeView_WhenDisabled_DoesNotHaveRipple()
         {

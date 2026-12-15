@@ -364,23 +364,40 @@ namespace MudBlazor
 
         private async Task FinishEdit(MouseEventArgs ev)
         {
+            // The button that calls this is only rendered in an editable table.
+            var table = Context!.Table!;
+            var editFinished = table._editFinished;
+
             // Gating the commit on the synchronous IsValid alone let an async validator's errors arrive after the check, committing an invalid row.
             // Read Errors directly: the IsValid getter starts a fresh fire-and-forget validation pass, which would clear the errors just gathered.
-            var validator = Context?.Table?.Validator;
+            var validator = table.Validator;
             if (validator is not null)
             {
                 await validator.ValidateAsync();
                 if (validator.Errors.Length > 0) return;
             }
 
-            // Set the item value to cancel edit mode
-            Context?.Table?.SetEditingItem(null);
+            // The edit may have been saved by another click or canceled during validation.
+            if (editFinished.Value) return;
+
+            editFinished.Value = true;
+
+            // Set the item value to cancel edit mode, unless another edit has started during validation
+            if (ReferenceEquals(table._editFinished, editFinished))
+            {
+                table.SetEditingItem(null);
+            }
+
+            var isEditedAgain = ReferenceEquals(table._editingItem, Item);
 
             // Trigger the commit event
             Context?.Table?.OnCommitEditHandler(ev, Item);
 
             // Trigger the row edit commit event
             Context?.Table?.RowEditCommit?.Invoke(Item);
+
+            // The state below belongs to the new edit if this row was opened again during validation.
+            if (isEditedAgain) return;
 
             // Set to true that the item has been committed
             // Set to false that the item has been canceled
@@ -393,14 +410,18 @@ namespace MudBlazor
 
         private void CancelEdit(MouseEventArgs ev)
         {
+            // The button that calls this is only rendered in an editable table.
+            var table = Context!.Table!;
+            table._editFinished.Value = true;
+
             // Set the item value to cancel edit mode
-            Context?.Table?.SetEditingItem(null);
+            table.SetEditingItem(null);
 
             // Trigger the cancel event
-            Context?.Table?.OnCancelEditHandler(ev);
+            table.OnCancelEditHandler(ev);
 
             // Trigger the row edit cancel event
-            Context?.Table?.RowEditCancel?.Invoke(Item);
+            table.RowEditCancel?.Invoke(Item);
 
             // Set to true that the item has been canceled
             // Set to false that the items has been committed

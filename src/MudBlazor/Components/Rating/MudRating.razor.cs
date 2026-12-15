@@ -219,6 +219,17 @@ namespace MudBlazor
 
         internal bool IsRatingHover => HoveredValue.HasValue;
 
+        protected override async Task OnParametersSetAsync()
+        {
+            await base.OnParametersSetAsync();
+
+            // Pointer events are ignored from here on, so the pointer leaving would never clear the hover.
+            if (Disabled || ReadOnly)
+            {
+                await SetHoveredValueAsync(null);
+            }
+        }
+
         private async Task HandleItemClickedAsync(int itemValue)
         {
             await _selectedValueState.SetValueAsync(itemValue);

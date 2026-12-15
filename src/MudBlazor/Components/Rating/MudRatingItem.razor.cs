@@ -124,6 +124,12 @@ namespace MudBlazor
         protected override void OnParametersSet()
         {
             base.OnParametersSet();
+
+            if (Disabled || ReadOnly)
+            {
+                Active = false;
+            }
+
             ItemIcon = SelectIcon();
             ItemColor = SelectIconColor();
         }

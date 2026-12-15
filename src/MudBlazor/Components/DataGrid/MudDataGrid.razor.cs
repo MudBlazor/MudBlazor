@@ -48,6 +48,7 @@ namespace MudBlazor
         private int _columnOrderParameterGeneration;
         private readonly HashSet<Column<T>> _columnsWithInitialOrderPlacement = [];
         internal HashSet<T> _openHierarchies;
+        private int _expandSingleRowRequest;
         private HashSet<T> _initialExpansions;
         private Func<T, bool>? _initialExpandedFunc = null;
         private Func<T, bool>? _buttonDisabledFunc = null;
@@ -1078,13 +1079,22 @@ namespace MudBlazor
             }
         }
 
-        private async Task CleanupStaleSelectionsAsync()
+        private async Task CleanupStaleSelectionsAsync(bool selectedItemsReplaced = false)
         {
             if (Selection.Count == 0 && _selectedItemState.Value is null)
                 return;
 
             var currentItems = BuildCurrentItemsSet();
             var (selectionChanged, selectedItemChanged) = PruneSelectionAndSelectedItem(currentItems);
+
+            if (selectionChanged && selectedItemsReplaced)
+            {
+                // The app passed a selection together with the new items, so publish that one.
+                // What is left of the old one would overwrite it.
+                Selection.Clear();
+                Selection.UnionWith(_selectedItemsState.Value ?? []);
+                Selection.IntersectWith(currentItems);
+            }
 
             if (!selectionChanged && !selectedItemChanged)
                 return;
@@ -1817,17 +1827,17 @@ namespace MudBlazor
                 await ClearCurrentSortings();
         }
 
-        private async Task OnItemsChangedAsync(ParameterChangedEventArgs<IEnumerable<T>?> args)
+        private async Task OnItemsChangedAsync(ParameterChangedContext context)
         {
             // Always clean up stale selections when Items is reassigned.
             // For INotifyCollectionChanged (e.g., ObservableCollection), the event handler
             // additionally handles incremental changes (add/remove without reassigning).
-            await CleanupStaleSelectionsAsync();
+            await CleanupStaleSelectionsAsync(selectedItemsReplaced: context.ParameterStates.TryGetValue(nameof(SelectedItems), out _));
             CleanupStaleHierarchyExpansions();
 
             OnPagerStateChanged();
             SetupGrouping();
-            ApplyInitialExpansionForItems(args.Value);
+            ApplyInitialExpansionForItems(Items);
             SetupCollectionChangeTracking();
         }
 
@@ -1835,6 +1845,16 @@ namespace MudBlazor
         {
             if (args.Value is null)
             {
+                // The app can assign other rows to SelectedItems in the same render, and the handler of that parameter selects them.
+                var hasOtherSelectedItems = _selectedItemsState.Value is { Count: > 0 } selectedItems && !selectedItems.SetEquals(Selection);
+
+                // With MultiSelection, SelectedItem is only the last clicked row, so clearing it leaves the selection alone.
+                if (!MultiSelection && !args.IsChildOriginatedChange && Selection.Count > 0 && !hasOtherSelectedItems)
+                {
+                    Selection.Clear();
+                    await FireSelectionChangedEventsAsync();
+                }
+
                 return;
             }
 
@@ -1892,13 +1912,7 @@ namespace MudBlazor
             // If user changes the ExpandSingleRow parameter, clear all open hierarchies except the first
             if (_openHierarchies.Count > 0)
             {
-                var first = _openHierarchies.First();
-                foreach (var item in _openHierarchies.Skip(1))
-                {
-                    await InvokeHierarchyVisibilityToggledAsync(new(item, false));
-                }
-                _openHierarchies.Clear();
-                _openHierarchies.Add(first);
+                await TryCollapseOtherHierarchiesAsync(_openHierarchies.First());
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -3095,15 +3109,28 @@ namespace MudBlazor
             {
                 // Box value types once so PropertyInfo.SetValue mutates the returned copy rather than a discarded temporary box.
                 object boxedClone = clone;
+                var constructorParameters = GetJsonConstructorParameters();
 
                 // System.Text.Json omits properties with non-public accessors (without [JsonInclude]) and [JsonIgnore] properties when their condition matches.
                 // Restore those omitted properties onto the working clone so read-only columns render them during editing and committing does not overwrite them with defaults (#6327).
                 foreach (var property in _properties)
                 {
-                    if (IsCopyableProperty(property) && TryGetOmittedSystemTextJsonValue(property, item, out var value))
+                    if (!IsCopyableProperty(property))
+                        continue;
+
+                    object? value;
+                    try
                     {
-                        property.SetValue(boxedClone, value);
+                        if (!TryGetOmittedSystemTextJsonValue(property, item, constructorParameters, out value))
+                            continue;
                     }
+                    catch (TargetInvocationException)
+                    {
+                        // A getter that throws, such as an EF Core lazy-loading navigation after its DbContext is disposed, keeps the clone's value as it did before #6327 was fixed.
+                        continue;
+                    }
+
+                    property.SetValue(boxedClone, value);
                 }
 
                 return (T)boxedClone;
@@ -3126,7 +3153,7 @@ namespace MudBlazor
         private static bool IsCopyableProperty(PropertyInfo property)
             => property.CanRead && property.CanWrite && property.GetIndexParameters().Length == 0;
 
-        private static bool TryGetOmittedSystemTextJsonValue(PropertyInfo property, T item, out object? value)
+        private static bool TryGetOmittedSystemTextJsonValue(PropertyInfo property, T item, ParameterInfo[] constructorParameters, out object? value)
         {
             // Check [JsonIgnore] with inherit: false to match System.Text.Json (an override without [JsonIgnore] is serialized).
             var ignoreCondition = property.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition;
@@ -3137,7 +3164,10 @@ namespace MudBlazor
             }
 
             // IsCopyableProperty guarantees both GetMethod and SetMethod are non-null.
-            if ((!property.GetMethod!.IsPublic || !property.SetMethod!.IsPublic) && !property.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+            // System.Text.Json also reads a property whose setter is not public through a constructor parameter with the same name and type.
+            var isSetBySystemTextJson = property.SetMethod!.IsPublic
+                || constructorParameters.Any(p => string.Equals(p.Name, property.Name, StringComparison.OrdinalIgnoreCase) && p.ParameterType == property.PropertyType);
+            if ((!property.GetMethod!.IsPublic || !isSetBySystemTextJson) && !property.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
             {
                 value = property.GetValue(item);
                 return true;
@@ -3154,6 +3184,24 @@ namespace MudBlazor
 
             value = null;
             return false;
+        }
+
+        // Picks the constructor the way System.Text.Json does: [JsonConstructor], else a public parameterless one, else the only public one.
+        [UnconditionalSuppressMessage("Trimming", "IL2090", Justification = "Only used with SystemTextJsonDeepCloneStrategy<T>, which needs the same constructors to deserialize T and is not trim safe.")]
+        private static ParameterInfo[] GetJsonConstructorParameters()
+        {
+            var constructors = typeof(T).GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            var constructor = constructors.FirstOrDefault(c => c.IsDefined(typeof(JsonConstructorAttribute), inherit: false));
+
+            // Structs without [JsonConstructor] are created with their default constructor.
+            if (constructor is null && !typeof(T).IsValueType)
+            {
+                var publicConstructors = constructors.Where(c => c.IsPublic).ToArray();
+                constructor = publicConstructors.FirstOrDefault(c => c.GetParameters().Length == 0)
+                    ?? (publicConstructors.Length == 1 ? publicConstructors[0] : null);
+            }
+
+            return constructor?.GetParameters() ?? [];
         }
 
         private static bool IsDefaultValueType(Type propertyType, object value)
@@ -3872,15 +3920,15 @@ namespace MudBlazor
         /// <param name="item">The item whose hierarchy visibility is to be toggled.</param>
         public async Task ToggleHierarchyVisibilityAsync(T item)
         {
-            // if ExpandSingleRow is true, clear all open hierarchies, which will immediately add the item that was clicked.
+            // With ExpandSingleRow, the other rows close before the clicked one opens.
             if (_expandSingleRowState.Value)
             {
-                var itemWasOpen = _openHierarchies.Contains(item);
-                foreach (var openedHierarchy in _openHierarchies.Where(x => x != null && !x.Equals(item)))
+                if (!await TryCollapseOtherHierarchiesAsync(item))
                 {
-                    await InvokeHierarchyVisibilityToggledAsync(new(openedHierarchy, false));
+                    return;
                 }
-                _openHierarchies.Clear();
+
+                var itemWasOpen = _openHierarchies.Remove(item);
                 _openHierarchies.Add(item);
                 if (!itemWasOpen)
                 {
@@ -3902,6 +3950,31 @@ namespace MudBlazor
             }
 
             await InvokeAsync(StateHasChanged);
+        }
+
+        /// <summary>
+        /// Collapses every open hierarchy except the one of the specified item.
+        /// </summary>
+        /// <returns><c>false</c> when another row was toggled while a callback ran, which makes this request outdated.</returns>
+        private async Task<bool> TryCollapseOtherHierarchiesAsync(T item)
+        {
+            var request = ++_expandSingleRowRequest;
+
+            // The user can toggle another row while a callback is awaited, so the loop needs its own list.
+            foreach (var openedHierarchy in _openHierarchies.Where(x => !_openHierarchies.Comparer.Equals(x, item)).ToList())
+            {
+                if (_openHierarchies.Remove(openedHierarchy))
+                {
+                    await InvokeHierarchyVisibilityToggledAsync(new(openedHierarchy, false));
+                }
+
+                if (request != _expandSingleRowRequest)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private async Task InvokeHierarchyVisibilityToggledAsync(DataGridHierarchyVisibilityToggledEventArgs<T> args)
