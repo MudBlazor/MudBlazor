@@ -957,25 +957,6 @@ namespace MudBlazor
             await item.UpdateSelectionStateAsync(GetSelection());
         }
 
-        /// <summary>
-        /// Shows the selection on a nested item which loads after the first render.
-        /// </summary>
-        internal Task AddNestedChildAsync(MudTreeViewItem<T> item)
-        {
-            // The first render ends with an update of every item, and a virtualized tree shows the selection through its projection.
-            if (_isFirstRender || IsVirtualized || item.GetValue() is not { } value)
-            {
-                return Task.CompletedTask;
-            }
-
-            // The selection keeps the comparer it was created with, which isn't the tree's until the application sets SelectedValues.
-            var selected = MultiSelection && !ReferenceEquals(_selection.Comparer, Comparer)
-                ? _selection.Contains(value, Comparer)
-                : IsInSelection(value);
-
-            return item.ShowLoadedSelectionAsync(selected);
-        }
-
         internal void RemoveChild(MudTreeViewItem<T> item)
         {
             _childItems.Remove(item);
