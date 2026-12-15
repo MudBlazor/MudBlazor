@@ -984,6 +984,79 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Hiding a required field after a record is loaded from code updates IsValid but does not mark the form touched, although a masked field reports Touched after the load.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveRequiredFieldAfterCodeLoad_KeepsIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var touchedChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsTouchedChanged, (bool touched) => touchedChanges.Add(touched))
+                .Add(x => x.ChildContent, ContactFields(loaded: false, showCompany: true)));
+            var form = comp.Instance;
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, ContactFields(loaded: true, showCompany: true)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, ContactFields(loaded: true, showCompany: false)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeFalse("the user has not edited anything");
+            touchedChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Hiding the only touched required field updates IsValid but keeps IsTouched true, because removing a field is not a reset.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveTouchedRequiredField_KeepsIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var touchedChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsTouchedChanged, (bool touched) => touchedChanges.Add(touched))
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+            await comp.Find("input").ChangeAsync("Because");
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.WaitForAssertionAsync(() => form.IsTouched.Should().BeTrue());
+            await comp.Find("input").ChangeAsync("");
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeFalse());
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeTrue();
+            touchedChanges.Should().Equal(true);
+        }
+
+        /// <summary>
+        /// A field edit still waiting for the validation delay when its field is hidden recomputes IsTouched over the remaining fields, as before #14410.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveFieldWithPendingEdit_RecomputesIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+
+            await comp.Find("input").ChangeAsync("Because");
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeFalse("no remaining field is touched");
+        }
+
+        /// <summary>
         /// Adding a required field that already has a value keeps a valid form valid, without reporting it as invalid first.
         /// </summary>
         [TestCase(300)]
@@ -1064,6 +1137,31 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.Errors.Should().BeEmpty();
             comp.FindComponent<MudTextField<string>>().Instance.GetState(x => x.Error).Should().BeFalse();
         }
+
+        /// <summary>
+        /// Builds a contact section with a required name, a masked phone and an optional required company, empty or loaded with a record.
+        /// </summary>
+        private static RenderFragment ContactFields(bool loaded, bool showCompany) => builder =>
+        {
+            builder.OpenComponent<MudTextField<string>>(0);
+            builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), "Name");
+            builder.AddComponentParameter(2, nameof(MudTextField<string>.Required), true);
+            builder.AddComponentParameter(3, nameof(MudTextField<string>.Value), loaded ? "Ann" : null);
+            builder.CloseComponent();
+            builder.OpenComponent<MudTextField<string>>(4);
+            builder.AddComponentParameter(5, nameof(MudTextField<string>.Label), "Phone");
+            builder.AddComponentParameter(6, nameof(MudTextField<string>.Mask), new PatternMask("(000) 000-0000"));
+            builder.AddComponentParameter(7, nameof(MudTextField<string>.Value), loaded ? "5551234567" : null);
+            builder.CloseComponent();
+            if (showCompany)
+            {
+                builder.OpenComponent<MudTextField<string>>(8);
+                builder.AddComponentParameter(9, nameof(MudTextField<string>.Label), "Company");
+                builder.AddComponentParameter(10, nameof(MudTextField<string>.Required), true);
+                builder.AddComponentParameter(11, nameof(MudTextField<string>.Value), loaded ? "Acme" : null);
+                builder.CloseComponent();
+            }
+        };
 
         /// <summary>
         /// Builds a required text field with the given label, required error and value.
