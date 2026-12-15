@@ -206,7 +206,7 @@ internal sealed class ObserverManager<TIdentity, TObserver> : IEnumerable<TObser
 
             try
             {
-                await notification(observer).ConfigureAwait(false);
+                await notification(observer);
             }
             catch (Exception)
             {
@@ -245,7 +245,7 @@ internal sealed class ObserverManager<TIdentity, TObserver> : IEnumerable<TObser
         {
             try
             {
-                await notification(entry.Observer).ConfigureAwait(false);
+                await notification(entry.Observer);
             }
             catch (Exception)
             {

@@ -1933,6 +1933,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Unparsable text in the form edit dialog's int editor keeps its conversion error and blocks Save, although the grid stores 0 for the failed value.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_UnparsableNumber_KeepsErrorAndBlocksSave()
+        {
+            var comp = Context.Render<DataGridFormEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFormEditTest.Model>>();
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await comp.FindAll(".mud-dialog input")[1].ChangeAsync(new ChangeEventArgs { Value = "1..2" });
+
+            comp.FindAll(".mud-dialog input")[1].GetAttribute("aria-invalid").Should().Be("true");
+
+            await comp.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            comp.FindAll("div.mud-dialog").Should().ContainSingle();
+            dataGrid.Instance.Items.First().Age.Should().Be(45);
+        }
+
+        /// <summary>
         /// Closing the form edit dialog by clicking outside it raises CanceledEditingItem and ends the edit (#12856).
         /// </summary>
         [Test]
@@ -14457,6 +14477,88 @@ namespace MudBlazor.UnitTests.Components
             startedStructCopy.Should().NotBeNull();
             startedStructCopy!.Value.Name.Should().Be("Grace");
             startedStructCopy.Value.SecretToken.Should().Be(42);
+        }
+
+        private class LazyNavigationOrder
+        {
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public virtual JsonIgnoreNavigationInfo? Customer { get; set; }
+        }
+
+        // Stands in for an EF Core lazy-loading proxy whose DbContext is disposed: reading the unloaded navigation throws.
+        private sealed class DisposedContextOrderProxy : LazyNavigationOrder
+        {
+            public override JsonIgnoreNavigationInfo? Customer
+            {
+                get => throw new InvalidOperationException("An attempt was made to lazy-load navigation 'Customer' after the associated DbContext was disposed.");
+                set => base.Customer = value;
+            }
+        }
+
+        private sealed class AddressInfo
+        {
+            public string Street { get; set; } = string.Empty;
+        }
+
+        private sealed class ConstructorBoundOrder
+        {
+            public ConstructorBoundOrder(string name, AddressInfo shipTo)
+            {
+                Name = name;
+                ShipTo = shipTo;
+            }
+
+            public string Name { get; set; }
+
+            public AddressInfo ShipTo { get; private set; }
+        }
+
+        /// <summary>
+        /// Starting an inline edit still works when a [JsonIgnore] getter throws, as an EF Core lazy-loading navigation does after its DbContext is disposed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_JsonIgnoreGetterThatThrows_StillEdits()
+        {
+            var item = new DisposedContextOrderProxy { Name = "Before" };
+            LazyNavigationOrder? editingCopy = null;
+            var comp = Context.Render<MudDataGrid<LazyNavigationOrder>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<LazyNavigationOrder>(this, x => editingCopy = x)));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(item));
+            editingCopy.Should().NotBeNull();
+
+            editingCopy!.Name = "After";
+            await comp.InvokeAsync(() => comp.Instance.CommitInlineEditAsync());
+            item.Name.Should().Be("After");
+        }
+
+        /// <summary>
+        /// A property with a private setter that System.Text.Json binds through the constructor is deep-cloned, so cancelling undoes nested edits.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_ConstructorBoundPrivateSetter_CancelUndoesNestedEdit()
+        {
+            var shipTo = new AddressInfo { Street = "Main" };
+            var item = new ConstructorBoundOrder("Order", shipTo);
+            ConstructorBoundOrder? editingCopy = null;
+            var comp = Context.Render<MudDataGrid<ConstructorBoundOrder>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<ConstructorBoundOrder>(this, x => editingCopy = x)));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(item));
+            editingCopy.Should().NotBeNull();
+            editingCopy!.ShipTo.Should().NotBeSameAs(shipTo);
+
+            editingCopy.ShipTo.Street = "Elm";
+            await comp.InvokeAsync(() => comp.Instance.CancelEditingItemAsync());
+            item.ShipTo.Street.Should().Be("Main");
         }
 #nullable restore
 
