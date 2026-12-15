@@ -3109,15 +3109,28 @@ namespace MudBlazor
             {
                 // Box value types once so PropertyInfo.SetValue mutates the returned copy rather than a discarded temporary box.
                 object boxedClone = clone;
+                var constructorParameters = GetJsonConstructorParameters();
 
                 // System.Text.Json omits properties with non-public accessors (without [JsonInclude]) and [JsonIgnore] properties when their condition matches.
                 // Restore those omitted properties onto the working clone so read-only columns render them during editing and committing does not overwrite them with defaults (#6327).
                 foreach (var property in _properties)
                 {
-                    if (IsCopyableProperty(property) && TryGetOmittedSystemTextJsonValue(property, item, out var value))
+                    if (!IsCopyableProperty(property))
+                        continue;
+
+                    object? value;
+                    try
                     {
-                        property.SetValue(boxedClone, value);
+                        if (!TryGetOmittedSystemTextJsonValue(property, item, constructorParameters, out value))
+                            continue;
                     }
+                    catch (TargetInvocationException)
+                    {
+                        // A getter that throws, such as an EF Core lazy-loading navigation after its DbContext is disposed, keeps the clone's value as it did before #6327 was fixed.
+                        continue;
+                    }
+
+                    property.SetValue(boxedClone, value);
                 }
 
                 return (T)boxedClone;
@@ -3140,7 +3153,7 @@ namespace MudBlazor
         private static bool IsCopyableProperty(PropertyInfo property)
             => property.CanRead && property.CanWrite && property.GetIndexParameters().Length == 0;
 
-        private static bool TryGetOmittedSystemTextJsonValue(PropertyInfo property, T item, out object? value)
+        private static bool TryGetOmittedSystemTextJsonValue(PropertyInfo property, T item, ParameterInfo[] constructorParameters, out object? value)
         {
             // Check [JsonIgnore] with inherit: false to match System.Text.Json (an override without [JsonIgnore] is serialized).
             var ignoreCondition = property.GetCustomAttribute<JsonIgnoreAttribute>(inherit: false)?.Condition;
@@ -3151,7 +3164,10 @@ namespace MudBlazor
             }
 
             // IsCopyableProperty guarantees both GetMethod and SetMethod are non-null.
-            if ((!property.GetMethod!.IsPublic || !property.SetMethod!.IsPublic) && !property.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
+            // System.Text.Json also reads a property whose setter is not public through a constructor parameter with the same name and type.
+            var isSetBySystemTextJson = property.SetMethod!.IsPublic
+                || constructorParameters.Any(p => string.Equals(p.Name, property.Name, StringComparison.OrdinalIgnoreCase) && p.ParameterType == property.PropertyType);
+            if ((!property.GetMethod!.IsPublic || !isSetBySystemTextJson) && !property.IsDefined(typeof(JsonIncludeAttribute), inherit: false))
             {
                 value = property.GetValue(item);
                 return true;
@@ -3168,6 +3184,24 @@ namespace MudBlazor
 
             value = null;
             return false;
+        }
+
+        // Picks the constructor the way System.Text.Json does: [JsonConstructor], else a public parameterless one, else the only public one.
+        [UnconditionalSuppressMessage("Trimming", "IL2090", Justification = "Only used with SystemTextJsonDeepCloneStrategy<T>, which needs the same constructors to deserialize T and is not trim safe.")]
+        private static ParameterInfo[] GetJsonConstructorParameters()
+        {
+            var constructors = typeof(T).GetConstructors(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+            var constructor = constructors.FirstOrDefault(c => c.IsDefined(typeof(JsonConstructorAttribute), inherit: false));
+
+            // Structs without [JsonConstructor] are created with their default constructor.
+            if (constructor is null && !typeof(T).IsValueType)
+            {
+                var publicConstructors = constructors.Where(c => c.IsPublic).ToArray();
+                constructor = publicConstructors.FirstOrDefault(c => c.GetParameters().Length == 0)
+                    ?? (publicConstructors.Length == 1 ? publicConstructors[0] : null);
+            }
+
+            return constructor?.GetParameters() ?? [];
         }
 
         private static bool IsDefaultValueType(Type propertyType, object value)
