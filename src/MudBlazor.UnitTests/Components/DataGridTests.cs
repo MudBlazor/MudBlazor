@@ -13118,6 +13118,65 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A number filter that no decimal can hold still compares as larger or smaller than every value in a decimal column.
+        /// </summary>
+        [TestCase(1e30)]
+        [TestCase(-1e30)]
+        [TestCase(1e30f)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        [TestCase(double.NaN)]
+        public void FilterDefinitionNumber_DecimalColumn_ComparesNumberOutsideRange(object value)
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<PricedItem, decimal> { Property = x => x.Price };
+            var nullableColumn = new PropertyColumn<PricedItem, decimal?> { Property = x => x.Discount };
+#pragma warning restore BL0005
+            var number = Convert.ToDouble(value);
+            var expectations = new Dictionary<string, bool>
+            {
+                [FilterOperator.Number.Equal] = false,
+                [FilterOperator.Number.NotEqual] = true,
+                [FilterOperator.Number.GreaterThan] = number < 0,
+                [FilterOperator.Number.GreaterThanOrEqual] = number < 0,
+                [FilterOperator.Number.LessThan] = number > 0,
+                [FilterOperator.Number.LessThanOrEqual] = number > 0
+            };
+
+            using var scope = new AssertionScope();
+            foreach (var (filterOperator, expected) in expectations)
+            {
+                var filter = new FilterDefinition<PricedItem> { Column = column, Operator = filterOperator, Value = value }.GenerateFilterFunction();
+                var nullableFilter = new FilterDefinition<PricedItem> { Column = nullableColumn, Operator = filterOperator, Value = value }.GenerateFilterFunction();
+
+                foreach (var stored in new[] { decimal.MinValue, 0m, decimal.MaxValue })
+                {
+                    filter(new PricedItem { Price = stored }).Should().Be(expected, "{0} {1} {2}", stored, filterOperator, value);
+                    nullableFilter(new PricedItem { Discount = stored }).Should().Be(expected, "{0} {1} {2}", stored, filterOperator, value);
+                }
+
+                // An empty cell only matches "is not", as it does for any other number.
+                nullableFilter(new PricedItem()).Should().Be(filterOperator == FilterOperator.Number.NotEqual, "null {0} {1}", filterOperator, value);
+            }
+        }
+
+        /// <summary>
+        /// Queries get a number filter outside decimal's range as a null check, which providers such as EF Core can translate.
+        /// </summary>
+        [Test]
+        public void QueryFilterExtension_DecimalColumn_TranslatesNumberOutsideRange()
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<PricedItem, decimal?> { Property = x => x.Discount };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<PricedItem> { Column = column, Operator = FilterOperator.Number.LessThan, Value = 1e30 };
+
+            var query = Array.Empty<PricedItem>().AsQueryable().Where([filter]);
+
+            query.ToString().Should().EndWith(".Where(x => (x.Discount != null))");
+        }
+
+        /// <summary>
         /// Editing a decimal cell stores the number as typed, although the editor hands the column a double.
         /// </summary>
         [Test]
