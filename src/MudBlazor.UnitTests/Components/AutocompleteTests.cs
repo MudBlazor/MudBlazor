@@ -893,15 +893,16 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// KeyDownPreventDefault is forwarded to the underlying MudInput (#6657).
+        /// KeyDownPreventDefault is not forwarded to the input, so it cannot block typing and Tab, as before v9.16.0.
         /// </summary>
         [Test]
-        public void Autocomplete_ForwardsKeyDownPreventDefault()
+        public void Autocomplete_KeyDownPreventDefault_DoesNotBlockTyping()
         {
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
                 .Add(x => x.KeyDownPreventDefault, true));
 
-            comp.FindComponent<MudInput<string>>().Instance.KeyDownPreventDefault.Should().BeTrue();
+            comp.FindComponent<MudInput<string>>().Instance.KeyDownPreventDefault.Should().BeFalse();
+            comp.Find("input").OuterHtml.Should().NotContainEquivalentOf("onkeydown:preventdefault");
         }
 
         /// <summary>
