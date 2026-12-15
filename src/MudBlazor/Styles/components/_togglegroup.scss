@@ -12,11 +12,6 @@
     border-color: inherit;
     border-radius: 0;
   }
-
-  // Delimiters take the group's border color, so items never read the outlined button border variable.
-  .mud-toggle-item {
-    --mud-button-outlined-outline-color: initial;
-  }
 }
 
 .mud-toggle-group-outlined {
