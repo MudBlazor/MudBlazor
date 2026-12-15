@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Components;
+﻿using System.Runtime.CompilerServices;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Utilities;
 
@@ -16,6 +17,11 @@ namespace MudBlazor
         internal int? _rowsPerPage;
         private int? _rowsPerPageParameterValue;
         internal object? _editingItem = null;
+
+        // Set to true when the current edit is saved or canceled.
+        // Every edit gets its own, because another one can start while this one is being validated.
+        internal StrongBox<bool> _editFinished = new();
+
         internal bool Editing => _editingItem != null;
 
         protected string Classname =>

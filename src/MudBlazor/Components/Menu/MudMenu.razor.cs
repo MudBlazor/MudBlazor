@@ -394,6 +394,10 @@ namespace MudBlazor
         /// </summary>
         private string? GetAriaControls() => _openState.Value ? _listId : null;
 
+        // WebKit focuses a clicked button only if it has a tabindex, and the open menu gets its first key from the focused button.
+        // A disabled button can't be focused, so focus traps must not find a tabindex on it.
+        private string? GetActivatorTabIndex() => Disabled || ParentDisabled ? null : "0";
+
         /// <summary>
         /// Gets the transition duration for the popover, using dense menus to disable animations.
         /// </summary>
@@ -430,6 +434,9 @@ namespace MudBlazor
         /// </summary>
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
+
+        [CascadingParameter(Name = "ParentDisabled")]
+        private bool ParentDisabled { get; set; }
 
         protected bool GetActivatorHidden() => ActivatorContent is null && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Icon);
 
@@ -943,11 +950,12 @@ namespace MudBlazor
                         }
                         else if (!menuItem.GetDisabled())
                         {
-                            await menuItem.OnClick.InvokeAsync();
+                            await menuItem.OnClick.InvokeAsync(new MouseEventArgs());
                         }
                         break;
 
-                    case MudMenu menu:
+                    // An open submenu moves focus into itself, and opening it again would lose that focus.
+                    case MudMenu menu when !menu._openState.Value:
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
                         break;
                 }
@@ -1013,8 +1021,8 @@ namespace MudBlazor
                         }
                         break;
 
-                    case MudMenu menu:
-                        // For MudMenu items, always open the submenu
+                    // An open submenu moves focus into itself, and opening it again would lose that focus.
+                    case MudMenu menu when !menu._openState.Value:
                         menu._lastKeyboardActivation = TimeProvider.GetUtcNow();
                         menu._lastInteractionWasKeyboard = true;
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
@@ -1088,7 +1096,12 @@ namespace MudBlazor
                 // The popover has not been placed yet, so letting the browser scroll to the item would jump the page.
                 if (_lastInteractionWasKeyboard && _menuItems.Count > 0)
                 {
-                    _focusedIndex = 0;
+                    // An arrow key may have moved to an item while the container was being focused.
+                    if (_focusedIndex == -1)
+                    {
+                        _focusedIndex = 0;
+                    }
+
                     await FocusItemAsync(_focusedIndex, preventScroll: true);
                 }
             }
@@ -1103,6 +1116,18 @@ namespace MudBlazor
             if (_registeredItems.Add(item))
             {
                 _menuItems.Add(item);
+            }
+        }
+
+        /// <summary>
+        /// Continues keyboard navigation from a clicked item, since the browser moves focus there.
+        /// </summary>
+        internal void TrackClickedItem(MudMenuItem item)
+        {
+            // Without a keyboard position, keys typed into a control inside an item must not start running the item.
+            if (_focusedIndex != -1)
+            {
+                _focusedIndex = _menuItems.FindIndex(x => x == item || (x is MudMenu menu && menu._menuItemActivator == item));
             }
         }
 

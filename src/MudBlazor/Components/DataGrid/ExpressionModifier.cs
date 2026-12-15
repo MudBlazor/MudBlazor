@@ -37,6 +37,11 @@ namespace MudBlazor
             var parameter = (ParameterExpression)parameterIdentifier.Identify(expression);
             BinaryExpression? binaryExpression;
 
+            if (value is double or float && IsDecimal(body.Type) && !FitsDecimal(value))
+            {
+                return Expression.Lambda<Func<T, bool>>(CompareOutsideDecimalRange(body, binaryOperation, Convert.ToDouble(value)), parameter);
+            }
+
             if (Nullable.GetUnderlyingType(body.Type) is not null)
             {
                 // property type is nullable...
@@ -88,12 +93,47 @@ namespace MudBlazor
         // A number filter holds a double, which a decimal property has to compare as written: converted here, the constant is already a decimal when a query provider sees it.
         private static Expression ConvertConstant(object? value, Type type)
         {
-            if (value is double or float && (Nullable.GetUnderlyingType(type) ?? type) == typeof(decimal))
+            if (value is double or float && IsDecimal(type))
             {
                 return Expression.Constant(Num.ToDecimal(value), type);
             }
 
             return Expression.Convert(Expression.Constant(value), type);
+        }
+
+        private static bool IsDecimal(Type type) => (Nullable.GetUnderlyingType(type) ?? type) == typeof(decimal);
+
+        private static bool FitsDecimal(object value)
+        {
+            try
+            {
+                Num.ToDecimal(value);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+        }
+
+        // A number outside decimal's range is larger or smaller than every decimal, so the comparison has the same result for all of them.
+        private static Expression CompareOutsideDecimalRange(Expression body, ExpressionType binaryOperation, double value)
+        {
+            var matches = binaryOperation switch
+            {
+                ExpressionType.NotEqual => true,
+                ExpressionType.GreaterThan or ExpressionType.GreaterThanOrEqual => value < 0,
+                ExpressionType.LessThan or ExpressionType.LessThanOrEqual => value > 0,
+                _ => false
+            };
+
+            // Null is neither larger nor smaller than a number.
+            if (matches && binaryOperation != ExpressionType.NotEqual && Nullable.GetUnderlyingType(body.Type) is not null)
+            {
+                return Expression.NotEqual(body, Expression.Constant(null, body.Type));
+            }
+
+            return Expression.Constant(matches);
         }
 
         public static Expression<Func<T, U>> ChangeExpressionReturnType<T, U>(this Expression expression)

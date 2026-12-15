@@ -1253,6 +1253,42 @@ namespace MudBlazor.UnitTests.Components
             GetFocusedIndex(comp.Instance).Should().Be(0);
         }
 
+        /// <summary>
+        /// With ActivatorContent, the key press also re-renders the menu, and that render's pending focus call must not replace the item ArrowUp moved to.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Menu_ActivatorContent_ArrowUp_AfterMouseOpen_FocusesLastItem()
+        {
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .Add(x => x.ActivatorContent, _ => builder => builder.AddContent(0, "Actions"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Rename"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Move"))
+                .AddChildContent<MudMenuItem>(x => x.Add(m => m.Label, "Delete")));
+            await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync(new MouseEventArgs()));
+
+            // The menu container and the last item are focused first, then the render's pending call focuses an item again.
+            var focusCalls = 0;
+            var renderFocusedItem = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var focus = Context.JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ =>
+            {
+                if (++focusCalls == 3)
+                {
+                    renderFocusedItem.SetResult();
+                }
+
+                return true;
+            });
+            var keyDown = comp.Find("div.mud-menu-activator").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+            focusCalls.Should().Be(2);
+            focus.SetVoidResult();
+            await keyDown;
+            await renderFocusedItem.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            GetFocusedIndex(comp.Instance).Should().Be(2);
+        }
+
         [Test]
         public void PopoverSettings_SetsDefaultValues()
         {
@@ -1590,6 +1626,30 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Running an item with a key passes click arguments, so a handler that reads them doesn't throw.
+        /// </summary>
+        [Test]
+        [TestCase("ArrowRight")]
+        [TestCase("Enter")]
+        public async Task Menu_KeyOnFocusedItem_PassesClickArguments(string key)
+        {
+            var received = new List<MouseEventArgs>();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p => p
+                .Add(x => x.Label, "Actions")
+                .AddChildContent<MudMenuItem>(item => item
+                    .Add(x => x.Label, "Open")
+                    .Add(x => x.OnClick, (MouseEventArgs e) => received.Add(e))));
+
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            var wrapper = provider.Find("[data-testid='menu-wrapper']");
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            await wrapper.KeyDownAsync(new KeyboardEventArgs { Key = key });
+
+            received.Should().ContainSingle().Which.Should().NotBeNull();
+        }
+
+        /// <summary>
         /// The arrow key that opens submenus does not invoke OnClick on a disabled item, in either layout direction.
         /// </summary>
         [Test]
@@ -1615,6 +1675,99 @@ namespace MudBlazor.UnitTests.Components
 
             invoked.Should().BeFalse();
             comp.Instance.GetState(x => x.Open).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Clicking an item that keeps the menu open moves an existing keyboard position to it, so Enter doesn't run the item the arrow keys were on.
+        /// </summary>
+        [Test]
+        public async Task Menu_ClickedItem_BecomesKeyboardPosition()
+        {
+            var invoked = new List<string>();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudMenu>(p =>
+            {
+                p.Add(x => x.Label, "Columns");
+                foreach (var label in new[] { "Name", "Owner", "Modified" })
+                {
+                    p.AddChildContent<MudMenuItem>(item => item
+                        .Add(x => x.Label, label)
+                        .Add(x => x.AutoClose, false)
+                        .Add(x => x.OnClick, () => invoked.Add(label)));
+                }
+
+                p.AddChildContent<MudMenu>(sub => sub
+                    .Add(x => x.Label, "More")
+                    .AddChildContent<MudMenuItem>(item => item.Add(x => x.Label, "Size")));
+            });
+
+            Task ClickItemAsync(int index) => provider.FindAll(".mud-menu-item")[index].ClickAsync(new MouseEventArgs());
+            Task PressAsync(string key) => provider.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+
+            // Before any arrow key, a click sets no position, so a space typed into a control inside the item doesn't run the item.
+            await ClickItemAsync(2);
+            await PressAsync(" ");
+            invoked.Should().Equal("Modified");
+
+            await PressAsync("ArrowDown");
+            await ClickItemAsync(2);
+            await PressAsync("Enter");
+            invoked.Should().Equal("Modified", "Modified", "Modified");
+
+            await PressAsync("ArrowUp");
+            GetFocusedIndex(comp.Instance).Should().Be(1);
+
+            // Enter and ArrowRight on a clicked submenu go into it, and Escape has a position in the parent menu to return to.
+            var submenu = provider.FindComponents<MudMenu>().Single(x => x.Instance.Label == "More").Instance;
+            foreach (var key in new[] { "Enter", "ArrowRight" })
+            {
+                await ClickItemAsync(3);
+                await provider.FindAll(".mud-menu-item")[3].KeyDownAsync(new KeyboardEventArgs { Key = key });
+                invoked.Should().HaveCount(3);
+                GetFocusedIndex(submenu).Should().Be(0);
+
+                await provider.FindAll("[data-testid='menu-wrapper']")[1].KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+                submenu.GetState(x => x.Open).Should().BeFalse();
+                GetFocusedIndex(comp.Instance).Should().Be(3);
+            }
+        }
+
+        /// <summary>
+        /// An enabled activator button has a tabindex, which WebKit needs to focus it on click, and a disabled one doesn't, so focus traps skip it.
+        /// </summary>
+        [Test]
+        [TestCase(null, false, false, "0")]
+        [TestCase(null, true, false, null)]
+        [TestCase(null, false, true, null)]
+        [TestCase(Icons.Material.Filled.MoreVert, false, false, "0")]
+        [TestCase(Icons.Material.Filled.MoreVert, true, false, null)]
+        [TestCase(Icons.Material.Filled.MoreVert, false, true, null)]
+        public void Menu_ActivatorButton_HasTabIndexWhenEnabled(string icon, bool disabled, bool parentDisabled, string expected)
+        {
+            var comp = Context.Render<MudMenu>(p => p
+                .AddCascadingValue("ParentDisabled", parentDisabled)
+                .Add(x => x.Label, "Actions")
+                .Add(x => x.Icon, icon)
+                .Add(x => x.Disabled, disabled));
+
+            var button = comp.Find("button");
+            button.GetAttribute("tabindex").Should().Be(expected);
+            button.HasAttribute("disabled").Should().Be(disabled || parentDisabled);
+        }
+
+        /// <summary>
+        /// A menu item that isn't inside a menu still runs its OnClick.
+        /// </summary>
+        [Test]
+        public async Task MenuItem_OutsideMenu_Click_InvokesOnClick()
+        {
+            var clicks = 0;
+            var comp = Context.Render<MudMenuItem>(p => p.Add(x => x.Label, "Rename").Add(x => x.OnClick, () => clicks++));
+
+            await comp.Find(".mud-menu-item").ClickAsync(new MouseEventArgs());
+
+            clicks.Should().Be(1);
         }
 
         [Test]
