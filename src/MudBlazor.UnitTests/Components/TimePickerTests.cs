@@ -850,6 +850,98 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Escape drops the picked time without saving, even when AutoClose saves each pick next to custom actions.
+        /// Saving the time again would cut off its seconds.
+        /// </summary>
+        [Test]
+        public async Task Escape_WithAutoCloseAndActions_DoesNotSave()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var changes = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Time, new TimeSpan(10, 20, 45))
+                .Add(x => x.TimeChanged, changes.Add)
+                .Add(x => x.AutoClose, true)
+                .Add(x => x.PickerActions, _ => builder => builder.AddContent(0, "Cancel")));
+
+            await PressAsync(comp, keys, "Enter");
+            await PressAsync(comp, keys, "Escape");
+
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// ArrowUp and ArrowDown in the text box of a closed editable picker don't change a time the user can't see.
+        /// The next close would save it, and AutoClose with custom actions saved it at once.
+        /// </summary>
+        [TestCase("ArrowUp", false, false)]
+        [TestCase("ArrowDown", false, false)]
+        [TestCase("ArrowDown", true, false)]
+        [TestCase("ArrowUp", false, true)]
+        public async Task Editable_ArrowKeyWhileClosed_KeepsTime(string key, bool shift, bool autoCloseWithActions)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Editable, true)
+                .Add(x => x.Time, new TimeSpan(10, 20, 0))
+                .Add(x => x.TimeChanged, changes.Add)
+                .Add(x => x.AutoClose, autoCloseWithActions)
+                .Add(x => x.PickerActions, autoCloseWithActions ? _ => builder => builder.AddContent(0, "Cancel") : null));
+
+            await PressAsync(comp, keys, key, shift: shift);
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(10, 20, 0));
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Opening and closing the clock from the keyboard raises PickerOpened and PickerClosed once each, whichever keys do it.
+        /// </summary>
+        [TestCase("ArrowDown", "Escape")]
+        [TestCase("ArrowUp", "Alt+ArrowUp")]
+        [TestCase("Enter", "Escape")]
+        [TestCase("Enter", "Tab")]
+        public async Task OpenAndCloseFromKeyboard_RaisesEachEventOnce(string openWith, string closeWith)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var events = new List<string>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.PickerOpened, () => events.Add("opened"))
+                .Add(x => x.PickerClosed, () => events.Add("closed")));
+
+            await PressAsync(comp, keys, openWith);
+            await PressAsync(comp, keys, closeWith.Replace("Alt+", ""), alt: closeWith.StartsWith("Alt+"));
+
+            events.Should().Equal("opened", "closed");
+        }
+
+        /// <summary>
+        /// Opening with an arrow key shows the OpenTo view, as opening with a click does, not the view left from the last time.
+        /// </summary>
+        [Test]
+        public async Task ReopenWithArrowKey_StartsOnOpenToView()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(p => p.Add(x => x.Time, new TimeSpan(10, 20, 0)));
+
+            await PressAsync(comp, keys, "ArrowDown");
+            // ArrowRight moves to the minutes.
+            await PressAsync(comp, keys, "ArrowRight");
+            provider.Find(".mud-time-picker-hour").ClassList.Should().Contain("mud-time-picker-dial-hidden");
+            await PressAsync(comp, keys, "Escape");
+            await PressAsync(comp, keys, "ArrowDown");
+
+            provider.Find(".mud-time-picker-hour").ClassList.Should().NotContain("mud-time-picker-dial-hidden");
+        }
+
+        private static Task PressAsync(IRenderedComponent<MudTimePicker> comp, KeyInterceptorService keys, string key, bool shift = false, bool alt = false) =>
+            comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, AltKey = alt, Type = "keydown" }));
+
+        /// <summary>
         /// Escape on a picker without a time also resets the clock, so the arrow keys don't step from the dropped hour.
         /// </summary>
         [Test]

@@ -863,8 +863,9 @@ namespace MudBlazor
                 .HookKeyDown(HandleKeyDownAsync)
                 .When(CanHandleKeys, builder => builder
                     .OnKeyDownLiteral("Backspace", HandleBackspaceAsync)
-                    .OnKeyDownLiteral("Escape", () => CloseAsync(false))
-                    .OnKeyDownLiteral("Tab", () => CloseAsync(Open && PickerActions == null))));
+                    // Both keys also reach a closed picker, where there is nothing to close.
+                    .OnKeyDownLiteral("Escape", () => Open ? CloseAsync(false) : Task.CompletedTask)
+                    .OnKeyDownLiteral("Tab", () => Open ? CloseAsync(PickerActions == null) : Task.CompletedTask)));
         }
 
         private KeyOptions GetSpaceKeyOptions() => new(" ", preventDown: Editable ? "none" : "key+none");
@@ -1002,7 +1003,11 @@ namespace MudBlazor
             }
 
             await EnsureKeyInterceptorAsync();
-            await KeyInterceptorService.UpdateKeyAsync(ElementId, new("Escape", stopDown: "key+none"));
+            // The picker can be closed again while PickerOpened runs, and a closed picker has to let Escape through to a dialog around it.
+            if (Open)
+            {
+                await KeyInterceptorService.UpdateKeyAsync(ElementId, new("Escape", stopDown: "key+none"));
+            }
         }
 
         protected virtual async Task OnClosedAsync()
