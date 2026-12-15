@@ -1003,6 +1003,12 @@ namespace MudBlazor
 
         private async Task SelectAllClickAsync()
         {
+            // An open list has nothing to select while its options load, and selecting all of nothing would clear the selection.
+            if (!Items.Any(x => !x.Disabled && HasNonNullValue(x.Value)))
+            {
+                return;
+            }
+
             // Manage the fake tri-state of a checkbox
             if (!_selectAllChecked.HasValue)
             {
