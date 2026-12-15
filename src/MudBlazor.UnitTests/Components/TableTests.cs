@@ -4773,6 +4773,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A collapsed, checkable group row rendered without a table shows its header and leaves its checkbox unticked.
+        /// </summary>
+        [Test]
+        public void TableGrouping_CollapsedGroupRowWithoutTable_RendersHeader()
+        {
+            var comp = Context.Render<MudTableGroupRow<int>>(parameters => parameters
+                .Add(x => x.GroupDefinition, new TableGroupDefinition<int>(_ => "Numbers") { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.Items, new[] { 0, 1 }.GroupBy(_ => (object)"Numbers").Single())
+                .Add(x => x.Checkable, true)
+                .Add(x => x.HeaderTemplate, group => $"<th>{group.Key}</th>"));
+
+            comp.Find("th").TextContent.Should().Be("Numbers");
+            comp.FindComponent<MudCheckBox<bool?>>().Instance.ReadValue.Should().BeFalse();
+        }
+
+        /// <summary>
         /// Row selection checkboxes have a localized accessible name.
         /// </summary>
         [Test]
