@@ -1139,6 +1139,135 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A field whose value changes while its form is being removed doesn't make the removed form report a new validity.
+        /// </summary>
+        [Test]
+        public async Task Form_FieldFilledAfterDispose_DoesNotRaiseIsValidChanged()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid))
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required")));
+            IForm form = comp.Instance;
+            var field = comp.FindComponent<MudTextField<string>>().Instance;
+
+            comp.Instance.Dispose();
+            form.Remove(field);
+            form.UpdateValidity(field);
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+
+            isValidChanges.Should().Equal(false);
+        }
+
+        /// <summary>
+        /// Every kind of required field, each built by a function that takes whether the field is filled.
+        /// </summary>
+        private static IEnumerable<TestCaseData> FieldsFilledByCode()
+        {
+            yield return Field<MudTextField<string>>("Text", nameof(MudTextField<string>.Value), "Ada");
+            yield return Field<MudTextField<string>>("Mask", nameof(MudTextField<string>.Value), "123", (nameof(MudTextField<string>.Mask), new PatternMask("000")));
+            yield return Field<MudNumericField<int?>>("Number", nameof(MudNumericField<int?>.Value), 5);
+            yield return Field<MudAutocomplete<string>>("Autocomplete", nameof(MudAutocomplete<string>.Value), "Ada");
+            yield return Field<MudSelect<string>>("Select", nameof(MudSelect<string>.Value), "Ada");
+            yield return Field<MudSelect<int>>("MultiSelect", nameof(MudSelect<int>.SelectedValues), new[] { 1, 2 }, (nameof(MudSelect<int>.MultiSelection), true));
+            yield return Field<MudCheckBox<bool>>("CheckBox", nameof(MudCheckBox<bool>.Value), true);
+            yield return Field<MudSwitch<bool>>("Switch", nameof(MudSwitch<bool>.Value), true);
+            yield return Field<MudRadioGroup<string>>("RadioGroup", nameof(MudRadioGroup<string>.Value), "Ada");
+            yield return Field<MudDatePicker>("DatePicker", nameof(MudDatePicker.Date), new DateTime(2026, 5, 10));
+            yield return Field<MudFileUpload<IReadOnlyList<string>>>("FileUpload", nameof(MudFileUpload<IReadOnlyList<string>>.Files), new[] { "cv.pdf" });
+
+            static TestCaseData Field<TField>(string name, string valueParameter, object value, (string Name, object Value)? option = null) where TField : IComponent
+            {
+                return new TestCaseData((Func<bool, RenderFragment>)(filled => builder =>
+                {
+                    builder.OpenComponent<TField>(0);
+                    builder.AddComponentParameter(1, "Required", true);
+                    if (option is not null)
+                    {
+                        builder.AddComponentParameter(2, option.Value.Name, option.Value.Value);
+                    }
+                    builder.AddComponentParameter(3, valueParameter, filled ? value : null);
+                    builder.CloseComponent();
+                })).SetArgDisplayNames(name);
+            }
+        }
+
+        /// <summary>
+        /// Filling an untouched required field by code makes the form valid without touching it, and emptying the field makes the form invalid again.
+        /// </summary>
+        [TestCaseSource(nameof(FieldsFilledByCode))]
+        public async Task Form_RequiredFieldFilledAndEmptiedByCode_UpdatesValidity(Func<bool, RenderFragment> field)
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var isValidChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsValidChanged, (bool valid) => isValidChanges.Add(valid))
+                .Add(x => x.ChildContent, field(false)));
+            isValidChanges.Should().Equal(false);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, field(true)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+
+            isValidChanges.Should().Equal(false, true);
+            comp.Instance.IsValid.Should().BeTrue();
+            comp.Instance.IsTouched.Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, field(false)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+
+            isValidChanges.Should().Equal(false, true, false);
+            comp.Instance.IsValid.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Emptying an untouched required field by code makes the form invalid without showing an error.
+        /// </summary>
+        [Test]
+        public async Task Form_RequiredFieldEmptiedByCode_BecomesInvalidWithoutError()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required", "Ada")));
+            comp.Instance.IsValid.Should().BeTrue();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Name", "Name is required")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+
+            comp.Instance.IsValid.Should().BeFalse();
+            comp.Instance.IsTouched.Should().BeFalse();
+            comp.Instance.Errors.Should().BeEmpty();
+            comp.FindComponent<MudTextField<string>>().Instance.GetState(x => x.Error).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Filling a required editor of an inline edited grid row by code updates the form the grid is bound to.
+        /// </summary>
+        [Test]
+        public async Task Form_RequiredInlineEditorFilledByCode_BecomesValid()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var comp = Context.Render<MudForm>();
+            IForm rowValidator = new DataGridInlineEditValidator(() => comp.Instance);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Editor(null)));
+            comp.Instance.IsValid.Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Editor("Ada")));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(300)));
+            comp.Instance.IsValid.Should().BeTrue();
+
+            RenderFragment Editor(string value) => builder =>
+            {
+                builder.OpenComponent<CascadingValue<IForm>>(0);
+                builder.AddComponentParameter(1, nameof(CascadingValue<IForm>.Value), rowValidator);
+                builder.AddComponentParameter(2, nameof(CascadingValue<IForm>.ChildContent), RequiredField("Name", "Name is required", value));
+                builder.CloseComponent();
+            };
+        }
+
+        /// <summary>
         /// Builds a contact section with a required name, a masked phone and an optional required company, empty or loaded with a record.
         /// </summary>
         private static RenderFragment ContactFields(bool loaded, bool showCompany) => builder =>
