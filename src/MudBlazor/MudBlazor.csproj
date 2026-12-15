@@ -218,6 +218,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="MudBlazor.Docs" />
+    <InternalsVisibleTo Include="MudBlazor.Docs.Compiler" />
     <InternalsVisibleTo Include="MudBlazor.UnitTests.Shared" />
     <InternalsVisibleTo Include="MudBlazor.UnitTests" />
     <InternalsVisibleTo Include="MudBlazor.UnitTests.Docs" />

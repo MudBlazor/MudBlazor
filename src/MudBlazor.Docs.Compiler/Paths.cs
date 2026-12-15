@@ -36,6 +36,9 @@ public static class Paths
 
     public static string ApiDocumentationFilePath => Path.Join(ApiDocumentationPath, ApiDocumentationFile);
 
+    // Code/ folders under Pages are git-ignored, and the name ends in Code.html so SectionContent finds it as an embedded resource.
+    public static string DefaultThemeCssFilePath => Path.Join(DocsDirPath, "Pages", "Getting Started", "Installation", "Code", "InstallationDefaultThemeCssCode.html");
+
     // Stamp files live in obj/ (git-ignored, never a Compile input). They record that the generator validated its output against the current inputs, so the generated .cs keeps its old timestamp when content is unchanged and does not force a full Docs recompile after every library rebuild.
     private static string StampDirPath => Path.Join(DocsDirPath, "obj");
 
