@@ -858,6 +858,10 @@ namespace MudBlazor
             {
                 SelectedItemsChanged.InvokeAsync(SelectedItems);
             }
+
+            // The toolbar and row classes can depend on the selection.
+            // Render last, because a row that renders with an outdated checkbox raises SelectedItemsChanged.
+            InvokeAsync(StateHasChanged);
         }
 
         /// <summary>
@@ -1036,6 +1040,9 @@ namespace MudBlazor
             {
                 SelectedItemsChanged.InvokeAsync(SelectedItems);
             }
+
+            // Render last, as in OnHeaderCheckboxClicked.
+            InvokeAsync(StateHasChanged);
         }
 
         /// <summary>

@@ -133,7 +133,7 @@ namespace MudBlazor
         internal bool? GetGroupCheckedState(IEnumerable<T>? items)
         {
             var rowGroupItems = items?.ToList() ?? new List<T>();
-            var itemsCount = Selection.Intersect(rowGroupItems).Count();
+            var itemsCount = rowGroupItems.Count(Selection.Contains);
             var selectAll = itemsCount == rowGroupItems.Count;
             var indeterminate = !selectAll && itemsCount > 0 && Selection.Count > 0;
             return indeterminate ? null : selectAll;

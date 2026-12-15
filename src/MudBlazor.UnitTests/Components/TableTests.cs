@@ -5028,6 +5028,135 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Content derived from the selection must follow the select-all checkbox, like it follows the row checkboxes.
+        /// </summary>
+        [Test]
+        public async Task TableMultiSelection_SelectionDerivedContent_FollowsSelectAllCheckbox()
+        {
+            var comp = Context.Render<TableSelectionDerivedContentTest>();
+
+            await comp.Find("thead .mud-checkbox input").ChangeAsync(true);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("4");
+            comp.FindAll("tbody tr.row-selected").Should().HaveCount(4);
+
+            await comp.Find("thead .mud-checkbox input").ChangeAsync(false);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("0");
+            comp.FindAll("tbody tr.row-selected").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Content derived from the selection must follow a group checkbox.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_SelectionDerivedContent_FollowsGroupCheckbox()
+        {
+            var comp = Context.Render<TableSelectionDerivedContentTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            await table.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(item => item % 2))
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var firstGroup = () => comp.FindComponents<MudTableGroupRow<int>>()[0].FindComponent<MudCheckBox<bool?>>().Find("input");
+
+            await firstGroup().ChangeAsync(true);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("2");
+            comp.FindAll("tbody tr.row-selected").Should().HaveCount(2);
+
+            await firstGroup().ChangeAsync(false);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("0");
+            comp.FindAll("tbody tr.row-selected").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The checkbox of a collapsed group must follow a selection that the page changes (#7187).
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_CollapsedGroupCheckbox_FollowsSelectedItems()
+        {
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1, 2, 3])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(item => item % 2) { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var evenGroup = () => comp.FindComponents<MudCheckBox<bool?>>()[0];
+            Task SelectAsync(params int[] items) => comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, [.. items]));
+
+            await evenGroup().Find("input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0, 2]);
+
+            await SelectAsync();
+            evenGroup().Instance.ReadValue.Should().BeFalse("nothing is selected");
+
+            await SelectAsync(0, 1);
+            evenGroup().Instance.ReadValue.Should().BeNull("one of its two items is selected");
+
+            await SelectAsync(0, 2);
+            evenGroup().Instance.ReadValue.Should().BeTrue("both of its items are selected");
+
+            await SelectAsync();
+            await evenGroup().Find("input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0, 2], "one click selects the group again");
+        }
+
+        /// <summary>
+        /// A collapsed group stays checked when its items are loaded again and the comparer finds them in the selection.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_CollapsedGroupCheckbox_UsesComparer()
+        {
+            var comp = Context.Render<MudTable<string>>(parameters => parameters
+                .Add(x => x.Items, ["a", "b"])
+                .Add(x => x.Comparer, StringComparer.OrdinalIgnoreCase)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.GroupBy, new TableGroupDefinition<string>(_ => "Letters") { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            await comp.Find(".mud-checkbox input").ChangeAsync(true);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Items, ["A", "B"]));
+
+            comp.FindComponent<MudCheckBox<bool?>>().Instance.ReadValue.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// A clicked group checkbox shows what is selected when the page removes items in <c>SelectedItemsChanged</c>.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_GroupCheckbox_FollowsSelectionTrimmedByCallback([Values] bool expanded)
+        {
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemsChanged, items => items.Remove(1))
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(_ => "Numbers") { Expandable = true, IsInitiallyExpanded = expanded })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var group = () => comp.FindComponent<MudCheckBox<bool?>>();
+
+            await group().Find("input").ChangeAsync(true);
+
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0]);
+            group().Instance.ReadValue.Should().BeNull("one of its two items is selected");
+        }
+
+        /// <summary>
+        /// A collapsed, checkable group row rendered without a table shows its header and leaves its checkbox unticked.
+        /// </summary>
+        [Test]
+        public void TableGrouping_CollapsedGroupRowWithoutTable_RendersHeader()
+        {
+            var comp = Context.Render<MudTableGroupRow<int>>(parameters => parameters
+                .Add(x => x.GroupDefinition, new TableGroupDefinition<int>(_ => "Numbers") { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.Items, new[] { 0, 1 }.GroupBy(_ => (object)"Numbers").Single())
+                .Add(x => x.Checkable, true)
+                .Add(x => x.HeaderTemplate, group => $"<th>{group.Key}</th>"));
+
+            comp.Find("th").TextContent.Should().Be("Numbers");
+            comp.FindComponent<MudCheckBox<bool?>>().Instance.ReadValue.Should().BeFalse();
+        }
+
+        /// <summary>
         /// Row selection checkboxes have a localized accessible name.
         /// </summary>
         [Test]
