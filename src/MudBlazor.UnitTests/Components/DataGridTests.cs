@@ -10018,6 +10018,102 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An app that clears SelectedItem, for example when it closes a details panel, deselects the row, so the next click selects it again.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldDeselectRowWhenCleared()
+        {
+            string selectedItem = null;
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item)
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            selections.Clear();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, null));
+            comp.Instance.Selection.Should().BeEmpty();
+            selections.Should().ContainSingle().Which.Should().BeEmpty();
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            selectedItem.Should().Be("Latte");
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte");
+        }
+
+        /// <summary>
+        /// Clearing SelectedItem when no row is selected anymore, after a click on the row or after the app cleared SelectedItems, reports nothing new.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldNotReportSelectionWhenNothingIsSelected([Values] bool deselectByClick)
+        {
+            string selectedItem = null;
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item)
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+
+            if (deselectByClick)
+            {
+                await comp.FindAll("tbody tr")[0].ClickAsync();
+            }
+            else
+            {
+                await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, null));
+            }
+
+            selections.Clear();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, null));
+
+            comp.Instance.Selection.Should().BeEmpty();
+            selections.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// With MultiSelection, SelectedItem is only the last clicked row, so clearing it keeps the selected rows.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldKeepMultiSelectionWhenCleared()
+        {
+            string selectedItem = null;
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, null));
+
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+        }
+
+        /// <summary>
+        /// An app that clears SelectedItem and assigns SelectedItems in the same render gets the rows it assigned.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldNotReplaceSelectedItemsWhenCleared()
+        {
+            string selectedItem = null;
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item)
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            selections.Clear();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SelectedItem, null)
+                .Add(x => x.SelectedItems, ["Mocha"]));
+
+            comp.Instance.Selection.Should().BeEquivalentTo("Mocha");
+            selections.Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Clicks a row, then sets SelectedItem to the reported value as a page with <c>@bind-SelectedItem</c> does.
         /// </summary>
         private static async Task ClickRowAndPassBackSelectedItemAsync<T>(IRenderedComponent<MudDataGrid<T>> comp, int index, Func<T> selectedItem)
