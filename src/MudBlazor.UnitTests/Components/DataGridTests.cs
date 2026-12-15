@@ -1692,6 +1692,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Unparsable text in the form edit dialog's int editor keeps its conversion error and blocks Save, although the grid stores 0 for the failed value.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_UnparsableNumber_KeepsErrorAndBlocksSave()
+        {
+            var comp = Context.Render<DataGridFormEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFormEditTest.Model>>();
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await comp.FindAll(".mud-dialog input")[1].ChangeAsync(new ChangeEventArgs { Value = "1..2" });
+
+            comp.FindAll(".mud-dialog input")[1].GetAttribute("aria-invalid").Should().Be("true");
+
+            await comp.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            comp.FindAll("div.mud-dialog").Should().ContainSingle();
+            dataGrid.Instance.Items.First().Age.Should().Be(45);
+        }
+
+        /// <summary>
         /// Closing the form edit dialog by clicking outside it raises CanceledEditingItem and ends the edit (#12856).
         /// </summary>
         [Test]
