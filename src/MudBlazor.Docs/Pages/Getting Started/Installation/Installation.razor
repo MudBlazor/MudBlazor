@@ -66,14 +66,14 @@
                         <Description>Add the following to your HTML head section, it's either <CodeInline>index.html</CodeInline> or <CodeInline>_Layout.cshtml</CodeInline>/<CodeInline>_Host.cshtml</CodeInline>/<CodeInline>App.razor</CodeInline> depending on whether you're running WebAssembly or Server.</Description>
                     </SectionHeader>
                     <SectionContent Codes="@([
-                        new CodeFile(".NET 9 or later",nameof(InstallationManualCssFontsExample)),
+                        new CodeFile(".NET 9 or later", nameof(InstallationManualCssFontsExample)),
                         new CodeFile("WebAssembly Standalone", nameof(InstallationManualCssFontsExampleWasmStandalone)),
                     ])" />
                     <SectionHeader Class="mt-6">
                         <Description>Next, add the MudBlazor js file next to the default Blazor script at the end:</Description>
                     </SectionHeader>
                     <SectionContent Codes="@([
-                        new CodeFile(".NET 9 or later",nameof(InstallScriptManual)),
+                        new CodeFile(".NET 9 or later", nameof(InstallScriptManual)),
                         new CodeFile("WebAssembly Standalone", nameof(InstallScriptManualWasmStandalone)),
                     ])" />
                     <SectionHeader Class="mt-6">
@@ -147,9 +147,7 @@
                         If your policy doesn't allow inline <CodeInline>&lt;style&gt;</CodeInline> elements, use the static CSS option.
                     </MudAlert>
                     <MudAlert Class="mt-4" Severity="Severity.Info">
-                        Without <CodeInline>&lt;MudThemeProvider /&gt;</CodeInline> there is no C# theme state:
-                        <CodeInline>IsDarkMode</CodeInline>, <CodeInline>Theme</CodeInline>, and <CodeInline>CurrentPalette</CodeInline> are unavailable,
-                        and new variables added in a MudBlazor update must be copied into your file by hand.
+                        Without <CodeInline>&lt;MudThemeProvider /&gt;</CodeInline> there is no C# theme state: <CodeInline>IsDarkMode</CodeInline>, <CodeInline>Theme</CodeInline>, and <CodeInline>CurrentPalette</CodeInline> are unavailable, and new variables added in a MudBlazor update must be copied into your file by hand.
                         All other providers, such as <CodeInline>&lt;MudPopoverProvider /&gt;</CodeInline>, are still required.
                     </MudAlert>
                 </Description>
@@ -161,8 +159,7 @@
                         <Description>
                             Add <CodeInline>&lt;MudThemeProvider /&gt;</CodeInline> to your layout as shown in <b>Add Components</b> above.
                             It renders the variables as an inline <CodeInline>&lt;style&gt;</CodeInline> block and re-renders them whenever its parameters change.
-                            Choose this when you change the theme at runtime: binding <CodeInline>IsDarkMode</CodeInline>, following the system dark mode,
-                            or swapping <CodeInline>Theme</CodeInline> from C#.
+                            Choose this when you change the theme at runtime: binding <CodeInline>IsDarkMode</CodeInline>, following the system dark mode, or swapping <CodeInline>Theme</CodeInline> from C#.
                             See <MudLink Href="/customization/overview">Customization</MudLink> for building your own <CodeInline>MudTheme</CodeInline>.
                         </Description>
                     </SectionHeader>
@@ -171,8 +168,7 @@
                 <DocsPageSection>
                     <SectionHeader Title="Option 2: Static CSS">
                         <Description>
-                            Copy the default theme below into a file such as <CodeInline>wwwroot/mudblazor-theme.css</CodeInline>, edit the values you want to change,
-                            and reference it after <CodeInline>MudBlazor.min.css</CodeInline> in your HTML head.
+                            Copy the default theme below into a file such as <CodeInline>wwwroot/mudblazor-theme.css</CodeInline>, edit the values you want to change, and reference it after <CodeInline>MudBlazor.min.css</CodeInline> in your HTML head.
                             The dark palette is applied through the <CodeInline>prefers-color-scheme</CodeInline> media query; remove that block to stay in light mode.
                         </Description>
                     </SectionHeader>
