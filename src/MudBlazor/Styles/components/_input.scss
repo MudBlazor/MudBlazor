@@ -71,23 +71,22 @@
   &.mud-input-filled {
     position: relative;
     transition: background-color 200ms cubic-bezier(0, 0, 0.2, 1) 0ms;
-    // light-dark() follows the color-scheme that .mud-input sets from the theme, so the fill lightens in dark mode.
-    background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
+    background-color: rgba(0, 0, 0, 0.09);
     border-top-left-radius: 4px;
     border-top-right-radius: 4px;
 
     @media(hover: hover) and (pointer: fine) {
       &:hover {
-        background-color: light-dark(rgba(0, 0, 0, 0.13), rgba(255, 255, 255, 0.13));
+        background-color: rgba(0, 0, 0, 0.13);
       }
     }
 
     &.mud-focused {
-      background-color: light-dark(rgba(0, 0, 0, 0.09), rgba(255, 255, 255, 0.09));
+      background-color: rgba(0, 0, 0, 0.09);
     }
 
     &.mud-disabled {
-      background-color: var(--mud-palette-action-disabled-background);
+      background-color: rgba(0, 0, 0, 0.12);
     }
 
     &.mud-input-adorned-start {
