@@ -2778,6 +2778,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clicking a month after the arrow keys moved to a longer one picks it, even when it doesn't have the day they moved to.
+        /// </summary>
+        [Test]
+        public async Task DatePicker_ClickShorterMonthAfterArrowKey_PicksMonth()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 1, 31))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.OpenTo, OpenTo.Month)
+                .Add(x => x.FixDay, 1));
+
+            // ArrowLeft goes from January 31 to December 31.
+            await PressKeysAsync(comp, keys, "Enter", "ArrowLeft");
+            await provider.FindAll("button.mud-picker-month")[1].ClickAsync();
+
+            changes.Should().Equal(new DateTime(2024, 2, 1));
+        }
+
+        /// <summary>
         /// The calendar never disables a year, so a picker for years picks one even when its fixed day is before MinDate.
         /// </summary>
         [TestCase("Enter")]
