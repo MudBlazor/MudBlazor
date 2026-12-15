@@ -48,6 +48,7 @@ namespace MudBlazor
         private int _columnOrderParameterGeneration;
         private readonly HashSet<Column<T>> _columnsWithInitialOrderPlacement = [];
         internal HashSet<T> _openHierarchies;
+        private int _expandSingleRowRequest;
         private HashSet<T> _initialExpansions;
         private Func<T, bool>? _initialExpandedFunc = null;
         private Func<T, bool>? _buttonDisabledFunc = null;
@@ -1078,13 +1079,22 @@ namespace MudBlazor
             }
         }
 
-        private async Task CleanupStaleSelectionsAsync()
+        private async Task CleanupStaleSelectionsAsync(bool selectedItemsReplaced = false)
         {
             if (Selection.Count == 0 && _selectedItemState.Value is null)
                 return;
 
             var currentItems = BuildCurrentItemsSet();
             var (selectionChanged, selectedItemChanged) = PruneSelectionAndSelectedItem(currentItems);
+
+            if (selectionChanged && selectedItemsReplaced)
+            {
+                // The app passed a selection together with the new items, so publish that one.
+                // What is left of the old one would overwrite it.
+                Selection.Clear();
+                Selection.UnionWith(_selectedItemsState.Value ?? []);
+                Selection.IntersectWith(currentItems);
+            }
 
             if (!selectionChanged && !selectedItemChanged)
                 return;
@@ -1817,17 +1827,17 @@ namespace MudBlazor
                 await ClearCurrentSortings();
         }
 
-        private async Task OnItemsChangedAsync(ParameterChangedEventArgs<IEnumerable<T>?> args)
+        private async Task OnItemsChangedAsync(ParameterChangedContext context)
         {
             // Always clean up stale selections when Items is reassigned.
             // For INotifyCollectionChanged (e.g., ObservableCollection), the event handler
             // additionally handles incremental changes (add/remove without reassigning).
-            await CleanupStaleSelectionsAsync();
+            await CleanupStaleSelectionsAsync(selectedItemsReplaced: context.ParameterStates.TryGetValue(nameof(SelectedItems), out _));
             CleanupStaleHierarchyExpansions();
 
             OnPagerStateChanged();
             SetupGrouping();
-            ApplyInitialExpansionForItems(args.Value);
+            ApplyInitialExpansionForItems(Items);
             SetupCollectionChangeTracking();
         }
 
@@ -1835,6 +1845,16 @@ namespace MudBlazor
         {
             if (args.Value is null)
             {
+                // The app can assign other rows to SelectedItems in the same render, and the handler of that parameter selects them.
+                var hasOtherSelectedItems = _selectedItemsState.Value is { Count: > 0 } selectedItems && !selectedItems.SetEquals(Selection);
+
+                // With MultiSelection, SelectedItem is only the last clicked row, so clearing it leaves the selection alone.
+                if (!MultiSelection && !args.IsChildOriginatedChange && Selection.Count > 0 && !hasOtherSelectedItems)
+                {
+                    Selection.Clear();
+                    await FireSelectionChangedEventsAsync();
+                }
+
                 return;
             }
 
@@ -1892,13 +1912,7 @@ namespace MudBlazor
             // If user changes the ExpandSingleRow parameter, clear all open hierarchies except the first
             if (_openHierarchies.Count > 0)
             {
-                var first = _openHierarchies.First();
-                foreach (var item in _openHierarchies.Skip(1))
-                {
-                    await InvokeHierarchyVisibilityToggledAsync(new(item, false));
-                }
-                _openHierarchies.Clear();
-                _openHierarchies.Add(first);
+                await TryCollapseOtherHierarchiesAsync(_openHierarchies.First());
                 await InvokeAsync(StateHasChanged);
             }
         }
@@ -3872,15 +3886,15 @@ namespace MudBlazor
         /// <param name="item">The item whose hierarchy visibility is to be toggled.</param>
         public async Task ToggleHierarchyVisibilityAsync(T item)
         {
-            // if ExpandSingleRow is true, clear all open hierarchies, which will immediately add the item that was clicked.
+            // With ExpandSingleRow, the other rows close before the clicked one opens.
             if (_expandSingleRowState.Value)
             {
-                var itemWasOpen = _openHierarchies.Contains(item);
-                foreach (var openedHierarchy in _openHierarchies.Where(x => x != null && !x.Equals(item)))
+                if (!await TryCollapseOtherHierarchiesAsync(item))
                 {
-                    await InvokeHierarchyVisibilityToggledAsync(new(openedHierarchy, false));
+                    return;
                 }
-                _openHierarchies.Clear();
+
+                var itemWasOpen = _openHierarchies.Remove(item);
                 _openHierarchies.Add(item);
                 if (!itemWasOpen)
                 {
@@ -3902,6 +3916,31 @@ namespace MudBlazor
             }
 
             await InvokeAsync(StateHasChanged);
+        }
+
+        /// <summary>
+        /// Collapses every open hierarchy except the one of the specified item.
+        /// </summary>
+        /// <returns><c>false</c> when another row was toggled while a callback ran, which makes this request outdated.</returns>
+        private async Task<bool> TryCollapseOtherHierarchiesAsync(T item)
+        {
+            var request = ++_expandSingleRowRequest;
+
+            // The user can toggle another row while a callback is awaited, so the loop needs its own list.
+            foreach (var openedHierarchy in _openHierarchies.Where(x => !_openHierarchies.Comparer.Equals(x, item)).ToList())
+            {
+                if (_openHierarchies.Remove(openedHierarchy))
+                {
+                    await InvokeHierarchyVisibilityToggledAsync(new(openedHierarchy, false));
+                }
+
+                if (request != _expandSingleRowRequest)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private async Task InvokeHierarchyVisibilityToggledAsync(DataGridHierarchyVisibilityToggledEventArgs<T> args)

@@ -211,7 +211,8 @@ namespace MudBlazor
                     new DateTime(
                         calendar.GetYear(month),
                         calendar.GetMonth(month),
-                        calendar.GetDayOfMonth(_selectedDate.Value),
+                        // The arrow keys can have moved to a month that is longer than the clicked one.
+                        Math.Min(calendar.GetDayOfMonth(_selectedDate.Value), calendar.GetDaysInMonth(calendar.GetYear(month), calendar.GetMonth(month))),
                         calendar.GetHour(_selectedDate.Value),
                         calendar.GetMinute(_selectedDate.Value),
                         calendar.GetSecond(_selectedDate.Value),
