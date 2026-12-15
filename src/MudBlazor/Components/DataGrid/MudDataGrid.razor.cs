@@ -1078,13 +1078,22 @@ namespace MudBlazor
             }
         }
 
-        private async Task CleanupStaleSelectionsAsync()
+        private async Task CleanupStaleSelectionsAsync(bool selectedItemsReplaced = false)
         {
             if (Selection.Count == 0 && _selectedItemState.Value is null)
                 return;
 
             var currentItems = BuildCurrentItemsSet();
             var (selectionChanged, selectedItemChanged) = PruneSelectionAndSelectedItem(currentItems);
+
+            if (selectionChanged && selectedItemsReplaced)
+            {
+                // The app passed a selection together with the new items, so publish that one.
+                // What is left of the old one would overwrite it.
+                Selection.Clear();
+                Selection.UnionWith(_selectedItemsState.Value ?? []);
+                Selection.IntersectWith(currentItems);
+            }
 
             if (!selectionChanged && !selectedItemChanged)
                 return;
@@ -1817,17 +1826,17 @@ namespace MudBlazor
                 await ClearCurrentSortings();
         }
 
-        private async Task OnItemsChangedAsync(ParameterChangedEventArgs<IEnumerable<T>?> args)
+        private async Task OnItemsChangedAsync(ParameterChangedContext context)
         {
             // Always clean up stale selections when Items is reassigned.
             // For INotifyCollectionChanged (e.g., ObservableCollection), the event handler
             // additionally handles incremental changes (add/remove without reassigning).
-            await CleanupStaleSelectionsAsync();
+            await CleanupStaleSelectionsAsync(selectedItemsReplaced: context.ParameterStates.TryGetValue(nameof(SelectedItems), out _));
             CleanupStaleHierarchyExpansions();
 
             OnPagerStateChanged();
             SetupGrouping();
-            ApplyInitialExpansionForItems(args.Value);
+            ApplyInitialExpansionForItems(Items);
             SetupCollectionChangeTracking();
         }
 
