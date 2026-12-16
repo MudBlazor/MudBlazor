@@ -80,7 +80,9 @@ namespace MudBlazor
                 SetSelectedItemAsync = x => dataGrid.SetSelectedItemAsync(x, sourceItem),
                 StartEditingItemAsync = () => dataGrid.SetEditingItemAsync(sourceItem),
                 CancelEditingItemAsync = () => dataGrid.CancelEditingItemAsync(),
-                CommitEditingItemAsync = () => dataGrid.CommitInlineEditAsync(),
+                CommitEditingItemAsync = () => dataGrid.EditMode == DataGridEditMode.Cell
+                    ? dataGrid.CommitItemChangesAsync(item)
+                    : dataGrid.CommitInlineEditAsync(),
                 ToggleHierarchyVisibilityForItemAsync = () => dataGrid.ToggleHierarchyVisibilityAsync(sourceItem),
                 GetGroupIcon = (expanded, rightToLeft) => dataGrid.GetGroupIcon(expanded, rightToLeft),
             };
@@ -107,12 +109,23 @@ namespace MudBlazor
             public required Func<Task> CancelEditingItemAsync { get; init; }
 
             /// <summary>
-            /// The function which commits inline edits and exits edit mode.
+            /// The function which commits the current edit.
             /// </summary>
             /// <remarks>
-            /// This action is only relevant when <see cref="MudDataGrid{T}.EditMode"/> is set to
-            /// <see cref="DataGridEditMode.Inline"/>. It validates, persists changes to the source item,
-            /// and exits edit mode.
+            /// <para>
+            /// When <see cref="MudDataGrid{T}.EditMode"/> is <see cref="DataGridEditMode.Inline"/>, it validates, persists
+            /// changes to the source item, and exits edit mode.
+            /// </para>
+            /// <para>
+            /// When <see cref="MudDataGrid{T}.EditMode"/> is <see cref="DataGridEditMode.Cell"/>, it raises
+            /// <see cref="MudDataGrid{T}.CommittedItemChanges"/> and <see cref="MudDataGrid{T}.CommittedItemChanged"/> for the item.
+            /// Standard columns do this on their own, but a control inside an <see cref="Column{T}.EditTemplate"/> changes the item
+            /// without the grid noticing, so call this after the control has updated the item, for example
+            /// <c>@bind-Value:after="context.Actions.CommitEditingItemAsync"</c>.
+            /// </para>
+            /// <para>
+            /// It does nothing in <see cref="DataGridEditMode.Form"/> mode, which has its own Save button.
+            /// </para>
             /// </remarks>
             public Func<Task> CommitEditingItemAsync { get; init; } = () => Task.CompletedTask;
 

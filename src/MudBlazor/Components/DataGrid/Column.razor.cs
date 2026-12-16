@@ -478,13 +478,24 @@ namespace MudBlazor
         /// <para>
         /// When <see cref="MudDataGrid{T}.EditMode"/> is <see cref="DataGridEditMode.Cell"/>, standard columns commit
         /// their value automatically on change. Custom controls inside an <see cref="EditTemplate"/> do not trigger
-        /// <see cref="MudDataGrid{T}.CommittedItemChanges"/> automatically. Track changes directly in a value-changed
-        /// handler instead:
+        /// <see cref="MudDataGrid{T}.CommittedItemChanges"/> automatically. Either track changes directly in a value-changed
+        /// handler:
         /// </para>
         /// <code>
         /// &lt;EditTemplate&gt;
         ///     &lt;MudDatePicker Date="@context.Item.Date"
         ///         DateChanged="@(d => { context.Item.Date = d; TrackChange(context.Item); })" /&gt;
+        /// &lt;/EditTemplate&gt;
+        /// </code>
+        /// <para>
+        /// or keep the binding and commit afterwards with <see cref="CellContext{T}.CellActions.CommitEditingItemAsync"/>:
+        /// </para>
+        /// <code>
+        /// &lt;EditTemplate&gt;
+        ///     &lt;MudSelect T="int" @bind-Value="context.Item.Position"
+        ///         @bind-Value:after="context.Actions.CommitEditingItemAsync"&gt;
+        ///         ...
+        ///     &lt;/MudSelect&gt;
         /// &lt;/EditTemplate&gt;
         /// </code>
         /// </remarks>

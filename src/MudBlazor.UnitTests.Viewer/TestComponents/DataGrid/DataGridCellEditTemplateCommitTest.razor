@@ -1,0 +1,57 @@
+<MudDataGrid T="Model" Items="@_items" ReadOnly="false" EditMode="@DataGridEditMode.Cell"
+             CommittedItemChanges="OnCommittedItemChangesAsync"
+             CommittedItemChanged="OnCommittedItemChangedAsync">
+    <Columns>
+        <PropertyColumn Property="x => x.Name" />
+        <TemplateColumn Title="Committing">
+            <EditTemplate>
+                <MudSelect T="string" Class="committing-select" @bind-Value="context.Item.Position"
+                           @bind-Value:after="context.Actions.CommitEditingItemAsync">
+                    <MudSelectItem Value="@("Dev")" />
+                    <MudSelectItem Value="@("QA")" />
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+        <TemplateColumn Title="Not committing">
+            <EditTemplate>
+                <MudSelect T="string" Class="plain-select" @bind-Value="context.Item.Team">
+                    <MudSelectItem Value="@("Red")" />
+                    <MudSelectItem Value="@("Blue")" />
+                </MudSelect>
+            </EditTemplate>
+        </TemplateColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private readonly List<Model> _items = new()
+    {
+        new Model { Name = "John", Position = "Dev", Team = "Red" },
+        new Model { Name = "Johanna", Position = "Dev", Team = "Red" }
+    };
+
+    public List<(string Name, string Position)> CommittedItemChangesCalls { get; } = new();
+
+    public int CommittedItemChangedCount { get; private set; }
+
+    public class Model
+    {
+        public required string Name { get; set; }
+
+        public string? Position { get; set; }
+
+        public string? Team { get; set; }
+    }
+
+    private Task<DataGridEditFormAction> OnCommittedItemChangesAsync(Model item)
+    {
+        CommittedItemChangesCalls.Add((item.Name, item.Position ?? string.Empty));
+        return Task.FromResult(DataGridEditFormAction.Close);
+    }
+
+    private Task OnCommittedItemChangedAsync(Model item)
+    {
+        CommittedItemChangedCount++;
+        return Task.CompletedTask;
+    }
+}
