@@ -187,8 +187,6 @@ namespace MudBlazor
                 return;
             }
 
-            ParentMenu?.TrackClickedItem(this);
-
             // Invoke the user's handler first, before navigating or closing the menu.
             if (OnClick.HasDelegate)
             {
