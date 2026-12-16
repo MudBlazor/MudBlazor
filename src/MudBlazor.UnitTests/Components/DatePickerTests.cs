@@ -2801,6 +2801,54 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A year without February 29 cannot be picked, and the keyboard still works for the next leap year.
+        /// </summary>
+        [TestCase("Enter")]
+        [TestCase(" ")]
+        [TestCase("Tab")]
+        [TestCase("Click")]
+        public async Task DatePicker_FixedLeapDay_RejectsMissingDayAndPicksNextLeapYear(string pick)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 2, 29))
+                .Add(x => x.DateChanged, changes.Add)
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.FixMonth, 2)
+                .Add(x => x.FixDay, 29));
+
+            await PressKeysAsync(comp, keys, "ArrowDown");
+            if (pick == "Click")
+            {
+                await provider.FindAll("div.mud-picker-year").Single(x => x.TrimmedText() == "2025").ClickAsync();
+            }
+            else
+            {
+                await PressKeysAsync(comp, keys, "ArrowDown", pick);
+            }
+
+            changes.Should().BeEmpty();
+            if (pick == "Tab")
+            {
+                provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+                await PressKeysAsync(comp, keys, "ArrowDown");
+            }
+
+            provider.FindAll("div.mud-popover-open").Should().ContainSingle();
+            if (pick is "Click" or "Tab")
+            {
+                await PressKeysAsync(comp, keys, "ArrowDown");
+            }
+
+            await PressKeysAsync(comp, keys, "ArrowDown", "ArrowDown", "ArrowDown", "Enter");
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            changes.Should().Equal(new DateTime(2028, 2, 29));
+        }
+
+        /// <summary>
         /// The calendar never disables a year, so a picker for years picks one even when its fixed day is before MinDate.
         /// </summary>
         [TestCase("Enter")]
