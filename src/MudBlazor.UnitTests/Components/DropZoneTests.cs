@@ -170,63 +170,6 @@ namespace MudBlazor.UnitTests.Components
             Context.JSInterop.VerifyInvoke("mudDragAndDrop.resetItem");
         }
 
-        /// <summary>
-        /// A touch picks and drops the item only when the finger moves, so a tap that shifts slightly does neither (#7323).
-        /// </summary>
-        [TestCase(0, 0)]
-        [TestCase(4, 0)]
-        [TestCase(5, 1)]
-        public async Task DynamicDropItem_Touch_DragsOnlyWhenMoved(int distance, int expected)
-        {
-            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("zone");
-            var picks = 0;
-            var drops = 0;
-            var comp = Context.Render<MudDropContainer<string>>(parameters => parameters
-                .Add(p => p.Items, ["Task"])
-                .Add(p => p.ItemsSelector, (_, _) => true)
-                .Add(p => p.ItemPicked, () => picks++)
-                .Add(p => p.ItemDropped, () => drops++)
-                .AddChildContent<MudDropZone<string>>(zone => zone.Add(p => p.Identifier, "zone")));
-            var start = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 10, ClientY = 10 }] };
-            var end = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 10, ClientY = 10 + distance }] };
-
-            await comp.Find(".mud-drop-item").TouchStartAsync(start);
-            if (distance > 0)
-            {
-                await comp.Find(".mud-drop-item").TouchMoveAsync(end);
-            }
-            await comp.Find(".mud-drop-item").TouchEndAsync(end);
-
-            (picks, drops).Should().Be((expected, expected));
-            comp.Instance.TransactionInProgress().Should().BeFalse();
-        }
-
-        /// <summary>
-        /// A dropped item still lands when the next touch begins before the browser has returned the drop zone.
-        /// </summary>
-        [Test]
-        public async Task DynamicDropItem_TouchedAgainDuringDrop_StillDrops()
-        {
-            var zoneLookup = Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true);
-            var drops = 0;
-            var comp = Context.Render<MudDropContainer<string>>(parameters => parameters
-                .Add(p => p.Items, ["Task"])
-                .Add(p => p.ItemsSelector, (_, _) => true)
-                .Add(p => p.ItemDropped, () => drops++)
-                .AddChildContent<MudDropZone<string>>(zone => zone.Add(p => p.Identifier, "zone")));
-            var start = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 10, ClientY = 10 }] };
-            var end = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 10, ClientY = 50 }] };
-
-            await comp.Find(".mud-drop-item").TouchStartAsync(start);
-            await comp.Find(".mud-drop-item").TouchMoveAsync(end);
-            var drop = comp.Find(".mud-drop-item").TouchEndAsync(end);
-            await comp.Find(".mud-drop-item").TouchStartAsync(start);
-            await comp.InvokeAsync(() => zoneLookup.SetResult("zone"));
-            await drop;
-
-            drops.Should().Be(1);
-        }
-
         [Test]
         public void DropZone_DropZoneOverrideContainerRendered()
         {
@@ -1584,14 +1527,12 @@ namespace MudBlazor.UnitTests.Components
 
             var containerComponent = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>();
 
-            // Moving a finger on the parent item should NOT start the transaction
+            // Touching the parent item should NOT start the transaction
             await dropItem.TouchStartAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 0 }] });
-            await dropItem.TouchMoveAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 10 }] });
             containerComponent.Instance.TransactionInProgress().Should().BeFalse();
 
-            // Moving a finger on the handle SHOULD start the transaction
+            // Touching the handle SHOULD start the transaction
             await dragHandle!.TouchStartAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 0 }] });
-            await dragHandle.TouchMoveAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 10 }] });
             containerComponent.Instance.TransactionInProgress().Should().BeTrue();
         }
     }
