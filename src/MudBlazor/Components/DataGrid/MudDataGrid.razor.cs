@@ -1099,6 +1099,13 @@ namespace MudBlazor
                 // The app passed a selection together with the new items, so publish that one.
                 // What is left of the old one would overwrite it.
                 Selection.Clear();
+
+                // The union and intersection need the incoming comparer before OnComparerChanged runs.
+                if (!ReferenceEquals(Selection.Comparer, currentItems.Comparer))
+                {
+                    Selection = new HashSet<T>(currentItems.Comparer);
+                }
+
                 Selection.UnionWith(_selectedItemsState.Value ?? []);
                 Selection.IntersectWith(currentItems);
             }

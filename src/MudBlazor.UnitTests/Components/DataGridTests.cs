@@ -12004,6 +12004,35 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A selection passed with replacement rows uses the new comparer even before the comparer change handler runs.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_SelectedItems_ShouldUseNewComparerWithNewItems([Values] bool ignoreCase)
+        {
+            var selections = new List<HashSet<string>>();
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Comparer, ignoreCase ? null : StringComparer.OrdinalIgnoreCase)
+                .Add(x => x.SelectedItems, ["Latte", "Mocha"])
+                .Add(x => x.SelectedItemsChanged, selections.Add));
+
+            HashSet<string> newSelection = ignoreCase ? ["Mocha"] : ["Mocha", "mocha"];
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Items, ignoreCase ? ["mocha"] : ["Mocha", "mocha"])
+                .Add(x => x.Comparer, ignoreCase ? StringComparer.OrdinalIgnoreCase : null)
+                .Add(x => x.SelectedItems, newSelection));
+
+            var reported = selections.Should().ContainSingle().Which;
+            reported.Should().BeEquivalentTo(newSelection);
+            reported.Contains("mocha").Should().BeTrue();
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, reported));
+            comp.Instance.Selection.Should().BeEquivalentTo(newSelection);
+            comp.Instance.Selection.Contains("mocha").Should().BeTrue();
+        }
+
+        /// <summary>
         /// An app that passes new items and no selection in the same render ends up with nothing selected.
         /// </summary>
         [Test]
