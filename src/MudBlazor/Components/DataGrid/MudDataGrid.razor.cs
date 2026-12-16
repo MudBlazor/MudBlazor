@@ -1074,22 +1074,13 @@ namespace MudBlazor
             }
         }
 
-        private async Task CleanupStaleSelectionsAsync(bool selectedItemsReplaced = false)
+        private async Task CleanupStaleSelectionsAsync()
         {
             if (Selection.Count == 0 && _selectedItemState.Value is null)
                 return;
 
             var currentItems = BuildCurrentItemsSet();
             var (selectionChanged, selectedItemChanged) = PruneSelectionAndSelectedItem(currentItems);
-
-            if (selectionChanged && selectedItemsReplaced)
-            {
-                // The app passed a selection together with the new items, so publish that one.
-                // What is left of the old one would overwrite it.
-                Selection.Clear();
-                Selection.UnionWith(_selectedItemsState.Value ?? []);
-                Selection.IntersectWith(currentItems);
-            }
 
             if (!selectionChanged && !selectedItemChanged)
                 return;
@@ -1822,17 +1813,17 @@ namespace MudBlazor
                 await ClearCurrentSortings();
         }
 
-        private async Task OnItemsChangedAsync(ParameterChangedContext context)
+        private async Task OnItemsChangedAsync(ParameterChangedEventArgs<IEnumerable<T>?> args)
         {
             // Always clean up stale selections when Items is reassigned.
             // For INotifyCollectionChanged (e.g., ObservableCollection), the event handler
             // additionally handles incremental changes (add/remove without reassigning).
-            await CleanupStaleSelectionsAsync(selectedItemsReplaced: context.ParameterStates.TryGetValue(nameof(SelectedItems), out _));
+            await CleanupStaleSelectionsAsync();
             CleanupStaleHierarchyExpansions();
 
             OnPagerStateChanged();
             SetupGrouping();
-            ApplyInitialExpansionForItems(Items);
+            ApplyInitialExpansionForItems(args.Value);
             SetupCollectionChangeTracking();
         }
 
@@ -1840,16 +1831,6 @@ namespace MudBlazor
         {
             if (args.Value is null)
             {
-                // The app can assign other rows to SelectedItems in the same render, and the handler of that parameter selects them.
-                var hasOtherSelectedItems = _selectedItemsState.Value is { Count: > 0 } selectedItems && !selectedItems.SetEquals(Selection);
-
-                // With MultiSelection, SelectedItem is only the last clicked row, so clearing it leaves the selection alone.
-                if (!MultiSelection && !args.IsChildOriginatedChange && Selection.Count > 0 && !hasOtherSelectedItems)
-                {
-                    Selection.Clear();
-                    await FireSelectionChangedEventsAsync();
-                }
-
                 return;
             }
 
