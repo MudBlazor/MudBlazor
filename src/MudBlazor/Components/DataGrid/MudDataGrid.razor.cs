@@ -2646,7 +2646,7 @@ namespace MudBlazor
                 return;
             }
 
-            if (_editingSourceItem != null)
+            if (_editingSourceItem is not null)
             {
                 if (CommittedItemChanges != null)
                 {
