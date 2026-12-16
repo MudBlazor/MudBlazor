@@ -528,6 +528,75 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.InvokeAsync(comp.Instance.ReloadServerData);
             requests.Should().Equal("Name", "Age", "Age");
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None))));
+
+            requests.Should().Equal("Name", "Age", "Age");
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+        }
+
+        [TestCase("unchanged")]
+        [TestCase("reused")]
+        [TestCase("new sort")]
+        [TestCase("initial sort")]
+        [TestCase("removed")]
+        [TestCase("detached")]
+        public async Task TableSort_RemovalBeforeRender_RespectsCurrentLabels(string change)
+        {
+            Func<SortPerson, object> byName = person => person.Name;
+            Func<SortPerson, object> byAge = person => person.Age;
+            Func<SortPerson, object> byCity = person => person.City;
+            var name = Context.Render<MudTableSortLabel<SortPerson>>(p => p
+                .Add(x => x.InitialDirection, SortDirection.Ascending)
+                .Add(x => x.SortBy, byName));
+            var age = Context.Render<MudTableSortLabel<SortPerson>>(p => p.Add(x => x.SortBy, byAge));
+            var city = Context.Render<MudTableSortLabel<SortPerson>>(p => p.Add(x => x.SortBy, byCity));
+            var context = new TableContext<SortPerson> { Table = new MudTable<SortPerson>() };
+
+            // Exercise the interval between disposing the extra header and the table's next render.
+            await name.InvokeAsync(async () =>
+            {
+                context.AddSortLabel(name.Instance);
+                context.AddSortLabel(age.Instance);
+                await context.SetSortFunc(age.Instance, true);
+                context.AddSortLabel(city.Instance);
+                context.RemoveSortLabel(city.Instance);
+            });
+
+            if (change != "unchanged")
+                await age.SetParametersAndRenderAsync(p => p.Add(x => x.SortBy, byCity));
+
+            await name.InvokeAsync(async () =>
+            {
+                switch (change)
+                {
+                    case "new sort":
+                        await context.SetSortFunc(name.Instance, true);
+                        break;
+                    case "initial sort":
+                        context.InitializeSorting();
+                        break;
+                    case "removed":
+                        context.RemoveSortLabel(name.Instance);
+                        context.RemoveSortLabel(age.Instance);
+                        break;
+                    case "detached":
+                        context.Table = null;
+                        break;
+                }
+
+                context.RefreshSortAfterRemoval();
+            });
+
+            var expected = change switch
+            {
+                "new sort" or "initial sort" => byName,
+                "reused" => byCity,
+                _ => byAge
+            };
+            context.SortBy.Should().BeSameAs(expected);
         }
 
         /// <summary>
