@@ -16,7 +16,6 @@ namespace MudBlazor
         private bool _valid = true;
         private bool _touched = false;
         private ITimer? _timer;
-        private ITimer? _validityTimer;
         // Default is true, we need the form children to render
         private bool _shouldRender = true;
         // A non-immediate input commits its value on change, which the browser delivers between keydown and keyup, so Enter is handled on keyup.
@@ -465,9 +464,7 @@ namespace MudBlazor
 
         void IForm.Add(IFormComponent formControl)
         {
-            // The first render ends with a check of every field, but nothing re-checks a field added later.
-            // So a later field must only make the form invalid when it has no value or already has an error.
-            if (formControl.Required && (!HasRendered || formControl.HasErrors || !formControl.HasValue()))
+            if (formControl.Required)
                 SetIsValid(false);
             _formControls.Add(formControl);
             SetDefaultControlValidation(formControl);
@@ -492,32 +489,6 @@ namespace MudBlazor
         /// </summary>
         /// <param name="formControl"></param>
         void IForm.Update(IFormComponent formControl) => EvaluateForm();
-
-        void IForm.UpdateValidity(IFormComponent formControl)
-        {
-            if (_disposed)
-            {
-                return;
-            }
-
-            // Code can fill one field and empty another in the same render, so wait for that to finish even without a delay.
-            _validityTimer?.Dispose();
-            _validityTimer = TimeProvider.CreateTimer(_ => InvokeAsync(RefreshIsValid).CatchAndLog(), null, TimeSpan.FromMilliseconds(Math.Max(0, ValidationDelay)), Timeout.InfiniteTimeSpan);
-        }
-
-        // Unlike OnEvaluateForm, this leaves IsTouched alone, because code and not the user changed a field.
-        private void RefreshIsValid()
-        {
-            try
-            {
-                _shouldRender = false;
-                SetIsValid(EvaluateIsValid());
-            }
-            finally
-            {
-                _shouldRender = true;
-            }
-        }
 
         private Dictionary<string, object?> GetAttributes()
         {
@@ -582,7 +553,6 @@ namespace MudBlazor
             {
                 _disposed = true;
                 _timer?.Dispose();
-                _validityTimer?.Dispose();
                 if (ParentMudForm != null)
                 {
                     ParentMudForm.ChildForms.Remove(this);
