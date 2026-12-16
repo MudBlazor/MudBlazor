@@ -531,6 +531,27 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Removing an inserted column restores the sort function of the reused label.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnRemovedFromUnkeyedLoop_RowsFollowSortArrow()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)]))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("City", SortDirection.None), ("Age", SortDirection.None)])));
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)])));
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+        }
+
+        /// <summary>
         /// In a header loop without keys, a column inserted before the sorted one takes over its label, and the rows follow the arrow.
         /// </summary>
         [Test]

@@ -968,6 +968,7 @@ namespace MudBlazor
         protected override void OnAfterRender(bool firstRender)
         {
             base.OnAfterRender(firstRender);
+            Context.RefreshSortAfterRemoval();
             if (!firstRender)
             {
                 Context?.PagerStateHasChanged?.Invoke();
