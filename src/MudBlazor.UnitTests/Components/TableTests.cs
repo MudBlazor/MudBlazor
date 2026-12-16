@@ -417,6 +417,48 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task InlineEdit_QueuedActionsDoNotReachPreviousTable(bool removeContext)
+        {
+            const string item = "Alpha";
+            var changes = new List<object>();
+            var table = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.CanCancelEdit, true)
+                .Add(x => x.RowEditingTemplate, value => value)
+                .Add(x => x.RowEditCancel, changes.Add)
+                .Add(x => x.RowEditCommit, changes.Add));
+            var context = table.Instance.TableContext;
+            await table.InvokeAsync(() => table.Instance.SetEditingItem(item));
+            var host = Context.Render<CascadingValue<TableContext>>(p => p
+                .Add(x => x.Value, context)
+                .AddChildContent<MudTr>(row => row.Add(x => x.Item, item)));
+            var actions = host.FindComponents<MudIconButton>().Select(button => button.Instance.OnClick).ToArray();
+            actions.Should().HaveCount(2);
+
+            // An event queued before the row changed parents must not edit the original table.
+            await host.SetParametersAndRenderAsync(p => p.Add(x => x.Value, removeContext ? null : new TableContext<string>()));
+            foreach (var action in actions)
+                await host.InvokeAsync(() => action.InvokeAsync(new MouseEventArgs()));
+
+            changes.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task InlineEdit_CancelWithoutCallback_ClosesEditor()
+        {
+            var table = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Items, new[] { "Alpha" })
+                .Add(x => x.CanCancelEdit, true)
+                .Add(x => x.RowTemplate, value => $"<td>{value}</td>")
+                .Add(x => x.RowEditingTemplate, value => $"<td>Editing {value}</td>"));
+
+            await table.Find("tbody tr").ClickAsync();
+            await table.FindAll("tbody button").Last().ClickAsync();
+
+            table.Find("tbody").TextContent.Should().Contain("Alpha").And.NotContain("Editing");
+        }
+
         private sealed record SortPerson(string Name, int Age, string City);
 
         private static readonly SortPerson[] _sortPeople =
