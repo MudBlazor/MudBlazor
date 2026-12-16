@@ -707,7 +707,6 @@ namespace MudBlazor
             if (!ReferenceEquals(_editingItem, item))
             {
                 _editingItem = item;
-                _editFinished = new();
                 if (item is null)
                 {
                     _currentRenderFilteredItemsCached = false;
