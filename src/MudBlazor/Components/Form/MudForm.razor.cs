@@ -204,7 +204,7 @@ namespace MudBlazor
         public bool? OverrideFieldValidation { get; set; }
 
         /// <summary>
-        /// The validation errors for inputs within this form.
+        /// The validation errors for inputs within this form and any child forms.
         /// </summary>
         /// <remarks>
         /// When this property changes, <see cref="ErrorsChanged"/> occurs.
@@ -213,7 +213,21 @@ namespace MudBlazor
         [Category(CategoryTypes.Form.ValidationResult)]
         public string[] Errors
         {
-            get => _errors.ToArray();
+            get
+            {
+                if (ChildForms.Count == 0)
+                {
+                    return _errors.ToArray();
+                }
+
+                var errors = new HashSet<string>(_errors);
+                foreach (var form in ChildForms)
+                {
+                    errors.UnionWith(form.Errors);
+                }
+
+                return errors.ToArray();
+            }
             set { /* readonly */ }
         }
 

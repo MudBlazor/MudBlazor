@@ -2773,6 +2773,32 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task FormWithChildForm_ErrorsIncludeChildFormErrors()
+        {
+            var comp = Context.Render<FormWithChildFormTest>();
+            await comp.Find(".mud-switch-input").ChangeAsync(true);
+            var forms = comp.FindComponents<MudForm>();
+            forms.Count.Should().Be(2);
+            var parentForm = forms[0].Instance;
+            var childFormCmp = forms[1];
+            var childForm = childFormCmp.Instance;
+
+            // Only the child form is invalid: the parent's Errors expose the child form's errors.
+            await comp.FindComponent<MudTextField<string>>().Find("input").ChangeAsync("Marilyn Manson");
+            await comp.InvokeAsync(() => parentForm.ValidateAsync());
+            parentForm.IsValid.Should().Be(false);
+            childForm.Errors.Should().NotBeEmpty();
+            parentForm.Errors.Should().Contain(childForm.Errors);
+
+            // Filling the child field clears the errors in both forms.
+            await childFormCmp.FindComponent<MudTextField<string>>().Find("input").ChangeAsync("Brian Warner");
+            await comp.InvokeAsync(() => parentForm.ValidateAsync());
+            parentForm.IsValid.Should().Be(true);
+            childForm.Errors.Should().BeEmpty();
+            parentForm.Errors.Should().BeEmpty();
+        }
+
+        [Test]
         public async Task FormComponent_Should_UpdateValidationMessagesOnEditContextChanged()
         {
             var comp = Context.Render<FormEditContextMessagesTest>();
