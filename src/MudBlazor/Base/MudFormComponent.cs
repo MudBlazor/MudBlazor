@@ -986,29 +986,6 @@ namespace MudBlazor
 
         #endregion
 
-        /// <inheritdoc />
-        public override Task SetParametersAsync(ParameterView parameters)
-        {
-            // The form is unknown until the first parameters are set, and it counts those values itself when the field is added.
-            return Form is { } form && SubscribeToParentForm && Required
-                ? SetParametersAndUpdateFormAsync(form, parameters)
-                : base.SetParametersAsync(parameters);
-        }
-
-        private async Task SetParametersAndUpdateFormAsync(IForm form, ParameterView parameters)
-        {
-            var hadValue = HasValue(ReadValue);
-
-            await base.SetParametersAsync(parameters);
-
-            // A required field counts by having a value, so the form has to look again when code fills or empties it.
-            // A change made by the user is already in ReadValue when the parent passes it back.
-            if (HasValue(ReadValue) != hadValue)
-            {
-                form.UpdateValidity(this);
-            }
-        }
-
         protected override Task OnInitializedAsync()
         {
             RegisterAsFormComponent();

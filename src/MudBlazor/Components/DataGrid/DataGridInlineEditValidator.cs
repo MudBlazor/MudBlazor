@@ -60,13 +60,5 @@ namespace MudBlazor
                 outer.Update(formControl);
             }
         }
-
-        void IForm.UpdateValidity(IFormComponent formControl)
-        {
-            if (_outerRegistrations.TryGetValue(formControl, out var outer))
-            {
-                outer.UpdateValidity(formControl);
-            }
-        }
     }
 }
