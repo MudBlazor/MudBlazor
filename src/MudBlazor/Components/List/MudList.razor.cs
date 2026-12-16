@@ -346,7 +346,7 @@ namespace MudBlazor
             if (HasSingleSelection && _selectedValueState.Value is not null && Equals(item.GetValue(), _selectedValueState.Value))
             {
                 item.SetSelected(true);
-                SetActiveItem(item);
+                _activeItem = item;
                 await _selectedValueState.SetValueAsync(item.GetValue());
                 return;
             }
@@ -369,12 +369,7 @@ namespace MudBlazor
             if (ReferenceEquals(_activeItem, item))
             {
                 _activeItem = null;
-                var next = EnsureActiveItem();
-                if (TopLevelList == this && !_disposed)
-                {
-                    // Removing an item doesn't render the others, so the one that takes over the Tab stop has to render itself.
-                    ((IMudStateHasChanged?)next)?.StateHasChanged();
-                }
+                EnsureActiveItem();
             }
         }
 
@@ -553,9 +548,13 @@ namespace MudBlazor
 
         internal void SetActiveItem(MudListItem<T> item)
         {
-            // Only an enabled item of the outermost list can hold the Tab stop, so any other item leaves it where it is.
-            // An item that is disabled only because the whole list is disabled is still recorded, for when the list is enabled again.
-            if (TopLevelList != this || item.Disabled || ReferenceEquals(_activeItem, item))
+            if (TopLevelList != this)
+            {
+                TopLevelList.SetActiveItem(item);
+                return;
+            }
+
+            if (ReferenceEquals(_activeItem, item))
             {
                 return;
             }
@@ -611,8 +610,7 @@ namespace MudBlazor
                 return TopLevelList.EnsureActiveItem();
             }
 
-            // While the whole list is disabled, no item is tabbable, but the recorded one is kept for when the list is enabled again.
-            if (_activeItem is { Disabled: false } && _items.Contains(_activeItem))
+            if (_activeItem?.IsEnabled() == true && _items.Contains(_activeItem))
             {
                 return _activeItem;
             }
