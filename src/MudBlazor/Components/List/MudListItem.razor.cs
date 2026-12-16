@@ -427,7 +427,7 @@ namespace MudBlazor
 
         private async Task OnFocusAsync(FocusEventArgs _)
         {
-            MudList?.SetActiveItem(this);
+            TopLevelList?.SetActiveItem(this);
 
             if (SelectionMode == SelectionMode.SingleSelection && NestedList is null && TopLevelList is not null && !GetReadOnly())
             {
