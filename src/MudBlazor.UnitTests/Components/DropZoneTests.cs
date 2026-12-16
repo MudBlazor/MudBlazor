@@ -145,6 +145,40 @@ namespace MudBlazor.UnitTests.Components
             Context.JSInterop.VerifyInvoke("mudDragAndDrop.moveItemByDifference").Arguments[0].Should().Be("custom-item");
         }
 
+        [TestCase(-1, false)]
+        [TestCase(0, true)]
+        public async Task TouchStart_IgnoresPlaceholderAndDisabledItem(int index, bool disabled)
+        {
+            var container = Context.Render<MudDropContainer<string>>(p => p
+                .AddChildContent<MudDynamicDropItem<string>>(child => child
+                    .Add(x => x.Item, "Item A")
+                    .Add(x => x.Index, index)
+                    .Add(x => x.Disabled, disabled)));
+            var item = container.FindComponent<MudDynamicDropItem<string>>();
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+
+            await item.InvokeAsync(() => item.Instance.TouchStartedAsync(touch));
+
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            Context.JSInterop.VerifyNotInvoke("mudDragAndDrop.makeDropZonesNotRelative");
+        }
+
+        [Test]
+        public async Task TouchEnd_OverValidZone_CompletesDrop()
+        {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("Zone");
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>().Instance;
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+
+            await comp.Find(".mud-drop-item").TouchStartAsync(touch);
+            container.TransactionInProgress().Should().BeTrue();
+            await comp.Find(".mud-drop-item").TouchEndAsync(touch);
+
+            container.TransactionInProgress().Should().BeFalse();
+            Context.JSInterop.VerifyInvoke("mudDragAndDrop.resetItem");
+        }
+
         /// <summary>
         /// A touch drag that loses its circuit midway completes without throwing and ends the drag.
         /// </summary>
