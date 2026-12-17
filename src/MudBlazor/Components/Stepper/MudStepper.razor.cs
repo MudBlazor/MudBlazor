@@ -12,7 +12,7 @@ namespace MudBlazor;
 /// <summary>
 /// Guides users through a series of steps to complete a transaction, such as forms or wizards.
 /// </summary>
-public partial class MudStepper : MudComponentBase
+public partial class MudStepper : MudComponentBase, IDisposable
 {
     public MudStepper()
     {
@@ -330,6 +330,13 @@ public partial class MudStepper : MudComponentBase
     /// </remarks>
     public bool IsCurrentStepSkippable => _steps.Any() && ActiveStep is not null && ActiveStep.Skippable;
 
+    private bool _disposed;
+
+    void IDisposable.Dispose()
+    {
+        _disposed = true;
+    }
+
     private bool CanReset => _steps.Any(x => x.CompletedState.Value || x.HasErrorState.Value) || _activeIndex > 0;
 
     /// <summary>
@@ -515,7 +522,7 @@ public partial class MudStepper : MudComponentBase
 
     private async Task SetActiveIndexAsync(int value, bool skipDisabled = false)
     {
-        if (!_afterFirstRender)
+        if (_disposed || !_afterFirstRender)
         {
             return;
         }

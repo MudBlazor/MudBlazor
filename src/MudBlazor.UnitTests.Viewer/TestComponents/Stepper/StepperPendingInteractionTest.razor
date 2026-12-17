@@ -1,0 +1,30 @@
+<MudButton Class="toggle" OnClick="Toggle">Toggle</MudButton>
+@if (_show)
+{
+    <MudStepper ActiveIndex="_activeIndex" ActiveIndexChanged="OnActiveIndexChanged" OnPreviewInteraction="OnPreview" ValidationDelay="0">
+        <MudStep Title="A" />
+        <MudStep Title="B" />
+    </MudStepper>
+}
+@code {
+    public static string __description__ = "Removing a MudStepper while OnPreviewInteraction is pending must not raise ActiveIndexChanged. Issue #14474.";
+
+    private bool _show = true;
+    private int _activeIndex;
+    private readonly TaskCompletionSource _preview = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public int ChangeCount { get; private set; }
+
+    public void ReleasePreview() => _preview.TrySetResult();
+
+    private Task OnPreview(StepperInteractionEventArgs args) => _preview.Task;
+
+    private Task OnActiveIndexChanged(int value)
+    {
+        _activeIndex = value;
+        ChangeCount++;
+        return Task.CompletedTask;
+    }
+
+    private void Toggle() => _show = !_show;
+}

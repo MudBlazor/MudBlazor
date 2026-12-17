@@ -1,0 +1,27 @@
+<MudButton Class="toggle" OnClick="Toggle">Toggle</MudButton>
+@if (_show)
+{
+    <MudStepper ActiveIndex="_activeIndex" ActiveIndexChanged="OnActiveIndexChanged" ValidationDelay="0">
+        <MudStep Title="A" />
+        <MudStep Title="B" />
+        <MudStep Title="C" />
+    </MudStepper>
+}
+@code {
+    public static string __description__ = "Removing a MudStepper must not raise ActiveIndexChanged. Issue #14474.";
+
+    private bool _show = true;
+    private int _activeIndex = 2;
+
+    public int ActiveIndex => _activeIndex;
+    public int ChangeCount { get; private set; }
+
+    private void Toggle() => _show = !_show;
+
+    private Task OnActiveIndexChanged(int value)
+    {
+        _activeIndex = value;
+        ChangeCount++;
+        return Task.CompletedTask;
+    }
+}

@@ -1093,6 +1093,71 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task RemovingStepper_ShouldNotRaiseActiveIndexChanged()
+        {
+            var comp = Context.Render<StepperDisposeTest>();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Count.Should().Be(1));
+            comp.Find("button.toggle").Click();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Should().BeEmpty());
+            comp.Instance.ChangeCount.Should().Be(0);
+            comp.Instance.ActiveIndex.Should().Be(2);
+        }
+
+        [Test]
+        public async Task RemovingStepper_WithPendingPreviewInteraction_ShouldNotRaiseActiveIndexChanged()
+        {
+            var comp = Context.Render<StepperPendingInteractionTest>();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Count.Should().Be(1));
+            var stepper = comp.FindComponent<MudStepper>();
+            Task? pending = null;
+            await stepper.InvokeAsync(() =>
+            {
+                pending = stepper.Instance.NextStepAsync();
+                return Task.CompletedTask;
+            });
+            comp.Find("button.toggle").Click();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Should().BeEmpty());
+            await comp.InvokeAsync(() => comp.Instance.ReleasePreview());
+            await pending!.WaitAsync(TimeSpan.FromSeconds(5));
+            comp.Instance.ChangeCount.Should().Be(0);
+        }
+
+        [Test]
+        public async Task ReopenedStepper_ShouldStillBeFinishable()
+        {
+            var comp = Context.Render<StepperDisposeTest>();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Count.Should().Be(1));
+
+            // Finish once, close the stepper and reopen it for a new entry.
+            await FinishFromLastStepAsync(comp);
+            comp.Instance.ChangeCount.Should().BeGreaterThan(0);
+
+            comp.Find("button.toggle").Click();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Should().BeEmpty());
+            comp.Find("button.toggle").Click();
+            await comp.WaitForAssertionAsync(() => comp.FindComponents<MudStepper>().Count.Should().Be(1));
+
+            await FinishFromLastStepAsync(comp);
+        }
+
+        private static async Task FinishFromLastStepAsync(IRenderedComponent<StepperDisposeTest> comp)
+        {
+            var stepper = comp.FindComponent<MudStepper>();
+            stepper.Instance.ActiveStep?.Title.Should().Be("C");
+            // The stepper reopened on C while A and B are not completed; scroll back and complete them.
+            await comp.Find(".mud-stepper-button-previous").ClickAsync(new());
+            stepper.Instance.ActiveStep?.Title.Should().Be("B");
+            await comp.Find(".mud-stepper-button-previous").ClickAsync(new());
+            stepper.Instance.ActiveStep?.Title.Should().Be("A");
+            await comp.Find(".mud-stepper-button-next").ClickAsync(new());
+            stepper.Instance.ActiveStep?.Title.Should().Be("B");
+            await comp.Find(".mud-stepper-button-next").ClickAsync(new());
+            stepper.Instance.ActiveStep?.Title.Should().Be("C");
+            await comp.Find(".mud-stepper-button-complete").ClickAsync(new());
+            stepper.Instance.IsCompleted.Should().BeTrue();
+        }
+
+        [Test]
         public void StepContext_NullStepper_Throws()
         {
             Action act = () => _ = new MudStepContext(null!, new MudStep());
