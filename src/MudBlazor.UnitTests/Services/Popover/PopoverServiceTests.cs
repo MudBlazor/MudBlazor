@@ -258,6 +258,12 @@ public class PopoverServiceTests
         timeProvider.Advance(TimeSpan.FromHours(1));
         holder.ActivationDate.Should().Be(new DateTime(2024, 4, 5, 11, 37, 8));
         holder.ActivationTicks.Should().Be(new DateTime(2024, 4, 5, 6, 7, 8, DateTimeKind.Utc).Ticks);
+
+        popover.Open = false;
+        await service.UpdatePopoverAsync(popover);
+
+        holder.ActivationDate.Should().BeNull();
+        holder.ActivationTicks.Should().Be(0);
     }
 
     [Test]
