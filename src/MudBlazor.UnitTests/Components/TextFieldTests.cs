@@ -2947,5 +2947,52 @@ namespace MudBlazor.UnitTests.Components
             var preventScroll = focusInvocation.Arguments.OfType<bool>().Single();
             preventScroll.Should().BeFalse();
         }
+
+        /// <summary>
+        /// #13282: a parent that replaces a committed value with the same value it stored last time still resets the displayed text.
+        /// </summary>
+        [Test]
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ParentCoercesSameValueTwice_ShowsCoercedValueEachTime(bool immediate)
+        {
+            var comp = Context.Render<TextFieldCoercedValueTest>(p => p.Add(x => x.Immediate, immediate));
+            var field = comp.FindComponent<MudTextField<string>>().Instance;
+
+            await EnterAsync("test123");
+            comp.Find("input").GetAttribute("value").Should().Be("Incorrect?");
+
+            await EnterAsync("other1");
+
+            comp.Find("input").GetAttribute("value").Should().Be("Incorrect?");
+            field.GetState(x => x.Text).Should().Be("Incorrect?");
+            field.GetState(x => x.Value).Should().Be("Incorrect?");
+
+            Task EnterAsync(string text) => immediate
+                ? comp.Find("input").InputAsync(new ChangeEventArgs { Value = text })
+                : comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = text });
+        }
+
+        /// <summary>
+        /// #13282: after a parent has coerced a value, an async parent that has not stored the next value yet keeps the typed text, and the stored value is shown once it completes.
+        /// </summary>
+        [Test]
+        public async Task ParentCoercedBeforeAndStoresAsync_KeepsTypedTextWhilePending()
+        {
+            var comp = Context.Render<TextFieldCoercedValueTest>();
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "a1" });
+            comp.Find("input").GetAttribute("value").Should().Be("Incorrect?");
+
+            var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            comp.Instance.Gate = gate;
+            var change = comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "hello" });
+
+            comp.Find("input").GetAttribute("value").Should().Be("hello");
+
+            gate.SetResult();
+            await change;
+
+            comp.Find("input").GetAttribute("value").Should().Be("hello");
+        }
     }
 }
