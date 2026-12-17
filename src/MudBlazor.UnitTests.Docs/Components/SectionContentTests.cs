@@ -73,6 +73,24 @@ public class SectionContentTests : BunitTest
         return new AngleSharp.Html.Parser.HtmlParser().ParseDocument($"<div>{read}</div>").Body!.FirstElementChild!.InnerHtml;
     }
 
+    [Test]
+    public async Task CollapsedCodePanel_RendersCodeOnFirstOpen()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(ButtonFilledExample))
+            .Add(x => x.ShowCode, false)
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source-container").TextContent.Should().BeEmpty();
+
+        await comp.FindAll("button").Single(x => x.TextContent.Trim() == "Show code").ClickAsync();
+
+        comp.Find(".docs-section-source-container").TextContent.Should().Contain("MudButton");
+        comp.Find("[aria-label='Copy code to clipboard']").Should().NotBeNull();
+    }
+
     private async Task<string> RunOnTryMudBlazorAsync(string code)
     {
         string url = null;
