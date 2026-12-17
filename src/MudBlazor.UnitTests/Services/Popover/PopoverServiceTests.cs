@@ -245,6 +245,7 @@ public class PopoverServiceTests
         var jsRuntimeMock = Mock.Of<IJSRuntime>();
         var timeProvider = new FakeTimeProvider();
         timeProvider.SetUtcNow(new DateTime(2024, 4, 5, 6, 7, 8, DateTimeKind.Utc));
+        timeProvider.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(5.5), "Test", "Test"));
         var popover = new PopoverMock { Open = true };
         var options = new PopoverOptions { CheckForPopoverProvider = false };
         var service = CreateService(jsRuntimeMock, options, timeProvider);
@@ -253,7 +254,10 @@ public class PopoverServiceTests
         await service.CreatePopoverAsync(popover);
 
         // Assert
-        service.ActivePopovers.Single().ActivationDate.Should().Be(timeProvider.GetLocalNow().DateTime);
+        var holder = (MudPopoverHolder)service.ActivePopovers.Single();
+        timeProvider.Advance(TimeSpan.FromHours(1));
+        holder.ActivationDate.Should().Be(new DateTime(2024, 4, 5, 11, 37, 8));
+        holder.ActivationTicks.Should().Be(new DateTime(2024, 4, 5, 6, 7, 8, DateTimeKind.Utc).Ticks);
     }
 
     [Test]
