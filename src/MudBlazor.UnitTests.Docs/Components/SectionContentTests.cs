@@ -73,11 +73,33 @@ public class SectionContentTests : BunitTest
         return new AngleSharp.Html.Parser.HtmlParser().ParseDocument($"<div>{read}</div>").Body!.FirstElementChild!.InnerHtml;
     }
 
+    /// <summary>
+    /// Prerendered pages include the source even when the example starts collapsed.
+    /// </summary>
+    [Test]
+    public void CollapsedCodePanel_PrerendersSource()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("Static", isInteractive: false));
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(ButtonFilledExample))
+            .Add(x => x.ShowCode, false)
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source-container").TextContent.Should().Contain("MudButton");
+        comp.Find(".docs-section-source").ClassList.Should().NotContain("show-code");
+    }
+
+    /// <summary>
+    /// Interactive examples defer rendering the source until the reader opens it.
+    /// </summary>
     [Test]
     public async Task CollapsedCodePanel_RendersCodeOnFirstOpen()
     {
         Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Code, nameof(ButtonFilledExample))
             .Add(x => x.ShowCode, false)

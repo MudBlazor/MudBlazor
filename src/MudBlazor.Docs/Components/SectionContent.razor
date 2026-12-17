@@ -35,7 +35,7 @@
 {
     <div class="@SourceClassname">
         <div class="docs-section-source-container" id="@_snippetId">
-            @if (_hasShownCode)
+            @if (_hasShownCode || !RendererInfo.IsInteractive)
             {
                 @CodeComponent(_activeCode)
             }
