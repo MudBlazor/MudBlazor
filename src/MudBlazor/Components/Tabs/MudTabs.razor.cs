@@ -627,11 +627,14 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
+            // The active panel is resolved by index, so it has to be read before the new panel is added and the
+            // panels are sorted; afterwards the index points at whichever panel now sits in the old position.
+            var activePanel = ActivePanel;
+
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
-            var activePanel = ActivePanel;
 
             if (activeIndex == -1)
             {
