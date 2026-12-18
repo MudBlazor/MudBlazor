@@ -18,10 +18,11 @@
     <!--MudBlazor's reference assembly: byte-stable unless the public API changes, so the generator can skip the API-doc reflection after method-body-only edits.-->
     <PropertyGroup>
       <_MudBlazorRefAssembly>$(MSBuildThisFileDirectory)../MudBlazor/obj/$(Configuration)/$(TargetFramework)/ref/MudBlazor.dll</_MudBlazorRefAssembly>
+      <_DocsCompilerAssembly>$(MSBuildThisFileDirectory)../MudBlazor.Docs.Compiler/bin/$(Configuration)/$(TargetFramework)/MudBlazor.Docs.Compiler.dll</_DocsCompilerAssembly>
     </PropertyGroup>
-    <!--Command-line for the code generator-->
+    <!--Invoke the built compiler assembly directly to avoid MSBuild evaluation overhead from dotnet run.-->
     <Message Text="Generating Docs" Importance="high" />
-    <Exec Command="dotnet run --configuration $(Configuration) --no-build --project &quot;$(MSBuildThisFileDirectory)../MudBlazor.Docs.Compiler/MudBlazor.Docs.Compiler.csproj&quot; -- &quot;$(_MudBlazorRefAssembly)&quot;" />
+    <Exec Command="dotnet &quot;$(_DocsCompilerAssembly)&quot; &quot;$(_MudBlazorRefAssembly)&quot;" />
   </Target>
 
   <!--Add Content that is being generated as part of the build cycle-->

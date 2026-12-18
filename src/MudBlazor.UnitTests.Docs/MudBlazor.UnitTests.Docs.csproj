@@ -11,9 +11,12 @@
 
   <!--Execute the code generator-->
   <Target Name="GenerateTests" BeforeTargets="BeforeBuild" DependsOnTargets="ResolveProjectReferences" Condition="'$(DesignTimeBuild)' != 'true' and '$(GenerateDocsTests)' == 'true'">
-    <!--Command-line for the code generator-->
+    <PropertyGroup>
+      <_DocsTestsGeneratorAssembly>$(MSBuildThisFileDirectory)../MudBlazor.UnitTests.Docs.Generator/bin/$(Configuration)/$(TargetFramework)/MudBlazor.UnitTests.Docs.Generator.dll</_DocsTestsGeneratorAssembly>
+    </PropertyGroup>
+    <!--Invoke the built generator assembly directly to avoid MSBuild evaluation overhead from dotnet run.-->
     <Message Text="Generating Tests" Importance="high" />
-    <Exec Command="dotnet run --configuration $(Configuration) --no-build --project &quot;$(MSBuildThisFileDirectory)../MudBlazor.UnitTests.Docs.Generator/MudBlazor.UnitTests.Docs.Generator.csproj&quot;" />
+    <Exec Command="dotnet &quot;$(_DocsTestsGeneratorAssembly)&quot;" />
   </Target>
 
   <!--Add Content that is being generated as part of the build cycle-->

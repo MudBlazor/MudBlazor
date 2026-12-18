@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Collections.Concurrent;
+using System.Text;
 using System.Text.RegularExpressions;
 using ColorCode;
 
@@ -8,14 +9,13 @@ namespace MudBlazor.Docs.Compiler
     {
         public bool Execute()
         {
-            var newFiles = new StringBuilder();
+            var newFiles = new ConcurrentBag<string>();
             var success = true;
             var noOfFilesUpdated = 0;
             var noOfFilesCreated = 0;
 
             try
             {
-                var formatter = new HtmlClassFormatter();
                 var lastCheckedTime = new DateTime();
                 if (File.Exists(Paths.NewFilesToBuildPath))
                 {
@@ -24,74 +24,84 @@ namespace MudBlazor.Docs.Compiler
                 }
 
                 var directoryInfo = new DirectoryInfo(Paths.DocsDirPath);
+                var exampleFiles = directoryInfo.GetFiles("*.razor", SearchOption.AllDirectories)
+                    .Where(entry => !entry.Name.EndsWith("Code.razor") && entry.Name.Contains(Paths.ExampleDiscriminator))
+                    .ToList();
 
-                foreach (var entry in directoryInfo.GetFiles("*.razor", SearchOption.AllDirectories))
+                Parallel.ForEach(
+                    exampleFiles,
+                    () => new HtmlClassFormatter(),
+                    (entry, _, formatter) =>
+                    {
+                        var markupPath = entry.FullName.Replace("Examples", "Code").Replace(".razor", "Code.html");
+                        if (entry.LastWriteTime < lastCheckedTime && File.Exists(markupPath))
+                        {
+                            return formatter;
+                        }
+
+                        var markupDir = Path.GetDirectoryName(markupPath) ?? string.Empty;
+                        if (!Directory.Exists(markupDir))
+                        {
+                            Directory.CreateDirectory(markupDir);
+                        }
+
+                        var src = StripComponentSource(entry.FullName);
+                        var blocks = src.Split("@code");
+                        var blocks0 = DocsFrameEndTagRegularExpression().Replace(blocks[0], string.Empty)
+                            .Replace("@", "PlaceholdeR")
+                            .Trim();
+
+                        // Note: the @ creates problems and thus we replace it with an unlikely placeholder and in the markup replace back.
+                        var html = formatter.GetHtmlString(blocks0, Languages.Html).Replace("PlaceholdeR", "@");
+                        html = AttributePostprocessing(html).Replace("@", "<span class=\"atSign\">&#64;</span>");
+
+                        var currentCode = string.Empty;
+                        if (File.Exists(markupPath))
+                        {
+                            currentCode = File.ReadAllText(markupPath);
+                        }
+
+                        var cb = new CodeBuilder();
+                        // cb.AddLine("@* Auto-generated markup. Any changes will be overwritten *@");
+                        // cb.AddLine("@namespace MudBlazor.Docs.Examples.Markup");
+                        cb.AddLine("<div class=\"mud-codeblock\">");
+                        cb.AddLine(html.ToLfLineEndings());
+                        if (blocks.Length == 2)
+                        {
+                            cb.AddLine(
+                                formatter.GetHtmlString("@code" + blocks[1], Languages.CSharp)
+                                    .Replace("@", "<span class=\"atSign\">&#64;</span>")
+                                    .ToLfLineEndings());
+                        }
+
+                        cb.AddLine("</div>");
+
+                        var generatedCode = cb.ToString();
+                        if (currentCode != generatedCode)
+                        {
+                            File.WriteAllText(markupPath, generatedCode);
+                            if (currentCode == string.Empty)
+                            {
+                                newFiles.Add(markupPath);
+                                Interlocked.Increment(ref noOfFilesCreated);
+                            }
+                            else
+                            {
+                                Interlocked.Increment(ref noOfFilesUpdated);
+                            }
+                        }
+
+                        return formatter;
+                    },
+                    _ => { });
+
+                var newFilesContent = new StringBuilder();
+                foreach (var file in newFiles.OrderBy(static f => f, StringComparer.Ordinal))
                 {
-                    if (entry.Name.EndsWith("Code.razor"))
-                    {
-                        continue;
-                    }
-                    if (!entry.Name.Contains(Paths.ExampleDiscriminator))
-                        continue;
-                    var markupPath = entry.FullName.Replace("Examples", "Code").Replace(".razor", "Code.html");
-                    if (entry.LastWriteTime < lastCheckedTime && File.Exists(markupPath))
-                    {
-                        continue;
-                    }
-
-                    var markupDir = Path.GetDirectoryName(markupPath) ?? string.Empty;
-                    if (!Directory.Exists(markupDir))
-                    {
-                        Directory.CreateDirectory(markupDir);
-                    }
-
-                    var src = StripComponentSource(entry.FullName);
-                    var blocks = src.Split("@code");
-                    var blocks0 = DocsFrameEndTagRegularExpression().Replace(blocks[0], string.Empty)
-                        .Replace("@", "PlaceholdeR")
-                        .Trim();
-
-                    // Note: the @ creates problems and thus we replace it with an unlikely placeholder and in the markup replace back.
-                    var html = formatter.GetHtmlString(blocks0, Languages.Html).Replace("PlaceholdeR", "@");
-                    html = AttributePostprocessing(html).Replace("@", "<span class=\"atSign\">&#64;</span>");
-
-                    var currentCode = string.Empty;
-                    if (File.Exists(markupPath))
-                    {
-                        currentCode = File.ReadAllText(markupPath);
-                    }
-
-                    var cb = new CodeBuilder();
-                    // cb.AddLine("@* Auto-generated markup. Any changes will be overwritten *@");
-                    // cb.AddLine("@namespace MudBlazor.Docs.Examples.Markup");
-                    cb.AddLine("<div class=\"mud-codeblock\">");
-                    cb.AddLine(html.ToLfLineEndings());
-                    if (blocks.Length == 2)
-                    {
-                        cb.AddLine(
-                            formatter.GetHtmlString("@code" + blocks[1], Languages.CSharp)
-                                .Replace("@", "<span class=\"atSign\">&#64;</span>")
-                                .ToLfLineEndings());
-                    }
-
-                    cb.AddLine("</div>");
-
-                    if (currentCode != cb.ToString())
-                    {
-                        File.WriteAllText(markupPath, cb.ToString());
-                        if (currentCode == string.Empty)
-                        {
-                            newFiles.AppendLine(markupPath);
-                            noOfFilesCreated++;
-                        }
-                        else
-                        {
-                            noOfFilesUpdated++;
-                        }
-                    }
+                    newFilesContent.AppendLine(file);
                 }
 
-                File.WriteAllText(Paths.NewFilesToBuildPath, newFiles.ToString());
+                File.WriteAllText(Paths.NewFilesToBuildPath, newFilesContent.ToString());
             }
             catch (Exception e)
             {
