@@ -15,19 +15,20 @@ namespace MudBlazor
     {
         private int _tickMarkCount = 0;
         private bool _nullableValueResetToDefault = false;
+        private bool _dragging = false;
+        private bool _dragReleased = false;
+        private long _dragPointerId;
+        private T? _pendingValue;
+        private T? _committedInputValue;
+        private T _dragOriginValue;
+        private Task _gestureQueue = Task.CompletedTask;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
         private readonly string _labelId = Identifier.Create("slider-label");
-        private readonly Action<PointerEventArgs> _pointerDownHandler;
-        private readonly Action _pointerReleaseHandler;
         private bool _pressed;
 
         public MudSlider()
         {
-            // These only render when a touch or pen press starts or ends, so mouse use adds no renders.
-            _pointerDownHandler = this.AsNonRenderingEventHandler<PointerEventArgs>(OnPointerDown);
-            _pointerReleaseHandler = this.AsNonRenderingEventHandler(OnPointerRelease);
-
             using var registerScope = CreateRegisterScope();
             _valueState = registerScope.RegisterParameter<T>(nameof(Value))
                 .WithParameter(() => Value)
@@ -250,6 +251,29 @@ namespace MudBlazor
         [Category(CategoryTypes.Button.Appearance)]
         public RenderFragment<SliderContext<T>>? ValueLabelContent { get; set; }
 
+        /// <summary>
+        /// Occurs when interaction with the slider starts.
+        /// </summary>
+        /// <remarks>
+        /// Only a primary button press starts an interaction, and other pointers are ignored until it ends.
+        /// Interaction callbacks and value changes run in the order of the browser events that cause them, so a slow handler delays the ones after it.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.Slider.Behavior)]
+        public EventCallback OnDragStart { get; set; }
+
+        /// <summary>
+        /// Occurs when interaction with the slider ends.
+        /// </summary>
+        /// <remarks>
+        /// When <see cref="Immediate"/> is <c>false</c> and the released value differs from <see cref="Value"/>, occurs after <see cref="ValueChanged"/> completes.
+        /// A new interaction that starts before then begins after this occurs.
+        /// A change event that repeats the value already applied from input does not replace a value written by this callback.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.Slider.Behavior)]
+        public EventCallback OnDragEnd { get; set; }
+
         /// <inheritdoc />
         protected override void OnParametersSet()
         {
@@ -262,6 +286,18 @@ namespace MudBlazor
                 _tickMarkCount = 1 + (int)((max - min) / step);
             }
             base.OnParametersSet();
+        }
+
+        /// <inheritdoc />
+        protected override async Task OnParametersSetAsync()
+        {
+            // Disabling the input ends the drag after any commit already in progress.
+            if (Disabled && _dragging)
+            {
+                await EnqueueGestureStepAsync(EndDisabledDragAsync);
+            }
+
+            await base.OnParametersSetAsync();
         }
 
         private double CalculatePosition()
@@ -305,25 +341,122 @@ namespace MudBlazor
         // A range input's value is a JavaScript number, so a double holds anything the browser sends.
         // Other types try a decimal first, which keeps every digit of a long, ulong or decimal where a double keeps about 15.
         // Go back to T.TryParse once Mono fixes this (https://github.com/dotnet/runtime/issues/137120) or every supported .NET runs iOS on CoreCLR, as .NET 11 does.
-        private async Task SetValueTextAsync(string? text)
+        private static bool TryParseValueText(string? text, out T result)
         {
             var isFloatingPoint = typeof(T) == typeof(double) || typeof(T) == typeof(float) || typeof(T) == typeof(Half);
-            T result;
             if (!isFloatingPoint && decimal.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var exact))
             {
                 result = T.CreateSaturating(exact);
+                return true;
             }
-            else if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
+
+            if (double.TryParse(text, NumberStyles.Any, CultureInfo.InvariantCulture, out var number))
             {
                 result = T.CreateSaturating(number);
+                return true;
             }
-            else
+
+            result = T.Zero;
+            return false;
+        }
+
+        // Each pointer, input, change and disable step runs after the previous one completes, including an awaited ValueChanged or drag callback.
+        // An event that arrives during a slow step then applies after it, so a drag can't end before its commit or change value before it starts.
+        private Task EnqueueGestureStepAsync(Func<Task> step)
+        {
+            _gestureQueue = RunAfterAsync(_gestureQueue, step);
+            return _gestureQueue;
+        }
+
+        private static async Task RunAfterAsync(Task previous, Func<Task> step)
+        {
+            // A failed step already reported its exception to its own event, so the steps after it still run.
+            await previous.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext | ConfigureAwaitOptions.SuppressThrowing);
+            await step();
+        }
+
+        private Task SetValueTextAsync(string? text)
+        {
+            return TryParseValueText(text, out var value) ? EnqueueGestureStepAsync(() => CommitChangeAsync(value)) : Task.CompletedTask;
+        }
+
+        private async Task CommitChangeAsync(T value)
+        {
+            // The browser fires change after the input that already committed this same value.
+            // Applying it again would undo a value written by a slow OnDragEnd.
+            if (_committedInputValue is { } committed && committed.Equals(value))
+            {
+                _committedInputValue = null;
+                return;
+            }
+
+            _committedInputValue = null;
+            await CommitValueAsync(value);
+
+            // A released deferred drag waits for this commit, so it ends only after ValueChanged completes.
+            if (_dragReleased)
+            {
+                await EndDragAsync();
+            }
+        }
+
+        private async Task CommitValueAsync(T value)
+        {
+            _pendingValue = null;
+            await _valueState.SetValueAsync(value);
+            await _nullableValueState.SetValueAsync(value);
+        }
+
+        private async Task EndDisabledDragAsync()
+        {
+            if (!_dragging)
             {
                 return;
             }
 
-            await _valueState.SetValueAsync(result);
-            await _nullableValueState.SetValueAsync(result);
+            // The browser can still deliver the pending change after disabling, so commit it first and let the late change find the same value.
+            if (_pendingValue is { } pending)
+            {
+                await CommitValueAsync(pending);
+            }
+
+            await EndDragAsync();
+        }
+
+        // Immediate input commits and renders like a binding.
+        // Deferred input only records the value the browser will commit, without publishing or rendering it.
+        // Both read the value when the event arrives and apply it in event order.
+        private EventCallback<ChangeEventArgs> InputHandler => Immediate
+            ? EventCallback.Factory.Create<ChangeEventArgs>(this, OnImmediateInputAsync)
+            : EventCallback.Factory.Create<ChangeEventArgs>(this, this.AsNonRenderingEventHandler<ChangeEventArgs>(OnDeferredInputAsync));
+
+        private Task OnImmediateInputAsync(ChangeEventArgs args)
+        {
+            return TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value)
+                ? EnqueueGestureStepAsync(() => CommitImmediateInputAsync(value))
+                : Task.CompletedTask;
+        }
+
+        private async Task CommitImmediateInputAsync(T value)
+        {
+            _committedInputValue = value;
+            await CommitValueAsync(value);
+        }
+
+        private Task OnDeferredInputAsync(ChangeEventArgs args)
+        {
+            if (!TryParseValueText(Convert.ToString(args.Value, CultureInfo.InvariantCulture), out var value))
+            {
+                return Task.CompletedTask;
+            }
+
+            return EnqueueGestureStepAsync(() =>
+            {
+                // A deferred change must still commit, even when it matches an earlier immediate input.
+                _committedInputValue = null;
+                _pendingValue = value;
+                return Task.CompletedTask;
+            });
         }
 
         private Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T> arg)
@@ -350,6 +483,231 @@ namespace MudBlazor
             }
 
             return _valueState.SetValueAsync(arg.Value.GetValueOrDefault(T.Zero));
+        }
+
+        private Task OnPointerDownAsync(PointerEventArgs args)
+        {
+            OnPointerDown(args);
+            return EnqueueGestureStepAsync(() => StartDragAsync(args));
+        }
+
+        private Task OnPointerUpAsync(PointerEventArgs args)
+        {
+            OnPointerRelease();
+            return EnqueueGestureStepAsync(() => ReleaseDragAsync(args));
+        }
+
+        private Task OnPointerCancelAsync(PointerEventArgs args)
+        {
+            OnPointerRelease();
+            return EnqueueGestureStepAsync(() => CancelDragAsync(args));
+        }
+
+        private async Task StartDragAsync(PointerEventArgs args)
+        {
+            // Only the primary button moves the thumb; a right click opens the context menu instead.
+            if (Disabled || args.Button != 0)
+            {
+                return;
+            }
+
+            if (_dragging)
+            {
+                // Another pointer can't take over a drag that is still pressed.
+                if (!_dragReleased)
+                {
+                    return;
+                }
+
+                // Every earlier step has completed, so the change that would end the released drag hasn't arrived.
+                await EndDragAsync();
+            }
+
+            // Resolve the shown thumb before any drag state changes, so a range that cannot be aligned cannot leave a drag open.
+            var origin = AlignedRangeValue(_valueState.Value);
+            _dragging = true;
+            _dragReleased = false;
+            _dragPointerId = args.PointerId;
+            _pendingValue = null;
+            _dragOriginValue = origin;
+            await OnDragStart.InvokeAsync();
+        }
+
+        private Task ReleaseDragAsync(PointerEventArgs args)
+        {
+            if (!_dragging || _dragReleased || args.PointerId != _dragPointerId)
+            {
+                return Task.CompletedTask;
+            }
+
+            // The browser fires change only when the thumb differs from the value it showed when the gesture started.
+            // That shown value is the aligned range value, not a later parent update and not an out-of-range Value.
+            // Waiting for any other difference leaves the drag stuck, because no change event follows a return to that thumb.
+            if (_pendingValue is { } pending && pending != _dragOriginValue)
+            {
+                _dragReleased = true;
+                return Task.CompletedTask;
+            }
+
+            return EndDragAsync();
+        }
+
+        // A range input shows the closest step inside min and max, and a tie takes the larger step.
+        // A non-positive step is invalid on a range input, so the browser's default step of 1 is used.
+        // A positive step that decimal cannot represent is aligned in double instead, because treating it as 1 moves the thumb.
+        // A range that cannot be aligned keeps Value, because failing the arithmetic must not cancel the press.
+        private T AlignedRangeValue(T value)
+        {
+            if (TryAlignDecimal(value, out var aligned) || TryAlignDouble(value, out aligned))
+            {
+                return aligned;
+            }
+
+            return value;
+        }
+
+        private bool TryAlignDecimal(T value, out T aligned)
+        {
+            aligned = default;
+            try
+            {
+                var step = Num.ToDecimal(Step);
+                // Decimal turns a tiny positive step into zero. That is not the invalid-step default of 1.
+                if (Step > T.Zero && step <= 0)
+                {
+                    return false;
+                }
+
+                if (!TryClosestStep(Num.ToDecimal(value), Num.ToDecimal(Min), Num.ToDecimal(Max), step, out var chosen))
+                {
+                    return false;
+                }
+
+                aligned = T.CreateSaturating(chosen);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+        }
+
+        private bool TryAlignDouble(T value, out T aligned)
+        {
+            aligned = default;
+            try
+            {
+                if (!TryClosestStep(Convert.ToDouble(value), Convert.ToDouble(Min), Convert.ToDouble(Max), Convert.ToDouble(Step), out var chosen))
+                {
+                    return false;
+                }
+
+                aligned = T.CreateSaturating(chosen);
+                return true;
+            }
+            catch (OverflowException)
+            {
+                return false;
+            }
+        }
+
+        private static bool TryClosestStep(decimal number, decimal min, decimal max, decimal step, out decimal chosen)
+        {
+            chosen = number;
+            if (step <= 0)
+            {
+                step = 1;
+            }
+
+            if (max < min)
+            {
+                return false;
+            }
+
+            var stepsFromMin = (number - min) / step;
+            var lower = min + decimal.Floor(stepsFromMin) * step;
+            var upper = min + decimal.Ceiling(stepsFromMin) * step;
+            var lastInsideMax = min + decimal.Floor((max - min) / step) * step;
+            chosen = ClosestStep(number, min, max, lower, upper, lastInsideMax);
+            return true;
+        }
+
+        private static bool TryClosestStep(double number, double min, double max, double step, out double chosen)
+        {
+            chosen = number;
+            if (!double.IsFinite(number) || !double.IsFinite(min) || !double.IsFinite(max) || !double.IsFinite(step) || max < min)
+            {
+                return false;
+            }
+
+            if (step <= 0)
+            {
+                step = 1;
+            }
+
+            var stepsFromMin = (number - min) / step;
+            if (!double.IsFinite(stepsFromMin))
+            {
+                return false;
+            }
+
+            var lower = min + Math.Floor(stepsFromMin) * step;
+            var upper = min + Math.Ceiling(stepsFromMin) * step;
+            var lastInsideMax = min + Math.Floor((max - min) / step) * step;
+            if (!double.IsFinite(lower) || !double.IsFinite(upper) || !double.IsFinite(lastInsideMax))
+            {
+                return false;
+            }
+
+            chosen = ClosestStep(number, min, max, lower, upper, lastInsideMax);
+            return double.IsFinite(chosen);
+        }
+
+        private static TNumber ClosestStep<TNumber>(TNumber number, TNumber min, TNumber max, TNumber lower, TNumber upper, TNumber lastInsideMax)
+            where TNumber : INumber<TNumber>
+        {
+            if (lower < min)
+            {
+                lower = min;
+            }
+
+            if (lower > max)
+            {
+                lower = lastInsideMax;
+            }
+
+            if (upper < min)
+            {
+                upper = min;
+            }
+
+            if (upper > max)
+            {
+                upper = lastInsideMax;
+            }
+
+            var lowerDistance = number >= lower ? number - lower : lower - number;
+            var upperDistance = upper >= number ? upper - number : number - upper;
+            return upperDistance < lowerDistance ? upper : lowerDistance < upperDistance ? lower : upper;
+        }
+
+        private Task CancelDragAsync(PointerEventArgs args)
+        {
+            // A cancelled drag keeps the committed value.
+            return _dragging && args.PointerId == _dragPointerId ? EndDragAsync() : Task.CompletedTask;
+        }
+
+        private async Task EndDragAsync()
+        {
+            if (!_dragging)
+            {
+                return;
+            }
+
+            _dragging = false;
+            _dragReleased = false;
+            _pendingValue = null;
+            await OnDragEnd.InvokeAsync();
         }
 
         private string Width => CalculatePosition().ToString(CultureInfo.InvariantCulture);
