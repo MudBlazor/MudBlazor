@@ -4,6 +4,8 @@
     <TargetFramework>$(PrimaryTargetFramework)</TargetFramework>
     <OutputType>Exe</OutputType>
     <EnableNUnitRunner>true</EnableNUnitRunner>
+    <!-- Docs bUnit tests allocate heavily across parallel test cases; Server GC gives each core its own heap. -->
+    <ServerGarbageCollection>true</ServerGarbageCollection>
     <!-- Docs tests are generated only in CI to keep local builds fast (set GenerateDocsTests=true to override). -->
     <GenerateDocsTests Condition="'$(CI)' == 'true'">true</GenerateDocsTests>
     <GenerateDocsTests Condition="'$(GenerateDocsTests)' == ''">false</GenerateDocsTests>

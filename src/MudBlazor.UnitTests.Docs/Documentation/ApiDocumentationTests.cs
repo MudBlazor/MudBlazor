@@ -16,6 +16,7 @@ namespace MudBlazor.UnitTests.Docs.Documentation;
 /// These tests assert that by counting requests for a global build rather than by inspecting what happens to be loaded, which keeps them independent of the order the suite runs in.
 /// </remarks>
 [TestFixture]
+[NonParallelizable]
 public sealed class ApiDocumentationTests
 {
     /// <summary>
