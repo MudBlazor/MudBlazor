@@ -210,6 +210,16 @@ namespace MudBlazor
         public bool ShowProgressIndicator { get; set; }
 
         /// <summary>
+        /// Displays the progress indicator while work started outside the component is in progress.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>.  Set this to <c>true</c> to show the indicator for an operation the component does not know about, such as a search queued elsewhere.  The indicator also shows while a search runs, and in both cases it requires <see cref="ShowProgressIndicator"/> to be <c>true</c>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Behavior)]
+        public bool Loading { get; set; }
+
+        /// <summary>
         /// The color of the progress indicator.
         /// </summary>
         /// <remarks>
@@ -549,7 +559,7 @@ namespace MudBlazor
             }
         }
 
-        private bool IsLoading => _currentSearchTask is { IsCompleted: false };
+        private bool IsLoading => Loading || _currentSearchTask is { IsCompleted: false };
 
         private string CurrentIcon
         {
