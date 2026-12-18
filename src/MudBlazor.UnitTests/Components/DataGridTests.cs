@@ -1891,6 +1891,44 @@ namespace MudBlazor.UnitTests.Components
             hired.Should().Be(true);
         }
 
+        /// <summary>
+        /// In cell edit mode, calling <c>Actions.CommitEditingItemAsync</c> after a <see cref="MudSelect{T}"/> in an <c>EditTemplate</c> changes the item raises the committed callbacks (#8782, #6910).
+        /// </summary>
+        [Test]
+        public async Task DataGridCellEditTemplate_CommitAction_CommitsAfterSelectChange()
+        {
+            var comp = Context.Render<DataGridCellEditTemplateCommitTest>();
+            var selects = comp.FindComponents<MudSelect<string>>().Where(x => x.Instance.Class == "committing-select").ToList();
+            selects.Should().HaveCount(2);
+
+            await comp.InvokeAsync(() => selects[1].Instance.ValueChanged.InvokeAsync("QA"));
+
+            var grid = comp.FindComponent<MudDataGrid<DataGridCellEditTemplateCommitTest.Model>>();
+            grid.Instance.Items.ElementAt(1).Position.Should().Be("QA");
+            grid.Instance.Items.ElementAt(0).Position.Should().Be("Dev");
+            // The handler sees the new value, because the commit runs after the binding has updated the item.
+            comp.Instance.CommittedItemChangesCalls.Should().Equal(("Johanna", "QA"));
+            comp.Instance.CommittedItemChangedCount.Should().Be(1);
+        }
+
+        /// <summary>
+        /// An <c>EditTemplate</c> that does not call the commit action keeps its existing behavior of updating the item without raising the committed callbacks.
+        /// </summary>
+        [Test]
+        public async Task DataGridCellEditTemplate_WithoutCommitAction_DoesNotCommit()
+        {
+            var comp = Context.Render<DataGridCellEditTemplateCommitTest>();
+            var selects = comp.FindComponents<MudSelect<string>>().Where(x => x.Instance.Class == "plain-select").ToList();
+            selects.Should().HaveCount(2);
+
+            await comp.InvokeAsync(() => selects[0].Instance.ValueChanged.InvokeAsync("Blue"));
+
+            var grid = comp.FindComponent<MudDataGrid<DataGridCellEditTemplateCommitTest.Model>>();
+            grid.Instance.Items.ElementAt(0).Team.Should().Be("Blue");
+            comp.Instance.CommittedItemChangesCalls.Should().BeEmpty();
+            comp.Instance.CommittedItemChangedCount.Should().Be(0);
+        }
+
         [Test]
         public async Task DataGridDialogEdit()
         {
