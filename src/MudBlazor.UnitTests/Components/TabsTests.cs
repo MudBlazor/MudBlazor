@@ -1655,6 +1655,20 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public void AddingAPanelThatSortsFirst_KeepsTheActivePanel()
+        {
+            var comp = Context.Render<TabsAddPanelSortTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+
+            comp.Find("button.add-tab-a").Click();
+
+            comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[0].InnerHtml.Should().Be("A");
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+        }
+
+        [Test]
         public void LabelSorting_SpecifiedDirectionWithoutKeysOrComparer()
         {
             /* ***
