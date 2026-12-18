@@ -21,19 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Cache NuGet packages
-        uses: actions/cache@v6
-        with:
-          key: ${{ github.repository }}-nuget-${{ hashFiles('**/*.csproj') }}
-          path: ${{ env.NUGET_PACKAGES }}
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v6
-
-      - name: Restore dependencies
-        working-directory: src
-        run: dotnet restore
-
       - name: Determine changed files
         id: changed-files
         uses: tj-actions/changed-files@v47
@@ -41,18 +28,87 @@ jobs:
           files: |
             src/**
 
-      - name: dotnet format
+      - name: Cache NuGet packages
+        id: nuget-cache
+        if: ${{ steps.changed-files.outputs.any_changed == 'true' }}
+        uses: actions/cache@v6
+        with:
+          key: ${{ github.repository }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ github.repository }}-nuget-
+          path: ${{ env.NUGET_PACKAGES }}
+
+      - name: Setup .NET
+        if: ${{ steps.changed-files.outputs.any_changed == 'true' }}
+        uses: actions/setup-dotnet@v6
+
+      - name: Restore and run dotnet format
+        if: ${{ steps.changed-files.outputs.any_changed == 'true' }}
+        env:
+          ALL_CHANGED_FILES: ${{ steps.changed-files.outputs.all_changed_files }}
+          CACHE_HIT: ${{ steps.nuget-cache.outputs.cache-hit }}
         run: |
-          # Skip format check when nothing changed under src.
-          if [ "${{ steps.changed-files.outputs.any_changed }}" != "true" ]; then
-            exit 0
-          fi
-          # .editorconfig changes can affect any file, so check all.
-          if ${{ contains(format(' {0} ', steps.changed-files.outputs.all_changed_files), ' src/.editorconfig ') }}; then
+          set -euo pipefail
+
+          editorconfig_changed=false
+          cs_files=()
+          for file in $ALL_CHANGED_FILES; do
+            if [ "$file" = "src/.editorconfig" ]; then
+              editorconfig_changed=true
+            elif [[ "$file" == src/*.cs ]] && [ -f "$file" ]; then
+              cs_files+=("$file")
+            fi
+          done
+
+          # .editorconfig changes can affect any file, so restore and check the whole solution.
+          if [ "$editorconfig_changed" = "true" ]; then
+            dotnet restore src
             dotnet format src --no-restore --verify-no-changes
             exit 0
           fi
-          dotnet format src --no-restore --verify-no-changes --include ${{ steps.changed-files.outputs.all_changed_files }}
+
+          # When no C# files changed, only restore the solution if the NuGet cache missed so the full cache stays warm.
+          if [ ${#cs_files[@]} -eq 0 ]; then
+            if [ "$CACHE_HIT" != "true" ]; then
+              dotnet restore src
+            fi
+            exit 0
+          fi
+
+          # Group changed C# files by their project so dotnet format only loads the affected projects instead of the entire solution.
+          declare -A project_files=()
+          unmapped_files=()
+          for file in "${cs_files[@]}"; do
+            rel="${file#src/}"
+            dir="${rel%%/*}"
+            csproj="src/${dir}/${dir}.csproj"
+            if [ -f "$csproj" ]; then
+              project_files["$csproj"]+="${file}"$'\n'
+            else
+              unmapped_files+=("$file")
+            fi
+          done
+
+          if [ "$CACHE_HIT" != "true" ] || [ ${#unmapped_files[@]} -gt 0 ]; then
+            dotnet restore src
+          else
+            for csproj in "${!project_files[@]}"; do
+              dotnet restore "$csproj"
+            done
+          fi
+
+          for csproj in "${!project_files[@]}"; do
+            mapfile -t files <<< "${project_files[$csproj]}"
+            # Strip trailing empty entry produced by the terminating newline.
+            if [ "${#files[@]}" -gt 0 ] && [ -z "${files[-1]}" ]; then
+              unset 'files[-1]'
+            fi
+            dotnet format "$csproj" --no-restore --verify-no-changes --include "${files[@]}"
+          done
+
+          if [ ${#unmapped_files[@]} -gt 0 ]; then
+            dotnet format src --no-restore --verify-no-changes --include "${unmapped_files[@]}"
+          fi
 
   build-test:
     runs-on: ubuntu-latest
@@ -69,28 +125,40 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Unit tests do not load bundled JS/CSS assets; the Bun pipelines are built and verified in 'build-only'.
       - name: Build and Restore ${{ matrix.project-path }}
         uses: ./.github/actions/build
         with:
           project-path: ${{ matrix.project-path }}
+          skip-bun: "true"
 
       - name: Test ${{ matrix.project-path }}
+        env:
+          PROJECT_PATH: ${{ matrix.project-path }}
         run: |
-          dotnet test \
-          --project ${{ matrix.project-path }} \
-          -c Release \
-          --no-build \
-          --hangdump \
-          --hangdump-timeout 60s \
-          --coverlet \
-          --coverlet-exclude-by-attribute "ExcludeFromCodeCoverageAttribute" \
-          --coverlet-exclude-by-attribute "CompilerGeneratedAttribute" \
-          --coverlet-exclude-by-file "**/*.g.cs" \
-          --coverlet-include "[MudBlazor]*" \
-          --coverlet-skip-auto-props \
-          --report-spekt-junit \
-          --report-spekt-junit-filename junit.xml \
-          --results-directory ${{ matrix.project-path }}/TestResults
+          set -euo pipefail
+          test_args=(
+            --project "$PROJECT_PATH"
+            -c Release
+            --no-build
+            --hangdump
+            --hangdump-timeout 60s
+            --report-spekt-junit
+            --report-spekt-junit-filename junit.xml
+            --results-directory "${PROJECT_PATH}/TestResults"
+          )
+          # MudBlazor.UnitTests.Analyzers tests analyzer projects rather than MudBlazor, so skip [MudBlazor]* coverage instrumentation there.
+          if [ "$PROJECT_PATH" != "src/MudBlazor.UnitTests.Analyzers" ]; then
+            test_args+=(
+              --coverlet
+              --coverlet-exclude-by-attribute "ExcludeFromCodeCoverageAttribute"
+              --coverlet-exclude-by-attribute "CompilerGeneratedAttribute"
+              --coverlet-exclude-by-file "**/*.g.cs"
+              --coverlet-include "[MudBlazor]*"
+              --coverlet-skip-auto-props
+            )
+          fi
+          dotnet test "${test_args[@]}"
 
       - name: Extract project name
         id: project
@@ -129,18 +197,26 @@ jobs:
           report_type: test_results
 
   build-only:
+    name: build-only (${{ matrix.name }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        # Project that are not covered by 'build-test' job
-        # The test projects build MudBlazor for the primary TFM only, so src/MudBlazor builds the others.
-        project-path: ["src/MudBlazor", "src/MudBlazor.Docs.WasmHost", "src/MudBlazor.Docs.Server"]
+        # Projects not covered by 'build-test' (plus full multi-TFM and Bun asset builds).
+        # Both Docs hosts share MudBlazor, Docs.Compiler, MudBlazor.Docs, and Docs web assets, so they build in one job.
+        include:
+          - name: src/MudBlazor
+            project-path: src/MudBlazor
+            additional-projects: ""
+          - name: src/MudBlazor.Docs
+            project-path: src/MudBlazor.Docs.WasmHost
+            additional-projects: src/MudBlazor.Docs.Server
 
     steps:
       - uses: actions/checkout@v7
 
-      - name: Build and Restore ${{ matrix.project-path }}
+      - name: Build and Restore ${{ matrix.name }}
         uses: ./.github/actions/build
         with:
           project-path: ${{ matrix.project-path }}
+          additional-projects: ${{ matrix.additional-projects }}

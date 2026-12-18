@@ -33,6 +33,8 @@ jobs:
         uses: actions/cache@v6
         with:
           key: ${{ github.repository }}-nuget-${{ hashFiles('**/*.csproj') }}
+          restore-keys: |
+            ${{ github.repository }}-nuget-
           path: ${{ env.NUGET_PACKAGES }}
 
       - name: Setup .NET

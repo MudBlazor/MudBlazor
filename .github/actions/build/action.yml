@@ -3,8 +3,16 @@ description: "Build a .NET project"
 
 inputs:
   project-path:
-    description: "Path to the project file to build"
+    description: "Path to the project file or directory to build"
     required: true
+  additional-projects:
+    description: "Optional space-separated paths to additional projects to restore and build in the same job"
+    required: false
+    default: ""
+  skip-bun:
+    description: "Skip Bun caches and frontend asset compilation (-p:SkipBunCompile=true)"
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -17,9 +25,12 @@ runs:
       uses: actions/cache/restore@v6
       with:
         key: ${{ github.repository }}-nuget-${{ hashFiles('**/*.csproj') }}
+        restore-keys: |
+          ${{ github.repository }}-nuget-
         path: ${{ env.NUGET_PACKAGES }}
 
     - name: Cache Bun binary
+      if: ${{ inputs.skip-bun != 'true' }}
       uses: actions/cache@v6
       with:
         # We use the hash of 'Directory.Build.props' because the version is defined there
@@ -27,16 +38,40 @@ runs:
         path: ./tools/BunDotNet
 
     - name: Cache Bun packages
+      if: ${{ inputs.skip-bun != 'true' }}
       uses: actions/cache@v6
       with:
         # The build installs from 'src/bun.lock', so the resolved package set changes only when it does
         key: ${{ github.repository }}-bun-packages-${{ hashFiles('src/bun.lock') }}
+        restore-keys: |
+          ${{ github.repository }}-bun-packages-
         path: ~/.bun/install/cache
 
     - name: Restore NuGet packages
       shell: bash
-      run: dotnet restore ${{ inputs.project-path }}
+      env:
+        PROJECT_PATH: ${{ inputs.project-path }}
+        ADDITIONAL_PROJECTS: ${{ inputs.additional-projects }}
+      run: |
+        set -euo pipefail
+        dotnet restore "$PROJECT_PATH"
+        for project in $ADDITIONAL_PROJECTS; do
+          dotnet restore "$project"
+        done
 
     - name: Build project
       shell: bash
-      run: dotnet build ${{ inputs.project-path }} -c Release --no-restore
+      env:
+        PROJECT_PATH: ${{ inputs.project-path }}
+        ADDITIONAL_PROJECTS: ${{ inputs.additional-projects }}
+        SKIP_BUN: ${{ inputs.skip-bun }}
+      run: |
+        set -euo pipefail
+        build_args=(-c Release --no-restore)
+        if [ "$SKIP_BUN" = "true" ]; then
+          build_args+=(-p:SkipBunCompile=true)
+        fi
+        dotnet build "$PROJECT_PATH" "${build_args[@]}"
+        for project in $ADDITIONAL_PROJECTS; do
+          dotnet build "$project" "${build_args[@]}"
+        done
