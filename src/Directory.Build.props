@@ -46,6 +46,8 @@
     <BunToolRestore>dotnet tool restore --tool-manifest ../../.config/dotnet-tools.json</BunToolRestore>
     <BunWrapper>dotnet tool run bun -- wrapper --version $(BunVersion) --path ../../tools --silent --</BunWrapper>
     <BunInstall>$(BunWrapper) install --frozen-lockfile</BunInstall>
+    <!-- Stamp inside node_modules so deleting node_modules automatically invalidates it, while incremental asset edits and downstream projects (e.g. MudBlazor.Docs) skip redundant restore/install calls. -->
+    <BunInstallStamp>$(MSBuildThisFileDirectory)node_modules/.mudblazor-bun-install.stamp</BunInstallStamp>
   </PropertyGroup>
 
   <!--
@@ -57,6 +59,7 @@
   <ItemGroup>
     <BunToolchainInputs Include="$(MSBuildThisFileDirectory)package.json" />
     <BunToolchainInputs Include="$(MSBuildThisFileDirectory)bun.lock" />
+    <BunToolchainInputs Include="$(MSBuildThisFileDirectory)../.config/dotnet-tools.json" />
     <BunToolchainInputs Include="$(MSBuildThisFileFullPath)" />
   </ItemGroup>
 </Project>

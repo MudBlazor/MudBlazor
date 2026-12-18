@@ -96,8 +96,26 @@
     <UpToDateCheckInput Include="@(WebAssetInputs)" />
   </ItemGroup>
 
+  <Target Name="EnsureBunInstalled"
+          Condition="'$(IsCrossTargetingBuild)' != 'true'
+                AND '$(DesignTimeBuild)' != 'true'
+                AND '$(SkipBunCompile)' != 'true'"
+          Inputs="@(BunToolchainInputs)"
+          Outputs="$(BunInstallStamp)">
+
+    <Exec Command="$(BunToolRestore)"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+
+    <Exec Command="$(BunInstall)"
+          WorkingDirectory="$(MSBuildProjectDirectory)" />
+
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(BunInstallStamp)'))" />
+    <Touch Files="$(BunInstallStamp)" AlwaysCreate="true" />
+  </Target>
+
   <Target Name="BuildWebAssets"
           BeforeTargets="ResolveProjectStaticWebAssets"
+          DependsOnTargets="EnsureBunInstalled"
           Condition="'$(IsCrossTargetingBuild)' != 'true'
                 AND '$(DesignTimeBuild)' != 'true'
                 AND '$(WebAssetsBuilt)' != 'true'
@@ -111,12 +129,6 @@
 
     <Message Importance="High"
              Text="Building MudBlazor.Docs web assets (inner build, TFM: $(TargetFramework))" />
-
-    <Exec Command="$(BunToolRestore)"
-          WorkingDirectory="$(MSBuildProjectDirectory)" />
-
-    <Exec Command="$(BunInstall)"
-          WorkingDirectory="$(MSBuildProjectDirectory)" />
 
     <Exec Command="$(BunWrapper) run build.mjs"
           WorkingDirectory="$(MSBuildProjectDirectory)" />

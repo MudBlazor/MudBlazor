@@ -129,14 +129,12 @@
     <_IsFirstTfm Condition="'$(TargetFramework)' == '$(PrimaryTargetFramework)'">true</_IsFirstTfm>
   </PropertyGroup>
 
-  <Target Name="BuildWebAssets"
-          BeforeTargets="DispatchToInnerBuilds"
-          Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true'"
-          Inputs="@(WebAssetInputs)"
-          Outputs="@(WebAssetOutputs)">
-
-    <Message Importance="High"
-             Text="Building MudBlazor web assets (outer build)" />
+  <Target Name="EnsureBunInstalled"
+          Condition="'$(DesignTimeBuild)' != 'true'
+                AND '$(SkipBunCompile)' != 'true'
+                AND ('$(IsCrossTargetingBuild)' == 'true' OR '$(_IsFirstTfm)' == 'true')"
+          Inputs="@(BunToolchainInputs)"
+          Outputs="$(BunInstallStamp)">
 
     <Exec Command="$(BunToolRestore)"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
@@ -144,12 +142,27 @@
     <Exec Command="$(BunInstall)"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
 
+    <MakeDir Directories="$([System.IO.Path]::GetDirectoryName('$(BunInstallStamp)'))" />
+    <Touch Files="$(BunInstallStamp)" AlwaysCreate="true" />
+  </Target>
+
+  <Target Name="BuildWebAssets"
+          BeforeTargets="DispatchToInnerBuilds"
+          DependsOnTargets="EnsureBunInstalled"
+          Condition="'$(IsCrossTargetingBuild)' == 'true' AND '$(SkipBunCompile)' != 'true'"
+          Inputs="@(WebAssetInputs)"
+          Outputs="@(WebAssetOutputs)">
+
+    <Message Importance="High"
+             Text="Building MudBlazor web assets (outer build)" />
+
     <Exec Command="$(BunWrapper) run build.mts"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
   </Target>
 
   <Target Name="BuildWebAssetsInner"
           BeforeTargets="ResolveProjectStaticWebAssets"
+          DependsOnTargets="EnsureBunInstalled"
           Condition="'$(IsCrossTargetingBuild)' != 'true'
                 AND '$(DesignTimeBuild)' != 'true'
                 AND '$(_IsFirstTfm)' == 'true'
@@ -159,12 +172,6 @@
 
     <Message Importance="High"
              Text="Building MudBlazor web assets (inner build, TFM: $(TargetFramework))" />
-
-    <Exec Command="$(BunToolRestore)"
-          WorkingDirectory="$(MSBuildProjectDirectory)" />
-
-    <Exec Command="$(BunInstall)"
-          WorkingDirectory="$(MSBuildProjectDirectory)" />
 
     <Exec Command="$(BunWrapper) run build.mts"
           WorkingDirectory="$(MSBuildProjectDirectory)" />
@@ -188,7 +195,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\MudBlazor.Analyzers\MudBlazor.Analyzers.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
-    <ProjectReference Include="..\MudBlazor.Analyzers.CodeFixes\MudBlazor.Analyzers.CodeFixes.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" OutputItemType="Analyzer" />
+    <!-- CodeFixes contains only IDE CodeFixProviders (no compile-time diagnostic analyzers), so build it for packing without loading it into csc. -->
+    <ProjectReference Include="..\MudBlazor.Analyzers.CodeFixes\MudBlazor.Analyzers.CodeFixes.csproj" PrivateAssets="all" ReferenceOutputAssembly="false" />
   </ItemGroup>
 
   <PropertyGroup>

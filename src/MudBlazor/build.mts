@@ -80,7 +80,7 @@ async function buildJS() {
     timer.stop();
 }
 
-async function typecheck() {
+async function typecheck(): Promise<number> {
     console.log("Typechecking Scripts");
     const timer = startTimer("typescript");
 
@@ -94,14 +94,11 @@ async function typecheck() {
     // exitCode is null when tsc is killed by a signal, and process.exit(null) exits 0.
     // The awaited value is always a number and carries the conventional 128+n for signals.
     const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-        process.exit(exitCode);
-    }
-
     timer.stop();
+    return exitCode;
 }
 
-async function test() {
+async function test(): Promise<number> {
     console.log("Running Tests");
     // --isolate gives each test file a fresh global object, which apiSurface.test.ts relies on to see exactly what entrypoint.ts adds to window.
     const timer = startTimer("tests");
@@ -122,19 +119,21 @@ async function test() {
             stdout: "inherit",
             stderr: "inherit",
         });
-        const exitCode = await retryProc.exited;
+        const retryExitCode = await retryProc.exited;
+        timer.stop();
 
-        if (exitCode !== 0) {
-            process.exit(exitCode);
-        } else {
-            console.error(
-                "Tests failed, but re-run succeeded. This should never happen.",
-            );
-            process.exit(1);
+        if (retryExitCode !== 0) {
+            return retryExitCode;
         }
+
+        console.error(
+            "Tests failed, but re-run succeeded. This should never happen.",
+        );
+        return 1;
     }
 
     timer.stop();
+    return 0;
 }
 
 // Scripts are TypeScript only, so tsc type-checks everything that ends up in the bundle.
@@ -151,7 +150,7 @@ function rejectJavaScript() {
     }
 }
 
-async function lint() {
+async function lint(): Promise<number> {
     console.log("Linting Scripts");
     const timer = startTimer("oxlint");
 
@@ -171,14 +170,11 @@ async function lint() {
 
     // See typecheck for why the awaited exit code is used instead of proc.exitCode.
     const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-        process.exit(exitCode);
-    }
-
     timer.stop();
+    return exitCode;
 }
 
-function buildSCSS() {
+function compileSCSS(): string {
     console.log("Building SCSS bundle", scssInput);
     const timer = startTimer("build-scss");
 
@@ -187,21 +183,40 @@ function buildSCSS() {
         sourceMap: false,
     });
 
-    // Write SCSS bundle
+    timer.stop();
+    return result.css;
+}
+
+function writeSCSS(css: string) {
     console.log("Writing SCSS bundle", scssOutput);
     fs.mkdirSync(path.dirname(scssOutput), { recursive: true });
-    fs.writeFileSync(scssOutput, result.css);
+    fs.writeFileSync(scssOutput, css);
+}
 
-    timer.stop();
+function buildSCSS() {
+    writeSCSS(compileSCSS());
 }
 
 async function buildAll() {
+    const totalTimer = startTimer("total");
     rejectJavaScript();
-    await lint();
-    await typecheck();
-    await test();
+
+    // Spawn subprocess checks first so they execute in parallel with SCSS compilation.
+    const lintPromise = lint();
+    const typecheckPromise = typecheck();
+    const testPromise = test();
+    const css = compileSCSS();
+
+    const exitCodes = await Promise.all([lintPromise, typecheckPromise, testPromise]);
+    const failedExitCode = exitCodes.find(code => code !== 0);
+    if (failedExitCode !== undefined) {
+        process.exit(failedExitCode);
+    }
+
+    // Write bundle outputs only after all checks pass so MSBuild does not cache outputs from a failed build.
+    writeSCSS(css);
     await buildJS();
-    buildSCSS();
+    totalTimer.stop();
     printTimings();
 }
 
@@ -222,9 +237,11 @@ if (process.argv.includes("watch")) {
             console.log(`JS file changed: ${eventType} ${filename}`);
             try {
                 rejectJavaScript();
-                await lint();
-                await typecheck();
-                await test();
+                const exitCodes = await Promise.all([lint(), typecheck(), test()]);
+                if (exitCodes.some(code => code !== 0)) {
+                    printTimings();
+                    return;
+                }
                 await buildJS();
                 printTimings();
             } catch (e) {
