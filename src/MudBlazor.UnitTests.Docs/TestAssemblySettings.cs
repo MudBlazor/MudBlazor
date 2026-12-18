@@ -6,5 +6,3 @@ using NUnit.Framework;
 
 [assembly: SetCulture("")]
 [assembly: SetUICulture("")]
-[assembly: Parallelizable(ParallelScope.All)]
-[assembly: FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
