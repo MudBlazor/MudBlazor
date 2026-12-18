@@ -1636,6 +1636,28 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The Loading parameter shows the circular progress indicator without a running search.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_IndicateLoadingFromLoadingParameter()
+        {
+            var comp = Context.Render<AutocompleteTest1>();
+            var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ShowProgressIndicator, true));
+            comp.FindAll(".progress-indicator-circular").Should().BeEmpty();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, true));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().ContainSingle();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
         /// The circular progress indicator makes room for an end adornment while searching.
         /// </summary>
         [Test]
