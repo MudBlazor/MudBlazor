@@ -25,6 +25,7 @@ jobs:
         id: changed-files
         uses: tj-actions/changed-files@v47
         with:
+          json: true
           files: |
             src/**
 
@@ -52,13 +53,13 @@ jobs:
 
           editorconfig_changed=false
           cs_files=()
-          for file in $ALL_CHANGED_FILES; do
+          while IFS= read -r -d '' file; do
             if [ "$file" = "src/.editorconfig" ]; then
               editorconfig_changed=true
             elif [[ "$file" == src/*.cs ]] && [ -f "$file" ]; then
               cs_files+=("$file")
             fi
-          done
+          done < <(printf '%s' "$ALL_CHANGED_FILES" | jq -j '.[] | . + "\u0000"')
 
           # .editorconfig changes can affect any file, so restore and check the whole solution.
           if [ "$editorconfig_changed" = "true" ]; then
@@ -75,40 +76,8 @@ jobs:
             exit 0
           fi
 
-          # Group changed C# files by their project so dotnet format only loads the affected projects instead of the entire solution.
-          declare -A project_files=()
-          unmapped_files=()
-          for file in "${cs_files[@]}"; do
-            rel="${file#src/}"
-            dir="${rel%%/*}"
-            csproj="src/${dir}/${dir}.csproj"
-            if [ -f "$csproj" ]; then
-              project_files["$csproj"]+="${file}"$'\n'
-            else
-              unmapped_files+=("$file")
-            fi
-          done
-
-          if [ "$CACHE_HIT" != "true" ] || [ ${#unmapped_files[@]} -gt 0 ]; then
-            dotnet restore src
-          else
-            for csproj in "${!project_files[@]}"; do
-              dotnet restore "$csproj"
-            done
-          fi
-
-          for csproj in "${!project_files[@]}"; do
-            mapfile -t files <<< "${project_files[$csproj]}"
-            # Strip trailing empty entry produced by the terminating newline.
-            if [ "${#files[@]}" -gt 0 ] && [ -z "${files[-1]}" ]; then
-              unset 'files[-1]'
-            fi
-            dotnet format "$csproj" --no-restore --verify-no-changes --include "${files[@]}"
-          done
-
-          if [ ${#unmapped_files[@]} -gt 0 ]; then
-            dotnet format src --no-restore --verify-no-changes --include "${unmapped_files[@]}"
-          fi
+          dotnet restore src
+          dotnet format src --no-restore --verify-no-changes --include "${cs_files[@]}"
 
   build-test:
     runs-on: ubuntu-latest
@@ -133,32 +102,22 @@ jobs:
           skip-bun: "true"
 
       - name: Test ${{ matrix.project-path }}
-        env:
-          PROJECT_PATH: ${{ matrix.project-path }}
         run: |
-          set -euo pipefail
-          test_args=(
-            --project "$PROJECT_PATH"
-            -c Release
-            --no-build
-            --hangdump
-            --hangdump-timeout 60s
-            --report-spekt-junit
-            --report-spekt-junit-filename junit.xml
-            --results-directory "${PROJECT_PATH}/TestResults"
-          )
-          # MudBlazor.UnitTests.Analyzers tests analyzer projects rather than MudBlazor, so skip [MudBlazor]* coverage instrumentation there.
-          if [ "$PROJECT_PATH" != "src/MudBlazor.UnitTests.Analyzers" ]; then
-            test_args+=(
-              --coverlet
-              --coverlet-exclude-by-attribute "ExcludeFromCodeCoverageAttribute"
-              --coverlet-exclude-by-attribute "CompilerGeneratedAttribute"
-              --coverlet-exclude-by-file "**/*.g.cs"
-              --coverlet-include "[MudBlazor]*"
-              --coverlet-skip-auto-props
-            )
-          fi
-          dotnet test "${test_args[@]}"
+          dotnet test \
+          --project ${{ matrix.project-path }} \
+          -c Release \
+          --no-build \
+          --hangdump \
+          --hangdump-timeout 60s \
+          --coverlet \
+          --coverlet-exclude-by-attribute "ExcludeFromCodeCoverageAttribute" \
+          --coverlet-exclude-by-attribute "CompilerGeneratedAttribute" \
+          --coverlet-exclude-by-file "**/*.g.cs" \
+          --coverlet-include "[MudBlazor]*" \
+          --coverlet-skip-auto-props \
+          --report-spekt-junit \
+          --report-spekt-junit-filename junit.xml \
+          --results-directory ${{ matrix.project-path }}/TestResults
 
       - name: Extract project name
         id: project
