@@ -58,6 +58,10 @@
     }
   }
 
+  &:not(.mud-autocomplete) .mud-select-input input {
+    caret-color: transparent;
+  }
+
   .mud-select-input {
     cursor: pointer;
 
