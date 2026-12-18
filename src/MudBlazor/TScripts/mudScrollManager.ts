@@ -62,6 +62,14 @@ export default class MudScrollManager {
     }
 
     /**
+     * Scrolls the target into view only when it is outside the nearest scroll container.
+     */
+    scrollIntoViewNearest(selector: string) {
+        const element = document.querySelector(selector);
+        element?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    }
+
+    /**
      * Scrolls a container (or page) to its bottom edge.
      */
     scrollToBottom(selector: string, behavior: ScrollBehavior) {
