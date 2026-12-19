@@ -118,6 +118,7 @@ public partial class MarkdownToHtml
     private static MarkdownPipeline BuildReleasePipeline()
     {
         return new MarkdownPipelineBuilder()
+            .DisableHtml()
             .UseAutoIdentifiers()
             .UseAlertBlocks()
             .Build();
