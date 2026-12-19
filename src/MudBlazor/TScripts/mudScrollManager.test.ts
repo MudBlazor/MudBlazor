@@ -12,7 +12,7 @@ function runNextFrame() {
     frame(0);
 }
 
-function stubLayout(element: HTMLElement, layout: Partial<Record<"offsetTop" | "scrollHeight" | "clientHeight" | "scrollWidth" | "clientWidth", number>>) {
+function stubLayout(element: HTMLElement, layout: Partial<Record<"offsetTop" | "offsetWidth" | "scrollHeight" | "clientHeight" | "scrollWidth" | "clientWidth", number>>) {
     for (const [name, value] of Object.entries(layout)) {
         Object.defineProperty(element, name, { configurable: true, get: () => value });
         stubbedLayout.push([element, name]);
@@ -29,6 +29,8 @@ afterEach(() => {
     document.body.replaceChildren();
     document.body.className = "";
     document.body.removeAttribute("id");
+    document.body.removeAttribute("style");
+    document.documentElement.removeAttribute("style");
     // Removing the own property restores the inherited getter, which matters for the shared body element.
     for (const [element, name] of stubbedLayout.splice(0)) Reflect.deleteProperty(element, name);
     mock.restore();
@@ -108,31 +110,82 @@ test("scrollToBottom scrolls the matching element, or the window as a fallback",
     expect(windowScrollTo).toHaveBeenCalledWith({ top: 3000, behavior: "auto" });
 });
 
-test("nested scroll locks keep the class until the last unlock", () => {
-    stubLayout(document.body, { clientWidth: window.innerWidth - 15 });
+test("nested scroll locks keep the class and measured scrollbar width until the last unlock", () => {
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 15 });
 
     scrollManager.lockScroll("body", "scroll-locked");
     scrollManager.lockScroll("body", "scroll-locked");
     scrollManager.unlockScroll("body", "scroll-locked");
     expect(document.body.classList.contains("scroll-locked")).toBe(true);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("15px");
 
     scrollManager.unlockScroll("body", "scroll-locked");
     expect(document.body.classList.contains("scroll-locked")).toBe(false);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 
 test("lockScroll uses the no-padding class when the page has no scroll bar", () => {
-    stubLayout(document.body, { clientWidth: window.innerWidth });
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth });
 
     scrollManager.lockScroll("#missing", "scroll-locked");
 
     expect([...document.body.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("lockScroll measures non-root container scrollbar width excluding borders", () => {
+    document.body.innerHTML = `<div id="panel" style="border-left: 2px solid; border-right: 3px solid;"></div>`;
+    const panel = document.getElementById("panel")!;
+    stubLayout(panel, { offsetWidth: 320, clientWidth: 303 });
+
+    scrollManager.lockScroll("#panel", "scroll-locked");
+
+    expect(panel.classList.contains("scroll-locked")).toBe(true);
+    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("12px");
+
+    scrollManager.unlockScroll("#panel", "scroll-locked");
+
+    expect(panel.classList.contains("scroll-locked")).toBe(false);
+    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("lockScroll skips compensation when a container reserves a stable scrollbar gutter", () => {
+    document.body.innerHTML = `<div id="panel" style="scrollbar-gutter: stable;"></div>`;
+    const panel = document.getElementById("panel")!;
+    stubLayout(panel, { offsetWidth: 320, clientWidth: 305 });
+    const getComputedStyle = spyOn(window, "getComputedStyle").mockReturnValue({
+        scrollbarGutter: "stable",
+        borderLeftWidth: "0px",
+        borderRightWidth: "0px",
+    } as CSSStyleDeclaration);
+
+    scrollManager.lockScroll("#panel", "scroll-locked");
+
+    expect(getComputedStyle).toHaveBeenCalledWith(panel);
+    expect([...panel.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("lockScroll skips compensation when the root element reserves a stable scrollbar gutter", () => {
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 15 });
+    spyOn(window, "getComputedStyle").mockReturnValue({
+        scrollbarGutter: "stable both-edges",
+    } as CSSStyleDeclaration);
+
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect([...document.body.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 
 test("extra unlocks do not let the lock count go negative", () => {
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+
     scrollManager.unlockScroll("body", "scroll-locked");
     scrollManager.lockScroll("body", "scroll-locked");
 
     expect(document.body.classList.contains("scroll-locked")).toBe(true);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("10px");
 });
 
 test("scrollToVirtualizedItem jumps to the estimated offset, then refines on the rendered item", () => {

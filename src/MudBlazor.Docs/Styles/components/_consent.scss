@@ -1,6 +1,8 @@
 .mud-cc-container {
   inset-inline: 0;
   bottom: 0;
+  padding-left: 16px;
+  padding-right: calc(16px + var(--mud-scrollbar-width, 0px));
   padding-bottom: max(16px, env(safe-area-inset-bottom));
   z-index: calc(var(--mud-zindex-snackbar) + 1);
 }
