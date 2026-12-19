@@ -12,6 +12,22 @@
     width: calc(var(--mud-drawer-width, var(--mud-drawer-width-right)) + var(--mud-scrollbar-width, 0px));
     padding-right: var(--mud-scrollbar-width, 0px);
   }
+
+  #mud-snackbar-container.mud-snackbar-location-top-right,
+  #mud-snackbar-container.mud-snackbar-location-bottom-right,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-top-right,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-center-right,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-bottom-right {
+    margin-right: var(--mud-scrollbar-width, 0px);
+  }
+
+  #mud-snackbar-container.mud-snackbar-location-top-center,
+  #mud-snackbar-container.mud-snackbar-location-bottom-center,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-top-center,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-center-center,
+  .mud-fab-menu-container.fixed.mud-fab-anchor-bottom-center {
+    margin-left: calc(var(--mud-scrollbar-width, 0px) / -2);
+  }
 }
 
 .scroll-locked-no-padding {
