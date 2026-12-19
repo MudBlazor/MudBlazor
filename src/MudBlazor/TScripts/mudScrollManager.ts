@@ -2,6 +2,16 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+function getScrollbarWidth(element: HTMLElement): number {
+    if (element === document.body || element === document.documentElement) {
+        return Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    }
+
+    const style = window.getComputedStyle(element);
+    const borderWidth = (Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0);
+    return Math.max(0, element.offsetWidth - element.clientWidth - borderWidth);
+}
+
 /**
  * Scroll utility interop surface used by the ScrollManager service.
  * Centralizes DOM/container edge cases such as lock nesting and container fallbacks.
@@ -84,13 +94,17 @@ export default class MudScrollManager {
      */
     lockScroll(selector: string, lockclass: string) {
         if (this._lockCount === 0) {
-            const element = document.querySelector(selector) || document.body;
+            const element = (document.querySelector(selector) || document.body) as HTMLElement;
+            const scrollbarWidth = getScrollbarWidth(element);
 
-            //if the body doesn't have a scroll bar, don't add the lock class with padding
-            const hasScrollBar = window.innerWidth > document.body.clientWidth;
-            const classToAdd = hasScrollBar ? lockclass : lockclass + "-no-padding";
-
-            element.classList.add(classToAdd);
+            if (scrollbarWidth > 0) {
+                // Expose the measured width so locked root and fixed elements compensate without hardcoded browser assumptions.
+                element.style.setProperty('--mud-scrollbar-width', `${scrollbarWidth}px`);
+                element.classList.add(lockclass);
+            } else {
+                element.style.removeProperty('--mud-scrollbar-width');
+                element.classList.add(lockclass + "-no-padding");
+            }
         }
         this._lockCount++;
     }
@@ -101,9 +115,10 @@ export default class MudScrollManager {
     unlockScroll(selector: string, lockclass: string) {
         this._lockCount = Math.max(0, this._lockCount - 1); // subtract 1 or stop at 0
         if (this._lockCount === 0) {
-            const element = document.querySelector(selector) || document.body;
-            // remove both lock classes to be sure it's unlocked
+            const element = (document.querySelector(selector) || document.body) as HTMLElement;
+            // Remove both lock classes so an unlock always clears whichever path locked the element.
             element.classList.remove(lockclass, lockclass + "-no-padding");
+            element.style.removeProperty('--mud-scrollbar-width');
         }
     }
 

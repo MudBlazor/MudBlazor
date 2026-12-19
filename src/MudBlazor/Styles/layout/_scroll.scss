@@ -1,32 +1,21 @@
 .scroll-locked {
-  padding-right: 8px;
+  padding-right: var(--mud-scrollbar-width, 0px);
   overflow: hidden;
 
-  .mud-layout {
-    .mud-main-content {
-      .mud-scroll-to-top {
-        padding-right: 8px;
-      }
-    }
+  .mud-appbar-fixed-top,
+  .mud-appbar-fixed-bottom,
+  .mud-scroll-to-top {
+    padding-right: var(--mud-scrollbar-width, 0px);
+  }
+
+  .mud-drawer.mud-drawer-fixed.mud-drawer-pos-right.mud-drawer--open:not(.mud-drawer-temporary, .mud-drawer-mini) {
+    width: calc(var(--mud-drawer-width, var(--mud-drawer-width-right)) + var(--mud-scrollbar-width, 0px));
+    padding-right: var(--mud-scrollbar-width, 0px);
   }
 }
 
 .scroll-locked-no-padding {
   overflow: hidden;
-}
-
-@-moz-document url-prefix() {
-  .scroll-locked {
-    padding-right: 17px; //the width of scroll-bar in firefox
-
-    .mud-layout {
-      .mud-main-content {
-        .mud-scroll-to-top {
-          padding-right: 17px;
-        }
-      }
-    }
-  }
 }
 
 .mud-scroll-to-top {
