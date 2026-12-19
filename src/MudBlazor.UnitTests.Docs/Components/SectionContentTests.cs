@@ -19,6 +19,28 @@ namespace MudBlazor.UnitTests.Docs.Components;
 public class SectionContentTests : BunitTest
 {
     /// <summary>
+    /// Shell controls (tabs, Run, Show/Hide code, Copy) are disabled during static prerendering while keeping the code panel visible.
+    /// </summary>
+    [Test]
+    public void Controls_AreDisabled_WhenStaticPrerendering()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("Static", isInteractive: false));
+
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Codes, [new CodeFile("Borders", nameof(BorderStyleExample)), new CodeFile("Buttons", nameof(ButtonFilledExample))])
+            .Add(x => x.ShowCode, true)
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.FindAll("button").First(x => x.TextContent.Trim() == "Borders").HasAttribute("disabled").Should().BeTrue();
+        comp.FindAll("button").First(x => x.TextContent.Trim() == "Buttons").HasAttribute("disabled").Should().BeTrue();
+        comp.FindAll("button").First(x => x.TextContent.Trim() == "Run").HasAttribute("disabled").Should().BeTrue();
+        comp.FindAll("button").First(x => x.TextContent.Trim() == "Hide code").HasAttribute("disabled").Should().BeTrue();
+        comp.Find("button.copy-code-button").HasAttribute("disabled").Should().BeTrue();
+        comp.Find(".docs-section-source-container").InnerHtml.Should().NotBeEmpty();
+    }
+    /// <summary>
     /// The TryMudBlazor snippet of an example using the Company model also carries the model, so the playground can compile it.
     /// </summary>
     [TestCase(nameof(DataGridGroupingMultiLevelExample))]
@@ -42,6 +64,7 @@ public class SectionContentTests : BunitTest
     {
         Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Codes, [new CodeFile("Borders", nameof(BorderStyleExample)), new CodeFile("Buttons", nameof(ButtonFilledExample))])
             .Add(x => x.HighLight, "border-solid,border-dashed")
@@ -122,6 +145,7 @@ public class SectionContentTests : BunitTest
             .Returns(ValueTask.CompletedTask);
         Context.Services.AddSingleton(jsApiService.Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
 
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Code, code)
