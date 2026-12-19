@@ -6,43 +6,8 @@
 <PageTitle>Releases - MudBlazor</PageTitle>
 
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Releases" SubTitle="Release notes and changelogs published on GitHub for MudBlazor." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes and links to pull requests." />
+    <DocsPageHeader Title="Releases" SubTitle="Version history and changelogs." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes and links to pull requests." />
     <DocsPageContent>
-        <MudPaper Outlined="true" Class="docs-releases-toolbar pa-4 mb-6">
-            <MudGrid Spacing="3" Class="align-center">
-                <MudItem xs="12" md="6">
-                    <MudTextField T="string"
-                                  Value="@_search"
-                                  ValueChanged="OnSearchChanged"
-                                  Placeholder="Filter by version, component, or keyword..."
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Adornment="Adornment.Start"
-                                  AdornmentIcon="@Icons.Material.Rounded.Search"
-                                  Immediate="true"
-                                  DebounceInterval="150"
-                                  Clearable="true"
-                                  aria-label="Filter releases" />
-                </MudItem>
-                <MudItem xs="6" md="3" Class="d-flex align-center">
-                    <MudSwitch T="bool"
-                               @bind-Value="_includePreReleases"
-                               Color="Color.Primary"
-                               Label="Pre-releases" />
-                </MudItem>
-                <MudItem xs="6" md="3" Class="d-flex justify-end">
-                    <MudButton Variant="Variant.Outlined"
-                               Color="Color.Default"
-                               Href="https://github.com/MudBlazor/MudBlazor/releases"
-                               Target="_blank"
-                               EndIcon="@Icons.Material.Rounded.OpenInNew"
-                               Class="docs-no-text-transform">
-                        GitHub Releases
-                    </MudButton>
-                </MudItem>
-            </MudGrid>
-        </MudPaper>
-
         @if (_githubReleases is null)
         {
             @for (var i = 0; i < 3; i++)
@@ -72,88 +37,68 @@
         }
         else
         {
-            var filtered = GetFilteredReleases();
+            var releases = GetVisibleReleases();
             var latestStableId = _githubReleases.FirstOrDefault(r => !r.PreRelease && !r.Draft)?.Id;
+            var visibleCount = Math.Min(_visibleCount, releases.Count);
 
-            if (filtered.Count == 0)
+            @foreach (var release in releases.Take(visibleCount))
             {
-                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-6">
-                    <div class="d-flex flex-wrap align-center justify-space-between gap-2">
-                        <span>No releases matched <strong>@_search</strong>.</span>
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Size="Size.Small" OnClick="ClearFilters">
-                            Clear filters
-                        </MudButton>
-                    </div>
-                </MudAlert>
-            }
-            else
-            {
-                var isSearching = !string.IsNullOrWhiteSpace(_search);
-                var visibleCount = isSearching ? filtered.Count : Math.Min(_visibleCount, filtered.Count);
-
-                <MudText Typo="Typo.caption" Class="d-block mb-4 mud-text-secondary">
-                    Showing @visibleCount of @filtered.Count @(filtered.Count == 1 ? "release" : "releases")
-                </MudText>
-
-                @foreach (var release in filtered.Take(visibleCount))
-                {
-                    <MudPaper Outlined="true" Class="docs-release-card pa-5 pa-sm-6 mb-6">
-                        <MudGrid Spacing="4">
-                            <MudItem xs="12" md="3">
-                                <div class="docs-sticky-info">
-                                    <div class="d-flex flex-wrap align-center gap-2 mb-1">
-                                        <MudText Typo="Typo.h5" Color="Color.Primary">
-                                            <b>@release.TagName</b>
-                                        </MudText>
-                                        @if (release.Id == latestStableId)
-                                        {
-                                            <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Text" Class="ma-0">Latest</MudChip>
-                                        }
-                                        else if (release.PreRelease)
-                                        {
-                                            <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Text" Class="ma-0">Pre-release</MudChip>
-                                        }
-                                    </div>
-                                    <MudText Typo="Typo.body2" Class="mud-text-secondary d-flex align-center gap-1 mb-3">
-                                        <MudIcon Icon="@Icons.Material.Rounded.CalendarToday" Size="Size.Small" />
-                                        @release.PublishedAt.ToString("MMMM d, yyyy")
+                <MudPaper Outlined="true" Class="docs-release-card pa-5 pa-sm-6 mb-6">
+                    <MudGrid Spacing="4">
+                        <MudItem xs="12" md="3">
+                            <div class="docs-sticky-info">
+                                <div class="d-flex flex-wrap align-center gap-2 mb-1">
+                                    <MudText Typo="Typo.h5" Color="Color.Primary">
+                                        <b>@release.TagName</b>
                                     </MudText>
-                                    @if (!string.IsNullOrWhiteSpace(release.HtmlUrl))
+                                    @if (release.Id == latestStableId)
                                     {
-                                        <MudButton Variant="Variant.Text"
-                                                   Color="Color.Primary"
-                                                   Size="Size.Small"
-                                                   Href="@release.HtmlUrl"
-                                                   Target="_blank"
-                                                   EndIcon="@Icons.Material.Rounded.OpenInNew"
-                                                   Class="px-0 docs-no-text-transform">
-                                            View on GitHub
-                                        </MudButton>
+                                        <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Text" Class="ma-0">Latest</MudChip>
+                                    }
+                                    else if (release.PreRelease)
+                                    {
+                                        <MudChip T="string" Color="Color.Warning" Size="Size.Small" Variant="Variant.Text" Class="ma-0">Pre-release</MudChip>
                                     }
                                 </div>
-                            </MudItem>
-                            <MudItem xs="12" md="9">
-                                <div class="docs-github-release-body">
-                                    @((MarkupString)GitHubReleaseHtmlHelper.PrepareHtml(release.BodyHtml))
-                                </div>
-                            </MudItem>
-                        </MudGrid>
-                    </MudPaper>
-                }
+                                <MudText Typo="Typo.body2" Class="mud-text-secondary d-flex align-center gap-1 mb-3">
+                                    <MudIcon Icon="@Icons.Material.Rounded.CalendarToday" Size="Size.Small" />
+                                    @release.PublishedAt.ToString("MMMM d, yyyy")
+                                </MudText>
+                                @if (!string.IsNullOrWhiteSpace(release.HtmlUrl))
+                                {
+                                    <MudButton Variant="Variant.Text"
+                                               Color="Color.Primary"
+                                               Size="Size.Small"
+                                               Href="@release.HtmlUrl"
+                                               Target="_blank"
+                                               EndIcon="@Icons.Material.Rounded.OpenInNew"
+                                               Class="px-0 docs-no-text-transform">
+                                        View on GitHub
+                                    </MudButton>
+                                }
+                            </div>
+                        </MudItem>
+                        <MudItem xs="12" md="9">
+                            <div class="docs-github-release-body">
+                                @((MarkupString)GitHubReleaseHtmlHelper.PrepareHtml(release.BodyHtml))
+                            </div>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+            }
 
-                @if (!isSearching && visibleCount < filtered.Count)
-                {
-                    var remaining = filtered.Count - visibleCount;
-                    <div class="d-flex justify-center mt-4 mb-8">
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   StartIcon="@Icons.Material.Rounded.ExpandMore"
-                                   OnClick="ShowMoreReleases"
-                                   Class="docs-no-text-transform">
-                            Show more releases (@remaining remaining)
-                        </MudButton>
-                    </div>
-                }
+            @if (visibleCount < releases.Count)
+            {
+                var remaining = releases.Count - visibleCount;
+                <div class="d-flex justify-center mt-4 mb-8">
+                    <MudButton Variant="Variant.Outlined"
+                               Color="Color.Primary"
+                               StartIcon="@Icons.Material.Rounded.ExpandMore"
+                               OnClick="ShowMoreReleases"
+                               Class="docs-no-text-transform">
+                        Show more releases (@remaining remaining)
+                    </MudButton>
+                </div>
             }
         }
     </DocsPageContent>
@@ -164,8 +109,6 @@
     private const int PageSize = 10;
 
     private GitHubReleases[]? _githubReleases;
-    private string _search = string.Empty;
-    private bool _includePreReleases = true;
     private int _visibleCount = PageSize;
 
     protected override async Task OnInitializedAsync()
@@ -173,31 +116,18 @@
         _githubReleases = await _gitHubApiClient.GetReleasesAsync();
     }
 
-    private void OnSearchChanged(string value)
-    {
-        _search = value ?? string.Empty;
-    }
-
     private void ShowMoreReleases()
     {
         _visibleCount += PageSize;
     }
 
-    private void ClearFilters()
-    {
-        _search = string.Empty;
-        _includePreReleases = true;
-        _visibleCount = PageSize;
-    }
-
-    private List<GitHubReleases> GetFilteredReleases()
+    private List<GitHubReleases> GetVisibleReleases()
     {
         if (_githubReleases is null)
         {
             return [];
         }
 
-        var query = _search.Trim();
         var results = new List<GitHubReleases>(_githubReleases.Length);
 
         foreach (var release in _githubReleases)
@@ -207,26 +137,9 @@
                 continue;
             }
 
-            if (!_includePreReleases && release.PreRelease)
-            {
-                continue;
-            }
-
-            if (query.Length > 0 && !MatchesSearch(release, query))
-            {
-                continue;
-            }
-
             results.Add(release);
         }
 
         return results;
-    }
-
-    private static bool MatchesSearch(GitHubReleases release, string query)
-    {
-        return (release.TagName?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (release.Name?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false)
-            || (release.BodyHtml?.Contains(query, StringComparison.OrdinalIgnoreCase) ?? false);
     }
 }
