@@ -1,7 +1,10 @@
 .scroll-locked {
   padding-right: var(--mud-scrollbar-width, 0px);
   overflow: hidden;
+}
 
+html.scroll-locked,
+body.scroll-locked {
   .mud-appbar-fixed-top,
   .mud-appbar-fixed-bottom,
   .mud-scroll-to-top {
@@ -11,6 +14,10 @@
   .mud-drawer.mud-drawer-fixed.mud-drawer-pos-right.mud-drawer--open:not(.mud-drawer-temporary, .mud-drawer-mini) {
     width: calc(var(--mud-drawer-width, var(--mud-drawer-width-right)) + var(--mud-scrollbar-width, 0px));
     padding-right: var(--mud-scrollbar-width, 0px);
+  }
+
+  .mud-drawer.mud-drawer-fixed.mud-drawer-mini.mud-drawer-pos-right:not(.mud-drawer-temporary) {
+    right: var(--mud-scrollbar-width, 0px);
   }
 
   #mud-snackbar-container.mud-snackbar-location-top-right,

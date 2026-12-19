@@ -30,6 +30,7 @@ afterEach(() => {
     document.body.className = "";
     document.body.removeAttribute("id");
     document.body.removeAttribute("style");
+    document.documentElement.removeAttribute("style");
     // Removing the own property restores the inherited getter, which matters for the shared body element.
     for (const [element, name] of stubbedLayout.splice(0)) Reflect.deleteProperty(element, name);
     mock.restore();
@@ -146,6 +147,35 @@ test("lockScroll measures non-root container scrollbar width excluding borders",
 
     expect(panel.classList.contains("scroll-locked")).toBe(false);
     expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("lockScroll skips compensation when a container reserves a stable scrollbar gutter", () => {
+    document.body.innerHTML = `<div id="panel" style="scrollbar-gutter: stable;"></div>`;
+    const panel = document.getElementById("panel")!;
+    stubLayout(panel, { offsetWidth: 320, clientWidth: 305 });
+    const getComputedStyle = spyOn(window, "getComputedStyle").mockReturnValue({
+        scrollbarGutter: "stable",
+        borderLeftWidth: "0px",
+        borderRightWidth: "0px",
+    } as CSSStyleDeclaration);
+
+    scrollManager.lockScroll("#panel", "scroll-locked");
+
+    expect(getComputedStyle).toHaveBeenCalledWith(panel);
+    expect([...panel.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("lockScroll skips compensation when the root element reserves a stable scrollbar gutter", () => {
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 15 });
+    spyOn(window, "getComputedStyle").mockReturnValue({
+        scrollbarGutter: "stable both-edges",
+    } as CSSStyleDeclaration);
+
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect([...document.body.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 
 test("extra unlocks do not let the lock count go negative", () => {

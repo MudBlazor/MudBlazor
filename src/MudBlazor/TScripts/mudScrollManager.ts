@@ -2,12 +2,24 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+function hasStableScrollbarGutter(style: CSSStyleDeclaration): boolean {
+    const gutter = style.scrollbarGutter || style.getPropertyValue?.('scrollbar-gutter') || '';
+    return gutter.includes('stable');
+}
+
 function getScrollbarWidth(element: HTMLElement): number {
     if (element === document.body || element === document.documentElement) {
+        if (hasStableScrollbarGutter(window.getComputedStyle(document.documentElement))) {
+            return 0;
+        }
         return Math.max(0, window.innerWidth - document.documentElement.clientWidth);
     }
 
     const style = window.getComputedStyle(element);
+    if (hasStableScrollbarGutter(style)) {
+        return 0;
+    }
+
     const borderWidth = (Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0);
     return Math.max(0, element.offsetWidth - element.clientWidth - borderWidth);
 }
