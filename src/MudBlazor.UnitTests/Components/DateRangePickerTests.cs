@@ -226,6 +226,22 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Tabbing past a closed range picker, or pressing Escape on it, doesn't raise PickerClosed for a popup that never opened.
+        /// </summary>
+        [TestCase("Escape")]
+        [TestCase("Tab")]
+        public async Task CloseKeyWhileClosed_DoesNotRaisePickerClosed(string key)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters.Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
         /// An editable range picker keeps Enter, Space and the plain arrow keys for typing and opens with Alt+Down (#10568).
         /// </summary>
         [Test]
@@ -1196,6 +1212,26 @@ namespace MudBlazor.UnitTests.Components
 
             picker.DateRange.Should().BeNull();
             picker.Text.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Clearing from code outside a render batch reaches the bound DateRange when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task ClearAsync_ClearsBoundDateRange_WhenParentHandlesTextChanged()
+        {
+            var comp = Context.Render<DateRangePickerTextChangedTest>();
+            var picker = comp.FindComponent<MudDateRangePicker>();
+            var input = comp.Instance.Inputs[0];
+            input.HasText.Should().BeTrue();
+
+            // Outside a render batch, as after an await in a parent's handler, the parent's TextChanged re-render runs at once.
+            // It runs before DateRangeChanged has updated the DateRange it hands back.
+            await comp.InvokeAsync(() => picker.Instance.ClearAsync());
+
+            input.DateRange.Should().BeNull();
+            input.HasText.Should().BeFalse();
+            picker.Instance.Text.Should().BeNull();
         }
 
         /// <summary>
@@ -2480,6 +2516,41 @@ namespace MudBlazor.UnitTests.Components
             inputs.Should().OnlyContain(input => input.GetAttribute("aria-invalid") == "true");
             inputs.Should().OnlyContain(input => input.GetAttribute("aria-describedby") == "range-error");
             comp.Find("#range-error").TextContent.Trim().Should().Be("Invalid range");
+        }
+
+        /// <summary>
+        /// Clicking the second month's title opens the month view on that month's year in the culture's calendar.
+        /// </summary>
+        [Test]
+        public async Task SecondMonthTitleClick_UsesCultureCalendar()
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.StartMonth, new DateTime(1403, 12, 1, culture.Calendar)));
+
+            await comp.FindAll("button.mud-button-month")[1].ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(new DateTime(1404, 1, 1, culture.Calendar));
+        }
+
+        /// <summary>
+        /// Picking a year keeps the month of the culture's calendar.
+        /// </summary>
+        [Test]
+        public async Task YearClick_UsesCultureCalendar()
+        {
+            var culture = CultureInfo.GetCultureInfo("fa-IR");
+            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
+                .Add(x => x.Culture, culture)
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Year)
+                .Add(x => x.StartMonth, new DateTime(1403, 1, 1, culture.Calendar)));
+
+            await comp.FindAll("div.mud-picker-year").First(x => x.TrimmedText() == "1404").ClickAsync();
+
+            comp.Instance.PickerMonth.Should().Be(new DateTime(1404, 1, 1, culture.Calendar));
         }
 
         /// <summary>

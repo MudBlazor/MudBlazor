@@ -3,7 +3,7 @@
 @page "/components/universalchart"
 
 <DocsPage>
-    <DocsPageHeader Title="MudChart: Advanced Use Cases" Component="@nameof(MudChart<T>)" />
+    <DocsPageHeader Title="Charts" SubTitle="Render interactive SVG line, bar, stacked bar, pie, donut, time series, heat map, radar, rose, sankey, and scatter plot charts." Component="@nameof(MudChart<T>)" />
 
     <DocsPageContent>
         <DocsPageSection>
@@ -24,6 +24,9 @@
                 <Description>
                     Charts inheriting from <CodeInline>MudAxisChartBase</CodeInline> can be combined to create complex visualizations.
                     You can overlay different chart types, such as Bar and Line charts, to display multiple datasets in a single chart.
+                    <br />
+                    An overlaid line spreads its points across the whole chart, so a line with fewer points than the chart has labels doesn't line up with them.
+                    Fill the missing points with <CodeInline>null</CodeInline> to keep each point at its own label, as shown in <MudLink Href="/components/linechart#null-data-points">Null Data Points</MudLink>.
                 </Description>
             </SectionHeader>
             <SectionContent ShowCode="false" Code="@nameof(MixedChartExample1)">

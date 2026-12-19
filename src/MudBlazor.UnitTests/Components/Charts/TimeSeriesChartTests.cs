@@ -387,6 +387,29 @@ namespace MudBlazor.UnitTests.Charts
             comp.FindAll("path.mud-chart-line").Count.Should().BeGreaterThanOrEqualTo(2);
         }
 
+        /// <summary>
+        /// The area of a series with negative values is filled up to the 0 grid line.
+        /// </summary>
+        [Test]
+        public void TimeSeriesChart_AreaWithNegativeValues_EndsAtZeroGridLine()
+        {
+            SetupBBoxInterop();
+
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Timeseries)
+                .Add(p => p.ChartSeries, BuildSeries(new DateTime(2000, 1, 1), value: -1000))
+                .Add(p => p.ChartOptions, new TimeSeriesChartOptions
+                {
+                    TimeLabelSpacing = TimeSpan.FromHours(1),
+                    LineDisplayType = LineDisplayType.Area,
+                }));
+
+            // Every value is negative, so 0 is the top grid line.
+            var zeroGridLine = comp.FindAll("g.mud-charts-gridlines-yaxis path")[^1].GetAttribute("d")!.Split(' ')[2];
+            var area = comp.FindAll("path.mud-chart-line").Select(x => x.GetAttribute("d")!).Single(d => d.EndsWith(" Z"));
+            area.Split(' ')[^5].Should().Be(zeroGridLine);
+        }
+
         [Test]
         public async Task TimeSeriesChart_HoverDataPoint_ShowsTooltip()
         {

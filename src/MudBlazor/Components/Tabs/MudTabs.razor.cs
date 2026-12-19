@@ -1352,7 +1352,8 @@ namespace MudBlazor
         /// </summary>
         private async Task MoveFocusToPreviousTab(MudTabPanel currentPanel)
         {
-            var enabledPanels = _panels.Where(p => !IsPanelDisabled(p)).ToList();
+            // The current tab keeps its place even when it's disabled or hidden, so focus moves to its neighbor.
+            var enabledPanels = _panels.Where(p => p == currentPanel || (p.Visible && !IsPanelDisabled(p))).ToList();
             if (enabledPanels.Count <= 1) return;
 
             var currentIndex = enabledPanels.IndexOf(currentPanel);
@@ -1367,7 +1368,8 @@ namespace MudBlazor
         /// </summary>
         private async Task MoveFocusToNextTab(MudTabPanel currentPanel)
         {
-            var enabledPanels = _panels.Where(p => !IsPanelDisabled(p)).ToList();
+            // The current tab keeps its place even when it's disabled or hidden, so focus moves to its neighbor.
+            var enabledPanels = _panels.Where(p => p == currentPanel || (p.Visible && !IsPanelDisabled(p))).ToList();
             if (enabledPanels.Count <= 1) return;
 
             var currentIndex = enabledPanels.IndexOf(currentPanel);

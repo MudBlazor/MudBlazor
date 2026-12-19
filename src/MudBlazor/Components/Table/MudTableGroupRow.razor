@@ -81,3 +81,8 @@ else
         </tr>
     }
 }
+else if (Checkable && Context is TableContext<T> context)
+{
+    // Without rows to render, only this group's own checkbox has to follow the selection.
+    SetChecked(context.GetGroupCheckedState(Items), notify: false);
+}

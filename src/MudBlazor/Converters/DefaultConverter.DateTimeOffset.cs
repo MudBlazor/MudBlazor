@@ -25,7 +25,13 @@ internal partial class DefaultConverter
             }
 
             var currentCulture = culture.Invoke();
-            if (DateTimeOffset.TryParseExact(input, format.Invoke() ?? currentCulture.DateTimeFormat.ShortDatePattern, currentCulture, DateTimeStyles.None, out var result))
+
+            // Without a Format, Convert writes the short date, long time and offset, so read that back as well as a short date.
+            string[] formats = format.Invoke() is { } currentFormat
+                ? [currentFormat]
+                : [currentCulture.DateTimeFormat.ShortDatePattern, $"{currentCulture.DateTimeFormat.ShortDatePattern} {currentCulture.DateTimeFormat.LongTimePattern} zzz"];
+
+            if (DateTimeOffset.TryParseExact(input, formats, currentCulture, DateTimeStyles.None, out var result))
             {
                 return result;
             }

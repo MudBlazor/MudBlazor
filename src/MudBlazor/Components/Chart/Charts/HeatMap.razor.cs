@@ -213,7 +213,6 @@ namespace MudBlazor.Charts
 
             if (_series.Count == 0 || hasUpdatedList)
             {
-                _series.Clear();
                 _series = chartSeriesList;
             }
         }
@@ -257,6 +256,12 @@ namespace MudBlazor.Charts
             // cols should be the max number of data[] in all series
             var cols = SeriesLength;
             _heatMapColumns = cols;
+
+            // The browser doesn't raise mouseout for an element that is removed, so a hovered row that is gone is cleared here.
+            if (_hoveredCell?.Row >= rows)
+            {
+                _hoveredCell = null;
+            }
 
             for (var row = 0; row < rows; row++)
             {
@@ -378,6 +383,11 @@ namespace MudBlazor.Charts
             }
         }
 
+        // Whole number types can't hold a fraction of the range, and the range itself can overflow them.
+        private static bool IsWholeNumberType => T.CreateSaturating(0.5) == T.Zero;
+
+        private double GetRangeAsDouble() => double.CreateSaturating(_maxValue) - double.CreateSaturating(_minValue);
+
         private void BuildLegends()
         {
             _legends.Clear();
@@ -386,7 +396,10 @@ namespace MudBlazor.Charts
             for (var i = 0; i < colors.Length; i++)
             {
                 var t = i / (double)(colors.Length - 1);
-                var value = _minValue + (T.CreateSaturating(t) * (_maxValue - _minValue));
+                // Whole numbers are rounded up, so that no color shows a value that gets an earlier color.
+                var value = IsWholeNumberType
+                    ? T.CreateSaturating(Math.Ceiling(double.CreateSaturating(_minValue) + (t * GetRangeAsDouble())))
+                    : _minValue + (T.CreateSaturating(t) * (_maxValue - _minValue));
                 _legends.Add((value, colors[i].ToString(MudColorOutputFormats.RGB)));
             }
         }
@@ -422,11 +435,14 @@ namespace MudBlazor.Charts
                 return "#fff"; // Default color for missing data
             }
 
-            var range = _maxValue - _minValue;
-            var offset = value.Value - _minValue;
+            // Dividing by a range of zero throws for whole numbers and decimals, but not for doubles.
+            // Other fractional values aren't converted first, because rounding could move them to the next color.
+            var position = IsWholeNumberType || _minValue == _maxValue
+                ? (double.CreateSaturating(value.Value) - double.CreateSaturating(_minValue)) / GetRangeAsDouble()
+                : double.CreateSaturating((value.Value - _minValue) / (_maxValue - _minValue));
 
             // Find the closest matching color in the legends
-            var normalizedValue = Math.Clamp(double.CreateSaturating(offset / range), 0.0, 1.0);
+            var normalizedValue = Math.Clamp(position, 0.0, 1.0);
             var legendIndex = (int)Math.Floor(normalizedValue * (_legends.Count - 1));
             return _legends[Math.Clamp(legendIndex, 0, _legends.Count - 1)].color;
         }

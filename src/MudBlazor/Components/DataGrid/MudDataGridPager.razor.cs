@@ -134,6 +134,16 @@ namespace MudBlazor
             if (DataGrid != null)
             {
                 await DataGrid.SetRowsPerPageAsync(size);
+                await DataGrid.ReloadDuringFirstLoadAsync(sortChanged: false);
+            }
+        }
+
+        private async Task NavigateToAsync(Page page)
+        {
+            if (DataGrid != null)
+            {
+                DataGrid.NavigateTo(page);
+                await DataGrid.ReloadDuringFirstLoadAsync(sortChanged: false);
             }
         }
 

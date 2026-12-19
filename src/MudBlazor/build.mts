@@ -185,7 +185,6 @@ function buildSCSS() {
     const result = sass.compile(scssInput, {
         style: "compressed",
         sourceMap: false,
-        silenceDeprecations: ["import", "global-builtin"],
     });
 
     // Write SCSS bundle
