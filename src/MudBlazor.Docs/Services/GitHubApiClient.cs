@@ -29,18 +29,26 @@ namespace MudBlazor.Docs.Services
             };
         }
 
+        // Keep the last successful response if GitHub temporarily throttles the docs host.
+        private GithubContributors[] _lastContributors = [];
+        private GitHubReleases[] _lastReleases = [];
+
         public async Task<GithubContributors[]> GetContributorsAsync()
         {
             try
             {
                 var result = await _http.GetFromJsonAsync<GithubContributors[]>("repos/MudBlazor/MudBlazor/contributors?per_page=100", _jsonSerializerOptions);
-                return result ?? Array.Empty<GithubContributors>();
+                if (result is { Length: > 0 })
+                {
+                    _lastContributors = result;
+                }
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                return Array.Empty<GithubContributors>();
             }
+
+            return _lastContributors;
         }
 
         public async Task<GitHubReleases[]> GetReleasesAsync()
@@ -48,13 +56,17 @@ namespace MudBlazor.Docs.Services
             try
             {
                 var result = await _http.GetFromJsonAsync<GitHubReleases[]>("repos/MudBlazor/MudBlazor/releases?per_page=100", _jsonSerializerOptions);
-                return result ?? Array.Empty<GitHubReleases>();
+                if (result is { Length: > 0 })
+                {
+                    _lastReleases = result;
+                }
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                return Array.Empty<GitHubReleases>();
             }
+
+            return _lastReleases;
         }
 
         public async Task<GitHubRepository?> GetRepositoryAsync(string owner, string repo)

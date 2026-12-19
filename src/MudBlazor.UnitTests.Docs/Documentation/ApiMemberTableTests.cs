@@ -4,6 +4,7 @@
 
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Components;
 using MudBlazor.Docs.Models;
 using NUnit.Framework;
@@ -16,6 +17,28 @@ namespace MudBlazor.UnitTests.Docs.Documentation;
 [TestFixture]
 public sealed class ApiMemberTableTests : BunitTest
 {
+    public override void Setup()
+    {
+        base.Setup();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
+    /// <summary>
+    /// Toolbar filter and grouping controls are disabled during static prerendering.
+    /// </summary>
+    [Test]
+    public void ToolbarControls_AreDisabled_WhenStaticPrerendering()
+    {
+        Context.SetRendererInfo(new RendererInfo("Static", isInteractive: false));
+        var mudAlert = ApiDocumentation.GetType("MudBlazor.MudAlert");
+        using var comp = Context.Render<ApiMemberTable>(parameters => parameters
+            .Add(x => x.Type, mudAlert)
+            .Add(x => x.Mode, ApiMemberTableMode.Properties));
+
+        comp.Find("input[placeholder='Search members']").HasAttribute("disabled").Should().BeTrue();
+        comp.Find(".docs-content-api-table-toolbar-configuration-container input[type='checkbox']").HasAttribute("disabled").Should().BeTrue();
+        comp.Find(".docs-content-api-grouping").ClassList.Should().Contain("mud-disabled");
+    }
     /// <summary>
     /// Renders the empty-state message for a missing type.
     /// </summary>

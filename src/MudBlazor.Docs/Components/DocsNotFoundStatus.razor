@@ -1,0 +1,12 @@
+@namespace MudBlazor.Docs.Components
+@inject MudBlazor.Docs.Services.IDocsNotFoundNotifier NotFoundNotifier
+
+@code {
+    protected override void OnInitialized()
+    {
+        if (!RendererInfo.IsInteractive)
+        {
+            NotFoundNotifier.NotifyNotFound();
+        }
+    }
+}

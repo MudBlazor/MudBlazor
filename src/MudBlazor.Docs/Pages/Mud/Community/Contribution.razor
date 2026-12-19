@@ -1,5 +1,7 @@
 ﻿@page "/mud/community/contribution"
 @using MudBlazor.Docs.Utilities
+@inject PersistentComponentState PageState
+@implements IDisposable
 
 <PageTitle>Contribution - MudBlazor</PageTitle>
 
@@ -21,6 +23,7 @@
 
 @code {
     private string _contribution;
+    private PersistingComponentStateSubscription? _subscription;
 
     [Inject]
     private HttpClient HttpClient { get; set; }
@@ -30,9 +33,26 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (PageState.TryTakeFromJson(nameof(Contribution), out _contribution))
+        {
+            return;
+        }
+
         var response = await HttpClient.GetAsync("https://raw.githubusercontent.com/MudBlazor/MudBlazor/dev/CONTRIBUTING.md");
         _contribution = await response.Content.ReadAsStringAsync();
+        if (!RendererInfo.IsInteractive && !string.IsNullOrEmpty(_contribution))
+        {
+            _subscription = PageState.RegisterOnPersisting(PersistContribution);
+        }
     }
+
+    private Task PersistContribution()
+    {
+        PageState.PersistAsJson(nameof(Contribution), _contribution);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _subscription?.Dispose();
 
     private string GetBody(string value)
     {

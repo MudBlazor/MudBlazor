@@ -1,5 +1,7 @@
 ﻿@page "/mud/project/roadmap"
 @using MudBlazor.Docs.Utilities
+@inject PersistentComponentState PageState
+@implements IDisposable
 
 <PageTitle>Roadmap - MudBlazor</PageTitle>
 
@@ -21,6 +23,7 @@
 
 @code {
     private string _roadMap;
+    private PersistingComponentStateSubscription? _subscription;
 
     [Inject]
     private HttpClient HttpClient { get; set; }
@@ -30,9 +33,26 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (PageState.TryTakeFromJson(nameof(Roadmap), out _roadMap))
+        {
+            return;
+        }
+
         var response = await HttpClient.GetAsync("https://raw.githubusercontent.com/MudBlazor/MudBlazor/dev/ROADMAP.md");
         _roadMap = await response.Content.ReadAsStringAsync();
+        if (!RendererInfo.IsInteractive && !string.IsNullOrEmpty(_roadMap))
+        {
+            _subscription = PageState.RegisterOnPersisting(PersistRoadmap);
+        }
     }
+
+    private Task PersistRoadmap()
+    {
+        PageState.PersistAsJson(nameof(Roadmap), _roadMap);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _subscription?.Dispose();
 
     private string GetBody(string value)
     {
