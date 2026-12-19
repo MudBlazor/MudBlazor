@@ -29,7 +29,7 @@ public partial class DocsPageSection
     {
         base.OnInitialized();
         var count = DocsPage.IncrementSectionCount();
-        _renderImmediately = count < QueueService.Capacity;
+        _renderImmediately = count < QueueService.Capacity || ParentSection?._renderImmediately == true;
 
         Level = (ParentSection?.Level ?? -1) + 1;
     }

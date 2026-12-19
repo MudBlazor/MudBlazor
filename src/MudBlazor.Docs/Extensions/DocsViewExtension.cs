@@ -1,6 +1,7 @@
 ﻿using Blazor.Analytics;
 using BytexDigital.Blazor.Components.CookieConsent;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Docs.Pages.Consent.Prompt;
 using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Services.Notifications;
@@ -46,6 +47,7 @@ namespace MudBlazor.Docs.Extensions
             services.AddScoped<INotificationService, InMemoryNotificationService>();
             services.AddSingleton<IPeriodicTableService, PeriodicTableService>();
             services.AddSingleton<IRenderQueueService, RenderQueueService>();
+            services.TryAddScoped<IDocsNotFoundNotifier, NoOpDocsNotFoundNotifier>();
             services.AddScoped<LayoutService>();
             services.AddGoogleAnalytics("G-PRYNCB61NV");
             services.AddCookieConsent(options =>

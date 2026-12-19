@@ -3,6 +3,8 @@
 @using MudBlazor.Docs.Utilities
 
 @inject GitHubApiClient _gitHubApiClient;
+@inject PersistentComponentState PageState
+@implements IDisposable
 
 <PageTitle>Releases - MudBlazor</PageTitle>
 
@@ -46,7 +48,10 @@
 </DocsPage>
 
 @code {
-    private GitHubReleases[] _githubReleases;
+    private sealed record ReleaseNote(string TagName, DateTime PublishedAt, string Body);
+
+    private ReleaseNote[] _githubReleases;
+    private PersistingComponentStateSubscription? _subscription;
     private readonly DateTime _oldReleases = DateTime.Parse("2022-11-09");
 
     [Inject]
@@ -54,9 +59,26 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _githubReleases = await _gitHubApiClient.GetReleasesAsync();
-        StateHasChanged();
+        if (PageState.TryTakeFromJson(nameof(Releases), out _githubReleases))
+        {
+            return;
+        }
+
+        var releases = await _gitHubApiClient.GetReleasesAsync();
+        _githubReleases = releases.Select(r => new ReleaseNote(r.TagName, r.PublishedAt, r.Body)).ToArray();
+        if (!RendererInfo.IsInteractive && _githubReleases.Length > 0)
+        {
+            _subscription = PageState.RegisterOnPersisting(PersistReleases);
+        }
     }
+
+    private Task PersistReleases()
+    {
+        PageState.PersistAsJson(nameof(Releases), _githubReleases);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _subscription?.Dispose();
 
     private string NewBody(string value)
     {
