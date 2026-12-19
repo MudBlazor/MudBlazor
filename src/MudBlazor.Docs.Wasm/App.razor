@@ -6,6 +6,9 @@
     var theme = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath == "/" ? Theme.LandingPageTheme() : Theme.DocsTheme();
     theme.PseudoCss.Scope = ":root[data-docs-dark]";
     <MudThemeProvider Theme="theme" IsDarkMode="true" DefaultScrollbar="true" />
+    <div class="docs-boot-progress" role="progressbar" aria-label="Loading interactive documentation">
+        <div class="docs-boot-progress-bar"></div>
+    </div>
 }
 <Router AppAssembly="@typeof(MudBlazor.Docs.Pages.Index).Assembly">
     <Found Context="routeData">
