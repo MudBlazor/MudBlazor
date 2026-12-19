@@ -32,18 +32,25 @@ namespace MudBlazor.Docs.Services
             };
         }
 
+        // Keep the last successful response if GitHub temporarily throttles the docs host.
+        private GithubContributors[] _lastContributors = [];
+
         public async Task<GithubContributors[]> GetContributorsAsync()
         {
             try
             {
                 var result = await _http.GetFromJsonAsync<GithubContributors[]>("repos/MudBlazor/MudBlazor/contributors?per_page=100", _jsonSerializerOptions);
-                return result ?? Array.Empty<GithubContributors>();
+                if (result is { Length: > 0 })
+                {
+                    _lastContributors = result;
+                }
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                return Array.Empty<GithubContributors>();
             }
+
+            return _lastContributors;
         }
 
         internal async Task<(GitHubReleases[] Releases, bool HasMore)> GetReleasesAsync(int page, CancellationToken cancellationToken)
