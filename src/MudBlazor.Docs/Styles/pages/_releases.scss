@@ -1,157 +1,295 @@
-.docs-github-releases {
-  .mud-grid-item-md-4:first-child + .mud-grid-item-md-8 {
-    h5:first-child {
-      border-top: none !important;
-    }
+.docs-releases-toolbar {
+  border-radius: var(--mud-default-borderradius);
+  background-color: var(--mud-palette-surface);
+}
+
+.docs-release-card {
+  border-radius: var(--mud-default-borderradius);
+  background-color: var(--mud-palette-surface);
+
+  .docs-sticky-info {
+    position: sticky;
+    top: 84px;
   }
 
   .docs-github-release-body {
-    padding-bottom: 24px;
+    font-size: var(--mud-typography-body1-size);
+    line-height: 1.65;
+    color: var(--mud-palette-text-primary);
+    overflow-wrap: break-word;
 
-    &.old-releases {
-      font-size: var(--mud-typography-body1-size);
-      font-weight: var(--mud-typography-body1-weight);
-
-      h6 {
-        margin-top: 24px;
-      }
+    > :first-child {
+      margin-top: 0;
     }
 
-    &:not(.old-releases) {
-      h6 {
-        margin-top: 24px;
-      }
-
-      p {
-        margin: 0 0 16px;
-        font-size: var(--mud-typography-body1-size);
-      }
-
-      .release-full-changelog {
-        padding: 12px 16px;
-        border: 1px solid var(--mud-palette-lines-default);
-        border-radius: var(--mud-default-borderradius);
-        background-color: var(--mud-palette-background-grey);
-      }
-
-      :not(pre) > code {
-        display: inline-block;
-        padding: 0 5px;
-        direction: ltr;
-        font-size: 0.85em;
-        font-weight: 900;
-        font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
-        line-height: 1.4;
-        border-radius: 2px;
-        color: var(--mud-palette-primary);
-        background-color: var(--mud-palette-primary-hover);
-      }
-
-      pre {
-        margin: 12px 0 20px;
-        padding: 16px;
-        overflow: auto;
-        border: 1px solid var(--mud-palette-lines-default);
-        border-radius: var(--mud-default-borderradius);
-        background-color: var(--mud-palette-background-grey);
-      }
-
-      pre code {
-        padding: 0;
-        border: none;
-        background-color: transparent;
-        color: var(--mud-palette-text-primary);
-        font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
-        font-size: 0.9rem;
-        line-height: 1.5;
-      }
-
-      .markdown-alert,
-      .alert,
-      blockquote.alert {
-        margin: 0 0 16px;
-        padding: 12px 16px;
-        border: 1px solid var(--mud-palette-lines-default);
-        border-left-width: 4px;
-        border-radius: var(--mud-default-borderradius);
-        background-color: var(--mud-palette-background-grey);
-      }
-
-      .markdown-alert p,
-      .alert p,
-      blockquote.alert p {
-        margin: 0;
-      }
-
-      .markdown-alert-title,
-      .alert-title,
-      blockquote.alert > p:first-child {
-        font-weight: var(--mud-typography-subtitle2-weight);
-        margin-bottom: 6px;
-      }
-
-      .markdown-alert-note,
-      .alert-note,
-      blockquote.alert.alert-note {
-        border-left-color: var(--mud-palette-info);
-      }
-
-      .markdown-alert-tip,
-      .alert-tip,
-      blockquote.alert.alert-tip {
-        border-left-color: var(--mud-palette-success);
-      }
-
-      .markdown-alert-important,
-      .alert-important,
-      blockquote.alert.alert-important {
-        border-left-color: var(--mud-palette-primary);
-      }
-
-      .markdown-alert-warning,
-      .alert-warning,
-      blockquote.alert.alert-warning {
-        border-left-color: var(--mud-palette-warning);
-      }
-
-      .markdown-alert-caution,
-      .alert-caution,
-      blockquote.alert.alert-caution {
-        border-left-color: var(--mud-palette-error);
-      }
+    > :last-child {
+      margin-bottom: 0;
     }
 
-    h5 {
-      &:first-child {
-        padding: 12px 0;
-        margin-bottom: 24px;
-        border-top: var(--mud-palette-lines-default) 1px solid;
-        border-bottom: var(--mud-palette-lines-default) 1px solid;
-        font-size: var(--mud-typography-h5-size);
-        font-weight: var(--mud-typography-h5-weight);
-      }
+    h1,
+    h2 {
+      font-size: var(--mud-typography-h5-size);
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 24px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--mud-palette-lines-default);
+    }
+
+    h3 {
+      font-size: var(--mud-typography-h6-size);
+      font-weight: 600;
+      line-height: 1.4;
+      margin: 20px 0 10px;
+    }
+
+    h4,
+    h5,
+    h6 {
+      font-size: var(--mud-typography-subtitle1-size);
+      font-weight: 600;
+      margin: 16px 0 8px;
+    }
+
+    p {
+      margin: 0 0 14px;
+    }
+
+    ul,
+    ol {
+      padding-inline-start: 22px;
+      margin: 0 0 16px;
     }
 
     ul {
       list-style: disc;
-      font-size: var(--mud-typography-body1-size);
+    }
 
-      li {
-        margin-bottom: 6px;
+    ol {
+      list-style: decimal;
+    }
+
+    li {
+      margin-bottom: 6px;
+
+      &:last-child {
+        margin-bottom: 0;
       }
 
-      li:last-child {
+      > ul,
+      > ol {
+        margin-top: 6px;
+        margin-bottom: 6px;
+      }
+    }
+
+    a {
+      color: var(--mud-palette-primary);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    a.user-mention {
+      font-weight: 600;
+      color: var(--mud-palette-text-primary);
+    }
+
+    a.issue-link {
+      font-weight: 500;
+    }
+
+    a.commit-link,
+    a.commit-link tt {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 0.85em;
+      font-weight: 600;
+      font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      border-radius: var(--mud-default-borderradius);
+      color: var(--mud-palette-primary);
+      background-color: var(--mud-palette-primary-hover);
+      text-decoration: none;
+    }
+
+    a.commit-link tt {
+      padding: 0;
+      background-color: transparent;
+    }
+
+    .release-full-changelog {
+      margin-top: 20px;
+      padding: 10px 14px;
+      border: 1px solid var(--mud-palette-lines-default);
+      border-radius: var(--mud-default-borderradius);
+      background-color: var(--mud-palette-background-gray);
+      font-size: var(--mud-typography-body2-size);
+    }
+
+    :not(pre) > code {
+      display: inline-block;
+      padding: 0 5px;
+      direction: ltr;
+      font-size: 0.85em;
+      font-weight: 600;
+      font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      line-height: 1.45;
+      border-radius: 3px;
+      color: var(--mud-palette-primary);
+      background-color: var(--mud-palette-primary-hover);
+    }
+
+    pre {
+      margin: 12px 0 16px;
+      padding: 14px 16px;
+      overflow: auto;
+      border: 1px solid var(--mud-palette-lines-default);
+      border-radius: var(--mud-default-borderradius);
+      background-color: var(--mud-palette-background-gray);
+    }
+
+    pre code {
+      padding: 0;
+      border: none;
+      background-color: transparent;
+      color: var(--mud-palette-text-primary);
+      font-family: Consolas, "Liberation Mono", Menlo, Courier, monospace;
+      font-size: 0.875rem;
+      line-height: 1.5;
+    }
+
+    blockquote {
+      margin: 0 0 16px;
+      padding: 8px 16px;
+      border-inline-start: 4px solid var(--mud-palette-lines-default);
+      color: var(--mud-palette-text-secondary);
+      background-color: var(--mud-palette-background-gray);
+      border-radius: 0 var(--mud-default-borderradius) var(--mud-default-borderradius) 0;
+
+      > :last-child {
         margin-bottom: 0;
       }
     }
 
-    .github-user {
-      font-weight: 700;
-      color: var(--mud-palette-text-primary);
+    .markdown-alert {
+      margin: 0 0 16px;
+      padding: 12px 16px;
+      border: 1px solid var(--mud-palette-lines-default);
+      border-inline-start-width: 4px;
+      border-radius: var(--mud-default-borderradius);
+      background-color: var(--mud-palette-background-gray);
+
+      > :last-child {
+        margin-bottom: 0;
+      }
+
+      p {
+        margin: 0 0 8px;
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+
+      .markdown-alert-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-weight: 600;
+        margin-bottom: 6px;
+
+        svg {
+          fill: currentColor;
+          flex-shrink: 0;
+        }
+      }
     }
 
-    a {
-      overflow-wrap: anywhere;
+    .markdown-alert-note {
+      border-inline-start-color: var(--mud-palette-info);
+
+      .markdown-alert-title {
+        color: var(--mud-palette-info);
+      }
+    }
+
+    .markdown-alert-tip {
+      border-inline-start-color: var(--mud-palette-success);
+
+      .markdown-alert-title {
+        color: var(--mud-palette-success);
+      }
+    }
+
+    .markdown-alert-important {
+      border-inline-start-color: var(--mud-palette-primary);
+
+      .markdown-alert-title {
+        color: var(--mud-palette-primary);
+      }
+    }
+
+    .markdown-alert-warning {
+      border-inline-start-color: var(--mud-palette-warning);
+
+      .markdown-alert-title {
+        color: var(--mud-palette-warning);
+      }
+    }
+
+    .markdown-alert-caution {
+      border-inline-start-color: var(--mud-palette-error);
+
+      .markdown-alert-title {
+        color: var(--mud-palette-error);
+      }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 0 0 16px;
+      font-size: var(--mud-typography-body2-size);
+    }
+
+    th,
+    td {
+      padding: 8px 12px;
+      border: 1px solid var(--mud-palette-lines-default);
+      text-align: start;
+    }
+
+    th {
+      font-weight: 600;
+      background-color: var(--mud-palette-background-gray);
+    }
+
+    details {
+      margin: 0 0 16px;
+      padding: 10px 14px;
+      border: 1px solid var(--mud-palette-lines-default);
+      border-radius: var(--mud-default-borderradius);
+      background-color: var(--mud-palette-background-gray);
+
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+    }
+
+    hr {
+      border: 0;
+      border-top: 1px solid var(--mud-palette-lines-default);
+      margin: 20px 0;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      border-radius: var(--mud-default-borderradius);
     }
   }
 }

@@ -1,43 +1,165 @@
 ﻿@page "/mud/project/roadmap"
-@using MudBlazor.Docs.Utilities
 
 <PageTitle>Roadmap - MudBlazor</PageTitle>
 
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Roadmap" />
+    <DocsPageHeader Title="Roadmap" SubTitle="How MudBlazor evolves and where to follow upcoming work." />
     <DocsPageContent>
-        @if (string.IsNullOrEmpty(_roadMap))
-        {
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-        }
-        else
-        {
-            <MudStack Spacing="2" Class="mud-typography mud-typography-body1">
-                @((MarkupString)GetBody(_roadMap))
-            </MudStack>
-        }
+        <MudPaper Outlined="true" Class="docs-info-hero pa-5 pa-sm-6 mb-8">
+            <MudText Typo="Typo.h6" Class="mb-2"><b>Community-driven development</b></MudText>
+            <MudText Typo="Typo.body1" Class="mb-4">
+                MudBlazor is open source and maintained by volunteers. The pace of development depends on contributor availability and community sponsorships rather than fixed release schedules.
+            </MudText>
+            <div class="d-flex flex-wrap gap-3">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           DropShadow="false"
+                           Href="https://discord.gg/mudblazor"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Join Discord
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Href="/mud/project/releases"
+                           StartIcon="@Icons.Material.Rounded.NewReleases"
+                           Class="docs-no-text-transform">
+                    View Releases
+                </MudButton>
+            </div>
+        </MudPaper>
+
+        <DocsPageSection>
+            <SectionHeader Title="Follow &amp; shape development">
+                <Description>
+                    Track ongoing discussions, preview unreleased changes, and browse published updates.
+                </Description>
+            </SectionHeader>
+
+            <MudGrid Spacing="4" Class="mb-8">
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-5">
+                        <div class="d-flex align-center gap-3 mb-3">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.Forum" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1"><b>Issues &amp; Discussions</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-4 mud-text-secondary">
+                            Share feature ideas, upvote proposals, and follow active issues on GitHub.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Primary"
+                                       Href="https://github.com/MudBlazor/MudBlazor/discussions"
+                                       Target="_blank"
+                                       EndIcon="@Icons.Material.Rounded.OpenInNew"
+                                       Class="px-0 docs-no-text-transform">
+                                Open Discussions
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-5">
+                        <div class="d-flex align-center gap-3 mb-3">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.RocketLaunch" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1"><b>Live Dev Preview</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-4 mud-text-secondary">
+                            Changes merged into <CodeInline>dev</CodeInline> deploy continuously so you can test fixes ahead of a release.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Primary"
+                                       Href="https://dev.mudblazor.com"
+                                       Target="_blank"
+                                       EndIcon="@Icons.Material.Rounded.OpenInNew"
+                                       Class="px-0 docs-no-text-transform">
+                                Open dev.mudblazor.com
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-5">
+                        <div class="d-flex align-center gap-3 mb-3">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.History" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1"><b>Release History</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-4 mud-text-secondary">
+                            Incremental releases continuously ship fixes, accessibility improvements, and new features.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Primary"
+                                       Href="/mud/project/releases"
+                                       Class="px-0 docs-no-text-transform">
+                                Browse Releases
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Help move MudBlazor forward">
+                <Description>
+                    Every contribution or sponsorship directly helps keep the project moving.
+                </Description>
+            </SectionHeader>
+
+            <MudGrid Spacing="4" Class="mb-6">
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-5">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <MudIcon Icon="@Icons.Material.Rounded.Code" Color="Color.Primary" />
+                            <MudText Typo="Typo.subtitle1"><b>Contribute</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
+                            Fix a bug, improve documentation, or help review pull requests from the community.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Primary"
+                                       Size="Size.Small"
+                                       Href="/mud/community/contribution"
+                                       Class="docs-no-text-transform">
+                                Contributor Guide
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-5">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <MudIcon Icon="@Icons.Material.Rounded.Favorite" Color="Color.Secondary" />
+                            <MudText Typo="Typo.subtitle1"><b>Sponsor</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
+                            Sponsorships sustain infrastructure and help fund ongoing maintenance.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Outlined"
+                                       Color="Color.Secondary"
+                                       Size="Size.Small"
+                                       Href="/mud/project/sponsor"
+                                       Class="docs-no-text-transform">
+                                Sponsors &amp; Backers
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
-
-@code {
-    private string _roadMap;
-
-    [Inject]
-    private HttpClient HttpClient { get; set; }
-
-    [Inject]
-    private NavigationManager NavigationManager { get; set; }
-
-    protected override async Task OnInitializedAsync()
-    {
-        var response = await HttpClient.GetAsync("https://raw.githubusercontent.com/MudBlazor/MudBlazor/dev/ROADMAP.md");
-        _roadMap = await response.Content.ReadAsStringAsync();
-    }
-
-    private string GetBody(string value)
-    {
-        var html = MarkdownToHtml.Parse(value, new Uri(NavigationManager.Uri, UriKind.RelativeOrAbsolute));
-
-        return html;
-    }
-}
