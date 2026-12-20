@@ -38,6 +38,7 @@ public class SectionContentTests : BunitTest
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Run").HasAttribute("disabled").Should().BeTrue();
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Hide code").HasAttribute("disabled").Should().BeTrue();
         comp.Find("button.copy-code-button").HasAttribute("disabled").Should().BeTrue();
+        comp.Find("fieldset[disabled]").TextContent.Should().Contain("Example");
         comp.Find(".docs-section-source-container").InnerHtml.Should().NotBeEmpty();
     }
     /// <summary>

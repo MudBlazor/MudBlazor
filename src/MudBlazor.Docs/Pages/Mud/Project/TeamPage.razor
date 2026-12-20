@@ -100,6 +100,10 @@
             {
                 <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
             }
+            else if (_githubContributors.Length == 0)
+            {
+                <MudLink Href="https://github.com/MudBlazor/MudBlazor/graphs/contributors">View contributors on GitHub</MudLink>
+            }
             else
             {
                 @foreach (var contributor in _githubContributors)
@@ -132,7 +136,7 @@
             return;
         }
 
-        var contributors = await _gitHubApiClient.GetContributorsAsync();
+        var contributors = await _gitHubApiClient.GetContributorsAsync(RendererInfo.IsInteractive);
         _githubContributors = contributors
             .OrderByDescending(x => x.Contributions)
             .Select(x => new Contributor(x.Login, x.AvatarUrl, x.HtmlUrl))

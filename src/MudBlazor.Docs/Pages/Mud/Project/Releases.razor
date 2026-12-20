@@ -154,7 +154,7 @@
         _loading = true;
         try
         {
-            var (releases, hasMore) = await _gitHubApiClient.GetReleasesAsync(_nextPage, _lifetime.Token);
+            var (releases, hasMore) = await _gitHubApiClient.GetReleasesAsync(_nextPage, _lifetime.Token, RendererInfo.IsInteractive);
             var firstNew = _cards.Count;
             foreach (var release in releases)
             {

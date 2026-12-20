@@ -39,6 +39,12 @@ public sealed partial class DocsPageHeader
     public string Component { get; set; }
 
     /// <summary>
+    /// Excludes this page from search results.
+    /// </summary>
+    [Parameter]
+    public bool NoIndex { get; set; }
+
+    /// <summary>
     /// Whether this page shows API documentation.
     /// </summary>
     /// <remarks>
