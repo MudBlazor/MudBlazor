@@ -66,7 +66,6 @@
   <!--Packages-->
   <ItemGroup>
     <PackageReference Include="Blazor-Analytics" Version="4.0.0" />
-    <PackageReference Include="BytexDigital.Blazor.Components.CookieConsent" Version="1.2.1" />
     <PackageReference Include="FluentValidation" Version="12.2.0" />
     <PackageReference Include="Microsoft.AspNetCore.Components" Version="11.0.1" />
     <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="11.0.1" />

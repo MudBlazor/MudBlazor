@@ -1,5 +1,4 @@
 ﻿@page "/mud/cookie-policy"
-@using BytexDigital.Blazor.Components.CookieConsent
 
 <DocsPage DisplayFooter="true">
     <DocsPageHeader Title="Cookie policy" MetaDescription="Read how MudBlazor uses cookies and how to manage your preferences." />
@@ -134,7 +133,7 @@
                         You can change your cookie preferences at any time by clicking the "Cookie Preferences" button below.
                         <br />
                         <br />
-                        <MudButton OnClick="OpenSettingsAsync" DropShadow="false" EndIcon="@Icons.Material.Filled.Cookie" Variant="Variant.Filled" Color="Color.Primary" Class="docs-no-text-transform">Cookie Preferences</MudButton>
+                        <MudButton OnClick="OpenSettings" DropShadow="false" EndIcon="@Icons.Material.Filled.Cookie" Variant="Variant.Filled" Color="Color.Primary" Class="docs-no-text-transform">Cookie Preferences</MudButton>
                         <br />
                         <br />
                         You may need to refresh your page for your settings to take effect. If you have an ad blocker you may have trouble seeing it.
@@ -192,10 +191,10 @@
 {
 #nullable enable
     [Inject]
-    protected CookieConsentService CookieConsentService { get; set; } = null!;
+    protected ICookieConsentService CookieConsentService { get; set; } = null!;
 
-    private Task OpenSettingsAsync()
+    private void OpenSettings()
     {
-        return CookieConsentService.ShowConsentModalAsync(false);
+        CookieConsentService.ShowPrompt();
     }
 }
