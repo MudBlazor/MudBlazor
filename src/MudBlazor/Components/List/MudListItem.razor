@@ -73,15 +73,14 @@
                 else
                 {
                     @Text
-                    @if (!string.IsNullOrEmpty(SecondaryText))
-                    {
-                        <br />
-                        <p class="mud-typography mud-typography-subtitle2 mud-list-item-secondary-text">
-                            @SecondaryText
-                        </p>
-                    }
                 }
             </p>
+            @if (!string.IsNullOrEmpty(SecondaryText))
+            {
+                <p class="mud-typography mud-typography-subtitle2 mud-list-item-secondary-text">
+                    @SecondaryText
+                </p>
+            }
         </div>
 
         @if (NestedList != null)
