@@ -349,6 +349,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task MudPopoverProvider_ActivationTicksIncreaseWhenDaylightSavingTimeEnds()
+        {
+            var clock = Context.AddFakeTimeProvider();
+            clock.SetLocalTimeZone(TimeZoneInfo.FindSystemTimeZoneById("America/New_York"));
+            clock.SetUtcNow(new DateTimeOffset(2024, 11, 3, 5, 59, 0, TimeSpan.Zero));
+            var provider = Context.Render<MudPopoverProvider>();
+
+            // The local clock goes from 1:59 EDT to 1:01 EST between opens.
+            Context.Render<MudPopover>(p => p.Add(x => x.Open, true).Add(x => x.Class, "first"));
+            await provider.InvokeAsync(() => clock.Advance(TimeSpan.FromMinutes(2)));
+            Context.Render<MudPopover>(p => p.Add(x => x.Open, true).Add(x => x.Class, "second"));
+
+            long ActivationTicks(string selector) =>
+                long.Parse(provider.Find(selector).GetAttribute("data-ticks")!, System.Globalization.CultureInfo.InvariantCulture);
+
+            var elapsed = ActivationTicks(".second.mud-popover-open") - ActivationTicks(".first.mud-popover-open");
+            elapsed.Should().Be(TimeSpan.FromMinutes(2).Ticks);
+        }
+
+        [Test]
         public void MudPopoverProvider_DefaultValue()
         {
             var provider = new MudPopoverProvider();
