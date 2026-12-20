@@ -5,6 +5,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -120,7 +121,9 @@ public sealed class ReleasesTests : BunitTest
         Context.Services.AddSingleton<IDocsNavigationService>(new Mock<IDocsNavigationService>().Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
         Context.Services.AddSingleton<IAdBlockDetectionService, MockAdBlockDetectionService>();
+        Context.AddBunitPersistentComponentState();
         Context.Services.AddSingleton(_ => new GitHubApiClient(http.ToHttpClient()));
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
         return Context.Render<Releases>();
     }
 }
