@@ -122,23 +122,6 @@ namespace MudBlazor.Docs.Components
             }
         }
 
-        public string GetParentTitle(DocsPageSection section)
-        {
-            if (section == null)
-            {
-                return string.Empty;
-            }
-
-            if (section.ParentSection == null || _sectionMapper.ContainsKey(section.ParentSection) == false)
-            {
-                return string.Empty;
-            }
-
-            var item = _sectionMapper[section.ParentSection];
-
-            return item.Title;
-        }
-
         internal async Task AddSectionAsync(DocsSectionLink sectionLinkInfo, DocsPageSection section)
         {
             _bufferedSections.Enqueue(sectionLinkInfo);

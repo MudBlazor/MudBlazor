@@ -38,10 +38,17 @@ if (notificationService is InMemoryNotificationService inMemoryService)
     inMemoryService.Preload();
 }
 
-if (!isStandalone && build.Services.GetService<IRenderQueueService>() is RenderQueueService renderQueue)
+// Match the prerendered palette before the first interactive render.
+var layout = build.Services.GetRequiredService<LayoutService>();
+layout.UpdateDarkModeState(js.Invoke<bool>("mudThemeProvider.isDarkMode"));
+await layout.ApplyUserPreferencesAsync();
+// Warm up the type documentation, which is what most of the site reads.
+// Member documentation is built a type at a time by whichever page asks for it, so there is nothing to warm up here.
+ApiDocumentation.GetType("MudAlert");
+
+if (!isStandalone && js.Invoke<bool>("hasScrolledDocsPage") && build.Services.GetService<IRenderQueueService>() is RenderQueueService renderQueue)
 {
-    // Render every section synchronously during initial hydration so the replacement DOM matches
-    // the full prerendered height atomically without clamping scroll position.
+    // Keep the progressive render queue unless the visitor has already scrolled into prerendered content.
     renderQueue.BeginInitialHydration();
     var navigation = build.Services.GetRequiredService<NavigationManager>();
     EventHandler<LocationChangedEventArgs> onFirstNavigation = null!;
@@ -52,13 +59,5 @@ if (!isStandalone && build.Services.GetService<IRenderQueueService>() is RenderQ
     };
     navigation.LocationChanged += onFirstNavigation;
 }
-
-// Match the prerendered palette before the first interactive render.
-var layout = build.Services.GetRequiredService<LayoutService>();
-layout.UpdateDarkModeState(js.Invoke<bool>("mudThemeProvider.isDarkMode"));
-await layout.ApplyUserPreferencesAsync();
-// Warm up the type documentation, which is what most of the site reads.
-// Member documentation is built a type at a time by whichever page asks for it, so there is nothing to warm up here.
-ApiDocumentation.GetType("MudAlert");
 
 await build.RunAsync();

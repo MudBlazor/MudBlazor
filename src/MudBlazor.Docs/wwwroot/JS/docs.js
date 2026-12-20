@@ -181,3 +181,7 @@ if (loadingScreen) {
 function hasStandaloneDocsRoot() {
     return document.getElementById('app') !== null;
 }
+
+function hasScrolledDocsPage() {
+    return window.scrollY > 0;
+}

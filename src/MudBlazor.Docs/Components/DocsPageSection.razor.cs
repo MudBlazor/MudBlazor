@@ -25,6 +25,8 @@ public partial class DocsPageSection
 
     public int Level { get; private set; }
 
+    internal string HeaderTitle { get; set; }
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
