@@ -17,12 +17,14 @@ namespace MudBlazor.Docs.Services
         private readonly HttpClient _http;
         private readonly JsonSerializerOptions _jsonSerializerOptions;
 
-        public GitHubApiClient()
+        public GitHubApiClient() : this(new HttpClient())
         {
-            _http = new HttpClient
-            {
-                BaseAddress = new Uri("https://api.github.com:443/")
-            };
+        }
+
+        internal GitHubApiClient(HttpClient http)
+        {
+            _http = http;
+            _http.BaseAddress = new Uri("https://api.github.com/");
             _http.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Linux; Android 6.0; Nexus 5 Build/MRA58N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.106 Mobile Safari/537.36");
             _jsonSerializerOptions = new JsonSerializerOptions
             {
@@ -44,24 +46,19 @@ namespace MudBlazor.Docs.Services
             }
         }
 
-        public async Task<GitHubReleases[]> GetReleasesAsync()
+        internal async Task<(GitHubReleases[] Releases, bool HasMore)> GetReleasesAsync(int page, CancellationToken cancellationToken)
         {
-            try
-            {
-                using var request = new HttpRequestMessage(HttpMethod.Get, "repos/MudBlazor/MudBlazor/releases?per_page=100");
-                request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.html+json"));
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"repos/MudBlazor/MudBlazor/releases?per_page=10&page={page}");
+            request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.html+json"));
 
-                using var response = await _http.SendAsync(request);
-                response.EnsureSuccessStatusCode();
+            using var response = await _http.SendAsync(request, cancellationToken);
+            response.EnsureSuccessStatusCode();
 
-                var result = await response.Content.ReadFromJsonAsync<GitHubReleases[]>(_jsonSerializerOptions);
-                return result ?? Array.Empty<GitHubReleases>();
-            }
-            catch (Exception e)
-            {
-                Console.WriteLine(e.Message);
-                return Array.Empty<GitHubReleases>();
-            }
+            var releases = await response.Content.ReadFromJsonAsync<GitHubReleases[]>(_jsonSerializerOptions, cancellationToken)
+                ?? throw new JsonException("Missing GitHub releases.");
+            var hasMore = response.Headers.TryGetValues("Link", out var links)
+                && links.Any(link => link.Contains("rel=\"next\"", StringComparison.OrdinalIgnoreCase));
+            return (releases, hasMore);
         }
 
         public async Task<GitHubRepository?> GetRepositoryAsync(string owner, string repo)

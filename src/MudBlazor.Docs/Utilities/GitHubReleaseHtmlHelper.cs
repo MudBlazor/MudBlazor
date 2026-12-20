@@ -19,10 +19,31 @@ public static partial class GitHubReleaseHtmlHelper
         var html = ExternalLinkRegex().Replace(bodyHtml, "<a target=\"_blank\" rel=\"noopener noreferrer\"$1>");
         html = FullChangelogParagraphRegex().Replace(html, "<p class=\"release-full-changelog\"><strong>Full Changelog</strong>:");
 
-        return html;
+        // Release titles are h2. Keep GitHub's sections nested beneath each title.
+        var parents = new Stack<char>();
+        var level = 2;
+        return HeadingRegex().Replace(html, match =>
+        {
+            if (match.Value[1] != '/')
+            {
+                var sourceLevel = match.Value[^1];
+                while (parents.TryPeek(out var parent) && parent >= sourceLevel)
+                {
+                    parents.Pop();
+                }
+
+                parents.Push(sourceLevel);
+                level = Math.Min(2 + parents.Count, 6);
+            }
+
+            return match.Value[..^1] + level;
+        });
     }
 
-    [GeneratedRegex(@"<a(?![^>]*\btarget\s*=)([^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"</?h[1-6](?=[\s>])", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex HeadingRegex();
+
+    [GeneratedRegex(@"<a\b(?![^>]*\btarget\s*=)([^>]*)>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ExternalLinkRegex();
 
     [GeneratedRegex(@"<p>\s*<strong>Full Changelog</strong>\s*:", RegexOptions.CultureInvariant)]

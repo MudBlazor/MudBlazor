@@ -5,13 +5,18 @@
   .docs-sticky-info {
     position: sticky;
     top: 84px;
+
+    h2:focus-visible {
+      outline: 2px solid var(--mud-palette-primary);
+      outline-offset: 2px;
+    }
   }
 
   .docs-github-release-body {
     font-size: var(--mud-typography-body1-size);
     line-height: 1.65;
     color: var(--mud-palette-text-primary);
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
 
     > :first-child {
       margin-top: 0;
@@ -21,8 +26,7 @@
       margin-bottom: 0;
     }
 
-    h1,
-    h2 {
+    h3 {
       font-size: var(--mud-typography-h5-size);
       font-weight: 600;
       line-height: 1.35;
@@ -31,14 +35,13 @@
       border-bottom: 1px solid var(--mud-palette-lines-default);
     }
 
-    h3 {
+    h4 {
       font-size: var(--mud-typography-h6-size);
       font-weight: 600;
       line-height: 1.4;
       margin: 20px 0 10px;
     }
 
-    h4,
     h5,
     h6 {
       font-size: var(--mud-typography-subtitle1-size);
@@ -100,6 +103,7 @@
     a.commit-link,
     a.commit-link tt {
       display: inline-block;
+      max-width: 100%;
       padding: 1px 6px;
       font-size: 0.85em;
       font-weight: 600;
@@ -126,6 +130,7 @@
 
     :not(pre) > code {
       display: inline-block;
+      max-width: 100%;
       padding: 0 5px;
       direction: ltr;
       font-size: 0.85em;

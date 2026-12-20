@@ -1,12 +1,15 @@
 ﻿@page "/mud/project/releases"
+@using System.Text.Json
 @using MudBlazor.Docs.Utilities
+@implements IDisposable
 
+@inject IJSRuntime JsRuntime
 @inject GitHubApiClient _gitHubApiClient
 
 <DocsPage DisplayFooter="true">
     <DocsPageHeader Title="Releases" SubTitle="Version history and changelogs." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes, and links to GitHub pull requests." />
     <DocsPageContent>
-        @if (_githubReleases is null)
+        @if (_loading && _cards.Count == 0 && !_failed)
         {
             @for (var i = 0; i < 3; i++)
             {
@@ -26,30 +29,22 @@
                 </MudPaper>
             }
         }
-        else if (_githubReleases.Length == 0)
-        {
-            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-6">
-                Could not load releases from GitHub right now. You can browse all releases directly on
-                <MudLink Href="https://github.com/MudBlazor/MudBlazor/releases" Target="_blank">GitHub Releases</MudLink>.
-            </MudAlert>
-        }
         else
         {
-            var releases = GetVisibleReleases();
-            var latestStableId = _githubReleases.FirstOrDefault(r => !r.PreRelease && !r.Draft)?.Id;
-            var visibleCount = Math.Min(_visibleCount, releases.Count);
+            var latestStable = _cards.FirstOrDefault(card => !card.Release.PreRelease);
 
-            @foreach (var release in releases.Take(visibleCount))
+            @foreach (var card in _cards)
             {
-                <MudPaper Outlined="true" Class="docs-release-card pa-5 pa-sm-6 mb-6">
+                var release = card.Release;
+                <MudPaper @key="release.Id" Outlined="true" Class="docs-release-card pa-5 pa-sm-6 mb-6">
                     <MudGrid Spacing="4">
                         <MudItem xs="12" md="3">
                             <div class="docs-sticky-info">
                                 <div class="d-flex flex-wrap align-center gap-2 mb-1">
-                                    <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">
+                                    <h2 @ref="card.Heading" tabindex="-1" class="mud-typography mud-typography-h5 mud-primary-text">
                                         <b>@release.TagName</b>
-                                    </MudText>
-                                    @if (release.Id == latestStableId)
+                                    </h2>
+                                    @if (card == latestStable)
                                     {
                                         <MudChip T="string" Color="Color.Success" Size="Size.Small" Variant="Variant.Text" Class="ma-0">Latest</MudChip>
                                     }
@@ -78,23 +73,33 @@
                         </MudItem>
                         <MudItem xs="12" md="9">
                             <div class="docs-github-release-body">
-                                @((MarkupString)GitHubReleaseHtmlHelper.PrepareHtml(release.BodyHtml))
+                                @card.Body
                             </div>
                         </MudItem>
                     </MudGrid>
                 </MudPaper>
             }
 
-            @if (visibleCount < releases.Count)
+            @if (_failed || (_cards.Count == 0 && !_hasMore))
             {
-                var remaining = releases.Count - visibleCount;
-                <div class="d-flex justify-center mt-4 mb-8">
+                <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Class="mb-6">
+                    Could not load releases from GitHub right now. You can browse all releases directly on
+                    <MudLink Href="https://github.com/MudBlazor/MudBlazor/releases" Target="_blank">GitHub Releases</MudLink>.
+                </MudAlert>
+            }
+
+            @if (_hasMore || _focusTarget is not null)
+            {
+                <div @ref="_pager" class="d-flex justify-center mt-4 mb-8"
+                     @onfocusin="this.AsNonRenderingEventHandler(() => _pagerFocused = true)"
+                     @onfocusout="this.AsNonRenderingEventHandler(() => _pagerFocused = false)">
                     <MudButton Variant="Variant.Outlined"
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Rounded.ExpandMore"
-                               OnClick="ShowMoreReleases"
+                               OnClick="LoadPageAsync"
+                               aria-disabled="@(_loading ? "true" : "false")"
                                Class="docs-no-text-transform">
-                        Show more releases (@remaining remaining)
+                        @(_loading ? "Loading releases…" : _failed ? "Try again" : "Show more releases")
                     </MudButton>
                 </div>
             }
@@ -104,40 +109,90 @@
 
 @code {
 #nullable enable
-    private const int PageSize = 10;
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly List<ReleaseCard> _cards = [];
+    private int _nextPage = 1;
+    private bool _hasMore = true;
+    private bool _loading;
+    private bool _failed;
+    private ElementReference _pager;
+    private bool _pagerFocused;
+    private ReleaseCard? _focusTarget;
 
-    private GitHubReleases[]? _githubReleases;
-    private int _visibleCount = PageSize;
+    protected override Task OnInitializedAsync() => LoadPageAsync();
 
-    protected override async Task OnInitializedAsync()
+    private async Task LoadPageAsync()
     {
-        _githubReleases = await _gitHubApiClient.GetReleasesAsync();
-    }
-
-    private void ShowMoreReleases()
-    {
-        _visibleCount += PageSize;
-    }
-
-    private List<GitHubReleases> GetVisibleReleases()
-    {
-        if (_githubReleases is null)
+        if (_loading || !_hasMore)
         {
-            return [];
+            return;
         }
 
-        var results = new List<GitHubReleases>(_githubReleases.Length);
-
-        foreach (var release in _githubReleases)
+        _loading = true;
+        try
         {
-            if (release.Draft)
+            var (releases, hasMore) = await _gitHubApiClient.GetReleasesAsync(_nextPage, _lifetime.Token);
+            var firstNew = _cards.Count;
+            foreach (var release in releases)
             {
-                continue;
+                // A new publication can move the previous page's last release onto this page.
+                if (!release.Draft && !_cards.Exists(card => card.Release.Id == release.Id))
+                {
+                    _cards.Add(new ReleaseCard(release));
+                }
             }
 
-            results.Add(release);
-        }
+            if (_pagerFocused && _cards.Count > firstNew)
+            {
+                _focusTarget = _cards[firstNew];
+            }
 
-        return results;
+            _failed = false;
+            _hasMore = hasMore;
+            _nextPage++;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
+        {
+            _failed = !_lifetime.IsCancellationRequested;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusTarget is { } card)
+        {
+            _focusTarget = null;
+            try
+            {
+                await JsRuntime.InvokeVoidAsync("mudBlazorDocs.focusRelease", _pager, card.Heading);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+
+            // Keep the last button mounted until focus has moved.
+            if (!_hasMore)
+            {
+                StateHasChanged();
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
+    private sealed class ReleaseCard(GitHubReleases release)
+    {
+        public GitHubReleases Release { get; } = release;
+        public MarkupString Body { get; } = new(GitHubReleaseHtmlHelper.PrepareHtml(release.BodyHtml));
+        public ElementReference Heading { get; set; }
     }
 }

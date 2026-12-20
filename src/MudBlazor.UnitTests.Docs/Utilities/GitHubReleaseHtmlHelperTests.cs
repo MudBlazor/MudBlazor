@@ -68,4 +68,16 @@ public class GitHubReleaseHtmlHelperTests
 
         html.Should().Be(input);
     }
+
+    [Test]
+    public void PrepareHtml_NestsHeadingsUnderReleaseTitleWithoutSkippingLevels()
+    {
+        const string input = """
+            <h1 id="intro">Intro</h1><h3>Changes</h3><h6>Details</h6><h3>Fixes</h3><h1>Thanks</h1>
+            """;
+
+        GitHubReleaseHtmlHelper.PrepareHtml(input).Should().Be("""
+            <h3 id="intro">Intro</h3><h4>Changes</h4><h5>Details</h5><h4>Fixes</h4><h3>Thanks</h3>
+            """);
+    }
 }
