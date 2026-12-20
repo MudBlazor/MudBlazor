@@ -56,6 +56,43 @@ class MudBlazorDocs {
         }
     }
 
+    // The docs GA4 stream already tracks history changes. Send only the page visible when consent starts.
+    setGoogleAnalyticsConsent(measurementId, allowed) {
+        // Denying storage alone still lets the tag send cookieless events.
+        const disableKey = `ga-disable-${measurementId}`;
+        window[disableKey] = !allowed;
+
+        const scriptId = 'mud-ga-gtag';
+        if (document.getElementById(scriptId)) {
+            window.gtag('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' });
+            if (allowed && this._analyticsLoaded) {
+                window.gtag('event', 'page_view');
+            }
+            return;
+        }
+
+        if (!allowed) {
+            return;
+        }
+
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', measurementId, { send_page_view: false });
+
+        const script = document.createElement('script');
+        script.id = scriptId;
+        script.async = true;
+        script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+        script.onload = () => {
+            this._analyticsLoaded = true;
+            if (!window[disableKey]) {
+                window.gtag('event', 'page_view');
+            }
+        };
+        document.head.appendChild(script);
+    }
+
     //scrolls to the active nav link in the NavMenu
     scrollToActiveNavLink() {
         let element = document.querySelector('.mud-nav-link.active');
@@ -109,16 +146,6 @@ class MudBlazorDocs {
     }
 };
 window.mudBlazorDocs = new MudBlazorDocs();
-
-// Workaround for #5482
-if(typeof window.GoogleAnalyticsInterop === 'undefined') {
-    window.GoogleAnalyticsInterop = {
-        debug : false,
-        navigate(){},
-        trackEvent(){},
-        configure(){}
-    };
-}
 
 // Updates the background colour of the loading screen.
 function setThemeForLoader(loadingScreen, observer) {
