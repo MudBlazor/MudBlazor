@@ -66,22 +66,26 @@ namespace MudBlazor.UnitTests.Charts
         /// Local timestamps remain ordered and evenly spaced across clock changes (#12916).
         /// </summary>
         [NonParallelizable]
-        [TestCase(3, 29, "00:30,02:00,02:30,03:00")]
-        [TestCase(10, 25, "01:30,01:00,01:30,02:00")]
-        [TestCase(2, 1, "00:30,01:00,01:30,02:00")]
-        public void LocalTimeSeriesUsesElapsedTimeForPointSpacing(int month, int day, string labels)
+        [TestCase(23)]
+        [TestCase(25)]
+        [TestCase(24)]
+        public void LocalTimeSeriesUsesElapsedTimeForPointSpacing(int dayLength)
         {
-            InLondonTimeZone(() =>
+            WithLocalDay(dayLength, (day, hours) =>
             {
-                var start = new DateTime(2026, month, day, 0, 30, 0, DateTimeKind.Utc);
-                var dates = Enumerable.Range(0, 4).Select(i => start.AddMinutes(30 * i).ToLocalTime());
+                var midnight = day.ToUniversalTime();
+                // Start one sample before the clocks change so the series spans the gap or repeated hour.
+                var start = hours == 24 ? midnight.AddMinutes(30) : Enumerable.Range(0, hours * 2)
+                    .Select(i => midnight.AddMinutes(30 * i))
+                    .First(time => TimeZoneInfo.Local.GetUtcOffset(time) != TimeZoneInfo.Local.GetUtcOffset(time.AddMinutes(30)));
+                var dates = Enumerable.Range(0, 4).Select(i => start.AddMinutes(30 * i).ToLocalTime()).ToArray();
                 // A different provider zone must not affect DateTimeKind.Local samples or labels.
                 Context.AddFakeTimeProvider().SetLocalTimeZone(TimeZoneInfo.Utc);
                 var chart = RenderLocalTimeSeries(dates, TimeSpan.FromMinutes(30), "HH:mm");
 
                 chart.Find("path.mud-chart-serie.mud-chart-line").GetAttribute("d").Should()
                     .Be("M 38 320 L 248.6667 320 L 459.3333 320 L 670 320");
-                chart.FindAll("g.mud-charts-xaxis text").Select(t => t.TextContent).Should().Equal(labels.Split(','));
+                chart.FindAll("g.mud-charts-xaxis text").Select(t => t.TextContent).Should().Equal(dates.Select(date => date.ToString("HH:mm")));
             });
         }
 
@@ -89,19 +93,23 @@ namespace MudBlazor.UnitTests.Charts
         /// Daily labels stay at midnight and align with their points across 23- and 25-hour days (#12916).
         /// </summary>
         [NonParallelizable]
-        [TestCase(3, 28, "03-28 00:00,03-29 00:00,03-30 00:00,03-31 00:00", "M 38 320 L 251.6338 320 L 456.3662 320 L 670 320")]
-        [TestCase(10, 24, "10-24 00:00,10-25 00:00,10-26 00:00,10-27 00:00", "M 38 320 L 245.7808 320 L 462.2192 320 L 670 320")]
-        public void LocalTimeSeriesDailyTicksFollowTheCalendar(int month, int day, string labels, string path)
+        [TestCase(23, "M 38 320 L 251.6338 320 L 456.3662 320 L 670 320")]
+        [TestCase(25, "M 38 320 L 245.7808 320 L 462.2192 320 L 670 320")]
+        public void LocalTimeSeriesDailyTicksFollowTheCalendar(int dayLength, string path)
         {
-            InLondonTimeZone(() =>
+            WithLocalDay(dayLength, (day, hours) =>
             {
-                var start = new DateTime(2026, month, day, 0, 0, 0, DateTimeKind.Local);
-                var dates = Enumerable.Range(0, 4).Select(i => start.AddDays(i));
+                var dates = Enumerable.Range(-1, 4).Select(i => day.AddDays(i)).ToArray();
                 var chart = RenderLocalTimeSeries(dates, TimeSpan.FromDays(1), "MM-dd HH:mm");
+
+                if (hours == 24)
+                {
+                    path = "M 38 320 L 248.6667 320 L 459.3333 320 L 670 320";
+                }
 
                 chart.Find("path.mud-chart-serie.mud-chart-line").GetAttribute("d").Should().Be(path);
                 var ticks = chart.FindAll("g.mud-charts-xaxis text");
-                ticks.Select(t => t.TextContent).Should().Equal(labels.Split(','));
+                ticks.Select(t => t.TextContent).Should().Equal(dates.Select(date => date.ToString("MM-dd HH:mm")));
                 ticks.Select(t => t.GetAttribute("x")).Should().Equal(path.Split(' ').Where((_, i) => i % 3 == 1));
             });
         }
@@ -115,20 +123,23 @@ namespace MudBlazor.UnitTests.Charts
                 .Add(p => p.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = spacing, TimeLabelFormat = format, YAxisTicks = 20 }));
         }
 
-        /// <summary>
-        /// Runs <paramref name="test"/> with London as the local time zone, or skips it on Windows unless the machine is already on London time.
-        /// </summary>
-        private static void InLondonTimeZone(Action test)
+        private static void WithLocalDay(int dayLength, Action<DateTime, int> test)
         {
             if (OperatingSystem.IsWindows())
             {
-                // Windows does not honor the process TZ override used by Unix.
-                if (!TimeZoneInfo.Local.HasSameRules(TimeZoneInfo.FindSystemTimeZoneById("Europe/London")))
+                // Windows ignores TZ. Look for the same clock change in the machine's local zone.
+                var firstDay = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Local);
+                var day = Enumerable.Range(0, 365).Select(i => firstDay.AddDays(i))
+                    .FirstOrDefault(date => date.AddDays(1).ToUniversalTime() - date.ToUniversalTime() == TimeSpan.FromHours(dayLength)
+                        && !TimeZoneInfo.Local.IsInvalidTime(date) && !TimeZoneInfo.Local.IsInvalidTime(date.AddDays(1)));
+                if (day == default)
                 {
-                    Assert.Ignore("This test requires London local time on Windows.");
+                    // Zones without a one-hour transition still exercise local labels and calendar ticks.
+                    test(firstDay.AddMonths(dayLength == 23 ? 2 : 9), 24);
+                    return;
                 }
 
-                test();
+                test(day, dayLength);
                 return;
             }
 
@@ -137,7 +148,13 @@ namespace MudBlazor.UnitTests.Charts
             {
                 Environment.SetEnvironmentVariable("TZ", "Europe/London");
                 TimeZoneInfo.ClearCachedData();
-                test();
+                var day = dayLength switch
+                {
+                    23 => new DateTime(2026, 3, 29, 0, 0, 0, DateTimeKind.Local),
+                    25 => new DateTime(2026, 10, 25, 0, 0, 0, DateTimeKind.Local),
+                    _ => new DateTime(2026, 2, 1, 0, 0, 0, DateTimeKind.Local)
+                };
+                test(day, dayLength);
             }
             finally
             {
