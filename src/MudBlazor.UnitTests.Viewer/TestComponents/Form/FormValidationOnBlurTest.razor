@@ -1,0 +1,58 @@
+@using System.Globalization
+<MudForm @ref="Form" ValidationDelay="0">
+    @if (ShowNumericField)
+    {
+        <MudNumericField T="decimal?" @bind-Value="_number" Format="F2" Culture="CultureInfo.InvariantCulture" Validation="@(new Func<decimal?, bool>(ValidateNumber))" />
+    }
+    else if (AfterChangeTask is not null)
+    {
+        <MudTextField @bind-Value="_text" @bind-Value:after="OnAfterChangeAsync" Required="Required" Validation="@(new Func<string?, bool>(ValidateText))" />
+    }
+    else
+    {
+        <MudTextField @bind-Value="_text" Required="Required" Validation="@(new Func<string?, bool>(ValidateText))" />
+    }
+</MudForm>
+
+@code {
+    public static string __description__ =
+        "With non-Immediate @bind-Value, the validation func must run once across change and blur (#14444).";
+
+    public MudForm Form { get; private set; } = null!;
+
+    [Parameter]
+    public string? InitialText { get; set; }
+
+    [Parameter]
+    public bool Required { get; set; }
+
+    [Parameter]
+    public bool ShowNumericField { get; set; }
+
+    [Parameter]
+    public Func<Task>? AfterChangeTask { get; set; }
+
+    private string? _text;
+    private decimal? _number;
+
+    public int ValidationCount { get; private set; }
+
+    protected override void OnInitialized()
+    {
+        _text = InitialText;
+    }
+
+    private Task OnAfterChangeAsync() => AfterChangeTask?.Invoke() ?? Task.CompletedTask;
+
+    private bool ValidateText(string? value)
+    {
+        ValidationCount++;
+        return true;
+    }
+
+    private bool ValidateNumber(decimal? value)
+    {
+        ValidationCount++;
+        return true;
+    }
+}
