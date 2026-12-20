@@ -144,6 +144,7 @@ public class GoogleAnalyticsTrackerTests
     }
 
     [Test]
+    [CancelAfter(5000)]
     public async Task NavigationDuringPendingInitializationTracksDestinationOnce()
     {
         var encoded = Encode("""{"AcceptedRevision":1,"AllowedCategories":["necessary","google"],"AllowedServices":["necessary","google-analytics"]}""");
@@ -161,7 +162,7 @@ public class GoogleAnalyticsTrackerTests
 
         // Once initialization completes, only the destination page view should be recorded (once).
         await cut.InvokeAsync(() => plannedInit.SetVoidResult());
-        await _trackPageViewCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await _trackPageViewCalled.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
         await cut.InvokeAsync(() => Task.CompletedTask);
 
         var trackInvocations = _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.trackPageView", 1);
