@@ -98,7 +98,8 @@
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Rounded.ExpandMore"
                                OnClick="LoadPageAsync"
-                               aria-disabled="@(_loading ? "true" : "false")"
+                               Disabled="@(!RendererInfo.IsInteractive)"
+                               aria-disabled="@(!RendererInfo.IsInteractive || _loading ? "true" : "false")"
                                Class="docs-no-text-transform">
                         @(_loading ? "Loading releases…" : _failed ? "Try again" : "Show more releases")
                     </MudButton>
