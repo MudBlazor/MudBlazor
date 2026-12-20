@@ -3,10 +3,8 @@
 
 @inject GitHubApiClient _gitHubApiClient
 
-<PageTitle>Releases - MudBlazor</PageTitle>
-
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Releases" SubTitle="Version history and changelogs." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes and links to pull requests." />
+    <DocsPageHeader Title="Releases" SubTitle="Version history and changelogs." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes, and links to GitHub pull requests." />
     <DocsPageContent>
         @if (_githubReleases is null)
         {
@@ -48,7 +46,7 @@
                         <MudItem xs="12" md="3">
                             <div class="docs-sticky-info">
                                 <div class="d-flex flex-wrap align-center gap-2 mb-1">
-                                    <MudText Typo="Typo.h5" Color="Color.Primary">
+                                    <MudText Typo="Typo.h5" HtmlTag="h2" Color="Color.Primary">
                                         <b>@release.TagName</b>
                                     </MudText>
                                     @if (release.Id == latestStableId)
