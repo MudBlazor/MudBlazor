@@ -1,0 +1,13 @@
+@typeparam TItem
+
+<MudList T="TItem" @bind-SelectedValue="_selected">
+    <MudListItem Text="Generic Item" />
+</MudList>
+
+<MudToggleGroup T="TItem" @bind-Value="_selected">
+    <MudToggleItem Text="Generic Toggle" />
+</MudToggleGroup>
+
+@code {
+    private TItem? _selected;
+}

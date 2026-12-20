@@ -57,5 +57,17 @@
                 </DocsPageSection>
             </SectionSubGroups>
         </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="MUD0004">
+                <Description>
+                    Warns when a selectable <CodeInline>MudListItem</CodeInline>, <CodeInline>MudChip</CodeInline>, or <CodeInline>MudTreeViewItem</CodeInline>
+                    sets <CodeInline>Text</CodeInline> without <CodeInline>Value</CodeInline> for a non-<CodeInline>string</CodeInline> type argument,
+                    or when any <CodeInline>MudToggleItem</CodeInline> sets <CodeInline>Text</CodeInline> without <CodeInline>Value</CodeInline>.
+                    <CodeInline>MudListItem</CodeInline>, <CodeInline>MudChip</CodeInline>, and <CodeInline>MudTreeViewItem</CodeInline> only fall back to <CodeInline>Text</CodeInline> when <CodeInline>T</CodeInline> is <CodeInline>string</CodeInline>,
+                    and <CodeInline>MudToggleItem</CodeInline> never falls back to <CodeInline>Text</CodeInline>.
+                    Generic wrappers with an unresolved type parameter are also reported because <CodeInline>T</CodeInline> is not guaranteed to be <CodeInline>string</CodeInline>.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>

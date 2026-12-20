@@ -123,6 +123,21 @@
   <data name="MUD0002Title" xml:space="preserve">
     <value>Unknown MudBlazor attribute/parameter</value>
   </data>
+  <data name="MUD0004Title" xml:space="preserve">
+    <value>Selectable item sets Text without Value</value>
+  </data>
+  <data name="MUD0004Description" xml:space="preserve">
+    <value>Setting Text without Value on a selectable MudListItem, MudChip, or MudTreeViewItem with a non-string T, or on any MudToggleItem, leaves Value at its default value.</value>
+  </data>
+  <data name="MUD0004MessageFormat" xml:space="preserve">
+    <value>'{0}&lt;{1}&gt;' sets 'Text' without 'Value'. {2}</value>
+  </data>
+  <data name="MUD0004StringFallbackReason" xml:space="preserve">
+    <value>'Text' is only used as the selectable value when 'T' is 'string'; set 'Value' so selection works.</value>
+  </data>
+  <data name="MUD0004ToggleItemReason" xml:space="preserve">
+    <value>'MudToggleItem' does not fall back to 'Text' for 'Value', even when 'T' is 'string'; set 'Value' so selection works.</value>
+  </data>
   <data name="HelpLinkUrl" xml:space="preserve">
     <value>https://mudblazor.com/features/analyzers</value>
   </data>

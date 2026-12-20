@@ -1,0 +1,121 @@
+@* Buggy cases — each should report MUD0004 *@
+<MudList T="int" @bind-SelectedValue="_selectedInt">
+    <MudListItem Text="One" />
+    <MudListItem Text="Action" OnClick="@OnItemClick" />
+    <MudListItem Text="Folder">
+        <NestedList>
+            <MudListItem Text="Nested Leaf" />
+        </NestedList>
+    </MudListItem>
+    @foreach (var label in _labels)
+    {
+        <MudListItem Text="@label" />
+    }
+</MudList>
+<MudList @bind-SelectedValue="_selectedInt">
+    <MudListItem Text="Inferred Parent" />
+</MudList>
+<MudList T="object" @bind-SelectedValue="_selectedObject">
+    <MudListItem Text="Object Item" />
+</MudList>
+<MudChipSet T="Color" @bind-SelectedValue="_selectedColor">
+    <MudChip Text="Primary" />
+    <MudChip Text="Clickable" OnClick="@OnItemClick" />
+</MudChipSet>
+<MudToggleGroup T="int" @bind-Value="_selectedInt">
+    <MudToggleItem Text="Option A" />
+</MudToggleGroup>
+<MudToggleGroup T="string" @bind-Value="_selectedString">
+    <MudToggleItem Text="Left" />
+</MudToggleGroup>
+<MudToggleGroup @bind-Value="_selectedString">
+    <MudToggleItem Text="Inferred String" />
+</MudToggleGroup>
+<MudToggleGroup @bind-Value="_selectedObject">
+    <MudToggleItem Text="Inferred Object Toggle" />
+</MudToggleGroup>
+<MudTreeView T="int" @bind-SelectedValue="_selectedInt">
+    <MudTreeViewItem Text="Leaf" />
+    <MudTreeViewItem Text="Parent">
+        <MudTreeViewItem Text="Nested Tree Leaf" />
+    </MudTreeViewItem>
+</MudTreeView>
+<MudTreeView T="int" Items="_treeItems" @bind-SelectedValue="_selectedInt">
+    <ItemTemplate>
+        <MudTreeViewItem Text="@context.Text" />
+    </ItemTemplate>
+</MudTreeView>
+<MudList T="int">
+    <MudListItem Text="Outer Non-Selectable" />
+    <MudList T="int" @bind-SelectedValue="_selectedInt">
+        <MudListItem Text="Inner Selectable" />
+    </MudList>
+</MudList>
+
+@* Valid cases — none of these should report MUD0004 *@
+<MudChip T="int" Text="Standalone Display Chip" />
+<MudList T="int">
+    <MudListItem Text="Display Only" />
+    <MudListItem Text="Non-Selectable Action" OnClick="@OnItemClick" />
+</MudList>
+<MudChipSet T="Color">
+    <MudChip Text="Display Chip In Non-Selectable Set" />
+</MudChipSet>
+<MudTreeView T="int">
+    <MudTreeViewItem Text="Display Only Tree Node" />
+</MudTreeView>
+<MudList T="string" @bind-SelectedValue="_selectedString">
+    <MudListItem Text="Inbox" />
+</MudList>
+<MudList @bind-SelectedValue="_selectedString">
+    <MudListItem Text="Inferred String Inbox" />
+</MudList>
+<MudList T="int" @bind-SelectedValue="_selectedInt">
+    <MudListItem Value="1" Text="One" />
+    <MudListItem Text="From Attributes" @attributes="_extraAttributes" />
+    <MudListItem Text="Settings" Href="/settings" />
+    <MudListItem Text="Folder">
+        <NestedList>
+            <MudListItem Value="2" Text="Child" />
+        </NestedList>
+    </MudListItem>
+    <MudList T="int">
+        <MudListItem Text="Inner Non-Selectable" />
+    </MudList>
+</MudList>
+<MudChipSet T="string" @bind-SelectedValue="_selectedString">
+    <MudChip Text="Active" />
+</MudChipSet>
+<MudChipSet T="Color" @bind-SelectedValue="_selectedColor">
+    <MudChip Value="Color.Primary" Text="Primary" />
+    <MudChip Text="Docs" Href="/docs" />
+</MudChipSet>
+<MudToggleGroup T="string" @bind-Value="_selectedString">
+    <MudToggleItem Value="@("left")" Text="Left" />
+</MudToggleGroup>
+<MudToggleGroup T="int" @bind-Value="_selectedInt">
+    <MudToggleItem Value="1" Text="Option A" />
+</MudToggleGroup>
+<MudTreeView T="string" @bind-SelectedValue="_selectedString">
+    <MudTreeViewItem Text="Root" />
+</MudTreeView>
+<MudTreeView T="int" @bind-SelectedValue="_selectedInt">
+    <MudTreeViewItem Text="Parent Folder">
+        <MudTreeViewItem Value="1" Text="Leaf" />
+    </MudTreeViewItem>
+    <MudTreeViewItem Text="Items Folder" Items="_treeItems" />
+</MudTreeView>
+
+@code {
+    private int _selectedInt;
+    private string? _selectedString;
+    private object? _selectedObject;
+    private Color _selectedColor;
+    private readonly string[] _labels = ["A", "B"];
+    private readonly List<TreeItemData<int>> _treeItems = [new() { Text = "Item", Value = 1 }];
+    private readonly Dictionary<string, object> _extraAttributes = new() { ["Value"] = 3 };
+
+    private void OnItemClick()
+    {
+    }
+}

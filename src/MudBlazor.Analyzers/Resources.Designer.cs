@@ -356,5 +356,50 @@ namespace MudBlazor.Analyzers {
                 return ResourceManager.GetString("MUD0012Title", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Setting Text without Value on a selectable MudListItem, MudChip, or MudTreeViewItem with a non-string T, or on any MudToggleItem, leaves Value at its default value..
+        /// </summary>
+        internal static string MUD0004Description {
+            get {
+                return ResourceManager.GetString("MUD0004Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&lt;{1}&gt;&apos; sets &apos;Text&apos; without &apos;Value&apos;. {2}.
+        /// </summary>
+        internal static string MUD0004MessageFormat {
+            get {
+                return ResourceManager.GetString("MUD0004MessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;Text&apos; is only used as the selectable value when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works..
+        /// </summary>
+        internal static string MUD0004StringFallbackReason {
+            get {
+                return ResourceManager.GetString("MUD0004StringFallbackReason", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Selectable item sets Text without Value.
+        /// </summary>
+        internal static string MUD0004Title {
+            get {
+                return ResourceManager.GetString("MUD0004Title", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;MudToggleItem&apos; does not fall back to &apos;Text&apos; for &apos;Value&apos;, even when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works..
+        /// </summary>
+        internal static string MUD0004ToggleItemReason {
+            get {
+                return ResourceManager.GetString("MUD0004ToggleItemReason", resourceCulture);
+            }
+        }
     }
 }

@@ -1,0 +1,611 @@
+﻿// Copyright (c) MudBlazor 2021
+// MudBlazor licenses this file to you under the MIT license.
+// See the LICENSE file in the project root for more information.
+
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis.Text;
+
+namespace MudBlazor.Analyzers;
+
+/// <summary>
+/// Reports <c>MUD0004</c> when a selectable <c>MudListItem&lt;T&gt;</c>, <c>MudChip&lt;T&gt;</c>, or
+/// <c>MudTreeViewItem&lt;T&gt;</c> sets <c>Text</c> without <c>Value</c> for a non-<see cref="string"/> type argument,
+/// or when any <c>MudToggleItem&lt;T&gt;</c> sets <c>Text</c> without <c>Value</c>.
+/// </summary>
+[DiagnosticAnalyzer(LanguageNames.CSharp)]
+public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
+{
+    public const string DiagnosticId = "MUD0004";
+    public const string ClassNamePropertyKey = "ClassName";
+    public const string ComponentNamePropertyKey = "ComponentName";
+    public const string TypeArgumentPropertyKey = "TypeArgument";
+
+    private const string Category = "Usage";
+
+    private static readonly LocalizableString _title = new LocalizableResourceString(nameof(Resources.MUD0004Title), Resources.ResourceManager, typeof(Resources));
+    private static readonly LocalizableString _messageFormat = new LocalizableResourceString(nameof(Resources.MUD0004MessageFormat), Resources.ResourceManager, typeof(Resources));
+    private static readonly LocalizableString _description = new LocalizableResourceString(nameof(Resources.MUD0004Description), Resources.ResourceManager, typeof(Resources));
+    private static readonly LocalizableString _helpLinkUrl = new LocalizableResourceString(nameof(Resources.HelpLinkUrl), Resources.ResourceManager, typeof(Resources));
+
+    public static readonly DiagnosticDescriptor Descriptor = new(
+        id: DiagnosticId,
+        title: _title,
+        messageFormat: _messageFormat,
+        category: Category,
+        defaultSeverity: DiagnosticSeverity.Warning,
+        isEnabledByDefault: true,
+        description: _description,
+        helpLinkUri: _helpLinkUrl.ToString());
+
+    private static readonly ImmutableArray<DiagnosticDescriptor> _supportedDiagnostics = ImmutableArray.Create(Descriptor);
+
+    public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => _supportedDiagnostics;
+
+    public override void Initialize(AnalysisContext context)
+    {
+        context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.Analyze | GeneratedCodeAnalysisFlags.ReportDiagnostics);
+        context.EnableConcurrentExecution();
+
+        context.RegisterCompilationStartAction(ctx =>
+        {
+            var analyzerContext = new AnalyzerContext(ctx.Compilation);
+            if (analyzerContext.IsValid)
+            {
+                ctx.RegisterOperationAction(analyzerContext.AnalyzeBlock, OperationKind.Block);
+            }
+        });
+    }
+
+    private enum TrackedItemKind
+    {
+        None,
+        ListItem,
+        Chip,
+        ToggleItem,
+        TreeViewItem
+    }
+
+    [Flags]
+    private enum SelectableContainerFlags
+    {
+        None = 0,
+        List = 1 << 0,
+        ChipSet = 1 << 1,
+        TreeView = 1 << 2
+    }
+
+    private sealed class AnalyzerContext
+    {
+        private readonly IEqualityComparer<ISymbol?> _symbolComparer = new MetadataSymbolComparer();
+        private readonly INamedTypeSymbol? _componentBaseSymbol;
+        private readonly INamedTypeSymbol? _renderTreeBuilderSymbol;
+        private readonly INamedTypeSymbol? _mudListType;
+        private readonly INamedTypeSymbol? _mudListItemType;
+        private readonly INamedTypeSymbol? _mudChipSetType;
+        private readonly INamedTypeSymbol? _mudChipType;
+        private readonly INamedTypeSymbol? _mudToggleItemType;
+        private readonly INamedTypeSymbol? _mudTreeViewType;
+        private readonly INamedTypeSymbol? _mudTreeViewItemType;
+
+        public AnalyzerContext(Compilation compilation)
+        {
+            _componentBaseSymbol = compilation.GetBestTypeByMetadataName("Microsoft.AspNetCore.Components.ComponentBase");
+            _renderTreeBuilderSymbol = compilation.GetBestTypeByMetadataName("Microsoft.AspNetCore.Components.Rendering.RenderTreeBuilder");
+            _mudListType = compilation.GetBestTypeByMetadataName("MudBlazor.MudList`1");
+            _mudListItemType = compilation.GetBestTypeByMetadataName("MudBlazor.MudListItem`1");
+            _mudChipSetType = compilation.GetBestTypeByMetadataName("MudBlazor.MudChipSet`1");
+            _mudChipType = compilation.GetBestTypeByMetadataName("MudBlazor.MudChip`1");
+            _mudToggleItemType = compilation.GetBestTypeByMetadataName("MudBlazor.MudToggleItem`1");
+            _mudTreeViewType = compilation.GetBestTypeByMetadataName("MudBlazor.MudTreeView`1");
+            _mudTreeViewItemType = compilation.GetBestTypeByMetadataName("MudBlazor.MudTreeViewItem`1");
+        }
+
+        public bool IsValid =>
+            _componentBaseSymbol is not null
+            && _renderTreeBuilderSymbol is not null
+            && (_mudListItemType is not null
+                || _mudChipType is not null
+                || _mudToggleItemType is not null
+                || _mudTreeViewItemType is not null);
+
+        public void AnalyzeBlock(OperationAnalysisContext context)
+        {
+            try
+            {
+                // Traverse top-down from outermost blocks only so enclosing container selection state flows into nested fragments and loops.
+                if (HasAncestorBlock(context.Operation))
+                {
+                    return;
+                }
+
+                var classSymbol = context.Operation.GetClassSymbol(context);
+                if (classSymbol is not null && classSymbol.IsOrInheritFrom(_componentBaseSymbol, _symbolComparer))
+                {
+                    TraverseBlock(
+                        context,
+                        (IBlockOperation)context.Operation,
+                        classSymbol.ToDisplayString(),
+                        typeSubstitution: null,
+                        enclosingSelectable: SelectableContainerFlags.None,
+                        reportLocationOverride: null);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
+        }
+
+        private static bool HasAncestorBlock(IOperation operation)
+        {
+            var parent = operation.Parent;
+            while (parent is not null)
+            {
+                if (parent is IBlockOperation)
+                {
+                    return true;
+                }
+
+                parent = parent.Parent;
+            }
+
+            return false;
+        }
+
+        private void TraverseOperation(
+            OperationAnalysisContext context,
+            IOperation operation,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainerFlags enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (operation is IBlockOperation block)
+            {
+                TraverseBlock(context, block, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                return;
+            }
+
+            foreach (var child in operation.ChildOperations)
+            {
+                TraverseOperation(context, child, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+            }
+        }
+
+        private (SelectableContainerFlags ContainerKind, bool HasSelectionParameter) TraverseBlock(
+            OperationAnalysisContext context,
+            IBlockOperation block,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainerFlags enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            INamedTypeSymbol? currentComponent = null;
+            TrackedItemKind currentKind = TrackedItemKind.None;
+            ITypeSymbol? currentTypeArg = null;
+            SelectableContainerFlags currentContainerKind = SelectableContainerFlags.None;
+            var currentContainerHasSelection = false;
+            IInvocationOperation? textInvocation = null;
+            var hasValue = false;
+            var isExempt = false;
+            List<IOperation>? deferredArguments = null;
+
+            var lastContainerKind = SelectableContainerFlags.None;
+            var lastContainerHasSelection = false;
+
+            foreach (var operation in block.Operations)
+            {
+                if (operation is not IExpressionStatementOperation { Operation: IInvocationOperation invocation })
+                {
+                    TraverseOperation(context, operation, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                    continue;
+                }
+
+                var targetMethod = invocation.TargetMethod;
+
+                if (targetMethod.ContainingType.IsEqualTo(_renderTreeBuilderSymbol))
+                {
+                    if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
+                    {
+                        currentComponent = null;
+                        currentKind = TrackedItemKind.None;
+                        currentTypeArg = null;
+                        currentContainerKind = SelectableContainerFlags.None;
+                        currentContainerHasSelection = false;
+                        textInvocation = null;
+                        hasValue = false;
+                        isExempt = false;
+                        deferredArguments = null;
+
+                        if (targetMethod.TypeArguments[0] is INamedTypeSymbol componentType)
+                        {
+                            currentComponent = componentType;
+                            currentContainerKind = GetContainerKind(componentType);
+                            if (TryGetTrackedItem(componentType, typeSubstitution, out var kind, out var typeArg))
+                            {
+                                currentKind = kind;
+                                currentTypeArg = typeArg;
+                            }
+                        }
+                    }
+                    else if (string.Equals(targetMethod.Name, "CloseComponent", StringComparison.Ordinal))
+                    {
+                        if (currentComponent is not null
+                            && currentKind != TrackedItemKind.None
+                            && currentTypeArg is not null
+                            && textInvocation is not null
+                            && !hasValue
+                            && !isExempt
+                            && ShouldReport(currentKind, currentTypeArg, enclosingSelectable))
+                        {
+                            var typeDisplay = currentTypeArg.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                            var reason = currentKind == TrackedItemKind.ToggleItem
+                                ? Resources.MUD0004ToggleItemReason
+                                : Resources.MUD0004StringFallbackReason;
+                            Report(context, reportLocationOverride ?? textInvocation, currentComponent.Name, typeDisplay, reason, className);
+                        }
+
+                        if (currentContainerKind != SelectableContainerFlags.None)
+                        {
+                            lastContainerKind = currentContainerKind;
+                            lastContainerHasSelection = currentContainerHasSelection;
+                        }
+
+                        var childSelectable = UpdateSelectableFlags(enclosingSelectable, currentContainerKind, currentContainerHasSelection);
+                        if (deferredArguments is not null)
+                        {
+                            foreach (var arg in deferredArguments)
+                            {
+                                TraverseOperation(context, arg, className, typeSubstitution, childSelectable, reportLocationOverride);
+                            }
+                        }
+
+                        currentComponent = null;
+                        currentKind = TrackedItemKind.None;
+                        currentTypeArg = null;
+                        currentContainerKind = SelectableContainerFlags.None;
+                        currentContainerHasSelection = false;
+                        textInvocation = null;
+                        hasValue = false;
+                        isExempt = false;
+                        deferredArguments = null;
+                    }
+                    else if (targetMethod.Name is "AddAttribute" or "AddComponentParameter")
+                    {
+                        if (currentComponent is not null
+                            && targetMethod.Parameters.Length >= 2
+                            && targetMethod.Parameters[1].Type.IsString())
+                        {
+                            var nameConstant = invocation.Arguments[1].Value.ConstantValue;
+                            if (nameConstant.HasValue && nameConstant.Value is string attributeName)
+                            {
+                                if (currentContainerKind != SelectableContainerFlags.None && IsSelectionParameter(attributeName))
+                                {
+                                    currentContainerHasSelection = true;
+                                }
+
+                                if (currentKind != TrackedItemKind.None)
+                                {
+                                    if (attributeName.Equals("Text", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        textInvocation = invocation;
+                                    }
+                                    else if (attributeName.Equals("Value", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        hasValue = true;
+                                    }
+                                    else if (IsExemptionParameter(currentKind, attributeName))
+                                    {
+                                        isExempt = true;
+                                    }
+                                }
+                            }
+                        }
+
+                        if (currentComponent is not null)
+                        {
+                            deferredArguments ??= new List<IOperation>();
+                            for (var i = 2; i < invocation.Arguments.Length; i++)
+                            {
+                                deferredArguments.Add(invocation.Arguments[i]);
+                            }
+                        }
+                        else
+                        {
+                            for (var i = 0; i < invocation.Arguments.Length; i++)
+                            {
+                                TraverseOperation(context, invocation.Arguments[i], className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                            }
+                        }
+                    }
+                    else if (currentKind != TrackedItemKind.None && string.Equals(targetMethod.Name, "AddMultipleAttributes", StringComparison.Ordinal))
+                    {
+                        // Value may be supplied dynamically through @attributes.
+                        hasValue = true;
+                    }
+                    else
+                    {
+                        for (var i = 0; i < invocation.Arguments.Length; i++)
+                        {
+                            TraverseOperation(context, invocation.Arguments[i], className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                        }
+                    }
+                }
+                else if (string.Equals(targetMethod.ContainingType.MetadataName, "TypeInference", StringComparison.Ordinal))
+                {
+                    var childSelectable = enclosingSelectable;
+                    var method = GetDeclarationInFilterTree(context, targetMethod);
+                    if (method is not null)
+                    {
+                        var op = context.Compilation.GetSemanticModel(method.SyntaxTree).GetOperation(method);
+                        if (op is not null)
+                        {
+                            var helperBlock = op.ChildOperations.OfType<IBlockOperation>().SingleOrDefault();
+                            if (helperBlock is not null)
+                            {
+                                var substitution = BuildTypeSubstitution(targetMethod, typeSubstitution);
+                                var (helperContainerKind, helperHasSelection) = TraverseBlock(
+                                    context,
+                                    helperBlock,
+                                    className,
+                                    substitution,
+                                    enclosingSelectable,
+                                    reportLocationOverride ?? invocation);
+                                childSelectable = UpdateSelectableFlags(enclosingSelectable, helperContainerKind, helperHasSelection);
+                            }
+                        }
+                    }
+
+                    // Traverse call-site arguments (such as ChildContent or ItemTemplate lambdas) with the inferred container's selection context.
+                    foreach (var argument in invocation.Arguments)
+                    {
+                        TraverseOperation(context, argument, className, typeSubstitution, childSelectable, reportLocationOverride);
+                    }
+                }
+                else
+                {
+                    TraverseOperation(context, operation, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                }
+            }
+
+            return (lastContainerKind, lastContainerHasSelection);
+        }
+
+        private static SelectableContainerFlags UpdateSelectableFlags(
+            SelectableContainerFlags enclosing,
+            SelectableContainerFlags containerKind,
+            bool hasSelection)
+        {
+            if (containerKind == SelectableContainerFlags.None)
+            {
+                return enclosing;
+            }
+
+            return hasSelection
+                ? enclosing | containerKind
+                : enclosing & ~containerKind;
+        }
+
+        private SelectableContainerFlags GetContainerKind(INamedTypeSymbol componentType)
+        {
+            var current = componentType;
+            while (current is not null)
+            {
+                var original = current.OriginalDefinition;
+                if (_mudListType is not null && original.IsEqualTo(_mudListType, _symbolComparer))
+                {
+                    return SelectableContainerFlags.List;
+                }
+
+                if (_mudChipSetType is not null && original.IsEqualTo(_mudChipSetType, _symbolComparer))
+                {
+                    return SelectableContainerFlags.ChipSet;
+                }
+
+                if (_mudTreeViewType is not null && original.IsEqualTo(_mudTreeViewType, _symbolComparer))
+                {
+                    return SelectableContainerFlags.TreeView;
+                }
+
+                current = current.BaseType;
+            }
+
+            return SelectableContainerFlags.None;
+        }
+
+        private static bool IsSelectionParameter(string attributeName)
+        {
+            return attributeName.Equals("SelectedValue", StringComparison.OrdinalIgnoreCase)
+                || attributeName.Equals("SelectedValueChanged", StringComparison.OrdinalIgnoreCase)
+                || attributeName.Equals("SelectedValues", StringComparison.OrdinalIgnoreCase)
+                || attributeName.Equals("SelectedValuesChanged", StringComparison.OrdinalIgnoreCase)
+                || attributeName.Equals("SelectionMode", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool ShouldReport(TrackedItemKind kind, ITypeSymbol typeArg, SelectableContainerFlags enclosingSelectable)
+        {
+            if (typeArg is IErrorTypeSymbol)
+            {
+                return false;
+            }
+
+            if (kind == TrackedItemKind.ToggleItem)
+            {
+                // MudToggleGroup never falls back to Text for Value, even when T is string.
+                return true;
+            }
+
+            var inSelectableParent = kind switch
+            {
+                TrackedItemKind.ListItem => (enclosingSelectable & SelectableContainerFlags.List) != 0,
+                TrackedItemKind.Chip => (enclosingSelectable & SelectableContainerFlags.ChipSet) != 0,
+                TrackedItemKind.TreeViewItem => (enclosingSelectable & SelectableContainerFlags.TreeView) != 0,
+                _ => false
+            };
+
+            if (!inSelectableParent)
+            {
+                return false;
+            }
+
+            return typeArg.SpecialType != SpecialType.System_String;
+        }
+
+        private bool TryGetTrackedItem(
+            INamedTypeSymbol componentType,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            out TrackedItemKind kind,
+            out ITypeSymbol? typeArg)
+        {
+            var current = componentType;
+            while (current is not null)
+            {
+                kind = GetKind(current.OriginalDefinition);
+                if (kind != TrackedItemKind.None && current.TypeArguments.Length == 1)
+                {
+                    typeArg = ResolveType(current.TypeArguments[0], typeSubstitution);
+                    return true;
+                }
+
+                current = current.BaseType;
+            }
+
+            kind = TrackedItemKind.None;
+            typeArg = null;
+            return false;
+        }
+
+        private TrackedItemKind GetKind(INamedTypeSymbol originalDefinition)
+        {
+            if (_mudListItemType is not null && originalDefinition.IsEqualTo(_mudListItemType, _symbolComparer))
+            {
+                return TrackedItemKind.ListItem;
+            }
+
+            if (_mudChipType is not null && originalDefinition.IsEqualTo(_mudChipType, _symbolComparer))
+            {
+                return TrackedItemKind.Chip;
+            }
+
+            if (_mudToggleItemType is not null && originalDefinition.IsEqualTo(_mudToggleItemType, _symbolComparer))
+            {
+                return TrackedItemKind.ToggleItem;
+            }
+
+            if (_mudTreeViewItemType is not null && originalDefinition.IsEqualTo(_mudTreeViewItemType, _symbolComparer))
+            {
+                return TrackedItemKind.TreeViewItem;
+            }
+
+            return TrackedItemKind.None;
+        }
+
+        private static bool IsExemptionParameter(TrackedItemKind kind, string attributeName)
+        {
+            return kind switch
+            {
+                TrackedItemKind.ListItem =>
+                    attributeName.Equals("Href", StringComparison.OrdinalIgnoreCase)
+                    || attributeName.Equals("NestedList", StringComparison.OrdinalIgnoreCase),
+                TrackedItemKind.Chip =>
+                    attributeName.Equals("Href", StringComparison.OrdinalIgnoreCase),
+                TrackedItemKind.TreeViewItem =>
+                    attributeName.Equals("ChildContent", StringComparison.OrdinalIgnoreCase)
+                    || attributeName.Equals("Items", StringComparison.OrdinalIgnoreCase),
+                _ => false
+            };
+        }
+
+        private static Dictionary<ITypeParameterSymbol, ITypeSymbol>? BuildTypeSubstitution(
+            IMethodSymbol targetMethod,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? outerSubstitution)
+        {
+            if (targetMethod.TypeParameters.Length == 0 || targetMethod.TypeArguments.Length != targetMethod.TypeParameters.Length)
+            {
+                return outerSubstitution;
+            }
+
+            var map = new Dictionary<ITypeParameterSymbol, ITypeSymbol>(SymbolEqualityComparer.Default);
+            for (var i = 0; i < targetMethod.TypeParameters.Length; i++)
+            {
+                var param = targetMethod.OriginalDefinition.TypeParameters[i];
+                var arg = ResolveType(targetMethod.TypeArguments[i], outerSubstitution);
+                map[param] = arg;
+            }
+
+            return map;
+        }
+
+        private static ITypeSymbol ResolveType(ITypeSymbol type, Dictionary<ITypeParameterSymbol, ITypeSymbol>? substitution)
+        {
+            if (substitution is not null
+                && type is ITypeParameterSymbol typeParam
+                && substitution.TryGetValue(typeParam, out var resolved))
+            {
+                return resolved;
+            }
+
+            return type;
+        }
+
+        private static MethodDeclarationSyntax? GetDeclarationInFilterTree(OperationAnalysisContext context, IMethodSymbol method)
+        {
+            foreach (var reference in method.OriginalDefinition.DeclaringSyntaxReferences)
+            {
+                if (reference.SyntaxTree == context.FilterTree && reference.GetSyntax(context.CancellationToken) is MethodDeclarationSyntax declaration)
+                {
+                    return declaration;
+                }
+            }
+
+            return null;
+        }
+
+        private static void Report(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            string componentName,
+            string typeArgument,
+            string reason,
+            string className)
+        {
+            var generatedLocation = invocation.Syntax.GetLocation();
+            var location = GetBestRazorLocation(invocation);
+
+            var properties = ImmutableDictionary<string, string?>.Empty
+                .Add(ClassNamePropertyKey, className)
+                .Add(ComponentNamePropertyKey, componentName)
+                .Add(TypeArgumentPropertyKey, typeArgument);
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                Descriptor,
+                location,
+                additionalLocations: new[] { generatedLocation },
+                properties: properties,
+                messageArgs: new object[] { componentName, typeArgument, reason }));
+        }
+
+        private static Location GetBestRazorLocation(IInvocationOperation invocation)
+        {
+            foreach (var argument in invocation.Arguments)
+            {
+                foreach (var node in argument.Syntax.DescendantNodesAndSelf())
+                {
+                    var mappedSpan = node.GetLocation().GetMappedLineSpan();
+                    if (mappedSpan.HasMappedPath && mappedSpan.IsValid && !string.IsNullOrEmpty(mappedSpan.Path))
+                    {
+                        return Location.Create(mappedSpan.Path, new TextSpan(0, 0), mappedSpan.Span);
+                    }
+                }
+            }
+
+            var razorPath = invocation.GetRazorFilePath();
+            if (razorPath is not null)
+            {
+                return Location.Create(razorPath, new TextSpan(0, 0), new LinePositionSpan(new LinePosition(), new LinePosition()));
+            }
+
+            return invocation.Syntax.GetLocation();
+        }
+    }
+}
