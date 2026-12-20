@@ -33,7 +33,7 @@ namespace MudBlazor.Docs.Services
         }
 
         // Keep the last successful response if GitHub temporarily throttles the docs host.
-        private GithubContributors[] _lastContributors = [];
+        private volatile GithubContributors[] _lastContributors = [];
 
         // Don't block the initial HTML response on GitHub. Hydration retries missing data.
         private static CancellationTokenSource? PrerenderTimeout(bool interactive, CancellationToken cancellationToken = default)

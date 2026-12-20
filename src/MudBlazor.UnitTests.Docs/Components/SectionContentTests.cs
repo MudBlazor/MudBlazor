@@ -19,7 +19,7 @@ namespace MudBlazor.UnitTests.Docs.Components;
 public class SectionContentTests : BunitTest
 {
     /// <summary>
-    /// Shell controls (tabs, Run, Show/Hide code, Copy) are disabled during static prerendering while keeping the code panel visible.
+    /// Shell controls (tabs, Run, Show/Hide code, Copy) are disabled during static prerendering while keeping the code panel visible and example previews untouched.
     /// </summary>
     [Test]
     public void Controls_AreDisabled_WhenStaticPrerendering()
@@ -31,14 +31,21 @@ public class SectionContentTests : BunitTest
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Codes, [new CodeFile("Borders", nameof(BorderStyleExample)), new CodeFile("Buttons", nameof(ButtonFilledExample))])
             .Add(x => x.ShowCode, true)
-            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+            .Add(x => x.ChildContent, (RenderFragment)(builder =>
+            {
+                builder.OpenElement(0, "button");
+                builder.AddAttribute(1, "class", "demo-preview-button");
+                builder.AddContent(2, "Primary");
+                builder.CloseElement();
+            })));
 
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Borders").HasAttribute("disabled").Should().BeTrue();
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Buttons").HasAttribute("disabled").Should().BeTrue();
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Run").HasAttribute("disabled").Should().BeTrue();
         comp.FindAll("button").First(x => x.TextContent.Trim() == "Hide code").HasAttribute("disabled").Should().BeTrue();
         comp.Find("button.copy-code-button").HasAttribute("disabled").Should().BeTrue();
-        comp.Find("fieldset[disabled]").TextContent.Should().Contain("Example");
+        comp.FindAll("fieldset[disabled]").Should().BeEmpty();
+        comp.Find("button.demo-preview-button").HasAttribute("disabled").Should().BeFalse();
         comp.Find(".docs-section-source-container").InnerHtml.Should().NotBeEmpty();
     }
     /// <summary>

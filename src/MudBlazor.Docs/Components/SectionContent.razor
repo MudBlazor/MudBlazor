@@ -25,21 +25,9 @@
         }
         @if (ChildContent != null)
         {
-            @if (RendererInfo.IsInteractive)
-            {
-                <div class="@InnerClassname">
-                    @ChildContent
-                </div>
-            }
-            else
-            {
-                @* Hydration discards edits. Disable form controls but keep links and text selection available. *@
-                <fieldset disabled style="display: contents">
-                    <div class="@InnerClassname">
-                        @ChildContent
-                    </div>
-                </fieldset>
-            }
+            <div class="@InnerClassname">
+                @ChildContent
+            </div>
         }
     </div>
 }

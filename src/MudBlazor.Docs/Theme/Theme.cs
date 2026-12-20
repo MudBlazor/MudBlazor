@@ -26,12 +26,21 @@ namespace MudBlazor.Docs
             {
                 PaletteLight = DocsLightPalette,
                 PaletteDark = DocsDarkPalette,
-                LayoutProperties = new LayoutProperties()
+                LayoutProperties = new LayoutProperties(),
+                Typography = DocsTypography
             };
             return theme;
         }
 
         #region Docs
+
+        private static readonly Typography DocsTypography = new()
+        {
+            Default = new DefaultTypography()
+            {
+                FontFamily = new[] { "Roboto", "Roboto Fallback", "Helvetica", "Arial", "sans-serif" }
+            }
+        };
 
         private static readonly PaletteLight DocsLightPalette = new()
         {
@@ -83,7 +92,7 @@ namespace MudBlazor.Docs
         {
             Default = new DefaultTypography()
             {
-                FontFamily = new[] { "Public Sans", "Roboto", "Arial", "sans-serif" },
+                FontFamily = new[] { "Public Sans", "Public Sans Fallback", "Roboto", "Roboto Fallback", "Arial", "sans-serif" },
                 LetterSpacing = "normal"
             },
             H1 = new H1Typography()

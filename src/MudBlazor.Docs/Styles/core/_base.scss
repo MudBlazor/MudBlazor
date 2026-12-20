@@ -1,4 +1,22 @@
 
+@font-face {
+  font-family: 'Roboto Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Liberation Sans'), local('DejaVu Sans');
+  ascent-override: 93%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 100.5%;
+}
+
+@font-face {
+  font-family: 'Public Sans Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Liberation Sans'), local('DejaVu Sans');
+  ascent-override: 95%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 102%;
+}
+
 .docs-line-height-normal {
   line-height: normal;
 }
