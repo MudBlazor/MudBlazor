@@ -30,9 +30,9 @@
         </MudPaper>
 
         <DocsPageSection>
-            <SectionHeader Title="Cookies we use">
+            <SectionHeader TitleTag="h2" Title="Cookies we use">
                 <Description>
-                    Session cookies expire when you close your browser; persistent cookies stay until their expiry time or until cleared.
+                    Session cookies normally expire when you close your browser. Your browser may shorten the lifetime of persistent cookies.
                 </Description>
             </SectionHeader>
 
@@ -54,16 +54,22 @@
                             <td>Session</td>
                         </tr>
                         <tr>
+                            <td><CodeInline>.AspNet.CookieConsent</CodeInline></td>
+                            <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Info" Class="ma-0">Essential</MudChip></td>
+                            <td>Remembers whether you accepted or declined analytics cookies.</td>
+                            <td>180 days</td>
+                        </tr>
+                        <tr>
                             <td><CodeInline>_ga</CodeInline></td>
                             <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default" Class="ma-0">Analytics</MudChip></td>
-                            <td>Used by Google Analytics to measure anonymized site traffic and page usage (<MudLink Href="https://support.google.com/analytics/answer/6004245" Target="_blank">Google Privacy</MudLink>).</td>
-                            <td>2 years</td>
+                            <td>Used by Google Analytics to distinguish visitors (<MudLink Href="https://support.google.com/analytics/answer/6004245" Target="_blank">Google Privacy</MudLink>).</td>
+                            <td>Up to 2 years</td>
                         </tr>
                         <tr>
                             <td><CodeInline>_ga_PRYNCB61NV</CodeInline></td>
                             <td><MudChip T="string" Size="Size.Small" Variant="Variant.Text" Color="Color.Default" Class="ma-0">Analytics</MudChip></td>
                             <td>Used by Google Analytics to persist session state.</td>
-                            <td>1 minute</td>
+                            <td>Up to 2 years</td>
                         </tr>
                     </tbody>
                 </MudSimpleTable>
@@ -71,9 +77,9 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Managing cookies">
+            <SectionHeader TitleTag="h2" Title="Managing cookies">
                 <Description>
-                    You can control or delete cookies directly in your browser settings. Refresh the page after updating preferences.
+                    You can control or delete cookies directly in your browser settings. Use Cookie Preferences to change your analytics choice.
                 </Description>
             </SectionHeader>
 

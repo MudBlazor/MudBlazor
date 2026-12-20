@@ -1,3 +1,5 @@
+@use 'steps';
+
 .docs-info-hero {
   border-radius: var(--mud-default-borderradius);
   border-inline-start: 4px solid var(--mud-palette-primary);
@@ -26,26 +28,4 @@
   flex-shrink: 0;
   background-color: var(--mud-palette-primary-hover);
   color: var(--mud-palette-primary);
-}
-
-.docs-contribution-step {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--mud-default-borderradius);
-  background-color: var(--mud-palette-surface);
-}
-
-.docs-contribution-step-number {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 0.875rem;
-  font-weight: 700;
-  background-color: var(--mud-palette-primary);
-  color: var(--mud-palette-primary-text);
 }
