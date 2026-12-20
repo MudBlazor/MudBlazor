@@ -60,26 +60,26 @@
 
     &-center {
       top: 24px;
-      left: 50%;
+      left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
       transform: translateX(-50%);
     }
 
     &-right {
       top: 24px;
-      right: 24px
+      right: calc(24px + var(--mud-scrollbar-width, 0px));
     }
   }
 
   &-bottom {
 
     &-right {
-      right: 24px;
+      right: calc(24px + var(--mud-scrollbar-width, 0px));
       bottom: 24px
     }
 
     &-center {
       bottom: 24px;
-      left: 50%;
+      left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
       transform: translateX(-50%);
     }
 

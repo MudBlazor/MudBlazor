@@ -133,19 +133,114 @@ test("lockScroll uses the no-padding class when the page has no scroll bar", () 
     expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 
-test("lockScroll measures non-root container scrollbar width excluding borders", () => {
-    document.body.innerHTML = `<div id="panel" style="border-left: 2px solid; border-right: 3px solid;"></div>`;
+test.each(["auto", "scroll"])("locking body leaves the viewport alone when html has overflow-y: %s", overflowY => {
+    document.documentElement.style.overflowY = overflowY;
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect([...document.body.classList]).toEqual(["scroll-locked-no-padding"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+});
+
+test("an independently scrolling body compensates its own scrollbar without moving fixed elements", () => {
+    document.documentElement.style.overflowY = "hidden";
+    document.body.style.overflowY = "auto";
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth });
+    stubLayout(document.body, { offsetWidth: 800, clientWidth: 785 });
+
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect([...document.body.classList]).toEqual(["scroll-locked"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
+});
+
+test("a custom lock class owns its layout compensation", () => {
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+
+    scrollManager.lockScroll("body", "app-lock");
+
+    expect([...document.body.classList]).toEqual(["app-lock"]);
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+
+    scrollManager.unlockScroll("body", "app-lock");
+    expect(document.body.classList.contains("app-lock")).toBe(false);
+});
+
+test("a viewport lock preserves the existing body padding", () => {
+    document.body.style.paddingRight = "24px";
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+
+    scrollManager.lockScroll("body", "scroll-locked");
+    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("34px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("10px");
+
+    scrollManager.unlockScroll("body", "scroll-locked");
+    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
+    expect(document.body.style.paddingRight).toBe("24px");
+});
+
+test("only the outermost viewport lock measures fixed toolbars and releases their width on unlock", () => {
+    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed"><div class="mud-toolbar-appbar" style="margin:0 12px"></div></header>
+        <footer class="mud-appbar-fixed-bottom" style="position:sticky"><div class="mud-toolbar-appbar"></div></footer>`;
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+    const [fixed, sticky] = document.querySelectorAll<HTMLElement>(".mud-toolbar-appbar");
+    Object.defineProperty(fixed!, "offsetWidth", {
+        get: () => window.innerWidth - (document.body.classList.contains("scroll-locked") ? 32 : 42),
+    });
+    stubLayout(sticky!, { offsetWidth: window.innerWidth - 42 });
+
+    scrollManager.lockScroll("body", "scroll-locked");
+    scrollManager.lockScroll("body", "scroll-locked");
+    scrollManager.unlockScroll("body", "scroll-locked");
+
+    expect(fixed!.style.getPropertyValue("--mud-toolbar-offset")).toBe("42px");
+    expect(fixed!.style.getPropertyValue("--mud-toolbar-margins")).toBe("24px");
+    expect(sticky!.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
+
+    scrollManager.unlockScroll("body", "scroll-locked");
+    expect(fixed!.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
+    expect(fixed!.style.getPropertyValue("--mud-toolbar-margins")).toBe("");
+});
+
+test("a fixed-width toolbar that does not grow needs no correction", () => {
+    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed"><div class="mud-toolbar-appbar"></div></header>`;
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
+    const toolbar = document.querySelector<HTMLElement>(".mud-toolbar-appbar")!;
+    stubLayout(toolbar, { offsetWidth: 400 });
+
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect(toolbar.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
+    expect(toolbar.style.getPropertyValue("--mud-toolbar-margins")).toBe("");
+});
+
+test.each([2, 1.8])("a %s px border alone does not reserve a container gutter", border => {
+    document.body.innerHTML = `<div id="panel" style="border: ${border}px solid"></div>`;
+    const panel = document.getElementById("panel")!;
+    stubLayout(panel, { offsetWidth: 320, clientWidth: 316 });
+
+    scrollManager.lockScroll("#panel", "scroll-locked");
+
+    expect([...panel.classList]).toEqual(["scroll-locked-no-padding"]);
+});
+
+test("a local lock preserves the panel padding and does not move viewport controls", () => {
+    document.body.innerHTML = `<div id="panel" style="padding-right: 32px; border-left: 2px solid; border-right: 3px solid;"></div>`;
     const panel = document.getElementById("panel")!;
     stubLayout(panel, { offsetWidth: 320, clientWidth: 303 });
 
     scrollManager.lockScroll("#panel", "scroll-locked");
 
     expect(panel.classList.contains("scroll-locked")).toBe(true);
-    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("12px");
+    expect(panel.style.paddingRight).toBe("32px");
+    expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 
     scrollManager.unlockScroll("#panel", "scroll-locked");
 
     expect(panel.classList.contains("scroll-locked")).toBe(false);
+    expect(panel.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
     expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 

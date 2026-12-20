@@ -7,21 +7,56 @@ function hasStableScrollbarGutter(style: CSSStyleDeclaration): boolean {
     return gutter.includes('stable');
 }
 
-function getScrollbarWidth(element: HTMLElement): number {
-    if (element === document.body || element === document.documentElement) {
-        if (hasStableScrollbarGutter(window.getComputedStyle(document.documentElement))) {
-            return 0;
-        }
-        return Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+function locksViewport(element: HTMLElement): boolean {
+    if (element === document.documentElement) {
+        return true;
+    }
+    if (element !== document.body) {
+        return false;
     }
 
-    const style = window.getComputedStyle(element);
+    // Body overflow only propagates to the viewport when html has visible overflow.
+    const root = window.getComputedStyle(document.documentElement);
+    return (!root.overflowX || root.overflowX === 'visible') && (!root.overflowY || root.overflowY === 'visible');
+}
+
+function getScrollbarWidth(element: HTMLElement, viewport: boolean): number {
+    const style = window.getComputedStyle(viewport ? document.documentElement : element);
     if (hasStableScrollbarGutter(style)) {
         return 0;
     }
 
+    if (viewport) {
+        return Math.max(0, window.innerWidth - document.documentElement.clientWidth);
+    }
+
     const borderWidth = (Number.parseFloat(style.borderLeftWidth) || 0) + (Number.parseFloat(style.borderRightWidth) || 0);
-    return Math.max(0, element.offsetWidth - element.clientWidth - borderWidth);
+    // offsetWidth and clientWidth are integers, but borders can be fractional at browser zoom.
+    return Math.max(0, Math.floor(element.offsetWidth - element.clientWidth - borderWidth));
+}
+
+function lockViewport(element: HTMLElement, lockclass: string, scrollbarWidth: number): HTMLElement[] {
+    const padding = Number.parseFloat(window.getComputedStyle(element).paddingRight) || 0;
+    const toolbars = element.querySelectorAll<HTMLElement>('.mud-appbar-fixed-top > .mud-toolbar-appbar, .mud-appbar-fixed-bottom > .mud-toolbar-appbar');
+    const measurements = Array.from(toolbars)
+        .filter(toolbar => window.getComputedStyle(toolbar.parentElement!).position === 'fixed')
+        .map(toolbar => {
+            const style = window.getComputedStyle(toolbar);
+            const margins = (Number.parseFloat(style.marginLeft) || 0) + (Number.parseFloat(style.marginRight) || 0);
+            return { toolbar, width: toolbar.offsetWidth, margins };
+        });
+
+    element.style.setProperty('--mud-scrollbar-width', `${scrollbarWidth}px`);
+    element.style.setProperty('--mud-scroll-lock-padding', `${padding + scrollbarWidth}px`);
+    element.classList.add(lockclass, 'mud-scroll-lock-viewport');
+
+    // Read all widths before writing styles. Fixed widths and app-provided lock styles may already fit.
+    const expanded = measurements.filter(({ toolbar, width }) => toolbar.offsetWidth > width);
+    return expanded.map(({ toolbar, width, margins }) => {
+        toolbar.style.setProperty('--mud-toolbar-offset', `${window.innerWidth - width}px`);
+        toolbar.style.setProperty('--mud-toolbar-margins', `${margins}px`);
+        return toolbar;
+    });
 }
 
 /**
@@ -29,6 +64,7 @@ function getScrollbarWidth(element: HTMLElement): number {
  * Centralizes DOM/container edge cases such as lock nesting and container fallbacks.
  */
 export default class MudScrollManager {
+    #toolbars: HTMLElement[] = [];
     _lockCount = 0; // internal tracking for the # of overlay locks
 
     /**
@@ -107,15 +143,15 @@ export default class MudScrollManager {
     lockScroll(selector: string, lockclass: string) {
         if (this._lockCount === 0) {
             const element = (document.querySelector(selector) || document.body) as HTMLElement;
-            const scrollbarWidth = getScrollbarWidth(element);
+            const viewport = locksViewport(element);
+            const scrollbarWidth = getScrollbarWidth(element, viewport);
 
-            if (scrollbarWidth > 0) {
-                // Expose the measured width so locked root and fixed elements compensate without hardcoded browser assumptions.
-                element.style.setProperty('--mud-scrollbar-width', `${scrollbarWidth}px`);
-                element.classList.add(lockclass);
-            } else {
-                element.style.removeProperty('--mud-scrollbar-width');
+            if (scrollbarWidth === 0) {
                 element.classList.add(lockclass + "-no-padding");
+            } else if (viewport && lockclass === 'scroll-locked') {
+                this.#toolbars = lockViewport(element, lockclass, scrollbarWidth);
+            } else {
+                element.classList.add(lockclass);
             }
         }
         this._lockCount++;
@@ -129,8 +165,14 @@ export default class MudScrollManager {
         if (this._lockCount === 0) {
             const element = (document.querySelector(selector) || document.body) as HTMLElement;
             // Remove both lock classes so an unlock always clears whichever path locked the element.
-            element.classList.remove(lockclass, lockclass + "-no-padding");
+            element.classList.remove(lockclass, lockclass + "-no-padding", 'mud-scroll-lock-viewport');
             element.style.removeProperty('--mud-scrollbar-width');
+            element.style.removeProperty('--mud-scroll-lock-padding');
+            for (const toolbar of this.#toolbars) {
+                toolbar.style.removeProperty('--mud-toolbar-offset');
+                toolbar.style.removeProperty('--mud-toolbar-margins');
+            }
+            this.#toolbars = [];
         }
     }
 

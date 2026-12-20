@@ -1,44 +1,31 @@
-.scroll-locked {
-  padding-right: var(--mud-scrollbar-width, 0px);
-  overflow: hidden;
-}
-
-html.scroll-locked,
-body.scroll-locked {
-  .mud-appbar-fixed-top,
-  .mud-appbar-fixed-bottom,
-  .mud-scroll-to-top {
-    padding-right: var(--mud-scrollbar-width, 0px);
-  }
-
-  .mud-drawer.mud-drawer-fixed.mud-drawer-pos-right.mud-drawer--open:not(.mud-drawer-temporary, .mud-drawer-mini) {
-    width: calc(var(--mud-drawer-width, var(--mud-drawer-width-right)) + var(--mud-scrollbar-width, 0px));
-    padding-right: var(--mud-scrollbar-width, 0px);
-  }
-
-  .mud-drawer.mud-drawer-fixed.mud-drawer-mini.mud-drawer-pos-right:not(.mud-drawer-temporary) {
-    right: var(--mud-scrollbar-width, 0px);
-  }
-
-  #mud-snackbar-container.mud-snackbar-location-top-right,
-  #mud-snackbar-container.mud-snackbar-location-bottom-right,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-top-right,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-center-right,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-bottom-right {
-    margin-right: var(--mud-scrollbar-width, 0px);
-  }
-
-  #mud-snackbar-container.mud-snackbar-location-top-center,
-  #mud-snackbar-container.mud-snackbar-location-bottom-center,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-top-center,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-center-center,
-  .mud-fab-menu-container.fixed.mud-fab-anchor-bottom-center {
-    margin-left: calc(var(--mud-scrollbar-width, 0px) / -2);
-  }
-}
-
+.scroll-locked,
 .scroll-locked-no-padding {
   overflow: hidden;
+}
+
+// Only reserve a gutter on containers that had a scrollbar before the lock.
+.scroll-locked:not(.mud-scroll-lock-viewport) {
+  scrollbar-gutter: stable;
+}
+
+.scroll-locked.mud-scroll-lock-viewport {
+  padding-right: var(--mud-scroll-lock-padding);
+}
+
+// Never subtract more than the scrollbar, even when a drawer closes at a breakpoint.
+:where(.mud-scroll-lock-viewport .mud-toolbar-appbar) {
+  --mud-toolbar-growth: clamp(0px, 100% - var(--mud-toolbar-margins) - 100vw + var(--mud-toolbar-offset), var(--mud-scrollbar-width));
+  max-width: calc(100% - var(--mud-toolbar-margins) - var(--mud-toolbar-growth));
+
+  // In RTL the flex container aligns the narrowed toolbar to the right.
+  &:dir(rtl) {
+    right: var(--mud-toolbar-growth);
+  }
+}
+
+// Changing right would animate the drawer. A transform would reposition fixed descendants.
+:where(.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed.mud-drawer-pos-right:is(.mud-drawer--open, .mud-drawer-mini):not(.mud-drawer-temporary)) {
+  margin-right: var(--mud-scrollbar-width);
 }
 
 .mud-scroll-to-top {
@@ -48,7 +35,7 @@ body.scroll-locked {
 
   &.visible {
     bottom: 16px;
-    right: 16px;
+    right: calc(16px + var(--mud-scrollbar-width, 0px));
     opacity: 1;
     transition: transform 0.5s;
     flex: 1;
@@ -56,7 +43,7 @@ body.scroll-locked {
 
   &.hidden {
     bottom: 16px;
-    right: 16px;
+    right: calc(16px + var(--mud-scrollbar-width, 0px));
     opacity: 0;
     transition: all 0.5s;
     visibility: hidden;
