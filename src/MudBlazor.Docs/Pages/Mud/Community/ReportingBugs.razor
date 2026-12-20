@@ -1,35 +1,117 @@
 ﻿@page "/mud/community/reporting-bugs"
 
+<PageTitle>Reporting Bugs - MudBlazor</PageTitle>
+
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Reporting Bugs" MetaDescription="Learn how to reproduce a MudBlazor bug and include the details needed to investigate it." />
+    <DocsPageHeader Title="Reporting Bugs" SubTitle="How to file a clear, reproducible bug report." MetaDescription="Learn how to reproduce a MudBlazor bug and include the details needed to investigate it." />
     <DocsPageContent>
-        
+        <MudPaper Outlined="true" Class="docs-info-hero pa-4 pa-sm-5 mb-6">
+            <MudText Typo="Typo.h6" Class="mb-2"><b>Help us reproduce it quickly</b></MudText>
+            <MudText Typo="Typo.body1" Class="mb-4">
+                A minimal, reliable reproduction lets maintainers pinpoint the root cause, test a fix, and ship a regression test. Start with TryMudBlazor whenever possible.
+            </MudText>
+            <div class="d-flex flex-wrap gap-3">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           DropShadow="false"
+                           Href="https://github.com/MudBlazor/MudBlazor/issues/new/choose"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Open an Issue
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Href="https://try.mudblazor.com/"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    TryMudBlazor
+                </MudButton>
+            </div>
+        </MudPaper>
+
         <DocsPageSection>
-            <SectionHeader Title="Is it really a bug?">
+            <SectionHeader Title="Before opening an issue">
                 <Description>
-                    Consider if it's really a bug. Sometimes, the concept or use case has been misunderstood.<br/>
-                    If you're looking to get help with something, we'd love to help you - but the best way to do that is through <MudLink Href="/mud/community/getting-help">asking for help</MudLink> rather than reporting a bug.
+                    Three quick checks that keep the issue tracker clean and speed up triage.
                 </Description>
             </SectionHeader>
-        </DocsPageSection>
-        
-        <DocsPageSection>
-            <SectionHeader Title="Search the issues">
-                <Description>
-                    Search through the <MudLink Href="https://github.com/MudBlazor/MudBlazor/issues" Target="_blank">issues</MudLink> and <MudLink Href="https://github.com/MudBlazor/MudBlazor/discussions" Target="_blank">discussions</MudLink> first. If you find anything that seems like the same thing, comment on that one instead of creating a duplicate.
-                </Description>
-            </SectionHeader>
+
+            <MudGrid Spacing="3" Class="mb-6">
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">1</span>
+                            <MudText Typo="Typo.subtitle1"><b>Confirm it is a bug</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            If you are unsure how a component should behave, ask on <MudLink Href="/mud/community/getting-help">Getting Help</MudLink> first rather than filing an issue.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">2</span>
+                            <MudText Typo="Typo.subtitle1"><b>Search first</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Search existing <MudLink Href="https://github.com/MudBlazor/MudBlazor/issues" Target="_blank">issues</MudLink> and <MudLink Href="https://github.com/MudBlazor/MudBlazor/discussions" Target="_blank">discussions</MudLink>. Comment on a matching thread instead of creating a duplicate.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">3</span>
+                            <MudText Typo="Typo.subtitle1"><b>Isolate the case</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Recreate the bug in <MudLink Href="https://try.mudblazor.com/" Target="_blank">TryMudBlazor</MudLink> and attach the link, or share a minimal repository without unrelated application code.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Minimal reproduction">
+            <SectionHeader Title="What to include">
                 <Description>
-                    To ensure that we can help you,  we need to reproduce the bug reliably - in a minimal way and separately from the rest of your project. It makes it easier for us to narrow down what could be causing the problem, allow people to test potential solutions, and finally create a pull request to fix the issue. 
-                    Start with TryMudBlazor. If you can be reproduced the issue there, you can save the code snippet and attach it to the issue. If not, provide a link to a GitHub repository with minimal reproduction (No complete applications).
+                    Give reviewers everything they need to verify the bug on the first try.
                 </Description>
             </SectionHeader>
-            <MudButton DropShadow="false" EndIcon="@Icons.Material.Rounded.OpenInNew" Variant="Variant.Filled" Color="Color.Primary" Class="docs-no-text-transform" Href="https://try.mudblazor.com/" Target="_blank">TryMudBlazor</MudButton>
-        </DocsPageSection>
 
+            <MudGrid Spacing="3" Class="mb-4">
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Steps to reproduce</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            List the exact interactions or markup needed to trigger the behavior consistently.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Expected vs. actual</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Explain what you expected to happen, what happened instead, and include any console errors.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Environment details</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Note the package version, hosting mode (Server or WebAssembly), and browser where it occurs.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>

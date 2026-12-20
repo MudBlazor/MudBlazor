@@ -1,52 +1,138 @@
 ﻿@page "/mud/community/getting-help"
 
+<PageTitle>Getting Help - MudBlazor</PageTitle>
+
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Getting Help" MetaDescription="Find community support and resources for questions about MudBlazor." />
+    <DocsPageHeader Title="Getting Help" SubTitle="Where to ask questions and how to get answers quickly." MetaDescription="Find community support and resources for questions about MudBlazor." />
     <DocsPageContent>
-        
+        <MudPaper Outlined="true" Class="docs-info-hero pa-4 pa-sm-5 mb-6">
+            <MudText Typo="Typo.h6" Class="mb-2"><b>Stuck on something?</b></MudText>
+            <MudText Typo="Typo.body1" Class="mb-4">
+                Alongside the core team, an active community of Blazor developers helps out every day on Discord and GitHub Discussions. Everyone volunteers their time, so a clear question with a small reproduction goes a long way.
+            </MudText>
+            <div class="d-flex flex-wrap gap-3">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           DropShadow="false"
+                           Href="https://discord.gg/mudblazor"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Join Discord
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Href="https://github.com/MudBlazor/MudBlazor/discussions"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    GitHub Discussions
+                </MudButton>
+            </div>
+        </MudPaper>
+
         <DocsPageSection>
-            <SectionHeader Title="I can't get it to work.">
+            <SectionHeader Title="Where to ask">
                 <Description>
-                    At some point, you may find that there is a problem you need help with. You've read through the docs and it seems like it should be possible, but not clear how.<br/>
-                    Don't worry! We'd love to help.<br/><br/>
-                    
-                    Apart from the team we have a super friendly community full of awesome developers who help out in our <MudLink Href="https://discord.gg/mudblazor">Discord server</MudLink> and answering questions on <MudLink Href="https://github.com/MudBlazor/MudBlazor/discussions">GitHub Discussions.</MudLink>
-                    <br/><br/>
-                    Everyone you will meet helps because they care, not because they are paid to do so. The kindest thing to do is to make it easy for them to help you.<br/><br/>
-                    Here are some ideas:<br/><br/>
-                    <div class="d-flex flex-column px-2">
-                        <MudBadge Class="mt-1" Color="Color.Primary" Dot="true" Origin="Origin.CenterLeft">
-                            <div class="pl-4 docs-line-height-normal">
-                               Make sure you read our documentation and used your favorite search engine.
-                            </div>
-                        </MudBadge>
-                            <MudBadge Class="mt-1" Color="Color.Primary" Dot="true" Origin="Origin.CenterLeft">
-                            <div class="pl-4 docs-line-height-normal">
-                                Share your code in a <MudLink Href="https://try.mudblazor.com/snippet" Target="_blank">TryMudBlazor</MudLink> snippet, it can be hard to help from just text or a picture.
-                            </div>
-                        </MudBadge>
-                        <MudBadge Class="mt-1" Color="Color.Primary" Dot="true" Origin="Origin.CenterLeft">
-                            <div class="pl-4 docs-line-height-normal">
-                                Explain the problem you are facing, but also the objective.
-                            </div>
-                        </MudBadge>
-                        <MudBadge Class="mt-1" Color="Color.Primary" Dot="true" Origin="Origin.CenterLeft">
-                            <div class="pl-4 docs-line-height-normal">
-                                Explain what you've already tried and why.
-                            </div>
-                        </MudBadge>
-                    </div>
+                    Choose the channel that best matches your question.
                 </Description>
             </SectionHeader>
+
+            <MudGrid Spacing="3" Class="mb-6">
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.Chat" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1"><b>Discord</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
+                            Best for quick troubleshooting, interactive back-and-forth, and talking through component usage in real time.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Primary"
+                                       Href="https://discord.gg/mudblazor"
+                                       Target="_blank"
+                                       EndIcon="@Icons.Material.Rounded.OpenInNew"
+                                       Class="px-0 docs-no-text-transform">
+                                Open Discord
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.Forum" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1"><b>GitHub Discussions</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
+                            Best for detailed questions, architecture advice, and answers that stay searchable for other developers.
+                        </MudText>
+                        <div>
+                            <MudButton Variant="Variant.Text"
+                                       Color="Color.Primary"
+                                       Href="https://github.com/MudBlazor/MudBlazor/discussions"
+                                       Target="_blank"
+                                       EndIcon="@Icons.Material.Rounded.OpenInNew"
+                                       Class="px-0 docs-no-text-transform">
+                                Browse Discussions
+                            </MudButton>
+                        </div>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
         </DocsPageSection>
-        
-        @*<DocsPageSection>
-            <SectionHeader Title="Is it a bug?">
+
+        <DocsPageSection>
+            <SectionHeader Title="How to get a faster answer">
                 <Description>
-                            
+                    A few simple details make it much easier for someone to help.
                 </Description>
             </SectionHeader>
-        </DocsPageSection>*@
-        
+
+            <MudGrid Spacing="3" Class="mb-4">
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Search docs &amp; discussions first</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Check the component examples, API page, and existing discussions to see if your question is already covered.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Share a TryMudBlazor snippet</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            A runnable <MudLink Href="https://try.mudblazor.com/snippet" Target="_blank">TryMudBlazor</MudLink> snippet is far easier to diagnose than screenshots or partial code.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Explain your goal</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Describe both the specific problem you ran into and the end result you are trying to achieve.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Show what you already tried</b></MudText>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Mention approaches that did not work and why, so helpers can jump straight to a better solution.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
