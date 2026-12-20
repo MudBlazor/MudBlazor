@@ -110,7 +110,7 @@ public class CookieConsentServiceTests
 
         var invocation = _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.setCookie", 1)[0];
         invocation.Arguments[0].Should().Be(CookieConsentService.CookieName);
-        invocation.Arguments[2].Should().Be(CookieConsentService.CookieMaxAgeSeconds);
+        invocation.Arguments[2].Should().Be(180 * 24 * 60 * 60);
 
         var decoded = CookieConsentService.TryParseCookie((string)invocation.Arguments[1]);
         decoded.Should().NotBeNull();
@@ -182,6 +182,44 @@ public class CookieConsentServiceTests
 
         cut.FindAll(".mud-cc-container").Should().BeEmpty();
         _service.IsCategoryAllowed(CookieConsentService.GoogleCategory).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task ReadsLegacyPlainJsonCookieWithoutShowingPrompt()
+    {
+        const string plainJson = """{"AcceptedRevision":1,"AllowedCategories":["necessary","google"],"AllowedServices":["necessary","google-analytics"]}""";
+        _ctx.JSInterop.Setup<string>("mudBlazorDocs.getCookie", CookieConsentService.CookieName).SetResult(Uri.EscapeDataString(plainJson));
+
+        await _service.InitializeAsync();
+
+        _service.IsPromptVisible.Should().BeFalse();
+        _service.IsCategoryAllowed(CookieConsentService.NecessaryCategory).Should().BeTrue();
+        _service.IsCategoryAllowed(CookieConsentService.GoogleCategory).Should().BeTrue();
+    }
+
+    [Test]
+    public async Task DelayedCookieReadDoesNotOverrideUserDecline()
+    {
+        var plannedCookieRead = _ctx.JSInterop.Setup<string>("mudBlazorDocs.getCookie", CookieConsentService.CookieName);
+        _ctx.JSInterop.SetupVoid("mudBlazorDocs.setCookie", _ => true).SetVoidResult();
+
+        var initTask = _service.InitializeAsync();
+
+        // User declines while the initial cookie read is still in flight.
+        _service.ShowPrompt();
+        await _service.AcceptNecessaryOnlyAsync();
+
+        var stateChangedAfterChoice = 0;
+        _service.StateChanged += () => stateChangedAfterChoice++;
+
+        // Stale read completes with a previously accepted cookie.
+        var acceptedCookie = Encode("""{"AcceptedRevision":1,"AllowedCategories":["necessary","google"],"AllowedServices":["necessary","google-analytics"]}""");
+        plannedCookieRead.SetResult(acceptedCookie);
+        await initTask;
+
+        _service.IsPromptVisible.Should().BeFalse();
+        _service.IsCategoryAllowed(CookieConsentService.GoogleCategory).Should().BeFalse();
+        stateChangedAfterChoice.Should().Be(0);
     }
 
     private static string Encode(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json));

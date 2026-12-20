@@ -113,9 +113,9 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
     public const int CurrentRevision = 1;
 
     /// <summary>
-    /// Cookie lifetime in seconds (1 year).
+    /// Cookie lifetime in seconds (180 days, matching the previous BytexDigital default).
     /// </summary>
-    public const int CookieMaxAgeSeconds = 365 * 24 * 60 * 60;
+    public const int CookieMaxAgeSeconds = 180 * 24 * 60 * 60;
 
     private CookieConsentPreferences _preferences = new()
     {
@@ -124,6 +124,8 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
     };
 
     private Task? _initializeTask;
+    private bool _hasExplicitChoice;
+    private bool _promptExplicitlyShown;
 
     /// <inheritdoc />
     public bool IsPromptVisible { get; private set; }
@@ -177,6 +179,7 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
     /// <inheritdoc />
     public void ShowPrompt()
     {
+        _promptExplicitlyShown = true;
         if (!IsPromptVisible)
         {
             IsPromptVisible = true;
@@ -196,11 +199,16 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
             return;
         }
 
+        if (_hasExplicitChoice)
+        {
+            return;
+        }
+
         var parsed = TryParseCookie(rawCookie);
         if (parsed is not null && parsed.AcceptedRevision == CurrentRevision)
         {
             _preferences = parsed;
-            IsPromptVisible = false;
+            IsPromptVisible = _promptExplicitlyShown;
         }
         else
         {
@@ -212,6 +220,8 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
 
     private async Task SavePreferencesAsync(CookieConsentPreferences preferences)
     {
+        _hasExplicitChoice = true;
+        _promptExplicitlyShown = false;
         _preferences = preferences;
         IsPromptVisible = false;
         _initializeTask = Task.CompletedTask;
@@ -245,7 +255,10 @@ public sealed class CookieConsentService(IJSRuntime jsRuntime) : ICookieConsentS
         try
         {
             var unescaped = Uri.UnescapeDataString(rawCookie);
-            var json = Encoding.UTF8.GetString(Convert.FromBase64String(unescaped));
+            var trimmed = unescaped.TrimStart();
+            var json = trimmed.StartsWith('{')
+                ? trimmed
+                : Encoding.UTF8.GetString(Convert.FromBase64String(unescaped));
             var preferences = JsonSerializer.Deserialize<CookieConsentPreferences>(json);
             if (preferences is null)
             {
