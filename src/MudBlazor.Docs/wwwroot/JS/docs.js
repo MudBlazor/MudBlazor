@@ -56,55 +56,41 @@ class MudBlazorDocs {
         }
     }
 
-    // Google Analytics (gtag.js) interop for GoogleAnalyticsService.
-    // Loads gtag.js lazily only after cookie consent is granted and handles re-granting consent without injecting duplicate script tags.
-    initGoogleAnalytics(measurementId) {
-        try {
-            window.dataLayer = window.dataLayer || [];
-            if (typeof window.gtag !== 'function') {
-                window.gtag = function () { window.dataLayer.push(arguments); };
-            }
+    // The docs GA4 stream already tracks history changes. Send only the page visible when consent starts.
+    setGoogleAnalyticsConsent(measurementId, allowed) {
+        // Denying storage alone still lets the tag send cookieless events.
+        const disableKey = `ga-disable-${measurementId}`;
+        window[disableKey] = !allowed;
 
-            const scriptId = 'mud-ga-gtag';
-            if (!document.getElementById(scriptId)) {
-                const script = document.createElement('script');
-                script.id = scriptId;
-                script.async = true;
-                script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
-                document.head.appendChild(script);
-
-                window.gtag('js', new Date());
-                window.gtag('config', measurementId, { send_page_view: false });
-            } else {
-                window.gtag('consent', 'update', { analytics_storage: 'granted' });
+        const scriptId = 'mud-ga-gtag';
+        if (document.getElementById(scriptId)) {
+            window.gtag('consent', 'update', { analytics_storage: allowed ? 'granted' : 'denied' });
+            if (allowed && this._analyticsLoaded) {
+                window.gtag('event', 'page_view');
             }
-        } catch (e) {
-            // Ignore failures when analytics is blocked by privacy extensions or strict browsers.
+            return;
         }
-    }
 
-    trackPageView(pagePath) {
-        try {
-            if (typeof window.gtag === 'function') {
-                window.gtag('event', 'page_view', {
-                    page_path: pagePath,
-                    page_location: window.location.href,
-                    page_title: document.title
-                });
-            }
-        } catch (e) {
-            // Ignore failures when analytics is blocked.
+        if (!allowed) {
+            return;
         }
-    }
 
-    revokeGoogleAnalytics() {
-        try {
-            if (typeof window.gtag === 'function') {
-                window.gtag('consent', 'update', { analytics_storage: 'denied' });
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+        window.gtag('js', new Date());
+        window.gtag('config', measurementId, { send_page_view: false });
+
+        const script = document.createElement('script');
+        script.id = scriptId;
+        script.async = true;
+        script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+        script.onload = () => {
+            this._analyticsLoaded = true;
+            if (!window[disableKey]) {
+                window.gtag('event', 'page_view');
             }
-        } catch (e) {
-            // Ignore failures when analytics is blocked.
-        }
+        };
+        document.head.appendChild(script);
     }
 
     //scrolls to the active nav link in the NavMenu

@@ -16,56 +16,20 @@ namespace MudBlazor.Docs.Services;
 public interface IGoogleAnalyticsService
 {
     /// <summary>
-    /// Loads <c>gtag.js</c> (if not already loaded) and configures it for <paramref name="measurementId"/> with automatic initial page views disabled.
+    /// Starts or stops analytics collection for <paramref name="measurementId"/>.
     /// </summary>
-    ValueTask InitializeAsync(string measurementId);
-
-    /// <summary>
-    /// Records a virtual page view for <paramref name="pagePath"/>.
-    /// </summary>
-    ValueTask TrackPageViewAsync(string pagePath);
-
-    /// <summary>
-    /// Updates Google Analytics consent to denied so further analytics storage is suppressed.
-    /// </summary>
-    ValueTask RevokeAsync();
+    ValueTask SetConsentAsync(string measurementId, bool allowed);
 }
 
 /// <inheritdoc cref="IGoogleAnalyticsService"/>
 public sealed class GoogleAnalyticsService(IJSRuntime jsRuntime) : IGoogleAnalyticsService
 {
     /// <inheritdoc />
-    public async ValueTask InitializeAsync(string measurementId)
+    public async ValueTask SetConsentAsync(string measurementId, bool allowed)
     {
         try
         {
-            await jsRuntime.InvokeVoidAsync("mudBlazorDocs.initGoogleAnalytics", measurementId);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
-        {
-            // Ignore failures when analytics is blocked by privacy extensions or the circuit disconnects.
-        }
-    }
-
-    /// <inheritdoc />
-    public async ValueTask TrackPageViewAsync(string pagePath)
-    {
-        try
-        {
-            await jsRuntime.InvokeVoidAsync("mudBlazorDocs.trackPageView", pagePath);
-        }
-        catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
-        {
-            // Ignore failures when analytics is blocked by privacy extensions or the circuit disconnects.
-        }
-    }
-
-    /// <inheritdoc />
-    public async ValueTask RevokeAsync()
-    {
-        try
-        {
-            await jsRuntime.InvokeVoidAsync("mudBlazorDocs.revokeGoogleAnalytics");
+            await jsRuntime.InvokeVoidAsync("mudBlazorDocs.setGoogleAnalyticsConsent", measurementId, allowed);
         }
         catch (Exception ex) when (ex is JSException or JSDisconnectedException or TaskCanceledException)
         {
