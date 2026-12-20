@@ -1,37 +1,38 @@
-﻿@inherits BytexDigital.Blazor.Components.CookieConsent.Dialogs.Prompt.CookieConsentPromptComponentBase
+﻿@if (ConsentService.IsPromptVisible)
+{
+    <div class="mud-cc-container d-flex justify-center fixed pointer-events-none px-4 pt-4">
+        <MudPaper Class="mud-cc-content mud-width-full pointer-events-auto border-solid border mud-border-lines-default px-4 py-3"
+                  Elevation="6"
+                  role="region"
+                  aria-label="Cookie consent">
+            <MudStack Row="true"
+                      Breakpoint="Breakpoint.Xs"
+                      AlignItems="AlignItems.Stretch"
+                      Justify="Justify.SpaceBetween"
+                      Spacing="3"
+                      Class="align-sm-center">
+                <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                    This site uses essential cookies and optional analytics cookies to analyze traffic.
+                    <MudLink Href="@CookieConsentService.PolicyUrl" Target="_blank" Underline="Underline.Always">Learn more</MudLink>
+                </MudText>
 
-<div class="mud-cc-container d-flex justify-center fixed pointer-events-none px-4 pt-4">
-    <MudPaper Class="mud-cc-content mud-width-full pointer-events-auto border-solid border mud-border-lines-default px-4 py-3"
-              Elevation="6"
-              role="region"
-              aria-label="Cookie consent">
-        <MudStack Row="true"
-                  Breakpoint="Breakpoint.Xs"
-                  AlignItems="AlignItems.Stretch"
-                  Justify="Justify.SpaceBetween"
-                  Spacing="3"
-                  Class="align-sm-center">
-            <MudText Typo="Typo.body2" Class="mud-text-secondary">
-                This site uses essential cookies and optional analytics cookies to analyze traffic.
-                <MudLink Href="@Options.Value.PolicyUrl" Target="_blank" Underline="Underline.Always">Learn more</MudLink>
-            </MudText>
+                <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Spacing="2" Class="flex-shrink-0">
+                    <MudButton Variant="Variant.Text"
+                               Color="Color.Default"
+                               Size="Size.Small"
+                               OnClick="@(() => AcceptAsync(false))">
+                        Decline
+                    </MudButton>
 
-            <MudStack Row="true" Justify="Justify.FlexEnd" AlignItems="AlignItems.Center" Spacing="2" Class="flex-shrink-0">
-                <MudButton Variant="Variant.Text"
-                           Color="Color.Default"
-                           Size="Size.Small"
-                           OnClick="@(() => AcceptAsync(false))">
-                    Decline
-                </MudButton>
-
-                <MudButton Variant="Variant.Filled"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           DropShadow="false"
-                           OnClick="@(() => AcceptAsync(true))">
-                    Accept
-                </MudButton>
+                    <MudButton Variant="Variant.Filled"
+                               Color="Color.Primary"
+                               Size="Size.Small"
+                               DropShadow="false"
+                               OnClick="@(() => AcceptAsync(true))">
+                        Accept
+                    </MudButton>
+                </MudStack>
             </MudStack>
-        </MudStack>
-    </MudPaper>
-</div>
+        </MudPaper>
+    </div>
+}

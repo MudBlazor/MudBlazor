@@ -1,5 +1,4 @@
 ﻿@page "/mud/cookie-policy"
-@using BytexDigital.Blazor.Components.CookieConsent
 
 <DocsPage DisplayFooter="true">
     <DocsPageHeader Title="Cookie policy" MetaDescription="Read how MudBlazor uses cookies and how to manage your preferences." />
@@ -192,10 +191,11 @@
 {
 #nullable enable
     [Inject]
-    protected CookieConsentService CookieConsentService { get; set; } = null!;
+    protected ICookieConsentService CookieConsentService { get; set; } = null!;
 
     private Task OpenSettingsAsync()
     {
-        return CookieConsentService.ShowConsentModalAsync(false);
+        CookieConsentService.ShowPrompt();
+        return Task.CompletedTask;
     }
 }
