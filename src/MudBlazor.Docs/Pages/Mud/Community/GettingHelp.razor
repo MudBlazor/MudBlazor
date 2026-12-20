@@ -1,12 +1,10 @@
 ﻿@page "/mud/community/getting-help"
 
-<PageTitle>Getting Help - MudBlazor</PageTitle>
-
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Getting Help" SubTitle="Where to ask questions and how to get answers quickly." MetaDescription="Find community support and resources for questions about MudBlazor." />
+    <DocsPageHeader Title="Getting Help" SubTitle="Where to ask questions and how to get answers quickly." MetaDescription="Get help with MudBlazor on Discord and GitHub Discussions, and learn how to share a runnable TryMudBlazor snippet for faster answers." />
     <DocsPageContent>
         <MudPaper Outlined="true" Class="docs-info-hero pa-4 pa-sm-5 mb-6">
-            <MudText Typo="Typo.h6" Class="mb-2"><b>Stuck on something?</b></MudText>
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2"><b>Stuck on something?</b></MudText>
             <MudText Typo="Typo.body1" Class="mb-4">
                 Alongside the core team, an active community of Blazor developers helps out every day on Discord and GitHub Discussions. Everyone volunteers their time, so a clear question with a small reproduction goes a long way.
             </MudText>
@@ -45,7 +43,7 @@
                             <div class="docs-info-icon-badge">
                                 <MudIcon Icon="@Icons.Material.Rounded.Chat" />
                             </div>
-                            <MudText Typo="Typo.subtitle1"><b>Discord</b></MudText>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Discord</b></MudText>
                         </div>
                         <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
                             Best for quick troubleshooting, interactive back-and-forth, and talking through component usage in real time.
@@ -69,7 +67,7 @@
                             <div class="docs-info-icon-badge">
                                 <MudIcon Icon="@Icons.Material.Rounded.Forum" />
                             </div>
-                            <MudText Typo="Typo.subtitle1"><b>GitHub Discussions</b></MudText>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>GitHub Discussions</b></MudText>
                         </div>
                         <MudText Typo="Typo.body2" Class="docs-info-card-body mb-3 mud-text-secondary">
                             Best for detailed questions, architecture advice, and answers that stay searchable for other developers.
@@ -99,7 +97,7 @@
             <MudGrid Spacing="3" Class="mb-4">
                 <MudItem xs="12" sm="6">
                     <MudPaper Outlined="true" Class="docs-info-card pa-4">
-                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Search docs &amp; discussions first</b></MudText>
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1"><b>Search docs &amp; discussions first</b></MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">
                             Check the component examples, API page, and existing discussions to see if your question is already covered.
                         </MudText>
@@ -108,7 +106,7 @@
 
                 <MudItem xs="12" sm="6">
                     <MudPaper Outlined="true" Class="docs-info-card pa-4">
-                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Share a TryMudBlazor snippet</b></MudText>
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1"><b>Share a TryMudBlazor snippet</b></MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">
                             A runnable <MudLink Href="https://try.mudblazor.com/snippet" Target="_blank">TryMudBlazor</MudLink> snippet is far easier to diagnose than screenshots or partial code.
                         </MudText>
@@ -117,7 +115,7 @@
 
                 <MudItem xs="12" sm="6">
                     <MudPaper Outlined="true" Class="docs-info-card pa-4">
-                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Explain your goal</b></MudText>
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1"><b>Explain your goal</b></MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">
                             Describe both the specific problem you ran into and the end result you are trying to achieve.
                         </MudText>
@@ -126,7 +124,7 @@
 
                 <MudItem xs="12" sm="6">
                     <MudPaper Outlined="true" Class="docs-info-card pa-4">
-                        <MudText Typo="Typo.subtitle1" Class="mb-1"><b>Show what you already tried</b></MudText>
+                        <MudText Typo="Typo.subtitle1" HtmlTag="h3" Class="mb-1"><b>Show what you already tried</b></MudText>
                         <MudText Typo="Typo.body2" Class="mud-text-secondary">
                             Mention approaches that did not work and why, so helpers can jump straight to a better solution.
                         </MudText>
