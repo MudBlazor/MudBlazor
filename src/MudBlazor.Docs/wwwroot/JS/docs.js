@@ -56,6 +56,57 @@ class MudBlazorDocs {
         }
     }
 
+    // Google Analytics (gtag.js) interop for GoogleAnalyticsService.
+    // Loads gtag.js lazily only after cookie consent is granted and handles re-granting consent without injecting duplicate script tags.
+    initGoogleAnalytics(measurementId) {
+        try {
+            window.dataLayer = window.dataLayer || [];
+            if (typeof window.gtag !== 'function') {
+                window.gtag = function () { window.dataLayer.push(arguments); };
+            }
+
+            const scriptId = 'mud-ga-gtag';
+            if (!document.getElementById(scriptId)) {
+                const script = document.createElement('script');
+                script.id = scriptId;
+                script.async = true;
+                script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`;
+                document.head.appendChild(script);
+
+                window.gtag('js', new Date());
+                window.gtag('config', measurementId, { send_page_view: false });
+            } else {
+                window.gtag('consent', 'update', { analytics_storage: 'granted' });
+            }
+        } catch (e) {
+            // Ignore failures when analytics is blocked by privacy extensions or strict browsers.
+        }
+    }
+
+    trackPageView(pagePath) {
+        try {
+            if (typeof window.gtag === 'function') {
+                window.gtag('event', 'page_view', {
+                    page_path: pagePath,
+                    page_location: window.location.href,
+                    page_title: document.title
+                });
+            }
+        } catch (e) {
+            // Ignore failures when analytics is blocked.
+        }
+    }
+
+    revokeGoogleAnalytics() {
+        try {
+            if (typeof window.gtag === 'function') {
+                window.gtag('consent', 'update', { analytics_storage: 'denied' });
+            }
+        } catch (e) {
+            // Ignore failures when analytics is blocked.
+        }
+    }
+
     //scrolls to the active nav link in the NavMenu
     scrollToActiveNavLink() {
         let element = document.querySelector('.mud-nav-link.active');
@@ -109,16 +160,6 @@ class MudBlazorDocs {
     }
 };
 window.mudBlazorDocs = new MudBlazorDocs();
-
-// Workaround for #5482
-if(typeof window.GoogleAnalyticsInterop === 'undefined') {
-    window.GoogleAnalyticsInterop = {
-        debug : false,
-        navigate(){},
-        trackEvent(){},
-        configure(){}
-    };
-}
 
 // Updates the background colour of the loading screen.
 function setThemeForLoader(loadingScreen, observer) {

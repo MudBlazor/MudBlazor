@@ -1,5 +1,4 @@
-﻿using Blazor.Analytics;
-using Microsoft.Extensions.DependencyInjection;
+﻿using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Services.Notifications;
 using MudBlazor.Docs.Services.UserPreferences;
@@ -46,7 +45,7 @@ namespace MudBlazor.Docs.Extensions
             services.AddSingleton<IRenderQueueService, RenderQueueService>();
             services.AddScoped<LayoutService>();
             services.AddScoped<ICookieConsentService, CookieConsentService>();
-            services.AddGoogleAnalytics("G-PRYNCB61NV");
+            services.AddScoped<IGoogleAnalyticsService, GoogleAnalyticsService>();
         }
     }
 }
