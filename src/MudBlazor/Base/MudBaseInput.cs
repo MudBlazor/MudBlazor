@@ -325,6 +325,10 @@ namespace MudBlazor
         /// <summary>
         /// The text displayed in the input.
         /// </summary>
+        /// <remarks>
+        /// Prefer binding <see cref="Value"/> (with <see cref="MudFormComponent{T, U}.Converter"/> or <see cref="Format"/> for display formatting) as the single source of truth.
+        /// Avoid setting <see cref="Text"/> alongside <see cref="Value"/> on the same input, as both parameters update each other and can cause conflicting updates.
+        /// </remarks>
         [Parameter, ParameterState]
         [Category(CategoryTypes.FormComponent.Data)]
         public string? Text { get; set; }
@@ -363,6 +367,10 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when the <see cref="Text"/> property has changed.
         /// </summary>
+        /// <remarks>
+        /// Prefer <see cref="ValueChanged"/> or <c>@bind-Value:after</c> to react to parsed value changes.
+        /// <see cref="TextChanged"/> can report raw or unparsable intermediate input, formatted updates, and programmatic changes.
+        /// </remarks>
         [Parameter]
         public EventCallback<string?> TextChanged { get; set; }
 
