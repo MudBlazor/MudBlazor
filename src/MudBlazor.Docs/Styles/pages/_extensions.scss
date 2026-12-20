@@ -4,11 +4,8 @@
   background-color: var(--mud-palette-surface);
 }
 
-.docs-extensions-clamp {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
+.docs-extensions-title {
+  overflow-wrap: anywhere;
   line-height: 1.4;
 }
 

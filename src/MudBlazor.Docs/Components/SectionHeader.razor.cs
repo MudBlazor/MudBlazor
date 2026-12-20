@@ -25,6 +25,11 @@ public partial class SectionHeader
 
     [Parameter] public string Class { get; set; }
 
+    /// <summary>
+    /// Overrides the title element without changing its typography.
+    /// </summary>
+    [Parameter] public string TitleTag { get; set; }
+
     [Parameter] public string Title { get; set; }
     [Parameter] public bool HideTitle { get; set; }
     [Parameter] public RenderFragment SubTitle { get; set; }
