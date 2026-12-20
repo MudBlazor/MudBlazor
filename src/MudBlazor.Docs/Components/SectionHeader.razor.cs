@@ -30,6 +30,11 @@ public partial class SectionHeader
     /// </summary>
     [Parameter] public string TitleTag { get; set; }
 
+    /// <summary>
+    /// Use a div for descriptions that contain paragraphs or other block elements.
+    /// </summary>
+    [Parameter] public string DescriptionTag { get; set; }
+
     [Parameter] public string Title { get; set; }
     [Parameter] public bool HideTitle { get; set; }
     [Parameter] public RenderFragment SubTitle { get; set; }
