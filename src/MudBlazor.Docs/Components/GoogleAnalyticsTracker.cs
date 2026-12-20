@@ -19,6 +19,9 @@ public sealed class GoogleAnalyticsTracker : ComponentBase, IDisposable
 {
     private bool _disposed;
     private bool _isTrackingActive;
+    private int _consentEpoch;
+    private int _trackingEpoch;
+    private Task? _pendingInitializeTask;
 
     /// <summary>
     /// The Google Analytics 4 measurement identifier (for example, <c>G-XXXXXXXXXX</c>).
@@ -66,7 +69,9 @@ public sealed class GoogleAnalyticsTracker : ComponentBase, IDisposable
             return;
         }
 
-        _ = InvokeAsync(() => TrackLocationAsync(e.Location));
+        _trackingEpoch++;
+        var consentEpoch = _consentEpoch;
+        _ = InvokeAsync(() => TrackLocationAsync(e.Location, consentEpoch));
     }
 
     private async Task SyncConsentStateAsync()
@@ -80,24 +85,44 @@ public sealed class GoogleAnalyticsTracker : ComponentBase, IDisposable
         if (isAllowed && !_isTrackingActive)
         {
             _isTrackingActive = true;
-            await AnalyticsService.InitializeAsync(MeasurementId);
-            if (_disposed || !_isTrackingActive)
+            _consentEpoch++;
+            var initialEpoch = ++_trackingEpoch;
+            var initialPath = GetRelativePath(NavigationManager.Uri);
+            var initializeTask = AnalyticsService.InitializeAsync(MeasurementId).AsTask();
+            _pendingInitializeTask = initializeTask;
+
+            await initializeTask;
+            if (ReferenceEquals(_pendingInitializeTask, initializeTask))
+            {
+                _pendingInitializeTask = null;
+            }
+
+            if (_disposed || !_isTrackingActive || _trackingEpoch != initialEpoch)
             {
                 return;
             }
 
-            await AnalyticsService.TrackPageViewAsync(GetRelativePath(NavigationManager.Uri));
+            await AnalyticsService.TrackPageViewAsync(initialPath);
         }
         else if (!isAllowed && _isTrackingActive)
         {
             _isTrackingActive = false;
+            _consentEpoch++;
+            _trackingEpoch++;
+            _pendingInitializeTask = null;
             await AnalyticsService.RevokeAsync();
         }
     }
 
-    private async Task TrackLocationAsync(string uri)
+    private async Task TrackLocationAsync(string uri, int consentEpoch)
     {
-        if (_disposed || !_isTrackingActive)
+        var pendingInitialize = _pendingInitializeTask;
+        if (pendingInitialize is not null)
+        {
+            await pendingInitialize;
+        }
+
+        if (_disposed || !_isTrackingActive || _consentEpoch != consentEpoch)
         {
             return;
         }

@@ -137,5 +137,49 @@ public class GoogleAnalyticsTrackerTests
         _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.trackPageView", 1);
     }
 
+    [Test]
+    public async Task NavigationDuringPendingInitializationTracksDestinationOnce()
+    {
+        var encoded = Encode("""{"AcceptedRevision":1,"AllowedCategories":["necessary","google"],"AllowedServices":["necessary","google-analytics"]}""");
+        _ctx.JSInterop.Setup<string>("mudBlazorDocs.getCookie", CookieConsentService.CookieName).SetResult(encoded);
+        var plannedInit = _ctx.JSInterop.SetupVoid("mudBlazorDocs.initGoogleAnalytics", _ => true);
+
+        var cut = _ctx.Render<GoogleAnalyticsTracker>(p => p.Add(x => x.MeasurementId, MeasurementId));
+        _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.initGoogleAnalytics", 1);
+        _ctx.JSInterop.VerifyNotInvoke("mudBlazorDocs.trackPageView");
+
+        // User navigates while initGoogleAnalytics is still pending.
+        var nav = _ctx.Services.GetRequiredService<NavigationManager>();
+        nav.NavigateTo("/components/button");
+        _ctx.JSInterop.VerifyNotInvoke("mudBlazorDocs.trackPageView");
+
+        // Once initialization completes, only the destination page view should be recorded (once).
+        await cut.InvokeAsync(() => plannedInit.SetVoidResult());
+
+        cut.WaitForAssertion(() =>
+        {
+            var trackInvocations = _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.trackPageView", 1);
+            trackInvocations[0].Arguments.Should().Equal("/components/button");
+        });
+    }
+
+    [Test]
+    public async Task RevokingConsentDuringPendingInitializationSuppressesInitialPageView()
+    {
+        var encoded = Encode("""{"AcceptedRevision":1,"AllowedCategories":["necessary","google"],"AllowedServices":["necessary","google-analytics"]}""");
+        _ctx.JSInterop.Setup<string>("mudBlazorDocs.getCookie", CookieConsentService.CookieName).SetResult(encoded);
+        var plannedInit = _ctx.JSInterop.SetupVoid("mudBlazorDocs.initGoogleAnalytics", _ => true);
+
+        var cut = _ctx.Render<GoogleAnalyticsTracker>(p => p.Add(x => x.MeasurementId, MeasurementId));
+        _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.initGoogleAnalytics", 1);
+
+        // User revokes consent before initGoogleAnalytics finishes.
+        await cut.InvokeAsync(() => _consentService.AcceptNecessaryOnlyAsync());
+        await cut.InvokeAsync(() => plannedInit.SetVoidResult());
+
+        _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.revokeGoogleAnalytics", 1);
+        _ctx.JSInterop.VerifyNotInvoke("mudBlazorDocs.trackPageView");
+    }
+
     private static string Encode(string json) => Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
 }
