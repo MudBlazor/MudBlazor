@@ -356,5 +356,32 @@ namespace MudBlazor.Analyzers {
                 return ResourceManager.GetString("MUD0012Title", resourceCulture);
             }
         }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Setting both Text and the primary value parameter on a MudBlazor input or picker creates competing sources of truth and causes synchronization issues..
+        /// </summary>
+        internal static string MUD0003Description {
+            get {
+                return ResourceManager.GetString("MUD0003Description", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Do not set &apos;Text&apos; together with &apos;{0}&apos; on &apos;{1}&apos;. Use &apos;{0}&apos; as the single source of truth; combining both causes synchronization conflicts..
+        /// </summary>
+        internal static string MUD0003MessageFormat {
+            get {
+                return ResourceManager.GetString("MUD0003MessageFormat", resourceCulture);
+            }
+        }
+        
+        /// <summary>
+        ///   Looks up a localized string similar to Conflicting Text and value parameters.
+        /// </summary>
+        internal static string MUD0003Title {
+            get {
+                return ResourceManager.GetString("MUD0003Title", resourceCulture);
+            }
+        }
     }
 }

@@ -57,5 +57,15 @@
                 </DocsPageSection>
             </SectionSubGroups>
         </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="MUD0003">
+                <Description>
+                    Warns when a MudBlazor input or picker sets <CodeInline>Text</CodeInline> alongside its primary value parameter
+                    (<CodeInline>Value</CodeInline>, <CodeInline>SelectedValues</CodeInline>, <CodeInline>Date</CodeInline>, <CodeInline>DateRange</CodeInline>, or <CodeInline>Time</CodeInline>).
+                    Passing both creates competing sources of truth and causes synchronization conflicts.
+                    Bind the primary value parameter instead, and use <CodeInline>TextChanged</CodeInline> if you only need to observe the displayed text.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
