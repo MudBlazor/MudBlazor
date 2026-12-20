@@ -19,6 +19,7 @@ public class GoogleAnalyticsTrackerTests
     private BunitContext _ctx;
     private CookieConsentService _consentService;
     private GoogleAnalyticsService _analyticsService;
+    private TaskCompletionSource _trackPageViewCalled;
 
     [SetUp]
     public void Setup()
@@ -26,13 +27,18 @@ public class GoogleAnalyticsTrackerTests
         _ctx = new BunitContext();
         _consentService = new CookieConsentService(_ctx.JSInterop.JSRuntime);
         _analyticsService = new GoogleAnalyticsService(_ctx.JSInterop.JSRuntime);
+        _trackPageViewCalled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
         _ctx.Services.AddSingleton<ICookieConsentService>(_consentService);
         _ctx.Services.AddSingleton<IGoogleAnalyticsService>(_analyticsService);
 
         _ctx.JSInterop.SetupVoid("mudBlazorDocs.setCookie", _ => true).SetVoidResult();
         _ctx.JSInterop.SetupVoid("mudBlazorDocs.initGoogleAnalytics", _ => true).SetVoidResult();
-        _ctx.JSInterop.SetupVoid("mudBlazorDocs.trackPageView", _ => true).SetVoidResult();
+        _ctx.JSInterop.SetupVoid("mudBlazorDocs.trackPageView", _ =>
+        {
+            _trackPageViewCalled.TrySetResult();
+            return true;
+        }).SetVoidResult();
         _ctx.JSInterop.SetupVoid("mudBlazorDocs.revokeGoogleAnalytics").SetVoidResult();
     }
 
@@ -155,12 +161,11 @@ public class GoogleAnalyticsTrackerTests
 
         // Once initialization completes, only the destination page view should be recorded (once).
         await cut.InvokeAsync(() => plannedInit.SetVoidResult());
+        await _trackPageViewCalled.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        await cut.InvokeAsync(() => Task.CompletedTask);
 
-        cut.WaitForAssertion(() =>
-        {
-            var trackInvocations = _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.trackPageView", 1);
-            trackInvocations[0].Arguments.Should().Equal("/components/button");
-        });
+        var trackInvocations = _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.trackPageView", 1);
+        trackInvocations[0].Arguments.Should().Equal("/components/button");
     }
 
     [Test]
@@ -176,6 +181,8 @@ public class GoogleAnalyticsTrackerTests
         // User revokes consent before initGoogleAnalytics finishes.
         await cut.InvokeAsync(() => _consentService.AcceptNecessaryOnlyAsync());
         await cut.InvokeAsync(() => plannedInit.SetVoidResult());
+        await cut.InvokeAsync(() => Task.CompletedTask);
+        await cut.InvokeAsync(() => Task.CompletedTask);
 
         _ctx.JSInterop.VerifyInvoke("mudBlazorDocs.revokeGoogleAnalytics", 1);
         _ctx.JSInterop.VerifyNotInvoke("mudBlazorDocs.trackPageView");
