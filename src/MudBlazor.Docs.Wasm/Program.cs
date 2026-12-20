@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Net.Http;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +16,8 @@ var builder = WebAssemblyHostBuilder.CreateDefault(args);
 
 // Standalone index.html provides #app; the hosted app supplies prerendered component markers.
 var js = (IJSInProcessRuntime)builder.Services.BuildServiceProvider().GetRequiredService<IJSRuntime>();
-if (js.Invoke<bool>("hasStandaloneDocsRoot"))
+var isStandalone = js.Invoke<bool>("hasStandaloneDocsRoot");
+if (isStandalone)
 {
     builder.RootComponents.Add<App>("#app");
     builder.RootComponents.Add<HeadOutlet>("head::after");
@@ -33,6 +36,21 @@ var notificationService = build.Services.GetService<INotificationService>();
 if (notificationService is InMemoryNotificationService inMemoryService)
 {
     inMemoryService.Preload();
+}
+
+if (!isStandalone && build.Services.GetService<IRenderQueueService>() is RenderQueueService renderQueue)
+{
+    // Render every section synchronously during initial hydration so the replacement DOM matches
+    // the full prerendered height atomically without clamping scroll position.
+    renderQueue.BeginInitialHydration();
+    var navigation = build.Services.GetRequiredService<NavigationManager>();
+    EventHandler<LocationChangedEventArgs> onFirstNavigation = null!;
+    onFirstNavigation = (_, _) =>
+    {
+        renderQueue.CompleteInitialHydration();
+        navigation.LocationChanged -= onFirstNavigation;
+    };
+    navigation.LocationChanged += onFirstNavigation;
 }
 
 // Match the prerendered palette before the first interactive render.

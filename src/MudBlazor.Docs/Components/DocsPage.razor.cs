@@ -106,6 +106,7 @@ namespace MudBlazor.Docs.Components
 
             if (firstRender)
             {
+                (RenderQueue as RenderQueueService)?.CompleteInitialHydration();
                 _renderAds = true;
                 StateHasChanged();
 
