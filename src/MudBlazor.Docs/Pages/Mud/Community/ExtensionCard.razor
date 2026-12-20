@@ -1,29 +1,32 @@
-﻿<MudCard Class="docs-extensions-card">
-    <MudCardHeader>
+﻿<MudCard Outlined="true" Class="docs-extensions-card">
+    <MudCardHeader Class="pb-2">
         <CardHeaderAvatar>
             <MudAvatar Style="background: transparent" Square="true">
                 <MudImage Src="@Extension.AvatarImageSrc" Alt="@_avatarAlt" />
             </MudAvatar>
         </CardHeaderAvatar>
         <CardHeaderContent>
-            <MudText Class="docs-extensions-clamp" role="heading" Typo="Typo.h6">@Extension.Name</MudText>          
+            <MudText Class="docs-extensions-clamp" role="heading" Typo="Typo.subtitle1"><b>@Extension.Name</b></MudText>
         </CardHeaderContent>
     </MudCardHeader>
-    <MudCardContent>
-        <MudText Typo="Typo.button" Class="mud-text-disabled">@CategoryName</MudText>
-        <MudPaper Class="d-flex justify-center pa-2 docs-extensions-paper" Elevation="0">
-            <MudText Typo="Typo.body2">@Extension.Description</MudText>
-        </MudPaper>        
+    <MudCardContent Class="docs-extensions-content pt-1 pb-2">
+        <MudText Typo="Typo.body2" Class="mud-text-secondary">@Extension.Description</MudText>
     </MudCardContent>
-    <MudCardActions>
-        <MudButton Variant="Variant.Text" Color="Color.Primary" EndIcon="@Icons.Material.Filled.ArrowForward"
-        FullWidth="false" Target="_blank" Href="@Extension.Link" aria-label="@_ariaDetailsButton">
+    <MudCardActions Class="px-4 pb-3 pt-1">
+        <MudButton Variant="Variant.Text"
+                   Color="Color.Primary"
+                   Size="Size.Small"
+                   EndIcon="@Icons.Material.Rounded.OpenInNew"
+                   Target="_blank"
+                   Href="@Extension.Link"
+                   Class="px-0 docs-no-text-transform"
+                   aria-label="@_ariaDetailsButton">
             Details
         </MudButton>
         <MudSpacer />
-        <MudButton Href="@Extension.GitHubLink" Target="_blank">        
-            <MudImage alt="@_gitHubAlt" Src="@($"https://img.shields.io/github/stars/{Extension.GitHubUserPath}/{Extension.GitHubRepoPath}")" />
-        </MudButton>
+        <MudLink Href="@Extension.GitHubLink" Target="_blank" Class="d-inline-flex align-center">
+            <MudImage Alt="@_gitHubAlt" Src="@($"https://img.shields.io/github/stars/{Extension.GitHubUserPath}/{Extension.GitHubRepoPath}")" />
+        </MudLink>
     </MudCardActions>
 </MudCard>
 

@@ -1,25 +1,26 @@
+.docs-extensions-intro {
+  border-radius: var(--mud-default-borderradius);
+  border-inline-start: 4px solid var(--mud-palette-primary);
+  background-color: var(--mud-palette-surface);
+}
 
 .docs-extensions-clamp {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
+  display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.5;
-  min-height: calc(1.5em * 2);
+  overflow: hidden;
+  line-height: 1.4;
 }
 
 .docs-extensions-card {
   width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--mud-default-borderradius);
+  background-color: var(--mud-palette-surface);
 }
 
-@media(min-width: 600px) {
-  .docs-extensions-card {
-    height: 100%;
-  }
-
-  .docs-extensions-paper {
-    height: 250px;
-    overflow-y: auto;
-  }
+.docs-extensions-content {
+  flex: 1;
 }
