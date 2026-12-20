@@ -5,6 +5,13 @@
 //General functions for Docs page
 class MudBlazorDocs {
 
+    focusRelease(pager, heading) {
+        // Focus can move while a Blazor Server render is in flight.
+        if (pager?.contains(document.activeElement) && heading?.isConnected) {
+            heading.focus();
+        }
+    }
+
     // return the inner text of the element referenced by given element id
     getInnerTextById(id) {
         let element = document.getElementById(id)
