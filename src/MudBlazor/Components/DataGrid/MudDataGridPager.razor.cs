@@ -96,6 +96,42 @@ namespace MudBlazor
         [Parameter]
         public string AllItemsText { get; set; } = string.Empty;
 
+        /// <summary>
+        /// The icon for the "First Page" button.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see cref="Icons.Material.Filled.FirstPage"/>.
+        /// </remarks>
+        [Parameter]
+        public string FirstIcon { get; set; } = Icons.Material.Filled.FirstPage;
+
+        /// <summary>
+        /// The icon for the "Previous Page" button.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see cref="Icons.Material.Filled.NavigateBefore"/>.
+        /// </remarks>
+        [Parameter]
+        public string BeforeIcon { get; set; } = Icons.Material.Filled.NavigateBefore;
+
+        /// <summary>
+        /// The icon for the "Next Page" button.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see cref="Icons.Material.Filled.NavigateNext"/>.
+        /// </remarks>
+        [Parameter]
+        public string NextIcon { get; set; } = Icons.Material.Filled.NavigateNext;
+
+        /// <summary>
+        /// The icon for the "Last Page" button.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see cref="Icons.Material.Filled.LastPage"/>.
+        /// </remarks>
+        [Parameter]
+        public string LastIcon { get; set; } = Icons.Material.Filled.LastPage;
+
         private string Info
         {
             get

@@ -1771,6 +1771,40 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public void DataGridPagerDefaultNavigationIcons()
+        {
+            var comp = Context.Render<DataGridPaginationTest>();
+            var pager = comp.FindComponent<MudDataGridPager<DataGridPaginationTest.Item>>();
+
+            var buttons = pager.FindComponents<MudIconButton>();
+            buttons.Should().HaveCount(4);
+            buttons[0].Instance.Icon.Should().Be(Icons.Material.Filled.FirstPage);
+            buttons[1].Instance.Icon.Should().Be(Icons.Material.Filled.NavigateBefore);
+            buttons[2].Instance.Icon.Should().Be(Icons.Material.Filled.NavigateNext);
+            buttons[3].Instance.Icon.Should().Be(Icons.Material.Filled.LastPage);
+        }
+
+        [Test]
+        public async Task DataGridPagerCustomNavigationIcons()
+        {
+            var comp = Context.Render<DataGridPaginationTest>();
+            var pager = comp.FindComponent<MudDataGridPager<DataGridPaginationTest.Item>>();
+
+            await pager.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.FirstIcon, Icons.Material.Filled.SkipPrevious)
+                .Add(x => x.BeforeIcon, Icons.Material.Filled.ArrowBack)
+                .Add(x => x.NextIcon, Icons.Material.Filled.ArrowForward)
+                .Add(x => x.LastIcon, Icons.Material.Filled.SkipNext));
+
+            var buttons = pager.FindComponents<MudIconButton>();
+            buttons.Should().HaveCount(4);
+            buttons[0].Instance.Icon.Should().Be(Icons.Material.Filled.SkipPrevious);
+            buttons[1].Instance.Icon.Should().Be(Icons.Material.Filled.ArrowBack);
+            buttons[2].Instance.Icon.Should().Be(Icons.Material.Filled.ArrowForward);
+            buttons[3].Instance.Icon.Should().Be(Icons.Material.Filled.SkipNext);
+        }
+
+        [Test]
         public async Task DataGridRowsPerPageTwoWayBinding()
         {
             var comp = Context.Render<DataGridRowsPerPageBindingTest>();
