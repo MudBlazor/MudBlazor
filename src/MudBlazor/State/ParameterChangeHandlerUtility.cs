@@ -104,9 +104,10 @@ internal static class ParameterChangeHandlerUtility
 
         static async Task InvokeCore(HandlerCollection handlerCollection)
         {
-            foreach (var handler in handlerCollection.Handlers)
+            var handlers = handlerCollection.Handlers;
+            for (var i = 0; i < handlers.Count; i++)
             {
-                await handler.ParameterChangeHandleAsync(handlerCollection.Context).ConfigureAwait(false);
+                await handlers[i].ParameterChangeHandleAsync(handlerCollection.Context).ConfigureAwait(false);
             }
         }
     }

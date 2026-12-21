@@ -49,24 +49,60 @@ internal class ParameterRegistrationBuilderScope : IParameterRegistrationBuilder
     /// </summary>
     internal class ParameterStatesProcessor : IParameterStatesReader, IParameterStatesWriter
     {
-        private readonly List<IParameterBuilderAttach> _builders = new();
+        private IParameterBuilderAttach? _firstBuilder;
+        private List<IParameterBuilderAttach>? _builders;
 
         /// <inheritdoc />
-        void IParameterStatesWriter.WriteParameter(IParameterBuilderAttach builder) => _builders.Add(builder);
+        void IParameterStatesWriter.WriteParameter(IParameterBuilderAttach builder)
+        {
+            if (_firstBuilder is null && _builders is null)
+            {
+                _firstBuilder = builder;
+                return;
+            }
+
+            if (_builders is null)
+            {
+                _builders = new List<IParameterBuilderAttach>(4) { _firstBuilder! };
+                _firstBuilder = null;
+            }
+
+            _builders.Add(builder);
+        }
 
         /// <inheritdoc />
-        IEnumerable<IParameterComponentLifeCycle> IParameterStatesReader.ReadParameters() => _builders.Select(parameter => parameter.Attach());
+        IEnumerable<IParameterComponentLifeCycle> IParameterStatesReader.ReadParameters()
+        {
+            if (_builders is not null)
+            {
+                var count = _builders.Count;
+                var result = new IParameterComponentLifeCycle[count];
+                for (var i = 0; i < count; i++)
+                {
+                    result[i] = _builders[i].Attach();
+                }
+
+                return result;
+            }
+
+            if (_firstBuilder is not null)
+            {
+                return [_firstBuilder.Attach()];
+            }
+
+            return [];
+        }
 
         /// <inheritdoc />
         void IParameterStatesReader.Complete() => CleanUp();
 
         /// <summary>
-        /// Clears the list of parameter builders.
+        /// Clears the stored parameter builders.
         /// </summary>
         private void CleanUp()
         {
-            _builders.Clear();
-            _builders.TrimExcess();
+            _firstBuilder = null;
+            _builders = null;
         }
     }
 }

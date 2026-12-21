@@ -18,7 +18,8 @@ namespace MudBlazor.State;
 /// </remarks>
 internal class ParameterContainer : IParameterContainer
 {
-    private readonly List<IParameterScopeContainer> _parameterScopeContainers = new();
+    private IParameterScopeContainer? _singleScope;
+    private List<IParameterScopeContainer>? _parameterScopeContainers;
 
     private bool _verified;
 
@@ -36,13 +37,36 @@ internal class ParameterContainer : IParameterContainer
     /// <summary>
     /// Gets the number of <see cref="ParameterScopeContainer"/> instances in the union.
     /// </summary>
-    public int Count => _parameterScopeContainers.Count;
+    public int Count => _parameterScopeContainers is not null ? _parameterScopeContainers.Count : (_singleScope is not null ? 1 : 0);
+
+    private IParameterScopeContainer GetScope(int index) =>
+        _parameterScopeContainers is not null ? _parameterScopeContainers[index] : _singleScope!;
 
     /// <summary>
     /// Adds a <see cref="ParameterScopeContainer"/> instance to the union container.
     /// </summary>
     /// <param name="parameterScopeContainer">The <see cref="ParameterScopeContainer"/> instance to add to the union.</param>
-    public void Add(IParameterScopeContainer parameterScopeContainer) => _parameterScopeContainers.Add(parameterScopeContainer);
+    public void Add(IParameterScopeContainer parameterScopeContainer)
+    {
+        if (_singleScope is null && _parameterScopeContainers is null)
+        {
+            _singleScope = parameterScopeContainer;
+        }
+        else
+        {
+            if (_parameterScopeContainers is null)
+            {
+                _parameterScopeContainers = new List<IParameterScopeContainer>(2) { _singleScope! };
+                _singleScope = null;
+            }
+
+            _parameterScopeContainers.Add(parameterScopeContainer);
+        }
+
+        _verified = false;
+        _flattenedParameters = null;
+        _handlerCount = -1;
+    }
 
     /// <summary>
     /// Executes <see cref="ParameterScopeContainer.OnInitialized"/> for all registered <see cref="ParameterScopeContainer"/>.
@@ -51,9 +75,10 @@ internal class ParameterContainer : IParameterContainer
     {
         VerifyOnAuto();
 
-        for (var i = 0; i < _parameterScopeContainers.Count; i++)
+        var count = Count;
+        for (var i = 0; i < count; i++)
         {
-            _parameterScopeContainers[i].OnInitialized();
+            GetScope(i).OnInitialized();
         }
     }
 
@@ -64,9 +89,10 @@ internal class ParameterContainer : IParameterContainer
     {
         VerifyOnAuto();
 
-        for (var i = 0; i < _parameterScopeContainers.Count; i++)
+        var count = Count;
+        for (var i = 0; i < count; i++)
         {
-            _parameterScopeContainers[i].OnParametersSet();
+            GetScope(i).OnParametersSet();
         }
     }
 
@@ -84,48 +110,141 @@ internal class ParameterContainer : IParameterContainer
 
         VerifyOnAuto();
 
-        // Fast path: if no parameters have change handlers, skip handler detection entirely
+        // Fast path: if no parameters have change handlers, skip handler detection entirely.
         if (GetHandlerCount() == 0)
         {
             return baseSetParametersAsync(parameters);
-
         }
 
         // IMPORTANT: Do not inline the async implementation here.
-        // Avoid async state machine allocation on the common path by returning the Task directly.
-        // The async state machine is only used when parameter change handlers must be invoked.
+        // Keeping the async boundary preserves faulted-Task exception semantics while avoiding heap allocation when tasks complete synchronously.
         return SetParametersWithHandlersAsync(baseSetParametersAsync, parameters);
+    }
+
+    /// <summary>
+    /// Allocation-free overload for <see cref="ComponentBaseWithState"/> that avoids allocating a <see cref="Func{ParameterView, Task}"/> delegate on every render.
+    /// </summary>
+    internal Task SetParametersAsync(ComponentBaseWithState component, ParameterView parameters)
+    {
+        if (Count == 0)
+        {
+            return component.BaseSetParametersAsync(parameters);
+        }
+
+        VerifyOnAuto();
+
+        // Fast path: if no parameters have change handlers, skip handler detection entirely.
+        if (GetHandlerCount() == 0)
+        {
+            return component.BaseSetParametersAsync(parameters);
+        }
+
+        return SetParametersWithHandlersAsync(component, parameters);
+    }
+
+    private async Task SetParametersWithHandlersAsync(ComponentBaseWithState component, ParameterView parameters)
+    {
+        var changedCount = CollectChangedHandlers(
+            parameters,
+            out var singleSnapshot,
+            out var singleStateValue,
+            out var handlerCollection);
+
+        await component.BaseSetParametersAsync(parameters).ConfigureAwait(false);
+
+        if (changedCount == 1)
+        {
+            var states = singleStateValue.HasValue
+                ? new ParameterStateCollection(singleStateValue.Value)
+                : ParameterStateCollection.Empty;
+            await singleSnapshot!.ParameterChangeHandleAsync(new ParameterChangedContext(parameters, states)).ConfigureAwait(false);
+        }
+        else if (changedCount > 1)
+        {
+            await ParameterChangeHandlerUtility.InvokeHandlersAsync(handlerCollection).ConfigureAwait(false);
+        }
     }
 
     private async Task SetParametersWithHandlersAsync(Func<ParameterView, Task> baseSetParametersAsync, ParameterView parameters)
     {
-        var handlerCollection = CollectChangedHandlers(parameters);
+        var changedCount = CollectChangedHandlers(
+            parameters,
+            out var singleSnapshot,
+            out var singleStateValue,
+            out var handlerCollection);
 
         await baseSetParametersAsync(parameters).ConfigureAwait(false);
-        await ParameterChangeHandlerUtility.InvokeHandlersAsync(handlerCollection).ConfigureAwait(false);
+
+        if (changedCount == 1)
+        {
+            var states = singleStateValue.HasValue
+                ? new ParameterStateCollection(singleStateValue.Value)
+                : ParameterStateCollection.Empty;
+            await singleSnapshot!.ParameterChangeHandleAsync(new ParameterChangedContext(parameters, states)).ConfigureAwait(false);
+        }
+        else if (changedCount > 1)
+        {
+            await ParameterChangeHandlerUtility.InvokeHandlersAsync(handlerCollection).ConfigureAwait(false);
+        }
     }
 
-    private ParameterChangeHandlerUtility.HandlerCollection? CollectChangedHandlers(ParameterView parameters)
+    private int CollectChangedHandlers(
+        ParameterView parameters,
+        out IParameterStateInvocationSnapshot? singleSnapshot,
+        out ParameterStateValue? singleStateValue,
+        out ParameterChangeHandlerUtility.HandlerCollection? handlerCollection)
     {
+        singleSnapshot = null;
+        singleStateValue = null;
+        handlerCollection = null;
+
         List<IParameterStateInvocationSnapshot>? parametersHandlerShouldFire = null;
         List<ParameterStateValue>? parameterStateValues = null;
+        var changedCount = 0;
 
-        for (var scopeIndex = 0; scopeIndex < _parameterScopeContainers.Count; scopeIndex++)
+        var scopeCount = Count;
+        for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
         {
-            var registered = _parameterScopeContainers[scopeIndex].Parameters;
+            var registered = GetScope(scopeIndex).Parameters;
             for (var i = 0; i < registered.Count; i++)
             {
                 var parameter = registered[i];
-                if (parameter.HasHandler && parameter.HasParameterChanged(parameters))
+                if (!parameter.HasHandler || !parameter.HasParameterChanged(parameters))
                 {
-                    parametersHandlerShouldFire ??= new List<IParameterStateInvocationSnapshot>();
-                    parameterStateValues ??= new List<ParameterStateValue>();
-                    ParameterChangeHandlerUtility.AddSnapshotIfUnique(parametersHandlerShouldFire, parameter.CreateInvocationSnapshot(), parameterStateValues);
+                    continue;
+                }
+
+                var snapshot = parameter.CreateInvocationSnapshot();
+                if (changedCount == 0)
+                {
+                    singleSnapshot = snapshot;
+                    singleStateValue = snapshot.GetParameterStateValue();
+                    changedCount = 1;
+                }
+                else
+                {
+                    if (changedCount == 1)
+                    {
+                        parametersHandlerShouldFire = new List<IParameterStateInvocationSnapshot>(2) { singleSnapshot! };
+                        parameterStateValues = new List<ParameterStateValue>(2);
+                        if (singleStateValue.HasValue)
+                        {
+                            parameterStateValues.Add(singleStateValue.Value);
+                        }
+                    }
+
+                    ParameterChangeHandlerUtility.AddSnapshotIfUnique(parametersHandlerShouldFire!, snapshot, parameterStateValues!);
+                    changedCount++;
                 }
             }
         }
 
-        return ParameterChangeHandlerUtility.CreateHandlerCollection(parametersHandlerShouldFire, parameterStateValues, parameters);
+        if (changedCount > 1)
+        {
+            handlerCollection = ParameterChangeHandlerUtility.CreateHandlerCollection(parametersHandlerShouldFire, parameterStateValues, parameters);
+        }
+
+        return changedCount;
     }
 
     /// <inheritdoc/>
@@ -166,11 +285,29 @@ internal class ParameterContainer : IParameterContainer
     /// </summary>
     private void ThrowOnDuplicates()
     {
-        var hashSet = new HashSet<IParameterComponentLifeCycle>(ParameterNameUniquenessComparer.Default);
-
-        for (var scopeIndex = 0; scopeIndex < _parameterScopeContainers.Count; scopeIndex++)
+        var scopeCount = Count;
+        if (scopeCount == 0)
         {
-            var registered = _parameterScopeContainers[scopeIndex].Parameters;
+            return;
+        }
+
+        // Fast path: count parameters first to avoid allocating a HashSet when fewer than two exist.
+        var totalParameters = 0;
+        for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
+        {
+            totalParameters += GetScope(scopeIndex).Parameters.Count;
+        }
+
+        if (totalParameters < 2)
+        {
+            return;
+        }
+
+        var hashSet = new HashSet<IParameterComponentLifeCycle>(totalParameters, ParameterNameUniquenessComparer.Default);
+
+        for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
+        {
+            var registered = GetScope(scopeIndex).Parameters;
             for (var i = 0; i < registered.Count; i++)
             {
                 if (!hashSet.Add(registered[i]))
@@ -191,9 +328,10 @@ internal class ParameterContainer : IParameterContainer
             if (_flattenedParameters is null)
             {
                 var flattened = new Dictionary<string, IParameterComponentLifeCycle>(StringComparer.Ordinal); // Parameter names are case-sensitive
-                for (var scopeIndex = 0; scopeIndex < _parameterScopeContainers.Count; scopeIndex++)
+                var scopeCount = Count;
+                for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
                 {
-                    var registered = _parameterScopeContainers[scopeIndex].Parameters;
+                    var registered = GetScope(scopeIndex).Parameters;
                     for (var i = 0; i < registered.Count; i++)
                     {
                         flattened.Add(registered[i].Metadata.ParameterName, registered[i]);
@@ -216,9 +354,10 @@ internal class ParameterContainer : IParameterContainer
         if (_handlerCount == -1)
         {
             _handlerCount = 0;
-            for (var scopeIndex = 0; scopeIndex < _parameterScopeContainers.Count; scopeIndex++)
+            var scopeCount = Count;
+            for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
             {
-                var registered = _parameterScopeContainers[scopeIndex].Parameters;
+                var registered = GetScope(scopeIndex).Parameters;
                 for (var i = 0; i < registered.Count; i++)
                 {
                     if (registered[i].HasHandler)
@@ -235,9 +374,10 @@ internal class ParameterContainer : IParameterContainer
     /// <inheritdoc/>
     public IEnumerator<IParameterComponentLifeCycle> GetEnumerator()
     {
-        for (var scopeIndex = 0; scopeIndex < _parameterScopeContainers.Count; scopeIndex++)
+        var scopeCount = Count;
+        for (var scopeIndex = 0; scopeIndex < scopeCount; scopeIndex++)
         {
-            var registered = _parameterScopeContainers[scopeIndex].Parameters;
+            var registered = GetScope(scopeIndex).Parameters;
             for (var i = 0; i < registered.Count; i++)
             {
                 yield return registered[i];

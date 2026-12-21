@@ -323,4 +323,166 @@ public class ParameterContainerTests
         parameterContainer.Count.Should().Be(3);
         actualParameters.Should().BeEquivalentTo(parameterContainer);
     }
+
+    /// <summary>
+    /// Verifies that a synchronous exception from a single parameter change handler returns a faulted task instead of throwing synchronously.
+    /// </summary>
+    [Test]
+    public async Task SetParameters_WhenSingleHandlerThrowsSynchronously_ReturnsFaultedTask()
+    {
+        var value = 0;
+        var parameterState = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value", "ThrowingHandler"))
+            .WithGetParameterValueFunc(() => value)
+            .WithParameterChangedHandler(new ParameterChangedLambdaArgsHandler<int>(_ => throw new InvalidOperationException("boom")))
+            .Attach();
+        var container = new ParameterContainer();
+        container.Add(new ParameterScopeContainer(parameterState));
+        container.OnInitialized();
+
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value"] = 1 });
+
+        Task? task = null;
+        Action invoke = () => { task = container.SetParametersAsync(_ => Task.CompletedTask, parameters); };
+        invoke.Should().NotThrow();
+        task.Should().NotBeNull();
+        task!.IsFaulted.Should().BeTrue();
+
+        var awaitTask = async () => await task;
+        await awaitTask.Should().ThrowAsync<InvalidOperationException>().WithMessage("boom");
+    }
+
+    /// <summary>
+    /// Verifies that a synchronous exception from a shared change handler across multiple changed parameters returns a faulted task.
+    /// </summary>
+    [Test]
+    public async Task SetParameters_WhenSharedHandlerThrowsSynchronously_ReturnsFaultedTask()
+    {
+        var value1 = 0;
+        var value2 = 0;
+        var handler = new ParameterChangedLambdaParameterViewHandler<int>(_ => throw new InvalidOperationException("shared boom"));
+        var state1 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value1", "SharedHandler"))
+            .WithGetParameterValueFunc(() => value1)
+            .WithParameterChangedHandler(handler)
+            .Attach();
+        var state2 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value2", "SharedHandler"))
+            .WithGetParameterValueFunc(() => value2)
+            .WithParameterChangedHandler(handler)
+            .Attach();
+        var container = new ParameterContainer();
+        container.Add(new ParameterScopeContainer(state1, state2));
+        container.OnInitialized();
+
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value1"] = 1, ["Value2"] = 2 });
+
+        Task? task = null;
+        Action invoke = () => { task = container.SetParametersAsync(_ => Task.CompletedTask, parameters); };
+        invoke.Should().NotThrow();
+        task.Should().NotBeNull();
+        task!.IsFaulted.Should().BeTrue();
+
+        var awaitTask = async () => await task;
+        await awaitTask.Should().ThrowAsync<InvalidOperationException>().WithMessage("shared boom");
+    }
+
+    /// <summary>
+    /// Verifies that a synchronous OperationCanceledException from a change handler returns a canceled task.
+    /// </summary>
+    [Test]
+    public void SetParameters_WhenHandlerThrowsOperationCanceledException_ReturnsCanceledTask()
+    {
+        var value = 0;
+        var parameterState = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value", "CancelingHandler"))
+            .WithGetParameterValueFunc(() => value)
+            .WithParameterChangedHandler(new ParameterChangedLambdaArgsHandler<int>(_ => throw new OperationCanceledException()))
+            .Attach();
+        var container = new ParameterContainer();
+        container.Add(new ParameterScopeContainer(parameterState));
+        container.OnInitialized();
+
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value"] = 1 });
+
+        Task? task = null;
+        Action invoke = () => { task = container.SetParametersAsync(_ => Task.CompletedTask, parameters); };
+        invoke.Should().NotThrow();
+        task.Should().NotBeNull();
+        task!.IsCanceled.Should().BeTrue();
+    }
+
+    /// <summary>
+    /// Verifies that adding another scope after verification invalidates cached state and detects duplicates.
+    /// </summary>
+    [Test]
+    public void Add_AfterVerify_InvalidatesCacheAndDetectsDuplicates()
+    {
+        var value = 0;
+        var state1 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value"))
+            .WithGetParameterValueFunc(() => value)
+            .Attach();
+        var state2 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value"))
+            .WithGetParameterValueFunc(() => value)
+            .Attach();
+        var container = new ParameterContainer();
+        container.Add(new ParameterScopeContainer(state1));
+        container.Verify();
+
+        container.Add(new ParameterScopeContainer(state2));
+
+        var verify = () => container.Verify();
+        verify.Should().Throw<InvalidOperationException>();
+    }
+
+    /// <summary>
+    /// Verifies that adding another scope after lookup and handler-count caching invalidates both caches.
+    /// </summary>
+    [Test]
+    public async Task Add_AfterLookupAndHandlerDetection_InvalidatesCaches()
+    {
+        var value1 = 0;
+        var value2 = 0;
+        var handlerFired = false;
+
+        var state1 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value1"))
+            .WithGetParameterValueFunc(() => value1)
+            .Attach();
+        var state2 = ParameterAttachBuilder
+            .Create<int>()
+            .WithMetadata(new ParameterMetadata("Value2", "LateHandler"))
+            .WithGetParameterValueFunc(() => value2)
+            .WithParameterChangedHandler(new ParameterChangedLambdaArgsHandler<int>(_ => handlerFired = true))
+            .Attach();
+
+        var container = new ParameterContainer();
+        container.Add(new ParameterScopeContainer(state1));
+        container.OnInitialized();
+
+        // Populate both _flattenedParameters and _handlerCount (0 handlers).
+        container.TryGetValue("Value1", out _).Should().BeTrue();
+        container.TryGetValue("Value2", out _).Should().BeFalse();
+        await container.SetParametersAsync(_ => Task.CompletedTask, ParameterView.Empty);
+
+        // Register a second scope with a handler after caches were populated.
+        var scope2 = new ParameterScopeContainer(state2);
+        container.Add(scope2);
+        scope2.OnInitialized();
+
+        container.TryGetValue("Value2", out _).Should().BeTrue();
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?> { ["Value2"] = 1 });
+        await container.SetParametersAsync(_ => Task.CompletedTask, parameters);
+
+        handlerFired.Should().BeTrue();
+    }
 }

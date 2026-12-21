@@ -98,4 +98,24 @@ public class ParameterStateCollectionTests
         value.Should().BeNull();
         lastValue.Should().BeNull();
     }
+
+    /// <summary>
+    /// Verifies that the single-value fast path matches dictionary lookup, null-key validation, and lazy dictionary materialization.
+    /// </summary>
+    [Test]
+    public void SingleValue_ShouldSupportLookupNullValidationAndDictionary()
+    {
+        var collection = new ParameterStateCollection(new ParameterStateValue("param1", "lastValue1", "value1"));
+
+        collection.Count.Should().Be(1);
+        collection.TryGetValue("param1", out var found).Should().BeTrue();
+        found.Value.Should().Be("value1");
+        found.LastValue.Should().Be("lastValue1");
+        collection.TryGetValue("other", out _).Should().BeFalse();
+        collection["param1"].Value.Should().Be("value1");
+        collection.Dictionary.Should().ContainKey("param1");
+
+        var nullLookup = () => collection.TryGetValue(null!, out _);
+        nullLookup.Should().Throw<ArgumentNullException>();
+    }
 }

@@ -79,15 +79,17 @@ internal sealed class ParameterStateCollectionDebugView
                 return [];
             }
 
+            var dictionary = _collection.Dictionary;
+            if (dictionary is null)
+            {
+                return [];
+            }
+
             var items = new ParameterStateValue[_collection.Count];
             var index = 0;
-            var dictionary = _collection.Dictionary;
-            if (dictionary is not null)
+            foreach (var kvp in dictionary)
             {
-                foreach (var kvp in dictionary)
-                {
-                    items[index++] = kvp.Value;
-                }
+                items[index++] = kvp.Value;
             }
 
             return items;

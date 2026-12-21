@@ -17,7 +17,13 @@ namespace MudBlazor.State;
 [DebuggerTypeProxy(typeof(ParameterStateCollectionDebugView))]
 public readonly struct ParameterStateCollection
 {
-    internal readonly IReadOnlyDictionary<string, ParameterStateValue>? Dictionary;
+    private readonly IReadOnlyDictionary<string, ParameterStateValue>? _dictionary;
+    internal readonly ParameterStateValue SingleValue;
+    private readonly bool _hasSingleValue;
+
+    internal IReadOnlyDictionary<string, ParameterStateValue>? Dictionary => _hasSingleValue
+        ? new Dictionary<string, ParameterStateValue>(1, StringComparer.Ordinal) { [SingleValue.Name] = SingleValue }
+        : _dictionary;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ParameterStateCollection"/> struct.
@@ -25,13 +31,26 @@ public readonly struct ParameterStateCollection
     /// <param name="dictionary">The dictionary of parameter state values keyed by parameter name.</param>
     internal ParameterStateCollection(IReadOnlyDictionary<string, ParameterStateValue>? dictionary)
     {
-        Dictionary = dictionary;
+        _dictionary = dictionary;
+        SingleValue = default;
+        _hasSingleValue = false;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ParameterStateCollection"/> struct containing a single parameter state value without allocating a dictionary.
+    /// </summary>
+    /// <param name="singleValue">The single parameter state value.</param>
+    internal ParameterStateCollection(ParameterStateValue singleValue)
+    {
+        _dictionary = null;
+        SingleValue = singleValue;
+        _hasSingleValue = true;
     }
 
     /// <summary>
     /// Gets the number of parameter state values in the collection.
     /// </summary>
-    public int Count => Dictionary?.Count ?? 0;
+    public int Count => _hasSingleValue ? 1 : _dictionary?.Count ?? 0;
 
     /// <summary>
     /// Attempts to get a parameter state value by its name.
@@ -41,7 +60,21 @@ public readonly struct ParameterStateCollection
     /// <returns><c>true</c> if the parameter was found; otherwise, <c>false</c>.</returns>
     public bool TryGetValue(string parameterName, out ParameterStateValue value)
     {
-        if (Dictionary is not null && Dictionary.TryGetValue(parameterName, out value))
+        if (_hasSingleValue)
+        {
+            ArgumentNullException.ThrowIfNull(parameterName);
+
+            if (string.Equals(SingleValue.Name, parameterName, StringComparison.Ordinal))
+            {
+                value = SingleValue;
+                return true;
+            }
+
+            value = default;
+            return false;
+        }
+
+        if (_dictionary is not null && _dictionary.TryGetValue(parameterName, out value))
         {
             return true;
         }
@@ -82,7 +115,7 @@ public readonly struct ParameterStateCollection
     {
         get
         {
-            if (Dictionary is not null && Dictionary.TryGetValue(parameterName, out var value))
+            if (TryGetValue(parameterName, out var value))
             {
                 return value;
             }

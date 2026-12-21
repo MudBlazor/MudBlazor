@@ -35,8 +35,10 @@ public class ComponentBaseWithState : ComponentBase
     {
         return _parameterContainer is null
             ? base.SetParametersAsync(parameters)
-            : _parameterContainer.SetParametersAsync(base.SetParametersAsync, parameters);
+            : _parameterContainer.SetParametersAsync(this, parameters);
     }
+
+    internal Task BaseSetParametersAsync(ParameterView parameters) => base.SetParametersAsync(parameters);
 
     /// <inheritdoc />
     protected override void OnParametersSet()
