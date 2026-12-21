@@ -367,7 +367,7 @@ namespace MudBlazor.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;{0}&lt;{1}&gt;&apos; sets &apos;Text&apos; without &apos;Value&apos;. {2}.
+        ///   Looks up a localized string similar to &apos;{0}&lt;{1}&gt;&apos; sets &apos;Text&apos; without &apos;Value&apos;. {2}..
         /// </summary>
         internal static string MUD0004MessageFormat {
             get {
@@ -376,7 +376,7 @@ namespace MudBlazor.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;Text&apos; is only used as the selectable value when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works..
+        ///   Looks up a localized string similar to &apos;Text&apos; is only used as the selectable value when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works.
         /// </summary>
         internal static string MUD0004StringFallbackReason {
             get {
@@ -394,7 +394,7 @@ namespace MudBlazor.Analyzers {
         }
         
         /// <summary>
-        ///   Looks up a localized string similar to &apos;MudToggleItem&apos; does not fall back to &apos;Text&apos; for &apos;Value&apos;, even when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works..
+        ///   Looks up a localized string similar to &apos;MudToggleItem&apos; does not fall back to &apos;Text&apos; for &apos;Value&apos;, even when &apos;T&apos; is &apos;string&apos;; set &apos;Value&apos; so selection works.
         /// </summary>
         internal static string MUD0004ToggleItemReason {
             get {

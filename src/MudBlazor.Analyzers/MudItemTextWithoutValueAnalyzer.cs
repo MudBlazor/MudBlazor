@@ -66,12 +66,41 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
     }
 
     [Flags]
-    private enum SelectableContainerFlags
+    private enum SelectableContainers
     {
         None = 0,
         List = 1 << 0,
         ChipSet = 1 << 1,
         TreeView = 1 << 2
+    }
+
+    private sealed class OpenComponentState
+    {
+        public INamedTypeSymbol? Component { get; set; }
+        public TrackedItemKind Kind { get; set; }
+        public ITypeSymbol? TypeArg { get; set; }
+        public SelectableContainers ContainerKind { get; set; }
+        public bool ContainerHasSelection { get; set; }
+        public IInvocationOperation? TextInvocation { get; set; }
+        public bool HasValue { get; set; }
+        public bool IsExempt { get; set; }
+        public List<IOperation>? DeferredArguments { get; set; }
+
+        public SelectableContainers LastContainerKind { get; set; }
+        public bool LastContainerHasSelection { get; set; }
+
+        public void ResetCurrent()
+        {
+            Component = null;
+            Kind = TrackedItemKind.None;
+            TypeArg = null;
+            ContainerKind = SelectableContainers.None;
+            ContainerHasSelection = false;
+            TextInvocation = null;
+            HasValue = false;
+            IsExempt = false;
+            DeferredArguments = null;
+        }
     }
 
     private sealed class AnalyzerContext
@@ -126,7 +155,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                         (IBlockOperation)context.Operation,
                         classSymbol.ToDisplayString(),
                         typeSubstitution: null,
-                        enclosingSelectable: SelectableContainerFlags.None,
+                        enclosingSelectable: SelectableContainers.None,
                         reportLocationOverride: null);
                 }
             }
@@ -157,7 +186,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             IOperation operation,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainerFlags enclosingSelectable,
+            SelectableContainers enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             if (operation is IBlockOperation block)
@@ -172,26 +201,15 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        private (SelectableContainerFlags ContainerKind, bool HasSelectionParameter) TraverseBlock(
+        private (SelectableContainers ContainerKind, bool HasSelectionParameter) TraverseBlock(
             OperationAnalysisContext context,
             IBlockOperation block,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainerFlags enclosingSelectable,
+            SelectableContainers enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
-            INamedTypeSymbol? currentComponent = null;
-            TrackedItemKind currentKind = TrackedItemKind.None;
-            ITypeSymbol? currentTypeArg = null;
-            SelectableContainerFlags currentContainerKind = SelectableContainerFlags.None;
-            var currentContainerHasSelection = false;
-            IInvocationOperation? textInvocation = null;
-            var hasValue = false;
-            var isExempt = false;
-            List<IOperation>? deferredArguments = null;
-
-            var lastContainerKind = SelectableContainerFlags.None;
-            var lastContainerHasSelection = false;
+            var state = new OpenComponentState();
 
             foreach (var operation in block.Operations)
             {
@@ -205,162 +223,11 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
 
                 if (targetMethod.ContainingType.IsEqualTo(_renderTreeBuilderSymbol))
                 {
-                    if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
-                    {
-                        currentComponent = null;
-                        currentKind = TrackedItemKind.None;
-                        currentTypeArg = null;
-                        currentContainerKind = SelectableContainerFlags.None;
-                        currentContainerHasSelection = false;
-                        textInvocation = null;
-                        hasValue = false;
-                        isExempt = false;
-                        deferredArguments = null;
-
-                        if (targetMethod.TypeArguments[0] is INamedTypeSymbol componentType)
-                        {
-                            currentComponent = componentType;
-                            currentContainerKind = GetContainerKind(componentType);
-                            if (TryGetTrackedItem(componentType, typeSubstitution, out var kind, out var typeArg))
-                            {
-                                currentKind = kind;
-                                currentTypeArg = typeArg;
-                            }
-                        }
-                    }
-                    else if (string.Equals(targetMethod.Name, "CloseComponent", StringComparison.Ordinal))
-                    {
-                        if (currentComponent is not null
-                            && currentKind != TrackedItemKind.None
-                            && currentTypeArg is not null
-                            && textInvocation is not null
-                            && !hasValue
-                            && !isExempt
-                            && ShouldReport(currentKind, currentTypeArg, enclosingSelectable))
-                        {
-                            var typeDisplay = currentTypeArg.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
-                            var reason = currentKind == TrackedItemKind.ToggleItem
-                                ? Resources.MUD0004ToggleItemReason
-                                : Resources.MUD0004StringFallbackReason;
-                            Report(context, reportLocationOverride ?? textInvocation, currentComponent.Name, typeDisplay, reason, className);
-                        }
-
-                        if (currentContainerKind != SelectableContainerFlags.None)
-                        {
-                            lastContainerKind = currentContainerKind;
-                            lastContainerHasSelection = currentContainerHasSelection;
-                        }
-
-                        var childSelectable = UpdateSelectableFlags(enclosingSelectable, currentContainerKind, currentContainerHasSelection);
-                        if (deferredArguments is not null)
-                        {
-                            foreach (var arg in deferredArguments)
-                            {
-                                TraverseOperation(context, arg, className, typeSubstitution, childSelectable, reportLocationOverride);
-                            }
-                        }
-
-                        currentComponent = null;
-                        currentKind = TrackedItemKind.None;
-                        currentTypeArg = null;
-                        currentContainerKind = SelectableContainerFlags.None;
-                        currentContainerHasSelection = false;
-                        textInvocation = null;
-                        hasValue = false;
-                        isExempt = false;
-                        deferredArguments = null;
-                    }
-                    else if (targetMethod.Name is "AddAttribute" or "AddComponentParameter")
-                    {
-                        if (currentComponent is not null
-                            && targetMethod.Parameters.Length >= 2
-                            && targetMethod.Parameters[1].Type.IsString())
-                        {
-                            var nameConstant = invocation.Arguments[1].Value.ConstantValue;
-                            if (nameConstant.HasValue && nameConstant.Value is string attributeName)
-                            {
-                                if (currentContainerKind != SelectableContainerFlags.None && IsSelectionParameter(attributeName))
-                                {
-                                    currentContainerHasSelection = true;
-                                }
-
-                                if (currentKind != TrackedItemKind.None)
-                                {
-                                    if (attributeName.Equals("Text", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        textInvocation = invocation;
-                                    }
-                                    else if (attributeName.Equals("Value", StringComparison.OrdinalIgnoreCase))
-                                    {
-                                        hasValue = true;
-                                    }
-                                    else if (IsExemptionParameter(currentKind, attributeName))
-                                    {
-                                        isExempt = true;
-                                    }
-                                }
-                            }
-                        }
-
-                        if (currentComponent is not null)
-                        {
-                            deferredArguments ??= new List<IOperation>();
-                            for (var i = 2; i < invocation.Arguments.Length; i++)
-                            {
-                                deferredArguments.Add(invocation.Arguments[i]);
-                            }
-                        }
-                        else
-                        {
-                            for (var i = 0; i < invocation.Arguments.Length; i++)
-                            {
-                                TraverseOperation(context, invocation.Arguments[i], className, typeSubstitution, enclosingSelectable, reportLocationOverride);
-                            }
-                        }
-                    }
-                    else if (currentKind != TrackedItemKind.None && string.Equals(targetMethod.Name, "AddMultipleAttributes", StringComparison.Ordinal))
-                    {
-                        // Value may be supplied dynamically through @attributes.
-                        hasValue = true;
-                    }
-                    else
-                    {
-                        for (var i = 0; i < invocation.Arguments.Length; i++)
-                        {
-                            TraverseOperation(context, invocation.Arguments[i], className, typeSubstitution, enclosingSelectable, reportLocationOverride);
-                        }
-                    }
+                    HandleRenderTreeBuilderInvocation(context, invocation, targetMethod, state, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
                 }
                 else if (string.Equals(targetMethod.ContainingType.MetadataName, "TypeInference", StringComparison.Ordinal))
                 {
-                    var childSelectable = enclosingSelectable;
-                    var method = GetDeclarationInFilterTree(context, targetMethod);
-                    if (method is not null)
-                    {
-                        var op = context.Compilation.GetSemanticModel(method.SyntaxTree).GetOperation(method);
-                        if (op is not null)
-                        {
-                            var helperBlock = op.ChildOperations.OfType<IBlockOperation>().SingleOrDefault();
-                            if (helperBlock is not null)
-                            {
-                                var substitution = BuildTypeSubstitution(targetMethod, typeSubstitution);
-                                var (helperContainerKind, helperHasSelection) = TraverseBlock(
-                                    context,
-                                    helperBlock,
-                                    className,
-                                    substitution,
-                                    enclosingSelectable,
-                                    reportLocationOverride ?? invocation);
-                                childSelectable = UpdateSelectableFlags(enclosingSelectable, helperContainerKind, helperHasSelection);
-                            }
-                        }
-                    }
-
-                    // Traverse call-site arguments (such as ChildContent or ItemTemplate lambdas) with the inferred container's selection context.
-                    foreach (var argument in invocation.Arguments)
-                    {
-                        TraverseOperation(context, argument, className, typeSubstitution, childSelectable, reportLocationOverride);
-                    }
+                    HandleTypeInferenceInvocation(context, invocation, targetMethod, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
                 }
                 else
                 {
@@ -368,15 +235,215 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 }
             }
 
-            return (lastContainerKind, lastContainerHasSelection);
+            return (state.LastContainerKind, state.LastContainerHasSelection);
         }
 
-        private static SelectableContainerFlags UpdateSelectableFlags(
-            SelectableContainerFlags enclosing,
-            SelectableContainerFlags containerKind,
+        private void HandleRenderTreeBuilderInvocation(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            IMethodSymbol targetMethod,
+            OpenComponentState state,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainers enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
+            {
+                HandleOpenComponent(targetMethod, state, typeSubstitution);
+            }
+            else if (string.Equals(targetMethod.Name, "CloseComponent", StringComparison.Ordinal))
+            {
+                HandleCloseComponent(context, state, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+            }
+            else if (targetMethod.Name is "AddAttribute" or "AddComponentParameter")
+            {
+                HandleAttributeInvocation(context, invocation, targetMethod, state, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+            }
+            else if (state.Kind != TrackedItemKind.None && string.Equals(targetMethod.Name, "AddMultipleAttributes", StringComparison.Ordinal))
+            {
+                // Value may be supplied dynamically through @attributes.
+                state.HasValue = true;
+            }
+            else
+            {
+                TraverseArguments(context, invocation, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+            }
+        }
+
+        private void HandleOpenComponent(
+            IMethodSymbol targetMethod,
+            OpenComponentState state,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution)
+        {
+            state.ResetCurrent();
+
+            if (targetMethod.TypeArguments[0] is not INamedTypeSymbol componentType)
+            {
+                return;
+            }
+
+            state.Component = componentType;
+            state.ContainerKind = GetContainerKind(componentType);
+            if (TryGetTrackedItem(componentType, typeSubstitution, out var kind, out var typeArg))
+            {
+                state.Kind = kind;
+                state.TypeArg = typeArg;
+            }
+        }
+
+        private void HandleCloseComponent(
+            OperationAnalysisContext context,
+            OpenComponentState state,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainers enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (state.Component is not null
+                && state.Kind != TrackedItemKind.None
+                && state.TypeArg is not null
+                && state.TextInvocation is not null
+                && !state.HasValue
+                && !state.IsExempt
+                && ShouldReport(state.Kind, state.TypeArg, enclosingSelectable))
+            {
+                var typeDisplay = state.TypeArg.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+                var reason = state.Kind == TrackedItemKind.ToggleItem
+                    ? Resources.MUD0004ToggleItemReason
+                    : Resources.MUD0004StringFallbackReason;
+                Report(context, reportLocationOverride ?? state.TextInvocation, state.Component.Name, typeDisplay, reason, className);
+            }
+
+            if (state.ContainerKind != SelectableContainers.None)
+            {
+                state.LastContainerKind = state.ContainerKind;
+                state.LastContainerHasSelection = state.ContainerHasSelection;
+            }
+
+            var childSelectable = UpdateSelectableContainers(enclosingSelectable, state.ContainerKind, state.ContainerHasSelection);
+            if (state.DeferredArguments is not null)
+            {
+                foreach (var arg in state.DeferredArguments)
+                {
+                    TraverseOperation(context, arg, className, typeSubstitution, childSelectable, reportLocationOverride);
+                }
+            }
+
+            state.ResetCurrent();
+        }
+
+        private void HandleAttributeInvocation(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            IMethodSymbol targetMethod,
+            OpenComponentState state,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainers enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (state.Component is null)
+            {
+                TraverseArguments(context, invocation, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+                return;
+            }
+
+            if (targetMethod.Parameters.Length >= 2 && targetMethod.Parameters[1].Type.IsString())
+            {
+                var nameConstant = invocation.Arguments[1].Value.ConstantValue;
+                if (nameConstant.HasValue && nameConstant.Value is string attributeName)
+                {
+                    RecordComponentAttribute(invocation, attributeName, state);
+                }
+            }
+
+            state.DeferredArguments ??= new List<IOperation>();
+            for (var i = 2; i < invocation.Arguments.Length; i++)
+            {
+                state.DeferredArguments.Add(invocation.Arguments[i]);
+            }
+        }
+
+        private static void RecordComponentAttribute(IInvocationOperation invocation, string attributeName, OpenComponentState state)
+        {
+            if (state.ContainerKind != SelectableContainers.None && IsSelectionParameter(attributeName))
+            {
+                state.ContainerHasSelection = true;
+            }
+
+            if (state.Kind == TrackedItemKind.None)
+            {
+                return;
+            }
+
+            if (attributeName.Equals("Text", StringComparison.OrdinalIgnoreCase))
+            {
+                state.TextInvocation = invocation;
+            }
+            else if (attributeName.Equals("Value", StringComparison.OrdinalIgnoreCase))
+            {
+                state.HasValue = true;
+            }
+            else if (IsExemptionParameter(state.Kind, attributeName))
+            {
+                state.IsExempt = true;
+            }
+        }
+
+        private void HandleTypeInferenceInvocation(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            IMethodSymbol targetMethod,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainers enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            var childSelectable = enclosingSelectable;
+            var method = GetDeclarationInFilterTree(context, targetMethod);
+            if (method is not null)
+            {
+                var op = context.Compilation.GetSemanticModel(method.SyntaxTree).GetOperation(method, context.CancellationToken);
+                var helperBlock = op?.ChildOperations.OfType<IBlockOperation>().SingleOrDefault();
+                if (helperBlock is not null)
+                {
+                    var substitution = BuildTypeSubstitution(targetMethod, typeSubstitution);
+                    var (helperContainerKind, helperHasSelection) = TraverseBlock(
+                        context,
+                        helperBlock,
+                        className,
+                        substitution,
+                        enclosingSelectable,
+                        reportLocationOverride ?? invocation);
+                    childSelectable = UpdateSelectableContainers(enclosingSelectable, helperContainerKind, helperHasSelection);
+                }
+            }
+
+            // Traverse call-site arguments (such as ChildContent or ItemTemplate lambdas) with the inferred container's selection context.
+            TraverseArguments(context, invocation, className, typeSubstitution, childSelectable, reportLocationOverride);
+        }
+
+        private void TraverseArguments(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            string className,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
+            SelectableContainers enclosingSelectable,
+            IInvocationOperation? reportLocationOverride)
+        {
+            foreach (var argument in invocation.Arguments)
+            {
+                TraverseOperation(context, argument, className, typeSubstitution, enclosingSelectable, reportLocationOverride);
+            }
+        }
+
+        private static SelectableContainers UpdateSelectableContainers(
+            SelectableContainers enclosing,
+            SelectableContainers containerKind,
             bool hasSelection)
         {
-            if (containerKind == SelectableContainerFlags.None)
+            if (containerKind == SelectableContainers.None)
             {
                 return enclosing;
             }
@@ -386,7 +453,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 : enclosing & ~containerKind;
         }
 
-        private SelectableContainerFlags GetContainerKind(INamedTypeSymbol componentType)
+        private SelectableContainers GetContainerKind(INamedTypeSymbol componentType)
         {
             var current = componentType;
             while (current is not null)
@@ -394,23 +461,23 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 var original = current.OriginalDefinition;
                 if (_mudListType is not null && original.IsEqualTo(_mudListType, _symbolComparer))
                 {
-                    return SelectableContainerFlags.List;
+                    return SelectableContainers.List;
                 }
 
                 if (_mudChipSetType is not null && original.IsEqualTo(_mudChipSetType, _symbolComparer))
                 {
-                    return SelectableContainerFlags.ChipSet;
+                    return SelectableContainers.ChipSet;
                 }
 
                 if (_mudTreeViewType is not null && original.IsEqualTo(_mudTreeViewType, _symbolComparer))
                 {
-                    return SelectableContainerFlags.TreeView;
+                    return SelectableContainers.TreeView;
                 }
 
                 current = current.BaseType;
             }
 
-            return SelectableContainerFlags.None;
+            return SelectableContainers.None;
         }
 
         private static bool IsSelectionParameter(string attributeName)
@@ -422,7 +489,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 || attributeName.Equals("SelectionMode", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool ShouldReport(TrackedItemKind kind, ITypeSymbol typeArg, SelectableContainerFlags enclosingSelectable)
+        private static bool ShouldReport(TrackedItemKind kind, ITypeSymbol typeArg, SelectableContainers enclosingSelectable)
         {
             if (typeArg is IErrorTypeSymbol)
             {
@@ -437,9 +504,9 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
 
             var inSelectableParent = kind switch
             {
-                TrackedItemKind.ListItem => (enclosingSelectable & SelectableContainerFlags.List) != 0,
-                TrackedItemKind.Chip => (enclosingSelectable & SelectableContainerFlags.ChipSet) != 0,
-                TrackedItemKind.TreeViewItem => (enclosingSelectable & SelectableContainerFlags.TreeView) != 0,
+                TrackedItemKind.ListItem => (enclosingSelectable & SelectableContainers.List) != 0,
+                TrackedItemKind.Chip => (enclosingSelectable & SelectableContainers.ChipSet) != 0,
+                TrackedItemKind.TreeViewItem => (enclosingSelectable & SelectableContainers.TreeView) != 0,
                 _ => false
             };
 
