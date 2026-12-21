@@ -36,6 +36,49 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task GetFilteredItemIndex_LargeCollection_HandlesDuplicatesNullsMissingAndRerender()
+        {
+            var items = Enumerable.Range(0, 80).Select(i => $"item-{i}").ToList();
+            items[40] = "item-5";   // duplicate whose first match is below the linear scan limit
+            items[50] = null;       // first null above the linear scan limit
+            items[60] = "item-45";  // duplicate whose first match is above the linear scan limit
+            items[70] = null;       // second null
+
+            var comp = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.RowTemplate, item => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, nameof(MudTd.ChildContent), (RenderFragment)(b => b.AddContent(0, item ?? "null")));
+                    builder.CloseComponent();
+                }));
+
+            var table = comp.Instance;
+            var rowIds = comp.FindAll("tbody tr").Select(row => row.Id).ToList();
+            rowIds.Should().HaveCount(80);
+            rowIds[0].Should().EndWith("_row_0");
+            rowIds[31].Should().EndWith("_row_31");
+            rowIds[32].Should().EndWith("_row_32");
+            rowIds[40].Should().EndWith("_row_5");
+            rowIds[50].Should().EndWith("_row_50");
+            rowIds[60].Should().EndWith("_row_45");
+            rowIds[70].Should().EndWith("_row_50");
+            rowIds[79].Should().EndWith("_row_79");
+
+            table.GetFilteredItemIndex("missing").Should().Be(-1);
+            table.GetFilteredItemIndex("missing").Should().Be(-1);
+            table.GetFilteredItemIndex(null).Should().Be(50);
+
+            // Updating Items must invalidate the per-render index map.
+            var updatedItems = Enumerable.Range(0, 80).Select(i => $"new-{i}").ToList();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, updatedItems));
+
+            table.GetFilteredItemIndex("item-45").Should().Be(-1);
+            table.GetFilteredItemIndex("new-45").Should().Be(45);
+            table.GetFilteredItemIndex(null).Should().Be(-1);
+        }
+
+        [Test]
         public async Task CustomTableClass()
         {
             var comp = Context.Render<TableRowClickTest>();

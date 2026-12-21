@@ -86,9 +86,13 @@
                         </thead>
                     }
                     <tbody class="mud-table-body">
+                        @{
+                            var currentPageItems = CurrentPageItems;
+                            var hasCurrentPageItems = currentPageItems is not null && currentPageItems.Any();
+                        }
                         @if (GroupBy != null)
                         {
-                            foreach (var group in GroupItemsPage)
+                            foreach (var group in GetItemsOfGroup(GroupBy, currentPageItems))
                             {
                                 <MudTableGroupRow @key="group.Key" T="T" GroupDefinition="GroupBy" Items="group"
                                                   Checkable="MultiSelection" SelectionChangeable="SelectionChangeable"
@@ -98,9 +102,9 @@
                         }
                         else
                         {
-                            if (CurrentPageItems != null && CurrentPageItems.Any())
+                            if (hasCurrentPageItems)
                             {
-                                <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(CurrentPageItems)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag">
+                                <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(currentPageItems)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag">
                                     @{
                                         var item = bag.Item;
                                         var itemIndex = GetFilteredItemIndex(item);
@@ -148,7 +152,7 @@
                                 </MudVirtualize>
                             }
                         }
-                        @if (!(CurrentPageItems is not null && CurrentPageItems.Any()))
+                        @if (!hasCurrentPageItems)
                         {
                             if (Loading && LoadingContentBody != null)
                             {

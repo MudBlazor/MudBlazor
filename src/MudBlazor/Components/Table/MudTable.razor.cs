@@ -21,6 +21,7 @@ namespace MudBlazor
         [Inject]
         private IScrollManager ScrollManager { get; set; } = null!;
 
+        private const int FilteredItemIndexScanLimit = 32;
         private readonly string _tableId = Identifier.Create("mudtable_");
         private T? _selectedItem;
         private IEnumerable<T>? _items;
@@ -28,6 +29,12 @@ namespace MudBlazor
         private IEqualityComparer<T>? _comparer;
         private TableGroupDefinition<T>? _groupBy;
         private bool _currentRenderFilteredItemsCached;
+#pragma warning disable CS8714 // Null items are tracked separately via _firstNullFilteredItemIndex.
+        private Dictionary<T, int>? _filteredItemIndexMap;
+#pragma warning restore CS8714
+        private IList<T>? _filteredItemIndexMapSource;
+        private int _filteredItemIndexMapBuiltCount;
+        private int _firstNullFilteredItemIndex = -1;
         private CancellationTokenSource? _cancellationTokenSrc;
         private TableData<T> _serverData = new() { TotalItems = 0, Items = [] };
 
@@ -613,6 +620,7 @@ namespace MudBlazor
                 }
 
                 _currentRenderFilteredItemsCached = true;
+                ResetFilteredItemIndexMap();
                 unchecked
                 {
                     FilteringRunCount++;
@@ -762,7 +770,41 @@ namespace MudBlazor
             var filteredItems = FilteredItems;
             if (filteredItems is IList<T> list)
             {
-                return list.IndexOf(item);
+                if (list.Count <= FilteredItemIndexScanLimit)
+                {
+                    return list.IndexOf(item);
+                }
+
+                if (!ReferenceEquals(_filteredItemIndexMapSource, list))
+                {
+                    ResetFilteredItemIndexMap();
+                    _filteredItemIndexMapSource = list;
+                }
+
+                if (_filteredItemIndexMapBuiltCount == 0)
+                {
+                    var comparer = EqualityComparer<T>.Default;
+                    for (var i = 0; i < FilteredItemIndexScanLimit; i++)
+                    {
+                        if (comparer.Equals(list[i], item))
+                        {
+                            return i;
+                        }
+                    }
+                }
+                else if (item is null)
+                {
+                    if (_firstNullFilteredItemIndex != -1)
+                    {
+                        return _firstNullFilteredItemIndex;
+                    }
+                }
+                else if (_filteredItemIndexMap is not null && _filteredItemIndexMap.TryGetValue(item, out var existingIndex))
+                {
+                    return existingIndex;
+                }
+
+                return IndexFilteredItemsUntilMatch(list, item);
             }
 
             var index = 0;
@@ -777,6 +819,51 @@ namespace MudBlazor
             }
 
             return -1;
+        }
+
+        private int IndexFilteredItemsUntilMatch(IList<T> list, T item)
+        {
+#pragma warning disable CS8714 // Null items are tracked separately via _firstNullFilteredItemIndex.
+            var map = _filteredItemIndexMap ??= new Dictionary<T, int>(Math.Min(list.Count, Math.Max(64, RowsPerPage)));
+#pragma warning restore CS8714
+            var comparer = EqualityComparer<T>.Default;
+
+            while (_filteredItemIndexMapBuiltCount < list.Count)
+            {
+                var index = _filteredItemIndexMapBuiltCount++;
+                var candidate = list[index];
+
+                if (candidate is null)
+                {
+                    if (_firstNullFilteredItemIndex == -1)
+                    {
+                        _firstNullFilteredItemIndex = index;
+                    }
+
+                    if (item is null)
+                    {
+                        return _firstNullFilteredItemIndex;
+                    }
+                }
+                else
+                {
+                    map.TryAdd(candidate, index);
+                    if (item is not null && comparer.Equals(candidate, item))
+                    {
+                        return index;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        private void ResetFilteredItemIndexMap()
+        {
+            _filteredItemIndexMap = null;
+            _filteredItemIndexMapSource = null;
+            _filteredItemIndexMapBuiltCount = 0;
+            _firstNullFilteredItemIndex = -1;
         }
 
         /// <summary>
@@ -1000,8 +1087,6 @@ namespace MudBlazor
         internal override bool Editable => RowEditingTemplate != null || Columns != null;
 
         //GROUPING:
-        private IEnumerable<IGrouping<object, T>> GroupItemsPage => GetItemsOfGroup(GroupBy, CurrentPageItems);
-
         internal IEnumerable<IGrouping<object, T>> GetItemsOfGroup(TableGroupDefinition<T>? parent, IEnumerable<T>? sourceList)
         {
             if (parent is null || sourceList is null)
@@ -1076,6 +1161,7 @@ namespace MudBlazor
         private string ClearFilterCache()
         {
             _currentRenderFilteredItemsCached = false;
+            ResetFilteredItemIndexMap();
             return "";
         }
 
