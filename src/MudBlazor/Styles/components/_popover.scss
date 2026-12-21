@@ -41,10 +41,11 @@
     overflow-y: auto;
   }
 
-  // Clip a list's rows and scrollbar to the popover's rounded corners.
+  // Clip a list's rows and scrollbar to a paper popover's rounded corners.
+  // Scoped to .mud-paper so Paper="false" popovers don't clip a child list's own shadow.
   // Auto rather than hidden, so content beside the list in a MaxHeight popover still scrolls into view.
   // Rounding the list instead would leave its own scrollbar unclipped.
-  &:where(:has(> .mud-list)) {
+  &:where(.mud-paper:has(> .mud-list)) {
     overflow: auto;
   }
 }
