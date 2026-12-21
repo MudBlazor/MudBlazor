@@ -73,6 +73,10 @@
                 else
                 {
                     @Text
+                    @if (string.IsNullOrWhiteSpace(Text) && !string.IsNullOrEmpty(SecondaryText))
+                    {
+                        <br />
+                    }
                 }
             </p>
             @if (!string.IsNullOrEmpty(SecondaryText))
