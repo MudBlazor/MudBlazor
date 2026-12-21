@@ -118,10 +118,14 @@ test("nested scroll locks keep the class and measured scrollbar width until the 
     scrollManager.unlockScroll("body", "scroll-locked");
     expect(document.body.classList.contains("scroll-locked")).toBe(true);
     expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("15px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-right")).toBe("15px");
+    expect(document.body.style.paddingRight).toBe("15px");
 
     scrollManager.unlockScroll("body", "scroll-locked");
     expect(document.body.classList.contains("scroll-locked")).toBe(false);
     expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-right")).toBe("");
+    expect(document.body.style.paddingRight).toBe("");
 });
 
 test("lockScroll uses the no-padding class when the page has no scroll bar", () => {
@@ -153,7 +157,7 @@ test("an independently scrolling body compensates its own scrollbar without movi
 
     expect([...document.body.classList]).toEqual(["scroll-locked"]);
     expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
-    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
+    expect(document.body.style.paddingRight).toBe("");
 });
 
 test("a custom lock class owns its layout compensation", () => {
@@ -168,52 +172,98 @@ test("a custom lock class owns its layout compensation", () => {
     expect(document.body.classList.contains("app-lock")).toBe(false);
 });
 
-test("a viewport lock preserves the existing body padding", () => {
+test("a viewport lock preserves and restores existing inline body padding", () => {
     document.body.style.paddingRight = "24px";
     stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
 
     scrollManager.lockScroll("body", "scroll-locked");
-    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("34px");
+    expect(document.body.style.paddingRight).toBe("34px");
     expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("10px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-right")).toBe("10px");
 
     scrollManager.unlockScroll("body", "scroll-locked");
-    expect(document.body.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
     expect(document.body.style.paddingRight).toBe("24px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-right")).toBe("");
 });
 
-test("only the outermost viewport lock measures fixed toolbars and releases their width on unlock", () => {
-    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed"><div class="mud-toolbar-appbar" style="margin:0 12px"></div></header>
-        <footer class="mud-appbar-fixed-bottom" style="position:sticky"><div class="mud-toolbar-appbar"></div></footer>`;
+test("a left-side viewport scrollbar compensates left padding and exposes the left width variable", () => {
+    document.body.style.paddingLeft = "12px";
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 15 });
+    spyOn(document.documentElement, "getBoundingClientRect").mockReturnValue({ left: 15 } as DOMRect);
+
+    scrollManager.lockScroll("body", "scroll-locked");
+    expect(document.body.style.paddingLeft).toBe("27px");
+    expect(document.body.style.paddingRight).toBe("");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width")).toBe("15px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-left")).toBe("15px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-right")).toBe("");
+
+    scrollManager.unlockScroll("body", "scroll-locked");
+    expect(document.body.style.paddingLeft).toBe("12px");
+    expect(document.body.style.getPropertyValue("--mud-scrollbar-width-left")).toBe("");
+});
+
+test("viewport lock preserves custom fixed appbar padding and marks non-fixed appbars unfixed", () => {
+    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed;padding-right:32px"></header>
+        <footer class="mud-appbar-fixed-bottom" style="position:sticky"></footer>`;
     stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
-    const [fixed, sticky] = document.querySelectorAll<HTMLElement>(".mud-toolbar-appbar");
+    const [fixed, sticky] = document.querySelectorAll<HTMLElement>(".mud-appbar-fixed-top, .mud-appbar-fixed-bottom");
     Object.defineProperty(fixed!, "offsetWidth", {
-        get: () => window.innerWidth - (document.body.classList.contains("scroll-locked") ? 32 : 42),
+        get: () => window.innerWidth - (document.body.classList.contains("scroll-locked") ? 0 : 10),
     });
-    stubLayout(sticky!, { offsetWidth: window.innerWidth - 42 });
 
     scrollManager.lockScroll("body", "scroll-locked");
     scrollManager.lockScroll("body", "scroll-locked");
     scrollManager.unlockScroll("body", "scroll-locked");
 
-    expect(fixed!.style.getPropertyValue("--mud-toolbar-offset")).toBe("42px");
-    expect(fixed!.style.getPropertyValue("--mud-toolbar-margins")).toBe("24px");
-    expect(sticky!.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
+    expect(fixed!.style.paddingRight).toBe("42px");
+    expect(fixed!.classList.contains("mud-scroll-lock-unfixed")).toBe(false);
+    expect(sticky!.classList.contains("mud-scroll-lock-unfixed")).toBe(true);
+    expect(sticky!.style.paddingRight).toBe("");
 
     scrollManager.unlockScroll("body", "scroll-locked");
-    expect(fixed!.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
-    expect(fixed!.style.getPropertyValue("--mud-toolbar-margins")).toBe("");
+    expect(fixed!.style.paddingRight).toBe("32px");
+    expect(sticky!.classList.contains("mud-scroll-lock-unfixed")).toBe(false);
 });
 
-test("a fixed-width toolbar that does not grow needs no correction", () => {
-    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed"><div class="mud-toolbar-appbar"></div></header>`;
+test("a fixed-width appbar that does not grow or shift is marked unfixed and not padded", () => {
+    document.body.innerHTML = `<header class="mud-appbar-fixed-top" style="position:fixed"></header>`;
     stubLayout(document.documentElement, { clientWidth: window.innerWidth - 10 });
-    const toolbar = document.querySelector<HTMLElement>(".mud-toolbar-appbar")!;
-    stubLayout(toolbar, { offsetWidth: 400 });
+    const appbar = document.querySelector<HTMLElement>(".mud-appbar-fixed-top")!;
+    stubLayout(appbar, { offsetWidth: 400 });
 
     scrollManager.lockScroll("body", "scroll-locked");
 
-    expect(toolbar.style.getPropertyValue("--mud-toolbar-offset")).toBe("");
-    expect(toolbar.style.getPropertyValue("--mud-toolbar-margins")).toBe("");
+    expect(appbar.classList.contains("mud-scroll-lock-unfixed")).toBe(true);
+    expect(appbar.style.paddingRight).toBe("");
+
+    scrollManager.unlockScroll("body", "scroll-locked");
+    expect(appbar.classList.contains("mud-scroll-lock-unfixed")).toBe(false);
+});
+
+test("interleaved locks on different elements track and release each element independently", () => {
+    document.body.innerHTML = `<div id="panel"></div>`;
+    const panel = document.getElementById("panel")!;
+    stubLayout(panel, { offsetWidth: 320, clientWidth: 305 });
+    stubLayout(document.documentElement, { clientWidth: window.innerWidth - 15 });
+
+    scrollManager.lockScroll("#panel", "scroll-locked");
+    scrollManager.lockScroll("body", "scroll-locked");
+
+    expect(panel.classList.contains("scroll-locked")).toBe(true);
+    expect(document.body.classList.contains("scroll-locked")).toBe(true);
+    expect(scrollManager._lockCount).toBe(2);
+
+    scrollManager.unlockScroll("#panel", "scroll-locked");
+    expect(panel.classList.contains("scroll-locked")).toBe(false);
+    expect(document.body.classList.contains("scroll-locked")).toBe(true);
+    expect(scrollManager._lockCount).toBe(1);
+
+    scrollManager.unlockScroll("body", "scroll-locked");
+    expect(document.body.classList.contains("scroll-locked")).toBe(false);
+    expect(document.body.style.paddingRight).toBe("");
+    expect(scrollManager._lockCount).toBe(0);
 });
 
 test.each([2, 1.8])("a %s px border alone does not reserve a container gutter", border => {
@@ -240,7 +290,7 @@ test("a local lock preserves the panel padding and does not move viewport contro
     scrollManager.unlockScroll("#panel", "scroll-locked");
 
     expect(panel.classList.contains("scroll-locked")).toBe(false);
-    expect(panel.style.getPropertyValue("--mud-scroll-lock-padding")).toBe("");
+    expect(panel.style.paddingRight).toBe("32px");
     expect(panel.style.getPropertyValue("--mud-scrollbar-width")).toBe("");
 });
 

@@ -55,37 +55,37 @@
 
     &-left {
       top: 24px;
-      left: 24px
+      left: calc(24px + var(--mud-scrollbar-width-left, 0px));
     }
 
     &-center {
       top: 24px;
-      left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
+      left: calc(50% + (var(--mud-scrollbar-width-left, 0px) - var(--mud-scrollbar-width-right, 0px)) / 2);
       transform: translateX(-50%);
     }
 
     &-right {
       top: 24px;
-      right: calc(24px + var(--mud-scrollbar-width, 0px));
+      right: calc(24px + var(--mud-scrollbar-width-right, 0px));
     }
   }
 
   &-bottom {
 
     &-right {
-      right: calc(24px + var(--mud-scrollbar-width, 0px));
+      right: calc(24px + var(--mud-scrollbar-width-right, 0px));
       bottom: 24px
     }
 
     &-center {
       bottom: 24px;
-      left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
+      left: calc(50% + (var(--mud-scrollbar-width-left, 0px) - var(--mud-scrollbar-width-right, 0px)) / 2);
       transform: translateX(-50%);
     }
 
     &-left {
       bottom: 24px;
-      left: 24px
+      left: calc(24px + var(--mud-scrollbar-width-left, 0px));
     }
   }
 }

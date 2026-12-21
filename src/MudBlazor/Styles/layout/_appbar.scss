@@ -2,6 +2,8 @@
 @use '../abstracts/variables' as *;
 
 .mud-appbar {
+  --mud-appbar-fixed-scrollbar-left: 0px;
+  --mud-appbar-fixed-scrollbar-right: 0px;
   width: 100%;
   display: flex;
   z-index: var(--mud-zindex-appbar);
@@ -19,6 +21,11 @@
     right: 0;
     left: 0;
 
+    &:not(.mud-scroll-lock-unfixed) {
+      --mud-appbar-fixed-scrollbar-left: var(--mud-scrollbar-width-left, 0px);
+      --mud-appbar-fixed-scrollbar-right: var(--mud-scrollbar-width-right, 0px);
+    }
+
     .mud-popover-cascading-value {
       position: fixed;
     }
@@ -29,6 +36,11 @@
     bottom: 0;
     right: 0;
     left: 0;
+
+    &:not(.mud-scroll-lock-unfixed) {
+      --mud-appbar-fixed-scrollbar-left: var(--mud-scrollbar-width-left, 0px);
+      --mud-appbar-fixed-scrollbar-right: var(--mud-scrollbar-width-right, 0px);
+    }
 
     .mud-popover-cascading-value {
       position: fixed;
@@ -58,89 +70,62 @@
   }
 }
 
+@mixin appbar-drawer-offset($left-width, $right-width, $clip-left, $clip-right) {
+  &-left.mud-drawer-left-#{$clip-left} .mud-appbar {
+    --mud-appbar-scrollbar-left: 0px;
+    left: var(--mud-appbar-fixed-scrollbar-left);
+    margin-left: var($left-width);
+    width: calc(100% - var($left-width));
+    max-width: calc(100% - var($left-width) - var(--mud-appbar-fixed-scrollbar-left));
+  }
+
+  &-right.mud-drawer-right-#{$clip-right} .mud-appbar {
+    --mud-appbar-scrollbar-right: 0px;
+    right: var(--mud-appbar-fixed-scrollbar-right);
+    margin-right: var($right-width);
+    width: calc(100% - var($right-width));
+    max-width: calc(100% - var($right-width) - var(--mud-appbar-fixed-scrollbar-right));
+  }
+
+  &-left.mud-drawer-left-#{$clip-left}#{&}-right.mud-drawer-right-#{$clip-right} .mud-appbar {
+    --mud-appbar-scrollbar-left: 0px;
+    --mud-appbar-scrollbar-right: 0px;
+    left: var(--mud-appbar-fixed-scrollbar-left);
+    right: var(--mud-appbar-fixed-scrollbar-right);
+    margin-left: var($left-width);
+    margin-right: var($right-width);
+    width: calc(100% - var($left-width) - var($right-width));
+    max-width: calc(100% - var($left-width) - var($right-width) - var(--mud-appbar-fixed-scrollbar-left) - var(--mud-appbar-fixed-scrollbar-right));
+  }
+}
+
 .mud-drawer-open {
   &-responsive {
     @each $breakpoint in map.keys($breakpoints) {
       &-#{$breakpoint} {
         @media (min-width: map.get($breakpoints, $breakpoint)) {
-          &-left.mud-drawer-left-clipped-never .mud-appbar {
-            margin-left: var(--mud-drawer-width-left);
-            width: calc(100% - var(--mud-drawer-width-left));
-          }
-
-          &-right.mud-drawer-right-clipped-never .mud-appbar {
-            margin-right: var(--mud-drawer-width-right);
-            width: calc(100% - var(--mud-drawer-width-right));
-          }
-
-          &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-            margin-left: var(--mud-drawer-width-left);
-            margin-right: var(--mud-drawer-width-right);
-            width: calc(100% - var(--mud-drawer-width-left) - var(--mud-drawer-width-right));
-          }
+          @include appbar-drawer-offset(--mud-drawer-width-left, --mud-drawer-width-right, clipped-never, clipped-never);
         }
       }
     }
   }
 
   &-persistent {
-    &-left.mud-drawer-left-clipped-never .mud-appbar {
-      margin-left: var(--mud-drawer-width-left);
-      width: calc(100% - var(--mud-drawer-width-left));
-    }
-
-    &-right.mud-drawer-right-clipped-never .mud-appbar {
-      margin-right: var(--mud-drawer-width-right);
-      width: calc(100% - var(--mud-drawer-width-right));
-    }
-
-    &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-      margin-left: var(--mud-drawer-width-left);
-      margin-right: var(--mud-drawer-width-right);
-      width: calc(100% - var(--mud-drawer-width-left) - var(--mud-drawer-width-right));
-    }
+    @include appbar-drawer-offset(--mud-drawer-width-left, --mud-drawer-width-right, clipped-never, clipped-never);
   }
 
   &-mini {
     @each $breakpoint in map.keys($breakpoints) {
       &-#{$breakpoint} {
         @media (min-width: map.get($breakpoints, $breakpoint)) {
-          &-left.mud-drawer-left-clipped-never .mud-appbar {
-            margin-left: var(--mud-drawer-width-left);
-            width: calc(100% - var(--mud-drawer-width-left));
-          }
-
-          &-right.mud-drawer-right-clipped-never .mud-appbar {
-            margin-right: var(--mud-drawer-width-right);
-            width: calc(100% - var(--mud-drawer-width-right));
-          }
-
-          &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-            margin-left: var(--mud-drawer-width-left);
-            margin-right: var(--mud-drawer-width-right);
-            width: calc(100% - var(--mud-drawer-width-left) - var(--mud-drawer-width-right));
-          }
+          @include appbar-drawer-offset(--mud-drawer-width-left, --mud-drawer-width-right, clipped-never, clipped-never);
         }
       }
     }
 
     @each $always-breakpoint in (none, always) {
       &-#{$always-breakpoint} {
-        &-left.mud-drawer-left-clipped-never .mud-appbar {
-          margin-left: var(--mud-drawer-width-left);
-          width: calc(100% - var(--mud-drawer-width-left));
-        }
-
-        &-right.mud-drawer-right-clipped-never .mud-appbar {
-          margin-right: var(--mud-drawer-width-right);
-          width: calc(100% - var(--mud-drawer-width-right));
-        }
-
-        &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-          margin-left: var(--mud-drawer-width-left);
-          margin-right: var(--mud-drawer-width-right);
-          width: calc(100% - var(--mud-drawer-width-left) - var(--mud-drawer-width-right));
-        }
+        @include appbar-drawer-offset(--mud-drawer-width-left, --mud-drawer-width-right, clipped-never, clipped-never);
       }
     }
   }
@@ -149,59 +134,17 @@
 .mud-drawer-close-mini {
   @each $breakpoint in map.keys($breakpoints) {
     &-#{$breakpoint} {
-      &-left.mud-drawer-left-clipped-never .mud-appbar {
-        margin-left: var(--mud-drawer-width-mini-left);
-        width: calc(100% - var(--mud-drawer-width-mini-left));
-      }
-
-      &-right.mud-drawer-right-clipped-never .mud-appbar {
-        margin-right: var(--mud-drawer-width-mini-right);
-        width: calc(100% - var(--mud-drawer-width-mini-right));
-      }
-
-      &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-        margin-left: var(--mud-drawer-width-mini-left);
-        margin-right: var(--mud-drawer-width-mini-right);
-        width: calc(100% - var(--mud-drawer-width-mini-left) - var(--mud-drawer-width-mini-right));
-      }
+      @include appbar-drawer-offset(--mud-drawer-width-mini-left, --mud-drawer-width-mini-right, clipped-never, clipped-never);
 
       @media (max-width: map.get($breakpoints, $breakpoint)) {
-        &-left.mud-drawer-left-clipped-docked .mud-appbar {
-          margin-left: var(--mud-drawer-width-mini-left);
-          width: calc(100% - var(--mud-drawer-width-mini-left));
-        }
-
-        &-right.mud-drawer-right-clipped-docked .mud-appbar {
-          margin-right: var(--mud-drawer-width-mini-right);
-          width: calc(100% - var(--mud-drawer-width-mini-right));
-        }
-
-        &-left.mud-drawer-left-clipped-docked#{&}-right.mud-drawer-right-clipped-docked .mud-appbar {
-          margin-left: var(--mud-drawer-width-mini-left);
-          margin-right: var(--mud-drawer-width-mini-right);
-          width: calc(100% - var(--mud-drawer-width-mini-left) - var(--mud-drawer-width-mini-right));
-        }
+        @include appbar-drawer-offset(--mud-drawer-width-mini-left, --mud-drawer-width-mini-right, clipped-docked, clipped-docked);
       }
     }
   }
 
   @each $always-breakpoint in (none, always) {
     &-#{$always-breakpoint} {
-      &-left.mud-drawer-left-clipped-never .mud-appbar {
-        margin-left: var(--mud-drawer-width-mini-left);
-        width: calc(100% - var(--mud-drawer-width-mini-left));
-      }
-
-      &-right.mud-drawer-right-clipped-never .mud-appbar {
-        margin-right: var(--mud-drawer-width-mini-right);
-        width: calc(100% - var(--mud-drawer-width-mini-right));
-      }
-
-      &-left.mud-drawer-left-clipped-never#{&}-right.mud-drawer-right-clipped-never .mud-appbar {
-        margin-left: var(--mud-drawer-width-mini-left);
-        margin-right: var(--mud-drawer-width-mini-right);
-        width: calc(100% - var(--mud-drawer-width-mini-left) - var(--mud-drawer-width-mini-right));
-      }
+      @include appbar-drawer-offset(--mud-drawer-width-mini-left, --mud-drawer-width-mini-right, clipped-never, clipped-never);
     }
   }
 }

@@ -14,6 +14,8 @@
     bottom: 0;
     left: 0;
     right: 0;
+    padding-left: var(--mud-scrollbar-width-left, 0px);
+    padding-right: var(--mud-scrollbar-width-right, 0px);
   }
 }
 
@@ -22,6 +24,8 @@
   inset-inline-end: 8px;
   bottom: 4.5rem;
   z-index: var(--mud-zindex-appbar);
+  margin-left: var(--mud-scrollbar-width-left, 0px);
+  margin-right: var(--mud-scrollbar-width-right, 0px);
 }
 
 .mud-nav-bar-item {

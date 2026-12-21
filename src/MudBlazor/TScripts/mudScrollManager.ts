@@ -2,6 +2,20 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+interface SavedStyle {
+    element: HTMLElement;
+    property: string;
+    value: string;
+    priority: string;
+}
+
+interface LockState {
+    count: number;
+    lockclass: string;
+    savedStyles: SavedStyle[];
+    unfixedAppBars: HTMLElement[];
+}
+
 function hasStableScrollbarGutter(style: CSSStyleDeclaration): boolean {
     const gutter = style.scrollbarGutter || style.getPropertyValue?.('scrollbar-gutter') || '';
     return gutter.includes('stable');
@@ -20,6 +34,12 @@ function locksViewport(element: HTMLElement): boolean {
     return (!root.overflowX || root.overflowX === 'visible') && (!root.overflowY || root.overflowY === 'visible');
 }
 
+function isLeftScrollbar(): boolean {
+    const root = document.documentElement;
+    const marginLeft = Number.parseFloat(window.getComputedStyle(root).marginLeft) || 0;
+    return Math.round(root.getBoundingClientRect().left - marginLeft) + root.scrollLeft > 0;
+}
+
 function getScrollbarWidth(element: HTMLElement, viewport: boolean): number {
     const style = window.getComputedStyle(viewport ? document.documentElement : element);
     if (hasStableScrollbarGutter(style)) {
@@ -35,28 +55,101 @@ function getScrollbarWidth(element: HTMLElement, viewport: boolean): number {
     return Math.max(0, Math.floor(element.offsetWidth - element.clientWidth - borderWidth));
 }
 
-function lockViewport(element: HTMLElement, lockclass: string, scrollbarWidth: number): HTMLElement[] {
-    const padding = Number.parseFloat(window.getComputedStyle(element).paddingRight) || 0;
-    const toolbars = element.querySelectorAll<HTMLElement>('.mud-appbar-fixed-top > .mud-toolbar-appbar, .mud-appbar-fixed-bottom > .mud-toolbar-appbar');
-    const measurements = Array.from(toolbars)
-        .filter(toolbar => window.getComputedStyle(toolbar.parentElement!).position === 'fixed')
-        .map(toolbar => {
-            const style = window.getComputedStyle(toolbar);
-            const margins = (Number.parseFloat(style.marginLeft) || 0) + (Number.parseFloat(style.marginRight) || 0);
-            return { toolbar, width: toolbar.offsetWidth, margins };
+function isViewportPositioned(element: HTMLElement): boolean {
+    const position = window.getComputedStyle(element).position;
+    if (position === 'fixed') {
+        return true;
+    }
+    if (position !== 'absolute') {
+        return false;
+    }
+
+    const offsetParent = element.offsetParent;
+    if (!offsetParent || offsetParent === document.documentElement) {
+        return true;
+    }
+    return offsetParent === document.body && window.getComputedStyle(document.body).position === 'static';
+}
+
+function saveAndSetStyle(savedStyles: SavedStyle[], element: HTMLElement, property: string, value: string, priority: string) {
+    savedStyles.push({
+        element,
+        property,
+        value: element.style.getPropertyValue(property),
+        priority: element.style.getPropertyPriority(property),
+    });
+    element.style.setProperty(property, value, priority);
+}
+
+function lockViewport(element: HTMLElement, lockclass: string, scrollbarWidth: number): Pick<LockState, 'savedStyles' | 'unfixedAppBars'> {
+    const leftScrollbar = isLeftScrollbar();
+    const paddingProp = leftScrollbar ? 'padding-left' : 'padding-right';
+    const sideVar = leftScrollbar ? '--mud-scrollbar-width-left' : '--mud-scrollbar-width-right';
+    const appbarSideVar = leftScrollbar ? '--mud-appbar-scrollbar-left' : '--mud-appbar-scrollbar-right';
+
+    const elementStyle = window.getComputedStyle(element);
+    const elementPrePadding = Number.parseFloat(elementStyle.getPropertyValue(paddingProp)) || 0;
+    const elementPrePriority = element.style.getPropertyPriority(paddingProp);
+
+    const appbars = Array.from(element.querySelectorAll<HTMLElement>('.mud-appbar-fixed-top, .mud-appbar-fixed-bottom'));
+    const unfixedAppBars: HTMLElement[] = [];
+    const trackedAppBars: Array<{
+        appbar: HTMLElement;
+        preWidth: number;
+        preLeft: number;
+        prePadding: number;
+        prePriority: string;
+        drawerHandled: boolean;
+    }> = [];
+
+    for (const appbar of appbars) {
+        if (!isViewportPositioned(appbar)) {
+            unfixedAppBars.push(appbar);
+            continue;
+        }
+        const style = window.getComputedStyle(appbar);
+        trackedAppBars.push({
+            appbar,
+            preWidth: appbar.offsetWidth,
+            preLeft: appbar.getBoundingClientRect().left,
+            prePadding: Number.parseFloat(style.getPropertyValue(paddingProp)) || 0,
+            prePriority: appbar.style.getPropertyPriority(paddingProp),
+            drawerHandled: style.getPropertyValue(appbarSideVar).trim() === '0px',
         });
+    }
+
+    const savedStyles: SavedStyle[] = [];
+    for (const appbar of unfixedAppBars) {
+        appbar.classList.add('mud-scroll-lock-unfixed');
+    }
 
     element.style.setProperty('--mud-scrollbar-width', `${scrollbarWidth}px`);
-    element.style.setProperty('--mud-scroll-lock-padding', `${padding + scrollbarWidth}px`);
+    element.style.setProperty(sideVar, `${scrollbarWidth}px`);
+    saveAndSetStyle(savedStyles, element, paddingProp, `${elementPrePadding + scrollbarWidth}px`, elementPrePriority);
     element.classList.add(lockclass, 'mud-scroll-lock-viewport');
 
-    // Read all widths before writing styles. Fixed widths and app-provided lock styles may already fit.
-    const expanded = measurements.filter(({ toolbar, width }) => toolbar.offsetWidth > width);
-    return expanded.map(({ toolbar, width, margins }) => {
-        toolbar.style.setProperty('--mud-toolbar-offset', `${window.innerWidth - width}px`);
-        toolbar.style.setProperty('--mud-toolbar-margins', `${margins}px`);
-        return toolbar;
-    });
+    // Read post-lock geometry for all fixed AppBars before writing inline fallback styles.
+    const postStates = trackedAppBars.map(item => ({
+        ...item,
+        postWidth: item.appbar.offsetWidth,
+        postLeft: item.appbar.getBoundingClientRect().left,
+        postPadding: Number.parseFloat(window.getComputedStyle(item.appbar).getPropertyValue(paddingProp)) || 0,
+    }));
+
+    for (const item of postStates) {
+        if (item.drawerHandled) {
+            continue;
+        }
+        const changed = item.postWidth > item.preWidth || Math.abs(item.postLeft - item.preLeft) >= 0.5;
+        if (!changed) {
+            item.appbar.classList.add('mud-scroll-lock-unfixed');
+            unfixedAppBars.push(item.appbar);
+        } else if (item.postPadding < item.prePadding + scrollbarWidth - 0.5) {
+            saveAndSetStyle(savedStyles, item.appbar, paddingProp, `${item.prePadding + scrollbarWidth}px`, item.prePriority);
+        }
+    }
+
+    return { savedStyles, unfixedAppBars };
 }
 
 /**
@@ -64,7 +157,7 @@ function lockViewport(element: HTMLElement, lockclass: string, scrollbarWidth: n
  * Centralizes DOM/container edge cases such as lock nesting and container fallbacks.
  */
 export default class MudScrollManager {
-    #toolbars: HTMLElement[] = [];
+    #locks = new Map<HTMLElement, LockState>();
     _lockCount = 0; // internal tracking for the # of overlay locks
 
     /**
@@ -141,19 +234,30 @@ export default class MudScrollManager {
      * Adds a scroll-lock class with lock counting to support nested overlays.
      */
     lockScroll(selector: string, lockclass: string) {
-        if (this._lockCount === 0) {
-            const element = (document.querySelector(selector) || document.body) as HTMLElement;
-            const viewport = locksViewport(element);
-            const scrollbarWidth = getScrollbarWidth(element, viewport);
-
-            if (scrollbarWidth === 0) {
-                element.classList.add(lockclass + "-no-padding");
-            } else if (viewport && lockclass === 'scroll-locked') {
-                this.#toolbars = lockViewport(element, lockclass, scrollbarWidth);
-            } else {
-                element.classList.add(lockclass);
-            }
+        const element = (document.querySelector(selector) || document.body) as HTMLElement;
+        const existing = this.#locks.get(element);
+        if (existing) {
+            existing.count++;
+            this._lockCount++;
+            return;
         }
+
+        const viewport = locksViewport(element);
+        const scrollbarWidth = getScrollbarWidth(element, viewport);
+        let state: LockState;
+
+        if (scrollbarWidth === 0) {
+            element.classList.add(lockclass + "-no-padding");
+            state = { count: 1, lockclass, savedStyles: [], unfixedAppBars: [] };
+        } else if (viewport && lockclass === 'scroll-locked') {
+            const { savedStyles, unfixedAppBars } = lockViewport(element, lockclass, scrollbarWidth);
+            state = { count: 1, lockclass, savedStyles, unfixedAppBars };
+        } else {
+            element.classList.add(lockclass);
+            state = { count: 1, lockclass, savedStyles: [], unfixedAppBars: [] };
+        }
+
+        this.#locks.set(element, state);
         this._lockCount++;
     }
 
@@ -161,18 +265,33 @@ export default class MudScrollManager {
      * Removes one scroll lock and unlocks when the lock count reaches zero.
      */
     unlockScroll(selector: string, lockclass: string) {
+        const element = (document.querySelector(selector) || document.body) as HTMLElement;
+        const state = this.#locks.get(element);
         this._lockCount = Math.max(0, this._lockCount - 1); // subtract 1 or stop at 0
-        if (this._lockCount === 0) {
-            const element = (document.querySelector(selector) || document.body) as HTMLElement;
+
+        if (!state) {
             // Remove both lock classes so an unlock always clears whichever path locked the element.
             element.classList.remove(lockclass, lockclass + "-no-padding", 'mud-scroll-lock-viewport');
+            return;
+        }
+
+        state.count--;
+        if (state.count === 0) {
+            this.#locks.delete(element);
+            element.classList.remove(state.lockclass, state.lockclass + "-no-padding", lockclass, lockclass + "-no-padding", 'mud-scroll-lock-viewport');
             element.style.removeProperty('--mud-scrollbar-width');
-            element.style.removeProperty('--mud-scroll-lock-padding');
-            for (const toolbar of this.#toolbars) {
-                toolbar.style.removeProperty('--mud-toolbar-offset');
-                toolbar.style.removeProperty('--mud-toolbar-margins');
+            element.style.removeProperty('--mud-scrollbar-width-left');
+            element.style.removeProperty('--mud-scrollbar-width-right');
+            for (const saved of state.savedStyles) {
+                if (saved.value) {
+                    saved.element.style.setProperty(saved.property, saved.value, saved.priority);
+                } else {
+                    saved.element.style.removeProperty(saved.property);
+                }
             }
-            this.#toolbars = [];
+            for (const appbar of state.unfixedAppBars) {
+                appbar.classList.remove('mud-scroll-lock-unfixed');
+            }
         }
     }
 

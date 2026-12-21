@@ -9,52 +9,52 @@
 
   &.mud-fab-anchor-top-left {
     top: 16px;
-    left: 16px;
+    left: calc(16px + var(--mud-scrollbar-width-left, 0px));
   }
 
   &.mud-fab-anchor-top-center {
     top: 16px;
-    left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
+    left: calc(50% + (var(--mud-scrollbar-width-left, 0px) - var(--mud-scrollbar-width-right, 0px)) / 2);
     transform: translateX(-50%);
   }
 
   &.mud-fab-anchor-top-right {
     top: 16px;
-    right: calc(16px + var(--mud-scrollbar-width, 0px));
+    right: calc(16px + var(--mud-scrollbar-width-right, 0px));
   }
 
   &.mud-fab-anchor-center-left {
     top: 50%;
-    left: 16px;
+    left: calc(16px + var(--mud-scrollbar-width-left, 0px));
     transform: translateY(-50%);
   }
 
   &.mud-fab-anchor-center-center {
     top: 50%;
-    left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
+    left: calc(50% + (var(--mud-scrollbar-width-left, 0px) - var(--mud-scrollbar-width-right, 0px)) / 2);
     transform: translate(-50%, -50%);
   }
 
   &.mud-fab-anchor-center-right {
     top: 50%;
-    right: calc(16px + var(--mud-scrollbar-width, 0px));
+    right: calc(16px + var(--mud-scrollbar-width-right, 0px));
     transform: translateY(-50%);
   }
 
   &.mud-fab-anchor-bottom-left {
     bottom: 16px;
-    left: 16px;
+    left: calc(16px + var(--mud-scrollbar-width-left, 0px));
   }
 
   &.mud-fab-anchor-bottom-center {
     bottom: 16px;
-    left: calc(50% - var(--mud-scrollbar-width, 0px) / 2);
+    left: calc(50% + (var(--mud-scrollbar-width-left, 0px) - var(--mud-scrollbar-width-right, 0px)) / 2);
     transform: translateX(-50%);
   }
 
   &.mud-fab-anchor-bottom-right {
     bottom: 16px;
-    right: calc(16px + var(--mud-scrollbar-width, 0px));
+    right: calc(16px + var(--mud-scrollbar-width-right, 0px));
   }
 
   .mud-fab-menu {

@@ -8,24 +8,37 @@
   scrollbar-gutter: stable;
 }
 
-.scroll-locked.mud-scroll-lock-viewport {
-  padding-right: var(--mud-scroll-lock-padding);
+:where(.scroll-locked.mud-scroll-lock-viewport .mud-appbar:is(.mud-appbar-fixed-top, .mud-appbar-fixed-bottom):not(.mud-scroll-lock-unfixed)) {
+  padding-left: var(--mud-appbar-scrollbar-left, var(--mud-scrollbar-width-left, 0px));
+  padding-right: var(--mud-appbar-scrollbar-right, var(--mud-scrollbar-width-right, 0px));
 }
 
-// Never subtract more than the scrollbar, even when a drawer closes at a breakpoint.
-:where(.mud-scroll-lock-viewport .mud-toolbar-appbar) {
-  --mud-toolbar-growth: clamp(0px, 100% - var(--mud-toolbar-margins) - 100vw + var(--mud-toolbar-offset), var(--mud-scrollbar-width));
-  max-width: calc(100% - var(--mud-toolbar-margins) - var(--mud-toolbar-growth));
-
-  // In RTL the flex container aligns the narrowed toolbar to the right.
-  &:dir(rtl) {
-    right: var(--mud-toolbar-growth);
-  }
-}
-
-// Changing right would animate the drawer. A transform would reposition fixed descendants.
+// Changing right/left would animate the drawer. A transform would reposition fixed descendants.
 :where(.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed.mud-drawer-pos-right:is(.mud-drawer--open, .mud-drawer-mini):not(.mud-drawer-temporary)) {
-  margin-right: var(--mud-scrollbar-width);
+  margin-right: var(--mud-scrollbar-width-right, 0px);
+}
+
+:where(.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed.mud-drawer-pos-left:is(.mud-drawer--open, .mud-drawer-mini):not(.mud-drawer-temporary)) {
+  margin-left: var(--mud-scrollbar-width-left, 0px);
+}
+
+// Temporary drawers reset margin with !important in _drawer.scss.
+.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed.mud-drawer-temporary.mud-drawer-pos-right.mud-drawer--open {
+  margin-right: var(--mud-scrollbar-width-right, 0px) !important;
+}
+
+.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed.mud-drawer-temporary.mud-drawer-pos-left.mud-drawer--open {
+  margin-left: var(--mud-scrollbar-width-left, 0px) !important;
+}
+
+:where(.scroll-locked.mud-scroll-lock-viewport .mud-drawer-fixed:is(.mud-drawer-pos-top, .mud-drawer-pos-bottom).mud-drawer--open) {
+  padding-left: var(--mud-scrollbar-width-left, 0px);
+  padding-right: var(--mud-scrollbar-width-right, 0px);
+}
+
+:where(.scroll-locked.mud-scroll-lock-viewport .mud-scroll-to-top) {
+  margin-left: var(--mud-scrollbar-width-left, 0px);
+  margin-right: var(--mud-scrollbar-width-right, 0px);
 }
 
 .mud-scroll-to-top {
@@ -35,7 +48,7 @@
 
   &.visible {
     bottom: 16px;
-    right: calc(16px + var(--mud-scrollbar-width, 0px));
+    right: 16px;
     opacity: 1;
     transition: transform 0.5s;
     flex: 1;
@@ -43,7 +56,7 @@
 
   &.hidden {
     bottom: 16px;
-    right: calc(16px + var(--mud-scrollbar-width, 0px));
+    right: 16px;
     opacity: 0;
     transition: all 0.5s;
     visibility: hidden;
