@@ -348,5 +348,16 @@ namespace UtilityTests
 
             result.Should().Be("first second");
         }
+
+        [Test]
+        public void AddClass_With_Null_Before_AddValue_Does_Not_Insert_Separator()
+        {
+            var result = new CssBuilder("first")
+                .AddClass((string?)null)
+                .AddValue("second")
+                .Build();
+
+            result.Should().Be("firstsecond");
+        }
     }
 }
