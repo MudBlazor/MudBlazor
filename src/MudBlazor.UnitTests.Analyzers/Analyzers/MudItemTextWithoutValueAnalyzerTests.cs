@@ -63,6 +63,8 @@ public class MudItemTextWithoutValueAnalyzerTests
             ("MudListItem", "int"),
             ("MudListItem", "int"),
             ("MudListItem", "int"),
+            ("MudListItem", "int"),
+            ("MudListItem", "int"),
             ("MudListItem", "object"),
             ("MudChip", "Color"),
             ("MudChip", "Color"),
@@ -99,7 +101,7 @@ public class MudItemTextWithoutValueAnalyzerTests
             .ToList();
 
         lines.Should().Contain(12, "foreach item with @label should map to its exact Razor line");
-        lines.Should().Contain(45, "ItemTemplate item with @context.Text should map to its exact Razor line");
+        lines.Should().Contain(48, "ItemTemplate item with @context.Text should map to its exact Razor line");
     }
 
     [Test]
@@ -144,7 +146,7 @@ public class MudItemTextWithoutValueAnalyzerTests
             .Where(d => d.Properties[MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.ComponentNamePropertyKey] != "MudToggleItem")
             .ToList();
 
-        nonToggleDiagnostics.Should().HaveCount(12);
+        nonToggleDiagnostics.Should().HaveCount(14);
         foreach (var diagnostic in nonToggleDiagnostics)
         {
             diagnostic.DefaultSeverity.Should().Be(DiagnosticSeverity.Warning);

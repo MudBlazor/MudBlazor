@@ -74,12 +74,27 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
         TreeView = 1 << 2
     }
 
+    private readonly struct SelectableContext
+    {
+        public static readonly SelectableContext None = default;
+
+        public SelectableContext(SelectableContainers containers, ITypeSymbol? selectableListType)
+        {
+            Containers = containers;
+            SelectableListType = selectableListType;
+        }
+
+        public SelectableContainers Containers { get; }
+        public ITypeSymbol? SelectableListType { get; }
+    }
+
     private sealed class OpenComponentState
     {
         public INamedTypeSymbol? Component { get; set; }
         public TrackedItemKind Kind { get; set; }
         public ITypeSymbol? TypeArg { get; set; }
         public SelectableContainers ContainerKind { get; set; }
+        public ITypeSymbol? ContainerTypeArg { get; set; }
         public bool ContainerHasSelection { get; set; }
         public IInvocationOperation? TextInvocation { get; set; }
         public bool HasValue { get; set; }
@@ -87,6 +102,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
         public List<IOperation>? DeferredArguments { get; set; }
 
         public SelectableContainers LastContainerKind { get; set; }
+        public ITypeSymbol? LastContainerTypeArg { get; set; }
         public bool LastContainerHasSelection { get; set; }
 
         public void ResetCurrent()
@@ -95,6 +111,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             Kind = TrackedItemKind.None;
             TypeArg = null;
             ContainerKind = SelectableContainers.None;
+            ContainerTypeArg = null;
             ContainerHasSelection = false;
             TextInvocation = null;
             HasValue = false;
@@ -155,7 +172,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                         (IBlockOperation)context.Operation,
                         classSymbol.ToDisplayString(),
                         typeSubstitution: null,
-                        enclosingSelectable: SelectableContainers.None,
+                        enclosingSelectable: SelectableContext.None,
                         reportLocationOverride: null);
                 }
             }
@@ -186,7 +203,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             IOperation operation,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             if (operation is IBlockOperation block)
@@ -201,12 +218,12 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        private (SelectableContainers ContainerKind, bool HasSelectionParameter) TraverseBlock(
+        private (SelectableContainers ContainerKind, ITypeSymbol? ContainerTypeArg, bool HasSelectionParameter) TraverseBlock(
             OperationAnalysisContext context,
             IBlockOperation block,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             var state = new OpenComponentState();
@@ -235,7 +252,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 }
             }
 
-            return (state.LastContainerKind, state.LastContainerHasSelection);
+            return (state.LastContainerKind, state.LastContainerTypeArg, state.LastContainerHasSelection);
         }
 
         private void HandleRenderTreeBuilderInvocation(
@@ -245,7 +262,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             OpenComponentState state,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
@@ -284,7 +301,9 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             }
 
             state.Component = componentType;
-            state.ContainerKind = GetContainerKind(componentType);
+            var (containerKind, containerTypeArg) = GetContainer(componentType, typeSubstitution);
+            state.ContainerKind = containerKind;
+            state.ContainerTypeArg = containerTypeArg;
             if (TryGetTrackedItem(componentType, typeSubstitution, out var kind, out var typeArg))
             {
                 state.Kind = kind;
@@ -297,7 +316,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             OpenComponentState state,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             if (state.Component is not null
@@ -318,10 +337,11 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             if (state.ContainerKind != SelectableContainers.None)
             {
                 state.LastContainerKind = state.ContainerKind;
+                state.LastContainerTypeArg = state.ContainerTypeArg;
                 state.LastContainerHasSelection = state.ContainerHasSelection;
             }
 
-            var childSelectable = UpdateSelectableContainers(enclosingSelectable, state.ContainerKind, state.ContainerHasSelection);
+            var childSelectable = UpdateSelectableContext(enclosingSelectable, state.ContainerKind, state.ContainerTypeArg, state.ContainerHasSelection);
             if (state.DeferredArguments is not null)
             {
                 foreach (var arg in state.DeferredArguments)
@@ -340,7 +360,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             OpenComponentState state,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             if (state.Component is null)
@@ -397,7 +417,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             IMethodSymbol targetMethod,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             var childSelectable = enclosingSelectable;
@@ -409,14 +429,14 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 if (helperBlock is not null)
                 {
                     var substitution = BuildTypeSubstitution(targetMethod, typeSubstitution);
-                    var (helperContainerKind, helperHasSelection) = TraverseBlock(
+                    var (helperContainerKind, helperContainerTypeArg, helperHasSelection) = TraverseBlock(
                         context,
                         helperBlock,
                         className,
                         substitution,
                         enclosingSelectable,
                         reportLocationOverride ?? invocation);
-                    childSelectable = UpdateSelectableContainers(enclosingSelectable, helperContainerKind, helperHasSelection);
+                    childSelectable = UpdateSelectableContext(enclosingSelectable, helperContainerKind, helperContainerTypeArg, helperHasSelection);
                 }
             }
 
@@ -429,7 +449,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             IInvocationOperation invocation,
             string className,
             Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution,
-            SelectableContainers enclosingSelectable,
+            SelectableContext enclosingSelectable,
             IInvocationOperation? reportLocationOverride)
         {
             foreach (var argument in invocation.Arguments)
@@ -438,9 +458,10 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             }
         }
 
-        private static SelectableContainers UpdateSelectableContainers(
-            SelectableContainers enclosing,
+        private static SelectableContext UpdateSelectableContext(
+            SelectableContext enclosing,
             SelectableContainers containerKind,
+            ITypeSymbol? containerTypeArg,
             bool hasSelection)
         {
             if (containerKind == SelectableContainers.None)
@@ -448,12 +469,33 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 return enclosing;
             }
 
-            return hasSelection
-                ? enclosing | containerKind
-                : enclosing & ~containerKind;
+            if (containerKind == SelectableContainers.List)
+            {
+                if (hasSelection)
+                {
+                    return new SelectableContext(enclosing.Containers | SelectableContainers.List, containerTypeArg);
+                }
+
+                // Same-type nested MudList<T> inherits ParentList.TopLevelList and participates in root selection.
+                var inheritsListSelection = (enclosing.Containers & SelectableContainers.List) != 0
+                    && enclosing.SelectableListType is not null
+                    && containerTypeArg is not null
+                    && SymbolEqualityComparer.Default.Equals(enclosing.SelectableListType, containerTypeArg);
+
+                return inheritsListSelection
+                    ? enclosing
+                    : new SelectableContext(enclosing.Containers & ~SelectableContainers.List, null);
+            }
+
+            var updatedContainers = hasSelection
+                ? enclosing.Containers | containerKind
+                : enclosing.Containers & ~containerKind;
+            return new SelectableContext(updatedContainers, enclosing.SelectableListType);
         }
 
-        private SelectableContainers GetContainerKind(INamedTypeSymbol componentType)
+        private (SelectableContainers Kind, ITypeSymbol? TypeArg) GetContainer(
+            INamedTypeSymbol componentType,
+            Dictionary<ITypeParameterSymbol, ITypeSymbol>? typeSubstitution)
         {
             var current = componentType;
             while (current is not null)
@@ -461,23 +503,26 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 var original = current.OriginalDefinition;
                 if (_mudListType is not null && original.IsEqualTo(_mudListType, _symbolComparer))
                 {
-                    return SelectableContainers.List;
+                    var typeArg = current.TypeArguments.Length == 1
+                        ? ResolveType(current.TypeArguments[0], typeSubstitution)
+                        : null;
+                    return (SelectableContainers.List, typeArg);
                 }
 
                 if (_mudChipSetType is not null && original.IsEqualTo(_mudChipSetType, _symbolComparer))
                 {
-                    return SelectableContainers.ChipSet;
+                    return (SelectableContainers.ChipSet, null);
                 }
 
                 if (_mudTreeViewType is not null && original.IsEqualTo(_mudTreeViewType, _symbolComparer))
                 {
-                    return SelectableContainers.TreeView;
+                    return (SelectableContainers.TreeView, null);
                 }
 
                 current = current.BaseType;
             }
 
-            return SelectableContainers.None;
+            return (SelectableContainers.None, null);
         }
 
         private static bool IsSelectionParameter(string attributeName)
@@ -489,7 +534,7 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 || attributeName.Equals("SelectionMode", StringComparison.OrdinalIgnoreCase);
         }
 
-        private static bool ShouldReport(TrackedItemKind kind, ITypeSymbol typeArg, SelectableContainers enclosingSelectable)
+        private static bool ShouldReport(TrackedItemKind kind, ITypeSymbol typeArg, SelectableContext enclosingSelectable)
         {
             if (typeArg is IErrorTypeSymbol)
             {
@@ -504,9 +549,9 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
 
             var inSelectableParent = kind switch
             {
-                TrackedItemKind.ListItem => (enclosingSelectable & SelectableContainers.List) != 0,
-                TrackedItemKind.Chip => (enclosingSelectable & SelectableContainers.ChipSet) != 0,
-                TrackedItemKind.TreeViewItem => (enclosingSelectable & SelectableContainers.TreeView) != 0,
+                TrackedItemKind.ListItem => (enclosingSelectable.Containers & SelectableContainers.List) != 0,
+                TrackedItemKind.Chip => (enclosingSelectable.Containers & SelectableContainers.ChipSet) != 0,
+                TrackedItemKind.TreeViewItem => (enclosingSelectable.Containers & SelectableContainers.TreeView) != 0,
                 _ => false
             };
 

@@ -14,6 +14,9 @@
 </MudList>
 <MudList @bind-SelectedValue="_selectedInt">
     <MudListItem Text="Inferred Parent" />
+    <MudList T="int">
+        <MudListItem Text="Inferred Same-Type Nested List Item" />
+    </MudList>
 </MudList>
 <MudList T="object" @bind-SelectedValue="_selectedObject">
     <MudListItem Text="Object Item" />
@@ -80,9 +83,22 @@
         </NestedList>
     </MudListItem>
     <MudList T="int">
-        <MudListItem Text="Inner Non-Selectable" />
+        <MudListItem Text="Same-Type Nested Inherits Selection" />
+    </MudList>
+    <MudList T="long">
+        <MudListItem Text="Different-Type Nested Is Independent" />
     </MudList>
 </MudList>
+<MudChipSet T="Color" @bind-SelectedValue="_selectedColor">
+    <MudChipSet T="Color">
+        <MudChip Text="Independent Nested Chip" />
+    </MudChipSet>
+</MudChipSet>
+<MudTreeView T="int" @bind-SelectedValue="_selectedInt">
+    <MudTreeView T="int">
+        <MudTreeViewItem Text="Independent Nested Tree Item" />
+    </MudTreeView>
+</MudTreeView>
 <MudChipSet T="string" @bind-SelectedValue="_selectedString">
     <MudChip Text="Active" />
 </MudChipSet>
