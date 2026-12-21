@@ -275,8 +275,8 @@ namespace MudBlazor
                 attributes.TryAdd("aria-describedby", describedBy);
             }
 
-            attributes.TryAdd("aria-invalid", HasErrors.ToString().ToLowerInvariant());
-            attributes.TryAdd("aria-required", Required.ToString().ToLowerInvariant());
+            attributes.TryAdd("aria-invalid", HasErrors ? "true" : "false");
+            attributes.TryAdd("aria-required", Required ? "true" : "false");
 
             // The presenter is a div, so the native disabled attribute on the hidden input no longer
             // conveys the disabled state to assistive tech; mirror it as aria-disabled.
