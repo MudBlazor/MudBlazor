@@ -104,12 +104,25 @@ public sealed class MudConflictingValueTextAnalyzer : DiagnosticAnalyzer
             }
         }
 
+        private sealed class OpenComponentState
+        {
+            public ITypeSymbol? Component { get; private set; }
+            public IInvocationOperation? TextInvocation { get; set; }
+            public IInvocationOperation? ValueInvocation { get; set; }
+            public string? ConflictingValueParameter { get; set; }
+
+            public void Reset(ITypeSymbol? component = null)
+            {
+                Component = component;
+                TextInvocation = null;
+                ValueInvocation = null;
+                ConflictingValueParameter = null;
+            }
+        }
+
         private void TraverseBlock(OperationAnalysisContext context, IBlockOperation block, string className, IInvocationOperation? reportLocationOverride)
         {
-            ITypeSymbol? currentComponent = null;
-            IInvocationOperation? textInvocation = null;
-            IInvocationOperation? valueInvocation = null;
-            string? conflictingValueParameter = null;
+            var state = new OpenComponentState();
 
             foreach (var operation in block.Operations)
             {
@@ -122,62 +135,100 @@ public sealed class MudConflictingValueTextAnalyzer : DiagnosticAnalyzer
 
                 if (targetMethod.ContainingType.IsEqualTo(_renderTreeBuilderSymbol))
                 {
-                    if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
-                    {
-                        var componentType = targetMethod.TypeArguments[0];
-                        currentComponent = IsTrackedComponent(componentType) ? componentType : null;
-                        textInvocation = null;
-                        valueInvocation = null;
-                        conflictingValueParameter = null;
-                    }
-                    else if (string.Equals(targetMethod.Name, "CloseComponent", StringComparison.Ordinal))
-                    {
-                        if (currentComponent is not null && textInvocation is not null && conflictingValueParameter is not null)
-                        {
-                            Report(context, reportLocationOverride ?? textInvocation, reportLocationOverride is null ? valueInvocation : null, currentComponent.Name, conflictingValueParameter, className);
-                        }
-
-                        currentComponent = null;
-                        textInvocation = null;
-                        valueInvocation = null;
-                        conflictingValueParameter = null;
-                    }
-                    else if (currentComponent is not null && targetMethod.Name is "AddAttribute" or "AddComponentParameter")
-                    {
-                        if (targetMethod.Parameters.Length >= 2 && targetMethod.Parameters[1].Type.IsString())
-                        {
-                            var nameConstant = invocation.Arguments[1].Value.ConstantValue;
-                            if (nameConstant.HasValue && nameConstant.Value is string attributeName)
-                            {
-                                if (string.Equals(attributeName, "Text", StringComparison.OrdinalIgnoreCase))
-                                {
-                                    textInvocation = invocation;
-                                }
-                                else if (conflictingValueParameter is null && TryGetPrimaryValueParameter(currentComponent, attributeName, out var canonicalName))
-                                {
-                                    conflictingValueParameter = canonicalName;
-                                    valueInvocation = invocation;
-                                }
-                            }
-                        }
-                    }
+                    HandleRenderTreeBuilderInvocation(context, invocation, targetMethod, state, className, reportLocationOverride);
                 }
                 else if (string.Equals(targetMethod.ContainingType.MetadataName, "TypeInference", StringComparison.Ordinal))
                 {
-                    var method = GetDeclarationInFilterTree(context, targetMethod);
-                    if (method is not null)
-                    {
-                        var op = context.Compilation.GetSemanticModel(method.SyntaxTree).GetOperation(method);
-                        if (op is not null)
-                        {
-                            var helperBlock = op.ChildOperations.OfType<IBlockOperation>().SingleOrDefault();
-                            if (helperBlock is not null)
-                            {
-                                TraverseBlock(context, helperBlock, className, reportLocationOverride ?? invocation);
-                            }
-                        }
-                    }
+                    HandleTypeInferenceInvocation(context, invocation, targetMethod, className, reportLocationOverride);
                 }
+            }
+        }
+
+        private void HandleRenderTreeBuilderInvocation(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            IMethodSymbol targetMethod,
+            OpenComponentState state,
+            string className,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (string.Equals(targetMethod.Name, "OpenComponent", StringComparison.Ordinal) && targetMethod.TypeArguments.Length == 1)
+            {
+                var componentType = targetMethod.TypeArguments[0];
+                state.Reset(IsTrackedComponent(componentType) ? componentType : null);
+            }
+            else if (string.Equals(targetMethod.Name, "CloseComponent", StringComparison.Ordinal))
+            {
+                HandleCloseComponent(context, state, className, reportLocationOverride);
+            }
+            else if (state.Component is not null
+                && targetMethod.Name is "AddAttribute" or "AddComponentParameter"
+                && targetMethod.Parameters.Length >= 2
+                && targetMethod.Parameters[1].Type.IsString())
+            {
+                HandleAttributeInvocation(invocation, state);
+            }
+        }
+
+        private static void HandleCloseComponent(
+            OperationAnalysisContext context,
+            OpenComponentState state,
+            string className,
+            IInvocationOperation? reportLocationOverride)
+        {
+            if (state.Component is not null && state.TextInvocation is not null && state.ConflictingValueParameter is not null)
+            {
+                Report(
+                    context,
+                    reportLocationOverride ?? state.TextInvocation,
+                    reportLocationOverride is null ? state.ValueInvocation : null,
+                    state.Component.Name,
+                    state.ConflictingValueParameter,
+                    className);
+            }
+
+            state.Reset();
+        }
+
+        private void HandleAttributeInvocation(IInvocationOperation invocation, OpenComponentState state)
+        {
+            var nameConstant = invocation.Arguments[1].Value.ConstantValue;
+            if (!nameConstant.HasValue || nameConstant.Value is not string attributeName)
+            {
+                return;
+            }
+
+            if (string.Equals(attributeName, "Text", StringComparison.OrdinalIgnoreCase))
+            {
+                state.TextInvocation = invocation;
+            }
+            else if (state.ConflictingValueParameter is null
+                && state.Component is not null
+                && TryGetPrimaryValueParameter(state.Component, attributeName, out var canonicalName))
+            {
+                state.ConflictingValueParameter = canonicalName;
+                state.ValueInvocation = invocation;
+            }
+        }
+
+        private void HandleTypeInferenceInvocation(
+            OperationAnalysisContext context,
+            IInvocationOperation invocation,
+            IMethodSymbol targetMethod,
+            string className,
+            IInvocationOperation? reportLocationOverride)
+        {
+            var method = GetDeclarationInFilterTree(context, targetMethod);
+            if (method is null)
+            {
+                return;
+            }
+
+            var op = context.Compilation.GetSemanticModel(method.SyntaxTree).GetOperation(method, context.CancellationToken);
+            var helperBlock = op?.ChildOperations.OfType<IBlockOperation>().SingleOrDefault();
+            if (helperBlock is not null)
+            {
+                TraverseBlock(context, helperBlock, className, reportLocationOverride ?? invocation);
             }
         }
 
