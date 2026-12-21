@@ -52,6 +52,20 @@ public partial class MudStepper : MudComponentBase
             .AddClass(ActionsClass)
             .Build();
 
+    // The vertical layout places the step panels and connectors between the steps, which is not valid inside role="tablist".
+    // There the steps are plain buttons: the active one is marked with aria-current="step" and each panel is a labelled group.
+    internal string? NavRole => Vertical ? null : "tablist";
+
+    internal string? StepRole => Vertical ? null : "tab";
+
+    internal string PanelRole => Vertical ? "group" : "tabpanel";
+
+    internal string? PanelTabIndex => Vertical ? null : "0";
+
+    internal string? GetAriaSelected(bool isActive) => Vertical ? null : isActive.ToString().ToLowerInvariant();
+
+    internal string? GetAriaCurrent(bool isActive) => Vertical && isActive ? "step" : null;
+
     internal string GetStepButtonId(MudStep step) => $"stepper-{_componentId}-tab-{step.FieldId}";
 
     internal string GetStepPanelId(MudStep step) => $"stepper-{_componentId}-tabpanel-{step.FieldId}";
