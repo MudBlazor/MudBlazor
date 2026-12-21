@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Collections.Immutable;
-using Microsoft.CodeAnalysis.Text;
 
 namespace MudBlazor.Analyzers;
 
@@ -374,12 +373,6 @@ public sealed class MudConflictingValueTextAnalyzer : DiagnosticAnalyzer
                 return mapped;
             }
 
-            var razorPath = primaryInvocation.GetRazorFilePath();
-            if (razorPath is not null)
-            {
-                return Location.Create(razorPath, new TextSpan(0, 0), new LinePositionSpan(new LinePosition(), new LinePosition()));
-            }
-
             return primaryInvocation.Syntax.GetLocation();
         }
 
@@ -389,10 +382,11 @@ public sealed class MudConflictingValueTextAnalyzer : DiagnosticAnalyzer
             {
                 foreach (var node in argument.Syntax.DescendantNodesAndSelf())
                 {
-                    var mappedSpan = node.GetLocation().GetMappedLineSpan();
+                    var location = node.GetLocation();
+                    var mappedSpan = location.GetMappedLineSpan();
                     if (mappedSpan.HasMappedPath && mappedSpan.IsValid && !string.IsNullOrEmpty(mappedSpan.Path))
                     {
-                        mappedLocation = Location.Create(mappedSpan.Path, new TextSpan(0, 0), mappedSpan.Span);
+                        mappedLocation = location;
                         return true;
                     }
                 }
