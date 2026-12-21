@@ -492,14 +492,17 @@ namespace MudBlazor
 
         internal Breakpoint NormalizedBreakpoint => NormalizeBreakpoint(Breakpoint);
 
+        private EventCallback<PointerEventArgs>? _pointerEnterCallback;
+        private EventCallback<PointerEventArgs>? _pointerLeaveCallback;
+
         private EventCallback<PointerEventArgs> PointerEnterCallback =>
             EffectiveVariant == DrawerVariant.Mini && OpenMiniOnHover
-                ? EventCallback.Factory.Create<PointerEventArgs>(this, this.AsNonRenderingEventHandler(OnPointerEnterAsync))
+                ? _pointerEnterCallback ??= EventCallback.Factory.Create<PointerEventArgs>(this, this.AsNonRenderingEventHandler(OnPointerEnterAsync))
                 : default;
 
         private EventCallback<PointerEventArgs> PointerLeaveCallback =>
             EffectiveVariant == DrawerVariant.Mini && (OpenMiniOnHover || _closeOnPointerLeave)
-                ? EventCallback.Factory.Create<PointerEventArgs>(this, this.AsNonRenderingEventHandler(OnPointerLeaveAsync))
+                ? _pointerLeaveCallback ??= EventCallback.Factory.Create<PointerEventArgs>(this, this.AsNonRenderingEventHandler(OnPointerLeaveAsync))
                 : default;
 
         private async Task OnPointerEnterAsync()

@@ -490,6 +490,9 @@ namespace MudBlazor
         /// <param name="formControl"></param>
         void IForm.Update(IFormComponent formControl) => EvaluateForm();
 
+        private Func<KeyboardEventArgs, Task>? _keyDownEventHandler;
+        private Func<KeyboardEventArgs, Task>? _keyUpEventHandler;
+
         private Dictionary<string, object?> GetAttributes()
         {
             if (!OnEnterPressed.HasDelegate)
@@ -499,8 +502,8 @@ namespace MudBlazor
 
             return new Dictionary<string, object?>(UserAttributes)
             {
-                ["onkeydown"] = this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyDownAsync),
-                ["onkeyup"] = this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyUpAsync),
+                ["onkeydown"] = _keyDownEventHandler ??= this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyDownAsync),
+                ["onkeyup"] = _keyUpEventHandler ??= this.AsNonRenderingEventHandler<KeyboardEventArgs>(OnKeyUpAsync),
             };
         }
 

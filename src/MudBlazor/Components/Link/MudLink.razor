@@ -1,7 +1,7 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<a @attributes="Attributes" @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler)" class="@Classname" style="@Style">
+<a @attributes="Attributes" @onclick="OnClickEventHandler" class="@Classname" style="@Style">
     @if (!string.IsNullOrWhiteSpace(StartIcon))
     {
         <MudIcon Icon="@StartIcon" Class="@StartIconClassname" />

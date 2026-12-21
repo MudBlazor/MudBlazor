@@ -14,6 +14,10 @@ namespace MudBlazor
         private MudSelectContext<T>? _context;
         private MudSelectContext<T>? _shadowContext;
         private IDisposable? _selectionSubscription;
+        private Func<Task>? _onClickEventHandler;
+
+        private Func<Task> OnClickEventHandler =>
+            _onClickEventHandler ??= this.AsNonRenderingEventHandler(OnClickHandleAsync);
 
         private string GetCssClasses() => new CssBuilder()
             .AddClass(Class)

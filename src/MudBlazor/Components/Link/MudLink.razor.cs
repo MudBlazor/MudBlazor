@@ -10,6 +10,11 @@ namespace MudBlazor;
 /// </summary>
 public partial class MudLink : MudComponentBase
 {
+    private Func<MouseEventArgs, Task>? _onClickEventHandler;
+
+    private Func<MouseEventArgs, Task> OnClickEventHandler =>
+        _onClickEventHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler);
+
     protected string Classname =>
         new CssBuilder("mud-typography mud-link")
             .AddClass($"mud-{Color.ToStringFast(true)}-text")

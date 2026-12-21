@@ -18,6 +18,15 @@ namespace MudBlazor
     /// <seealso cref="MudNavMenu"/>
     public partial class MudNavLink : MudComponentBase
     {
+        private Func<Task>? _handleNavigationEventHandler;
+        private Func<MouseEventArgs, Task>? _onClickEventHandler;
+
+        private Func<Task> HandleNavigationEventHandler =>
+            _handleNavigationEventHandler ??= this.AsNonRenderingEventHandler(HandleNavigation);
+
+        private Func<MouseEventArgs, Task> OnClickEventHandler =>
+            _onClickEventHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler);
+
         protected string Classname =>
             new CssBuilder("mud-nav-item")
                 .AddClass(Class)
@@ -25,13 +34,13 @@ namespace MudBlazor
 
         protected string LinkClassname =>
             new CssBuilder("mud-nav-link")
-                .AddClass($"mud-nav-link-disabled", Disabled)
-                .AddClass($"mud-ripple", Ripple && !Disabled)
+                .AddClass("mud-nav-link-disabled", Disabled)
+                .AddClass("mud-ripple", Ripple && !Disabled)
                 .Build();
 
         protected string IconClassname =>
             new CssBuilder("mud-nav-link-icon")
-                .AddClass($"mud-nav-link-icon-default", IconColor == Color.Default)
+                .AddClass("mud-nav-link-icon-default", IconColor == Color.Default)
                 .Build();
 
         protected Dictionary<string, object?> Attributes

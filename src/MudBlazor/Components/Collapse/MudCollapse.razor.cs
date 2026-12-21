@@ -18,6 +18,10 @@ namespace MudBlazor
 
         private readonly ParameterState<bool> _expandedState;
         private CollapseState _state = CollapseState.Exited;
+        private Func<Task>? _animationEndEventHandler;
+
+        private Func<Task> AnimationEndEventHandler =>
+            _animationEndEventHandler ??= this.AsNonRenderingEventHandler(AnimationEndAsync);
 
         protected string Classname => new CssBuilder("mud-collapse-container")
             .AddClass("mud-collapse-entering", _state == CollapseState.Entering)

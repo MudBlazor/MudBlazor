@@ -18,6 +18,7 @@ namespace MudBlazor
         /// Kept as a field so the capture does not allocate a closure on every render.
         /// </remarks>
         private readonly Action<ElementReference> _captureElementReference;
+        private Func<MouseEventArgs, Task>? _onClickHandler;
 
         protected MudBaseButton()
         {
@@ -192,7 +193,7 @@ namespace MudBlazor
             builder.AddAttribute(1, "class", classname);
             builder.AddAttribute(2, "style", Style);
             builder.AddMultipleAttributes(3, UserAttributes!);
-            builder.AddAttribute(4, "onclick", this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler));
+            builder.AddAttribute(4, "onclick", _onClickHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler));
             builder.AddAttribute(5, "type", ButtonType.ToStringFast(true));
             builder.AddAttribute(6, "href", Href);
             builder.AddAttribute(7, "target", Target);

@@ -49,7 +49,7 @@
                    The icon is a mouse target only; Delete and Backspace close the focused chip from the keyboard. *@
                 <span class="mud-chip-close-button mud-ripple"
                       aria-hidden="true"
-                      @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(OnCloseAsync)"
+                      @onclick="OnCloseEventHandler"
                       @onclick:stopPropagation="true">
                     <MudIcon Icon="@GetCloseIcon()" Size="MudBlazor.Size.Small" />
                 </span>

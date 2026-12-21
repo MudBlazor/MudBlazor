@@ -6,7 +6,7 @@
     @{
         if (!OnClick.HasDelegate)
         {
-            <NavLink @onclick="this.AsNonRenderingEventHandler(HandleNavigation)"
+            <NavLink @onclick="HandleNavigationEventHandler"
                     @attributes="@Attributes"
                     class="@LinkClassname"
                     tabindex="@TabIndex"
@@ -23,7 +23,7 @@
         }
         else
         {
-            <div @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler)"
+            <div @onclick="OnClickEventHandler"
                  @attributes="UserAttributes"
                  class="@LinkClassname"
                  tabindex="@TabIndex">

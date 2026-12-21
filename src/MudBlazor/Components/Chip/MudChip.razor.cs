@@ -20,6 +20,11 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
 
     private readonly string _chipContainerId = $"chip-container-{Guid.NewGuid()}";
     private bool _hasKeyInterceptorSubscription;
+    private Func<MouseEventArgs, Task>? _onClickEventHandler;
+    private Func<MouseEventArgs, Task>? _onCloseEventHandler;
+
+    private Func<MouseEventArgs, Task> OnCloseEventHandler =>
+        _onCloseEventHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnCloseAsync);
 
     internal readonly ParameterState<bool> SelectedState;
 
@@ -177,7 +182,7 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         builder.AddAttribute(1, "class", Classname);
         builder.AddAttribute(2, "style", Style);
         builder.AddMultipleAttributes(3, GetAttributes()!);
-        builder.AddAttribute(4, "onclick", IsButton ? this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickAsync) : null);
+        builder.AddAttribute(4, "onclick", IsButton ? (_onClickEventHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickAsync)) : null);
     }
 
     internal Variant GetVariant()

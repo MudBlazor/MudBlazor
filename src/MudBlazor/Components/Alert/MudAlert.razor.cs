@@ -14,10 +14,15 @@ namespace MudBlazor
     /// <seealso cref="SnackbarService"/>
     public partial class MudAlert : MudComponentBase
     {
+        private Func<MouseEventArgs, Task>? _onClickEventHandler;
+
+        private Func<MouseEventArgs, Task> OnClickEventHandler =>
+            _onClickEventHandler ??= this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler);
+
         protected string Classname => new CssBuilder("mud-alert")
             .AddClass($"mud-alert-{Variant.ToStringFast(true)}-{Severity.ToStringFast(true)}")
-            .AddClass($"mud-dense", Dense)
-            .AddClass($"mud-square", Square)
+            .AddClass("mud-dense", Dense)
+            .AddClass("mud-square", Square)
             .AddClass($"mud-elevation-{Elevation}")
             .AddClass(Class)
             .Build();
