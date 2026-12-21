@@ -14,7 +14,7 @@ public partial class MudLink : MudComponentBase
         new CssBuilder("mud-typography mud-link")
             .AddClass($"mud-{Color.ToStringFast(true)}-text")
             .AddClass($"mud-link-underline-{Underline.ToStringFast(true)}")
-            .AddClass($"mud-typography-{Typo.ToStringFast(true)}", Typo != Typo.inherit)
+            .AddClass(Typo != Typo.inherit, $"mud-typography-{Typo.ToStringFast(true)}")
             // When Href is empty, link's hover cursor is text "I beam" even when OnClick has a delegate.
             // To change this for more expected look change hover cursor to a pointer:
             .AddClass("cursor-pointer", Href == default && OnClick.HasDelegate && !Disabled)
