@@ -1,7 +1,9 @@
-﻿<MudTable T="DocumentedLink" @ref="Table" ServerData="@GetData"
-Breakpoint="@Breakpoint.Sm"
-Elevation="0" Class="docs-content-api-table" Hover="true" Dense="true"
-AllowUnsorted="false">
+﻿<MudTable T="DocumentedLink" @ref="Table"
+          ServerData="@(RendererInfo.IsInteractive ? GetData : null)"
+          Items="@(RendererInfo.IsInteractive ? null : Type?.Links)"
+          Breakpoint="@Breakpoint.Sm"
+          Elevation="0" Class="docs-content-api-table" Hover="true" Dense="true"
+          AllowUnsorted="false">
     <HeaderContent>
         <MudTh><MudTableSortLabel T="DocumentedLink" SortLabel="Text" InitialDirection="SortDirection.Ascending">Name</MudTableSortLabel></MudTh>
         <MudTh><MudTableSortLabel T="DocumentedLink" SortLabel="LinkType">Type</MudTableSortLabel></MudTh>
