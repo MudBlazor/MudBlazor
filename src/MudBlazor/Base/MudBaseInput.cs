@@ -327,7 +327,7 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// Prefer binding <see cref="Value"/> (with <see cref="MudFormComponent{T, U}.Converter"/> or <see cref="Format"/> for display formatting) as the single source of truth.
-        /// Avoid setting <see cref="Text"/> alongside <see cref="Value"/> on the same input, as both parameters update each other and can cause conflicting updates.
+        /// Avoid setting <see cref="Text"/> alongside <see cref="Value"/> on the same input, as supplying both can leave the displayed text out of sync with the value.
         /// </remarks>
         [Parameter, ParameterState]
         [Category(CategoryTypes.FormComponent.Data)]
