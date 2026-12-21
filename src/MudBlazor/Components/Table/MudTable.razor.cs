@@ -29,6 +29,7 @@ namespace MudBlazor
         private IEqualityComparer<T>? _comparer;
         private TableGroupDefinition<T>? _groupBy;
         private bool _currentRenderFilteredItemsCached;
+        private bool _isTableRenderInProgress;
 #pragma warning disable CS8714 // Null items are tracked separately via _firstNullFilteredItemIndex.
         private Dictionary<T, int>? _filteredItemIndexMap;
 #pragma warning restore CS8714
@@ -718,12 +719,14 @@ namespace MudBlazor
                 if (item is null)
                 {
                     _currentRenderFilteredItemsCached = false;
+                    ResetFilteredItemIndexMap();
                 }
                 else if (HasPreEditSort && !IsInPreEditSort(_preEditSort, item))
                 {
                     // A row added since the last render is missing from the order frozen for editing, so rebuild it once to show that row (#3279).
                     _preEditSort = null;
                     _currentRenderFilteredItemsCached = false;
+                    ResetFilteredItemIndexMap();
                 }
             }
         }
@@ -801,10 +804,30 @@ namespace MudBlazor
                 }
                 else if (_filteredItemIndexMap is not null && _filteredItemIndexMap.TryGetValue(item, out var existingIndex))
                 {
-                    return existingIndex;
+                    if ((uint)existingIndex < (uint)list.Count && EqualityComparer<T>.Default.Equals(list[existingIndex], item))
+                    {
+                        return existingIndex;
+                    }
+
+                    // An item in the filtered list was mutated in place; drop the stale map and fall back to linear scan.
+                    ResetFilteredItemIndexMap();
+                    return list.IndexOf(item);
                 }
 
-                return IndexFilteredItemsUntilMatch(list, item);
+                var matchedIndex = IndexFilteredItemsUntilMatch(list, item);
+                if (matchedIndex != -1)
+                {
+                    return matchedIndex;
+                }
+
+                // If an item's hash code mutated after it was indexed, a direct linear scan still finds it.
+                var fallbackLinearIndex = list.IndexOf(item);
+                if (fallbackLinearIndex != -1)
+                {
+                    ResetFilteredItemIndexMap();
+                }
+
+                return fallbackLinearIndex;
             }
 
             var index = 0;
@@ -1053,6 +1076,8 @@ namespace MudBlazor
         /// <inheritdoc/>
         protected override void OnAfterRender(bool firstRender)
         {
+            _isTableRenderInProgress = false;
+            ResetFilteredItemIndexMap();
             base.OnAfterRender(firstRender);
             Context.RefreshSortAfterRemoval();
             if (!firstRender)
@@ -1161,6 +1186,7 @@ namespace MudBlazor
         private string ClearFilterCache()
         {
             _currentRenderFilteredItemsCached = false;
+            _isTableRenderInProgress = true;
             ResetFilteredItemIndexMap();
             return "";
         }

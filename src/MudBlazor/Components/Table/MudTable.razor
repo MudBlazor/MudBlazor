@@ -216,6 +216,11 @@
     // Moved to code to avoid code repetition in the markup-block
     internal RenderFragment RenderRows(IEnumerable<T>? source, string? customClass = null, bool expandable = false)
     {
+        if (!_isTableRenderInProgress)
+        {
+            ResetFilteredItemIndexMap();
+        }
+
         RenderFragment rootNode =
             @<text>
                 <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(source)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag" ChildContent="@child()" />

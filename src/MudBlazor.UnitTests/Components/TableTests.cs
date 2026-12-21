@@ -78,6 +78,80 @@ namespace MudBlazor.UnitTests.Components
             table.GetFilteredItemIndex(null).Should().Be(-1);
         }
 
+        private sealed class MutableGroupedRow : IEquatable<MutableGroupedRow>
+        {
+            public string Group { get; init; } = string.Empty;
+
+            public string Value { get; set; } = string.Empty;
+
+            public bool Equals(MutableGroupedRow other) =>
+                other is not null && Group == other.Group && Value == other.Value;
+
+            public override bool Equals(object obj) => Equals(obj as MutableGroupedRow);
+
+            public override int GetHashCode() => HashCode.Combine(Group, Value);
+        }
+
+        [Test]
+        public async Task GetFilteredItemIndex_GroupedMutableRows_AfterCollapseMutateExpand_ResolvesCorrectIndex()
+        {
+            var items = Enumerable.Range(0, 80)
+                .Select(i => new MutableGroupedRow { Group = "G1", Value = $"row-{i}" })
+                .ToList();
+
+            var groupDefinition = new TableGroupDefinition<MutableGroupedRow>
+            {
+                GroupName = "Group",
+                Selector = x => x.Group,
+                Expandable = true,
+                IsInitiallyExpanded = true,
+            };
+
+            var comp = Context.Render<MudTable<MutableGroupedRow>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.GroupBy, groupDefinition)
+                .Add(x => x.GroupHeaderTemplate, group => builder =>
+                {
+                    builder.OpenComponent<MudTh>(0);
+                    builder.AddAttribute(1, nameof(MudTh.ChildContent), (RenderFragment)(b => b.AddContent(0, group.Key)));
+                    builder.CloseComponent();
+                })
+                .Add(x => x.RowTemplate, item => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, nameof(MudTd.ChildContent), (RenderFragment)(b => b.AddContent(0, item.Value)));
+                    builder.CloseComponent();
+                }));
+
+            var table = comp.Instance;
+            var groupRow = comp.FindComponent<MudTableGroupRow<MutableGroupedRow>>();
+
+            // Collapse group via its toggle button, mutate item 40 (changing its hash code), then expand independently of MudTable.
+            await groupRow.Find("button.mud-table-row-expander").ClickAsync();
+            comp.FindAll("tbody tr.mud-table-row").Should().HaveCount(1);
+
+            items[40].Value = "mutated-40";
+            await groupRow.Find("button.mud-table-row-expander").ClickAsync();
+
+            var dataRows = comp.FindAll("tbody tr.mud-table-row").Skip(1).ToList();
+            dataRows.Should().HaveCount(80);
+            dataRows[40].Id.Should().EndWith("_row_40");
+            table.GetFilteredItemIndex(items[40]).Should().Be(40);
+
+            // Second independent collapse/mutate/expand cycle (after an expand where MudTable itself did not re-render).
+            await groupRow.Find("button.mud-table-row-expander").ClickAsync();
+            comp.FindAll("tbody tr.mud-table-row").Should().HaveCount(1);
+
+            items[40].Value = "mutated-again-40";
+            items[5].Value = "mutated-again-40"; // earlier row now equals row 40 -> first match must become 5
+            await groupRow.Find("button.mud-table-row-expander").ClickAsync();
+
+            dataRows = comp.FindAll("tbody tr.mud-table-row").Skip(1).ToList();
+            dataRows[5].Id.Should().EndWith("_row_5");
+            dataRows[40].Id.Should().EndWith("_row_5");
+            table.GetFilteredItemIndex(items[40]).Should().Be(5);
+        }
+
         [Test]
         public async Task CustomTableClass()
         {
