@@ -681,5 +681,51 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("input[type=\"radio\"]").Should().OnlyContain(input => input.GetAttribute("aria-describedby") == "group-error");
             comp.Find("#group-error").TextContent.Trim().Should().Be("Pick one");
         }
+
+        /// <summary>
+        /// Mixed-case UserAttributes override both local and group error ARIA attributes on MudRadio while local errors win over group fallback.
+        /// </summary>
+        [Test]
+        public void Radio_UserAttributesMixedCaseOverridesAndGroupErrorFallback()
+        {
+            var comp = Context.Render<MudRadioGroup<string>>(group => group
+                .Add(p => p.Error, true)
+                .Add(p => p.ErrorId, "group-error")
+                .Add(p => p.ErrorText, "Group error")
+                .AddChildContent<MudRadio<string>>(r => r
+                    .Add(p => p.Value, "a"))
+                .AddChildContent<MudRadio<string>>(r => r
+                    .Add(p => p.Value, "b")
+                    .Add(p => p.Error, true)
+                    .Add(p => p.ErrorId, "local-error")
+                    .Add(p => p.ErrorText, "Local error"))
+                .AddChildContent<MudRadio<string>>(r => r
+                    .Add(p => p.Value, "c")
+                    .Add(p => p.Error, true)
+                    .Add(p => p.ErrorId, "local-error-c")
+                    .Add(p => p.UserAttributes, new Dictionary<string, object>
+                    {
+                        ["TABINDEX"] = "7",
+                        ["ARIA-INVALID"] = "false",
+                        ["ARIA-DESCRIBEDBY"] = "custom-radio-desc"
+                    })));
+
+            var inputs = comp.FindAll("input[type=\"radio\"]");
+            inputs.Count.Should().Be(3);
+
+            // First radio falls back to group error id.
+            inputs[0].GetAttribute("aria-describedby").Should().Be("group-error");
+            inputs[0].HasAttribute("aria-invalid").Should().BeFalse();
+
+            // Second radio prefers its own local error id over the group fallback.
+            inputs[1].GetAttribute("aria-describedby").Should().Be("local-error");
+            inputs[1].GetAttribute("aria-invalid").Should().Be("true");
+
+            // Third radio lets mixed-case UserAttributes override both defaults and errors.
+            inputs[2].GetAttribute("tabindex").Should().Be("7");
+            inputs[2].GetAttribute("aria-invalid").Should().Be("false");
+            inputs[2].GetAttribute("aria-describedby").Should().Be("custom-radio-desc");
+            inputs[2].GetAttribute("type").Should().Be("radio");
+        }
     }
 }

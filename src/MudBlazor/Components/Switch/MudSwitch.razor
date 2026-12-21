@@ -8,7 +8,21 @@
             <span class="@SpanClassname">
                 <span class="@SwitchClassname">
                     <span class="mud-switch-button">
-                        <input aria-labelledby="@(string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaId)" @attributes="GetInputAttributes()" aria-readonly="@(GetReadOnlyState() ? "true" : "false")" role="switch" aria-checked="@AriaCheckedState" type="checkbox" class="mud-switch-input" checked="@BoolValue" @onchange="@OnChange" disabled="@GetDisabledState()" @onclick:preventDefault="@GetReadOnlyState()" required="@Required" />
+                        <input aria-labelledby="@(string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaId)"
+                               tabindex="@(GetDisabledState() ? -1 : 0)"
+                               aria-invalid="@(HasErrors ? "true" : null)"
+                               aria-describedby="@(HasErrors ? ErrorIdState.Value : null)"
+                               @attributes="UserAttributes"
+                               aria-readonly="@(GetReadOnlyState() ? "true" : "false")"
+                               role="switch"
+                               aria-checked="@AriaCheckedState"
+                               type="checkbox"
+                               class="mud-switch-input"
+                               checked="@BoolValue"
+                               @onchange="@OnChange"
+                               disabled="@GetDisabledState()"
+                               @onclick:preventDefault="@GetReadOnlyState()"
+                               required="@Required" />
                         <span class="@ThumbClassname">
                             @if (!string.IsNullOrEmpty(ThumbIcon))
                             {

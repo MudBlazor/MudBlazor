@@ -409,5 +409,46 @@ namespace MudBlazor.UnitTests.Components
             await act.Should().ThrowAsync<MissingEventHandlerException>();
             clicked.Should().BeFalse();
         }
+
+        /// <summary>
+        /// Mixed-case UserAttributes override generated chip attributes across button, anchor, and plain element transitions.
+        /// </summary>
+        [Test]
+        public async Task Chip_UserAttributesMixedCaseOverridesAcrossTagTransitions()
+        {
+            var comp = Context.Render<MudChip<string>>(parameters => parameters
+                .Add(x => x.Text, "Chip")
+                .Add(x => x.OnClick, () => { })
+                .Add(x => x.UserAttributes, new Dictionary<string, object>
+                {
+                    ["TABINDEX"] = "3",
+                    ["TYPE"] = "submit",
+                    ["ROLE"] = "custom-role"
+                }));
+
+            var chip = comp.Find(".mud-chip-container > *");
+            chip.TagName.Should().Be("BUTTON");
+            chip.GetAttribute("tabindex").Should().Be("3");
+            chip.GetAttribute("type").Should().Be("submit");
+            chip.GetAttribute("role").Should().Be("custom-role");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Href, "https://mudblazor.com"));
+
+            chip = comp.Find(".mud-chip-container > *");
+            chip.TagName.Should().Be("A");
+            chip.GetAttribute("href").Should().Be("https://mudblazor.com");
+            chip.GetAttribute("tabindex").Should().Be("3");
+            chip.GetAttribute("role").Should().Be("custom-role");
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.Href, null)
+                .Add(x => x.Disabled, true));
+
+            chip = comp.Find(".mud-chip-container > *");
+            chip.TagName.Should().Be("DIV");
+            chip.GetAttribute("tabindex").Should().Be("3");
+            chip.GetAttribute("role").Should().Be("custom-role");
+            chip.GetAttribute("aria-disabled").Should().Be("true");
+        }
     }
 }

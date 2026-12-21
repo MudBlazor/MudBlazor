@@ -335,5 +335,40 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
         }
+
+        /// <summary>
+        /// Mixed-case UserAttributes override generated tabindex and ARIA error attributes while component-owned switch attributes retain precedence.
+        /// </summary>
+        [Test]
+        public async Task Switch_UserAttributesMixedCaseOverridesAndTransitions()
+        {
+            var comp = Context.Render<MudSwitch<bool>>(parameters => parameters
+                .Add(p => p.Error, true)
+                .Add(p => p.ErrorId, "switch-err")
+                .Add(p => p.UserAttributes, new Dictionary<string, object>
+                {
+                    ["TABINDEX"] = "4",
+                    ["ARIA-INVALID"] = "false",
+                    ["ARIA-DESCRIBEDBY"] = "custom-switch-desc",
+                    ["ROLE"] = "custom-role"
+                }));
+
+            var input = comp.Find("input");
+            input.GetAttribute("tabindex").Should().Be("4");
+            input.GetAttribute("aria-invalid").Should().Be("false");
+            input.GetAttribute("aria-describedby").Should().Be("custom-switch-desc");
+            input.GetAttribute("role").Should().Be("switch");
+            input.GetAttribute("type").Should().Be("checkbox");
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.Error, false)
+                .Add(x => x.Disabled, true));
+
+            input = comp.Find("input");
+            input.GetAttribute("tabindex").Should().Be("4");
+            input.GetAttribute("aria-invalid").Should().Be("false");
+            input.GetAttribute("aria-describedby").Should().Be("custom-switch-desc");
+            input.HasAttribute("disabled").Should().BeTrue();
+        }
     }
 }

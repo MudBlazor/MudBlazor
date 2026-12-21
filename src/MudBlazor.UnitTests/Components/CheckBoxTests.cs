@@ -661,5 +661,35 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
         }
+
+        /// <summary>
+        /// Mixed-case UserAttributes override generated tabindex and ARIA error attributes while error transitions update defaults cleanly.
+        /// </summary>
+        [Test]
+        public async Task CheckBox_UserAttributesMixedCaseOverridesAndTransitions()
+        {
+            var comp = Context.Render<MudCheckBox<bool>>(parameters => parameters
+                .Add(p => p.Error, true)
+                .Add(p => p.ErrorId, "err-1")
+                .Add(p => p.UserAttributes, new Dictionary<string, object>
+                {
+                    ["TABINDEX"] = "5",
+                    ["ARIA-INVALID"] = "false",
+                    ["ARIA-DESCRIBEDBY"] = "custom-desc"
+                }));
+
+            var input = comp.Find("input");
+            input.GetAttribute("tabindex").Should().Be("5");
+            input.GetAttribute("aria-invalid").Should().Be("false");
+            input.GetAttribute("aria-describedby").Should().Be("custom-desc");
+            input.GetAttribute("type").Should().Be("checkbox");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Error, false));
+
+            input = comp.Find("input");
+            input.GetAttribute("tabindex").Should().Be("5");
+            input.GetAttribute("aria-invalid").Should().Be("false");
+            input.GetAttribute("aria-describedby").Should().Be("custom-desc");
+        }
     }
 }

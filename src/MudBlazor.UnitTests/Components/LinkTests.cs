@@ -217,4 +217,36 @@ public class LinkTests : BunitTest
         linkElement.GetAttribute("role").Should().Be("custom-role");
         linkElement.GetAttribute("custom-attribute").Should().Be("custom-value");
     }
+
+    /// <summary>
+    /// Verifies mixed-case user attributes override generated defaults while component class and style keep precedence across disabled transitions.
+    /// </summary>
+    [Test]
+    public async Task UserAttributes_MixedCasePrecedenceAcrossDisabledTransitions()
+    {
+        var comp = Context.Render<MudLink>(builder => builder
+            .Add(p => p.Href, "/initial")
+            .Add(p => p.Class, "component-class")
+            .Add(p => p.Style, "color: red;")
+            .Add(p => p.UserAttributes, new Dictionary<string, object>
+            {
+                ["HREF"] = "/override",
+                ["ROLE"] = "custom-role",
+                ["CLASS"] = "user-class",
+                ["STYLE"] = "color: blue;"
+            })
+        );
+
+        var link = comp.Find("a");
+        link.GetAttribute("href").Should().Be("/override");
+        link.GetAttribute("role").Should().Be("custom-role");
+        link.ClassList.Should().Contain("component-class");
+        link.GetAttribute("style").Should().Be("color: red;");
+
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+
+        link = comp.Find("a");
+        link.GetAttribute("aria-disabled").Should().Be("true");
+        link.GetAttribute("href").Should().Be("/override");
+    }
 }

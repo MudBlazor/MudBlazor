@@ -176,8 +176,43 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         builder.OpenElement(0, GetHtmlTag());
         builder.AddAttribute(1, "class", Classname);
         builder.AddAttribute(2, "style", Style);
-        builder.AddMultipleAttributes(3, GetAttributes()!);
-        builder.AddAttribute(4, "onclick", IsButton ? this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickAsync) : null);
+
+        if (IsButton)
+        {
+            builder.AddAttribute(3, "tabindex", 0);
+            builder.AddAttribute(4, "type", "button");
+        }
+        else if (IsAnchor)
+        {
+            builder.AddAttribute(5, "tabindex", 0);
+            builder.AddAttribute(6, "href", Href);
+            builder.AddAttribute(7, "target", Target);
+            builder.AddAttribute(8, "rel", Rel is null && Target == "_blank" ? "noopener" : Rel);
+        }
+        else
+        {
+            builder.AddAttribute(9, "tabindex", -1);
+
+            if (IsClickable)
+            {
+                // A disabled or read-only chip is still a button semantically; it only renders as a plain element.
+                builder.AddAttribute(10, "role", "button");
+
+                if (GetDisabled())
+                {
+                    builder.AddAttribute(11, "aria-disabled", "true");
+                }
+            }
+        }
+
+        if (ChipSet is not null && !IsAnchor)
+        {
+            // Chips inside a set act as toggle buttons; expose the selected state to assistive technology.
+            builder.AddAttribute(12, "aria-pressed", SelectedState.Value ? "true" : "false");
+        }
+
+        builder.AddMultipleAttributes(13, UserAttributes!);
+        builder.AddAttribute(14, "onclick", IsButton ? this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickAsync) : null);
     }
 
     internal Variant GetVariant()

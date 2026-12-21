@@ -32,37 +32,6 @@ public partial class MudLink : MudComponentBase
             .AddClass(IconClass)
             .Build();
 
-    private Dictionary<string, object?> Attributes
-    {
-        get
-        {
-            var attributes = new Dictionary<string, object?>();
-
-            if (Disabled)
-            {
-                attributes["aria-disabled"] = "true";
-            }
-            else
-            {
-                attributes["href"] = Href;
-                attributes["target"] = Target;
-            }
-
-            if (OnClick.HasDelegate)
-            {
-                attributes["role"] = "button";
-            }
-
-            // Apply user attributes last so they take precedence.
-            foreach (var attribute in UserAttributes)
-            {
-                attributes[attribute.Key] = attribute.Value;
-            }
-
-            return attributes;
-        }
-    }
-
     /// <summary>
     /// The color of the link.
     /// </summary>
