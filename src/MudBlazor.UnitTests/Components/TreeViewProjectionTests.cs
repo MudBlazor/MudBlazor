@@ -414,6 +414,36 @@ public class TreeViewProjectionTests
     }
 
     /// <summary>
+    /// Verifies that the descendants of a match stay visible but collapsed, while the path to a deeper match is still expanded (#10906).
+    /// </summary>
+    [Test]
+    public async Task FilterIncludingChildrenShowsDescendantsOfMatches()
+    {
+        var deepMatch = new TreeItemData<string> { Value = "Match deep" };
+        var leaf = new TreeItemData<string> { Value = "Leaf" };
+        var branch = new TreeItemData<string> { Value = "Branch", Children = [leaf], Expanded = true };
+        var pathToMatch = new TreeItemData<string> { Value = "Path", Children = [deepMatch] };
+        var root = new TreeItemData<string> { Value = "Match root", Children = [branch, pathToMatch] };
+        var other = new TreeItemData<string> { Value = "Other" };
+
+        var changed = await TreeViewHierarchy<string>.FilterAsync([root, other], item => Task.FromResult(item.Value!.StartsWith("Match")), includeChildren: true);
+
+        changed.Should().BeTrue();
+        root.Visible.Should().BeTrue();
+        root.Expanded.Should().BeTrue();
+        branch.Visible.Should().BeTrue();
+        branch.Expanded.Should().BeFalse("a descendant shown only because its ancestor matches is collapsed");
+        leaf.Visible.Should().BeTrue();
+        pathToMatch.Visible.Should().BeTrue();
+        pathToMatch.Expanded.Should().BeTrue("the path to a deeper match is expanded");
+        deepMatch.Visible.Should().BeTrue();
+        other.Visible.Should().BeFalse();
+
+        (await TreeViewHierarchy<string>.FilterAsync([root, other], item => Task.FromResult(item.Value!.StartsWith("Match")), includeChildren: true))
+            .Should().BeFalse("filtering again with the same filter changes nothing");
+    }
+
+    /// <summary>
     /// Verifies post-order filtering and that reset restores visibility without changing expansion.
     /// </summary>
     [Test]
