@@ -31,8 +31,8 @@ namespace MudBlazor
         /// The resolved input element ID.
         /// </summary>
         protected string? InputElementId => _inputIdState.Value;
-        private string? _userAttributesId = Identifier.Create("mudinput");
-        private readonly string _componentId = Identifier.Create("mudinput");
+        private string? _userAttributesId;
+        private string? _componentId;
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<T?> _valueState;
         private readonly ParameterState<string?> _formatState;
@@ -697,7 +697,18 @@ namespace MudBlazor
                 Label = For.GetLabelString();
             }
 
-            _userAttributesId = UserAttributes.FirstOrDefault(userAttribute => userAttribute.Key.Equals("id", StringComparison.InvariantCultureIgnoreCase)).Value?.ToString();
+            _userAttributesId = null;
+            if (UserAttributes.Count > 0)
+            {
+                foreach (var userAttribute in UserAttributes)
+                {
+                    if (userAttribute.Key.Equals("id", StringComparison.InvariantCultureIgnoreCase))
+                    {
+                        _userAttributesId = userAttribute.Value?.ToString();
+                        break;
+                    }
+                }
+            }
 
             if (_inputIdState.Value is null)
             {
@@ -888,7 +899,7 @@ namespace MudBlazor
                 return;
             }
 
-            await _inputIdState.SetValueAsync(_componentId);
+            await _inputIdState.SetValueAsync(_componentId ??= Identifier.Create("mudinput"));
         }
     }
 }

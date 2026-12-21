@@ -14,7 +14,8 @@ namespace MudBlazor
     /// <seealso cref="MudRadio{T}"/>
     public partial class MudSwitch<T> : MudBooleanInput<T>
     {
-        private readonly string _ariaId = Identifier.Create("switch-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("switch-aria-");
         internal string ElementId { get; } = Identifier.Create("switch");
 
         [Inject]

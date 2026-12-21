@@ -14,7 +14,8 @@ namespace MudBlazor
     public partial class MudCheckBox<T> : MudBooleanInput<T>
     {
         private readonly string _elementId = Identifier.Create("checkbox");
-        private readonly string _ariaId = Identifier.Create("cbox-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("cbox-aria-");
 
         [Inject]
         private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
