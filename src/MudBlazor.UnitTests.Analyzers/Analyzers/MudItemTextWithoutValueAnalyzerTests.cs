@@ -20,7 +20,10 @@ public class MudItemTextWithoutValueAnalyzerTests
 {
     private const string FixtureClassName = "MudBlazor.Analyzers.TestComponents.ItemTextWithoutValue";
     private const string GenericWrapperClassName = "MudBlazor.Analyzers.TestComponents.GenericSelectableItemWrapper<TItem>";
+    private const string SuppressionFixtureClassName = "MudBlazor.Analyzers.TestComponents.ItemTextWithoutValueSuppression";
 
+    private static Compilation Compilation { get; set; } = null!;
+    private static AnalyzerOptions Options { get; set; } = null!;
     private static IReadOnlyList<Diagnostic> AllDiagnostics { get; set; } = null!;
     private static IReadOnlyList<Diagnostic> FixtureDiagnostics { get; set; } = null!;
 
@@ -28,15 +31,16 @@ public class MudItemTextWithoutValueAnalyzerTests
     public static async Task OneTimeSetup()
     {
         using var projectCompilation = await ProjectCompilation.CreateAsync(Util.ProjectPath());
+        Compilation = projectCompilation.Compilation;
 
         var analyzer = new MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer();
-        var options = TestAnalyzerOptions.Create(
+        Options = TestAnalyzerOptions.Create(
             MudBlazorAnalyzer::MudBlazor.Analyzers.AllowedAttributePattern.LowerCase,
             projectCompilation.AdditionalTexts);
 
         var diagnostics = await projectCompilation.GetDiagnosticsAsync(
             ImmutableArray.Create<DiagnosticAnalyzer>(analyzer),
-            options);
+            Options);
 
         AllDiagnostics =
         [
@@ -80,8 +84,7 @@ public class MudItemTextWithoutValueAnalyzerTests
         var actual = FixtureDiagnostics
             .Select(d =>
             {
-                var lineSpan = d.Location.GetMappedLineSpan();
-                Path.GetFileName(lineSpan.Path).Should().Be("ItemTextWithoutValue.razor");
+                d.Location.IsInSource.Should().BeTrue("source locations are required for pragma suppression and compiler deduplication");
                 return (
                     Component: d.Properties[MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.ComponentNamePropertyKey]!,
                     TypeArg: d.Properties[MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.TypeArgumentPropertyKey]!);
@@ -89,6 +92,8 @@ public class MudItemTextWithoutValueAnalyzerTests
             .ToList();
 
         actual.Should().BeEquivalentTo(expected);
+        FixtureDiagnostics.Select(d => d.Location).Should().OnlyHaveUniqueItems(
+            "each offending item invocation must have a distinct primary diagnostic location so the compiler does not deduplicate literal-only items");
         FixtureDiagnostics.Select(d => d.AdditionalLocations[0].GetLineSpan()).Should().OnlyHaveUniqueItems(
             "each offending item invocation should report at most one MUD0004 diagnostic");
     }
@@ -96,12 +101,14 @@ public class MudItemTextWithoutValueAnalyzerTests
     [Test]
     public void ReportsDynamicTextLocationsOnExactRazorLines()
     {
-        var lines = FixtureDiagnostics
-            .Select(d => d.Location.GetMappedLineSpan().StartLinePosition.Line + 1)
+        var mappedRazorLines = FixtureDiagnostics
+            .Select(d => d.Location.GetMappedLineSpan())
+            .Where(span => string.Equals(Path.GetFileName(span.Path), "ItemTextWithoutValue.razor", StringComparison.Ordinal))
+            .Select(span => span.StartLinePosition.Line + 1)
             .ToList();
 
-        lines.Should().Contain(12, "foreach item with @label should map to its exact Razor line");
-        lines.Should().Contain(48, "ItemTemplate item with @context.Text should map to its exact Razor line");
+        mappedRazorLines.Should().Contain(12, "foreach item with @label should map to its exact Razor line");
+        mappedRazorLines.Should().Contain(48, "ItemTemplate item with @context.Text should map to its exact Razor line");
     }
 
     [Test]
@@ -114,18 +121,73 @@ public class MudItemTextWithoutValueAnalyzerTests
             .ToList();
 
         wrapperDiagnostics.Should().HaveCount(2);
+        wrapperDiagnostics.Select(d => d.Location).Should().OnlyHaveUniqueItems();
         var entries = wrapperDiagnostics
             .Select(d => (
-                File: Path.GetFileName(d.Location.GetMappedLineSpan().Path),
+                IsInSource: d.Location.IsInSource,
                 Component: d.Properties[MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.ComponentNamePropertyKey]!,
                 TypeArg: d.Properties[MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.TypeArgumentPropertyKey]!))
             .ToList();
 
         entries.Should().BeEquivalentTo(new[]
         {
-            ("GenericSelectableItemWrapper.razor", "MudListItem", "TItem"),
-            ("GenericSelectableItemWrapper.razor", "MudToggleItem", "TItem")
+            (true, "MudListItem", "TItem"),
+            (true, "MudToggleItem", "TItem")
         });
+    }
+
+    [Test]
+    public async Task SupportsPragmaSuppressionAndDistinctLiteralOnlyDiagnostics()
+    {
+        var activeInDefaultRun = AllDiagnostics
+            .Where(d =>
+                d.Properties.TryGetValue(MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.ClassNamePropertyKey, out var name)
+                && string.Equals(name, SuppressionFixtureClassName, StringComparison.Ordinal))
+            .ToList();
+
+        activeInDefaultRun.Should().HaveCount(4, "items inside #pragma warning disable MUD0004 should be suppressed while the 3 literal-only and 1 dynamic items after restore remain active");
+        activeInDefaultRun.Select(d => d.Location).Should().OnlyHaveUniqueItems("consecutive literal-only items must not collapse to a single location");
+
+        var mappedActive = activeInDefaultRun
+            .Where(d => string.Equals(Path.GetFileName(d.Location.GetMappedLineSpan().Path), "ItemTextWithoutValueSuppression.razor", StringComparison.Ordinal))
+            .ToList();
+        mappedActive.Should().Contain(d => d.Location.GetMappedLineSpan().StartLinePosition.Line + 1 == 16);
+
+        var analyzer = new MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer();
+        var reportSuppressedOptions = new CompilationWithAnalyzersOptions(
+            Options,
+            onAnalyzerException: null,
+            concurrentAnalysis: true,
+            logAnalyzerExecutionTime: false,
+            reportSuppressedDiagnostics: true);
+
+        var withSuppressed = await Compilation
+            .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(analyzer), reportSuppressedOptions)
+            .GetAnalyzerDiagnosticsAsync(CancellationToken.None);
+
+        var suppressionFixtureAll = withSuppressed
+            .Where(d =>
+                d.Id == MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.DiagnosticId
+                && d.Properties.TryGetValue(MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.ClassNamePropertyKey, out var name)
+                && string.Equals(name, SuppressionFixtureClassName, StringComparison.Ordinal))
+            .ToList();
+
+        suppressionFixtureAll.Should().HaveCount(6);
+        suppressionFixtureAll.Where(d => d.IsSuppressed).Should().HaveCount(2, "both literal-only and dynamic items inside #pragma warning disable should be marked suppressed");
+    }
+
+    [Test]
+    public void SupportsCompilationLevelSuppression()
+    {
+        var suppressedOptions = Compilation.Options.WithSpecificDiagnosticOptions(
+            Compilation.Options.SpecificDiagnosticOptions.SetItem(
+                MudBlazorAnalyzer::MudBlazor.Analyzers.MudItemTextWithoutValueAnalyzer.DiagnosticId,
+                ReportDiagnostic.Suppress));
+
+        var suppressedCompilation = Compilation.WithOptions(suppressedOptions);
+        var effective = CompilationWithAnalyzers.GetEffectiveDiagnostics(AllDiagnostics, suppressedCompilation);
+
+        effective.Should().BeEmpty();
     }
 
     [Test]

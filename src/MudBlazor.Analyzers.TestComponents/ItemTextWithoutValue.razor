@@ -88,16 +88,22 @@
     <MudList T="long">
         <MudListItem Text="Different-Type Nested Is Independent" />
     </MudList>
+    <MudListItem T="long" Text="Mismatched Direct Child Type" />
 </MudList>
 <MudChipSet T="Color" @bind-SelectedValue="_selectedColor">
     <MudChipSet T="Color">
         <MudChip Text="Independent Nested Chip" />
     </MudChipSet>
+    <MudChip T="int" Text="Mismatched Chip Type" />
+</MudChipSet>
+<MudChipSet T="string" @bind-SelectedValue="_selectedString">
+    <MudChip T="int" Text="Mismatched Int Chip In String ChipSet" />
 </MudChipSet>
 <MudTreeView T="int" @bind-SelectedValue="_selectedInt">
     <MudTreeView T="int">
         <MudTreeViewItem Text="Independent Nested Tree Item" />
     </MudTreeView>
+    <MudTreeViewItem T="long" Text="Mismatched TreeViewItem Type" />
 </MudTreeView>
 <MudChipSet T="string" @bind-SelectedValue="_selectedString">
     <MudChip Text="Active" />

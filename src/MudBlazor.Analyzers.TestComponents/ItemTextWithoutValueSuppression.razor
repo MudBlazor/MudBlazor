@@ -1,0 +1,22 @@
+@* Suppressed via #pragma warning disable — both literal-only and dynamic-text usages should be suppressed *@
+<MudList T="int" @bind-SelectedValue="_selectedInt">
+    @{
+#pragma warning disable MUD0004
+    }
+    <MudListItem Text="Suppressed Literal" />
+    <MudListItem Text="@_dynamicLabel" />
+    @{
+#pragma warning restore MUD0004
+    }
+
+    @* Multiple consecutive literal-only items must each produce a distinct diagnostic location *@
+    <MudListItem Text="One" />
+    <MudListItem Text="Two" />
+    <MudListItem Text="Three" />
+    <MudListItem Text="@_dynamicLabel" />
+</MudList>
+
+@code {
+    private int _selectedInt;
+    private readonly string _dynamicLabel = "Dynamic";
+}

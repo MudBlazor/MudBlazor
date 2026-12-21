@@ -3,7 +3,6 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Collections.Immutable;
-using Microsoft.CodeAnalysis.Text;
 
 namespace MudBlazor.Analyzers;
 
@@ -78,14 +77,22 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
     {
         public static readonly SelectableContext None = default;
 
-        public SelectableContext(SelectableContainers containers, ITypeSymbol? selectableListType)
+        public SelectableContext(
+            SelectableContainers containers,
+            ITypeSymbol? selectableListType,
+            ITypeSymbol? selectableChipSetType,
+            ITypeSymbol? selectableTreeViewType)
         {
             Containers = containers;
             SelectableListType = selectableListType;
+            SelectableChipSetType = selectableChipSetType;
+            SelectableTreeViewType = selectableTreeViewType;
         }
 
         public SelectableContainers Containers { get; }
         public ITypeSymbol? SelectableListType { get; }
+        public ITypeSymbol? SelectableChipSetType { get; }
+        public ITypeSymbol? SelectableTreeViewType { get; }
     }
 
     private sealed class OpenComponentState
@@ -471,26 +478,49 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
 
             if (containerKind == SelectableContainers.List)
             {
-                if (hasSelection)
-                {
-                    return new SelectableContext(enclosing.Containers | SelectableContainers.List, containerTypeArg);
-                }
-
-                // Same-type nested MudList<T> inherits ParentList.TopLevelList and participates in root selection.
-                var inheritsListSelection = (enclosing.Containers & SelectableContainers.List) != 0
-                    && enclosing.SelectableListType is not null
-                    && containerTypeArg is not null
-                    && SymbolEqualityComparer.Default.Equals(enclosing.SelectableListType, containerTypeArg);
-
-                return inheritsListSelection
-                    ? enclosing
-                    : new SelectableContext(enclosing.Containers & ~SelectableContainers.List, null);
+                return UpdateListContext(enclosing, containerTypeArg, hasSelection);
             }
 
             var updatedContainers = hasSelection
                 ? enclosing.Containers | containerKind
                 : enclosing.Containers & ~containerKind;
-            return new SelectableContext(updatedContainers, enclosing.SelectableListType);
+            var chipSetType = containerKind == SelectableContainers.ChipSet
+                ? (hasSelection ? containerTypeArg : null)
+                : enclosing.SelectableChipSetType;
+            var treeViewType = containerKind == SelectableContainers.TreeView
+                ? (hasSelection ? containerTypeArg : null)
+                : enclosing.SelectableTreeViewType;
+
+            return new SelectableContext(updatedContainers, enclosing.SelectableListType, chipSetType, treeViewType);
+        }
+
+        private static SelectableContext UpdateListContext(
+            SelectableContext enclosing,
+            ITypeSymbol? containerTypeArg,
+            bool hasSelection)
+        {
+            if (hasSelection)
+            {
+                return new SelectableContext(
+                    enclosing.Containers | SelectableContainers.List,
+                    containerTypeArg,
+                    enclosing.SelectableChipSetType,
+                    enclosing.SelectableTreeViewType);
+            }
+
+            // Same-type nested MudList<T> inherits ParentList.TopLevelList and participates in root selection.
+            var inheritsListSelection = (enclosing.Containers & SelectableContainers.List) != 0
+                && enclosing.SelectableListType is not null
+                && containerTypeArg is not null
+                && SymbolEqualityComparer.Default.Equals(enclosing.SelectableListType, containerTypeArg);
+
+            return inheritsListSelection
+                ? enclosing
+                : new SelectableContext(
+                    enclosing.Containers & ~SelectableContainers.List,
+                    null,
+                    enclosing.SelectableChipSetType,
+                    enclosing.SelectableTreeViewType);
         }
 
         private (SelectableContainers Kind, ITypeSymbol? TypeArg) GetContainer(
@@ -500,29 +530,39 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             var current = componentType;
             while (current is not null)
             {
-                var original = current.OriginalDefinition;
-                if (_mudListType is not null && original.IsEqualTo(_mudListType, _symbolComparer))
+                var containerKind = GetContainerKind(current.OriginalDefinition);
+                if (containerKind != SelectableContainers.None)
                 {
                     var typeArg = current.TypeArguments.Length == 1
                         ? ResolveType(current.TypeArguments[0], typeSubstitution)
                         : null;
-                    return (SelectableContainers.List, typeArg);
-                }
-
-                if (_mudChipSetType is not null && original.IsEqualTo(_mudChipSetType, _symbolComparer))
-                {
-                    return (SelectableContainers.ChipSet, null);
-                }
-
-                if (_mudTreeViewType is not null && original.IsEqualTo(_mudTreeViewType, _symbolComparer))
-                {
-                    return (SelectableContainers.TreeView, null);
+                    return (containerKind, typeArg);
                 }
 
                 current = current.BaseType;
             }
 
             return (SelectableContainers.None, null);
+        }
+
+        private SelectableContainers GetContainerKind(INamedTypeSymbol original)
+        {
+            if (_mudListType is not null && original.IsEqualTo(_mudListType, _symbolComparer))
+            {
+                return SelectableContainers.List;
+            }
+
+            if (_mudChipSetType is not null && original.IsEqualTo(_mudChipSetType, _symbolComparer))
+            {
+                return SelectableContainers.ChipSet;
+            }
+
+            if (_mudTreeViewType is not null && original.IsEqualTo(_mudTreeViewType, _symbolComparer))
+            {
+                return SelectableContainers.TreeView;
+            }
+
+            return SelectableContainers.None;
         }
 
         private static bool IsSelectionParameter(string attributeName)
@@ -547,15 +587,15 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
                 return true;
             }
 
-            var inSelectableParent = kind switch
+            var matchingContainerType = kind switch
             {
-                TrackedItemKind.ListItem => (enclosingSelectable.Containers & SelectableContainers.List) != 0,
-                TrackedItemKind.Chip => (enclosingSelectable.Containers & SelectableContainers.ChipSet) != 0,
-                TrackedItemKind.TreeViewItem => (enclosingSelectable.Containers & SelectableContainers.TreeView) != 0,
-                _ => false
+                TrackedItemKind.ListItem when (enclosingSelectable.Containers & SelectableContainers.List) != 0 => enclosingSelectable.SelectableListType,
+                TrackedItemKind.Chip when (enclosingSelectable.Containers & SelectableContainers.ChipSet) != 0 => enclosingSelectable.SelectableChipSetType,
+                TrackedItemKind.TreeViewItem when (enclosingSelectable.Containers & SelectableContainers.TreeView) != 0 => enclosingSelectable.SelectableTreeViewType,
+                _ => null
             };
 
-            if (!inSelectableParent)
+            if (matchingContainerType is null || !SymbolEqualityComparer.Default.Equals(matchingContainerType, typeArg))
             {
                 return false;
             }
@@ -703,18 +743,13 @@ public sealed class MudItemTextWithoutValueAnalyzer : DiagnosticAnalyzer
             {
                 foreach (var node in argument.Syntax.DescendantNodesAndSelf())
                 {
-                    var mappedSpan = node.GetLocation().GetMappedLineSpan();
+                    var location = node.GetLocation();
+                    var mappedSpan = location.GetMappedLineSpan();
                     if (mappedSpan.HasMappedPath && mappedSpan.IsValid && !string.IsNullOrEmpty(mappedSpan.Path))
                     {
-                        return Location.Create(mappedSpan.Path, new TextSpan(0, 0), mappedSpan.Span);
+                        return location;
                     }
                 }
-            }
-
-            var razorPath = invocation.GetRazorFilePath();
-            if (razorPath is not null)
-            {
-                return Location.Create(razorPath, new TextSpan(0, 0), new LinePositionSpan(new LinePosition(), new LinePosition()));
             }
 
             return invocation.Syntax.GetLocation();
