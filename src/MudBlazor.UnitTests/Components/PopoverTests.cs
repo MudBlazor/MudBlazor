@@ -426,6 +426,29 @@ namespace MudBlazor.UnitTests.Components
             root.GetAttribute("style").Should().Be("z-index: 99;");
         }
 
+        /// <summary>
+        /// The configured container class, Class, and Style take precedence over class and style entries in UserAttributes.
+        /// </summary>
+        [TestCase(null, null, "mud-popover-provider", null)]
+        [TestCase("my-extra-class", "z-index: 99;", "mud-popover-provider my-extra-class", "z-index: 99;")]
+        public void MudPopoverProvider_ContainerClassAndStyle_WinOverUserAttributes(string extraClass, string style, string expectedClass, string expectedStyle)
+        {
+            var comp = Context.Render<MudPopoverProvider>(parameters => parameters
+                .Add(x => x.Class, extraClass)
+                .Add(x => x.Style, style)
+                .Add(x => x.UserAttributes, new Dictionary<string, object>
+                {
+                    ["class"] = "user-class",
+                    ["style"] = "color: red;",
+                    ["data-testid"] = "popover-provider"
+                }));
+
+            var root = comp.Find("div.mud-popover-provider");
+            root.GetAttribute("class").Should().Be(expectedClass);
+            root.GetAttribute("style").Should().Be(expectedStyle);
+            root.GetAttribute("data-testid").Should().Be("popover-provider");
+        }
+
         //[TestCase(false)] always blocks duplicate provider with latest change
         [TestCase(true)]
         public async Task MudPopoverProvider_ThrowOnDuplicate(bool throwOnDuplicateProvider)
