@@ -3,6 +3,8 @@
 // See the LICENSE file in the project root for more information.
 
 using AwesomeAssertions;
+using Bunit;
+using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Components;
 using MudBlazor.Docs.Models;
 using NUnit.Framework;
@@ -15,6 +17,12 @@ namespace MudBlazor.UnitTests.Docs.Documentation;
 [TestFixture]
 public sealed class ApiSeeAlsoLinksTests : BunitTest
 {
+    public override void Setup()
+    {
+        base.Setup();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
     /// <summary>
     /// Renders <see cref="ApiMemberTableMode.SeeAlso"/> when see-also links exist.
     /// </summary>

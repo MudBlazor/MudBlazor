@@ -1,4 +1,6 @@
-﻿<MudTable T="DocumentedMember" @ref="Table" ServerData="@GetData"
+﻿<MudTable T="DocumentedMember" @ref="Table"
+          ServerData="@(RendererInfo.IsInteractive ? GetData : null)"
+          Items="@(RendererInfo.IsInteractive ? null : GetMembers(new TableState { SortLabel = "Name", SortDirection = SortDirection.Ascending }))"
           Breakpoint="@Breakpoint.Sm"
           Elevation="0" Class="docs-content-api-table" Hover="true" Dense="true"
           AllowUnsorted="false" GroupBy="@CurrentGroups">
