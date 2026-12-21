@@ -112,7 +112,7 @@ public partial class MudText : MudComponentBase
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         builder.OpenElement(0, GetActualTag());
-        builder.AddMultipleAttributes(1, UserAttributes!);
+        builder.AddMultipleAttributes(1, UserAttributesOrNull!);
         builder.AddAttribute(2, "class", Classname);
         builder.AddAttribute(3, "style", Style);
         builder.AddContent(4, ChildContent);

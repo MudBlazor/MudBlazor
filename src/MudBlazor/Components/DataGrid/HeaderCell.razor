@@ -10,13 +10,13 @@
 
 @if (IsOnlyHeader)
 {
-    <th scope="col" class="mud-table-cell @Classname" style="" @attributes="@UserAttributes">
+    <th scope="col" class="mud-table-cell @Classname" style="" @attributes="@UserAttributesOrNull">
         @ChildContent
     </th>
 }
 else if (Column != null && !Column.HiddenState.Value)
 {
-    <th @ref=@_headerElement scope="col" class="@Classname" style="@Stylename" colspan="@Column.HeaderColSpan" aria-sort="@GetAriaSort()" @attributes="@UserAttributes">
+    <th @ref=@_headerElement scope="col" class="@Classname" style="@Stylename" colspan="@Column.HeaderColSpan" aria-sort="@GetAriaSort()" @attributes="@UserAttributesOrNull">
         @if (DataGrid.DragDropColumnReordering)
         {
             <MudDropZone CanDrop="@((item) => (Column.DragAndDropEnabled ?? true))" ItemDisabled="@((item) => !item.DragAndDropEnabled ?? false)" T="Column<T>" Identifier="@(Column.PropertyName ?? _id)">

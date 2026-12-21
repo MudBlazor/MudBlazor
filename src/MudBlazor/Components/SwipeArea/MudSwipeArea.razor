@@ -1,7 +1,7 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @ref="_componentRef" @attributes="UserAttributes" class="@Classname" style="@Style"
+<div @ref="_componentRef" @attributes="UserAttributesOrNull" class="@Classname" style="@Style"
      @onpointerdown="OnPointerDown" @onpointerdown:stopPropagation="true"
      @onpointerup="OnPointerUpAsync" @onpointerup:stopPropagation="true"
      @onpointercancel="OnPointerCancelAsync" @onpointercancel:stopPropagation="true"

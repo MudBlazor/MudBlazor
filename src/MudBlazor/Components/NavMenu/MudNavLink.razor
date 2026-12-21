@@ -24,7 +24,7 @@
         else
         {
             <div @onclick="this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler)"
-                 @attributes="UserAttributes"
+                 @attributes="UserAttributesOrNull"
                  class="@LinkClassname"
                  tabindex="@TabIndex">
                 @if (!string.IsNullOrEmpty(Icon))

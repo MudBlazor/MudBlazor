@@ -3,12 +3,12 @@
 
 @if (Enabled)
 {
-    <div @attributes="UserAttributes" class="@Classname" style="@Style">
+    <div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
         <SectionOutlet SectionName="mud-overlay-to-popover-provider" />
         @foreach (var handler in PopoverService.ActivePopovers)
         {
             <MudRender @ref="handler.ElementReference" @key="handler.Id">
-                <div id="@($"popovercontent-{handler.Id}")" data-ticks="@(handler is MudPopoverHolder holder ? holder.ActivationTicks : handler.ActivationDate?.Ticks ?? 0)" @attributes="@handler.UserAttributes" class="@handler.Class" style="@handler.Style">
+                <div id="@($"popovercontent-{handler.Id}")" data-ticks="@(handler is MudPopoverHolder holder ? holder.ActivationTicks : handler.ActivationDate?.Ticks ?? 0)" @attributes="@(handler.UserAttributes is { Count: > 0 } ? handler.UserAttributes : null)" class="@handler.Class" style="@handler.Style">
                     @if (handler.ShowContent)
                     {
                         @handler.Fragment

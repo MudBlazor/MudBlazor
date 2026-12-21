@@ -8,7 +8,7 @@
 @*HEADER:*@
 @if (HeaderTemplate != null && GroupDefinition != null)
 {
-<tr class="@HeaderClassname" @onclick="@OnRowClick" style="@HeaderStyle" @attributes="@UserAttributes">
+<tr class="@HeaderClassname" @onclick="@OnRowClick" style="@HeaderStyle" @attributes="@UserAttributesOrNull">
     @if ((GroupDefinition?.IsThisOrParentExpandable ?? false) || (Context?.Table?.MultiSelection ?? false))
     {
         <MudTd>
@@ -41,7 +41,7 @@
 }
 else
 {
-    <MudText @attributes="@UserAttributes">@("There aren't any group definition to use with this component.")</MudText>
+    <MudText @attributes="@UserAttributesOrNull">@("There aren't any group definition to use with this component.")</MudText>
 }
 
 @if (Expanded)
@@ -57,7 +57,7 @@ else
                               Checkable="@Checkable" SelectionChangeable="SelectionChangeable"
                               HeaderClass="@HeaderClass" HeaderStyle="@HeaderStyle" HeaderTemplate="@HeaderTemplate"
                               FooterClass="@FooterClass" FooterStyle="@FooterStyle" FooterTemplate="@FooterTemplate"
-                              @attributes="@UserAttributes" />
+                              @attributes="@UserAttributesOrNull" />
         }
     }
     else
@@ -68,7 +68,7 @@ else
     @*FOOTER:*@
     @if (FooterTemplate != null && GroupDefinition != null)
     {
-        <tr class="@FooterClassname" @onclick="@OnRowClick" style="@FooterStyle" @attributes="@UserAttributes">
+        <tr class="@FooterClassname" @onclick="@OnRowClick" style="@FooterStyle" @attributes="@UserAttributesOrNull">
             @if ((GroupDefinition?.IsThisOrParentExpandable ?? false) || (Context?.Table?.MultiSelection ?? false))
             {
                 <MudTd/>

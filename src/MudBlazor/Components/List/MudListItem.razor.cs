@@ -629,7 +629,7 @@ namespace MudBlazor
             builder.AddAttribute(5, "aria-expanded", GetAriaExpanded());
             builder.AddAttribute(6, "class", Classname);
             builder.AddAttribute(7, "style", Style);
-            builder.AddMultipleAttributes(8, UserAttributes!);
+            builder.AddMultipleAttributes(8, UserAttributesOrNull!);
             builder.AddAttribute(9, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickHandlerAsync));
             builder.AddAttribute(10, "onfocus", EventCallback.Factory.Create<FocusEventArgs>(this, OnFocusAsync));
             builder.AddAttribute(11, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDownAsync));

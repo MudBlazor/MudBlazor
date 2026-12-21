@@ -5,7 +5,7 @@
 @if (Column != null)
 {
     var footerTemplate = Column.GetFooterTemplate();
-    <td class="@Classname" style="@Stylename" colspan="@Column.FooterColSpan" @attributes="@UserAttributes">
+    <td class="@Classname" style="@Stylename" colspan="@Column.FooterColSpan" @attributes="@UserAttributesOrNull">
         @if (Column.AggregateDefinition != null)
         {
             var aggregateTemplate = Column.GetAggregateTemplate();

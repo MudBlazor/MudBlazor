@@ -10,7 +10,7 @@
      aria-live="@((Indeterminate ? null : "polite"))"
      class="@Classname"
      style="@Style"
-     @attributes="UserAttributes">
+     @attributes="UserAttributesOrNull">
     @if (Indeterminate)
     {
         <svg class="mud-progress-circular-svg" viewBox="@_viewBox">
