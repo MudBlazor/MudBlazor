@@ -130,17 +130,45 @@ public partial class DocsInternalLinksTests
         broken.Should().BeEmpty("all DocsExploreCard items should resolve to existing docs routes");
     }
 
+    [TestCase("browserviewportservice", true)]
+    [TestCase("BrowserViewportService", false)]
+    [TestCase("CustomId", true)]
+    [TestCase("customid", false)]
+    [TestCase("metadata", false)]
+    [TestCase("hidden", false)]
+    [TestCase("removed", false)]
+    public void FragmentMatching_UsesExactRenderedIds(string target, bool expected)
+    {
+        const string Content = """
+            @page "/features/services"
+            <SectionHeader Title="@nameof(BrowserViewportService)" />
+            <div id="CustomId" data-id="metadata"></div>
+            @* <SectionHeader Title="Hidden" /> *@
+            <!-- <div id="removed"></div> -->
+            """;
+
+        var index = BuildDocsRouteIndex([("Services.razor", Content)]);
+        TryParseInternalTarget($"/Features/Services#{target}", string.Empty, out var route, out var fragment).Should().BeTrue();
+
+        index.RouteAnchors[route].Contains(fragment!).Should().Be(expected);
+    }
+
     private static DocsRouteIndex BuildDocsRouteIndex()
     {
         var pagesRoot = LocateDocsPagesDirectory();
+        return BuildDocsRouteIndex(Directory.EnumerateFiles(pagesRoot, "*.razor", SearchOption.AllDirectories)
+            .Select(path => (Path.GetRelativePath(pagesRoot, path).Replace('\\', '/'), File.ReadAllText(path))));
+    }
+
+    private static DocsRouteIndex BuildDocsRouteIndex(IEnumerable<(string RelativePath, string Content)> files)
+    {
         var staticRoutes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var routeAnchors = new Dictionary<string, HashSet<string>>(StringComparer.OrdinalIgnoreCase);
         var pages = new List<DocsPageInfo>();
 
-        foreach (var filePath in Directory.EnumerateFiles(pagesRoot, "*.razor", SearchOption.AllDirectories))
+        foreach (var (relativePath, source) in files)
         {
-            var relativePath = Path.GetRelativePath(pagesRoot, filePath).Replace('\\', '/');
-            var content = File.ReadAllText(filePath);
+            var content = CommentRegex().Replace(source, string.Empty);
             var routes = ExtractPageRoutes(content);
             var anchors = ExtractAnchors(content);
 
@@ -151,7 +179,7 @@ public partial class DocsInternalLinksTests
                     staticRoutes.Add(route);
                     if (!routeAnchors.TryGetValue(route, out var anchorSet))
                     {
-                        anchorSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        anchorSet = new HashSet<string>(StringComparer.Ordinal);
                         routeAnchors[route] = anchorSet;
                     }
 
@@ -208,7 +236,7 @@ public partial class DocsInternalLinksTests
 
     private static HashSet<string> ExtractAnchors(string content)
     {
-        var anchors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var anchors = new HashSet<string>(StringComparer.Ordinal);
         var sectionTitleStack = new Stack<string?>();
 
         foreach (Match match in SectionTokenRegex().Matches(content))
@@ -275,7 +303,7 @@ public partial class DocsInternalLinksTests
             var id = match.Groups[1].Value.Trim();
             if (!string.IsNullOrEmpty(id) && !id.StartsWith('@'))
             {
-                anchors.Add(id.ToLowerInvariant());
+                anchors.Add(id);
             }
         }
 
@@ -337,7 +365,7 @@ public partial class DocsInternalLinksTests
         var pathPart = hashIndex >= 0 ? trimmed[..hashIndex] : trimmed;
         if (hashIndex >= 0 && hashIndex + 1 < trimmed.Length)
         {
-            fragment = Uri.UnescapeDataString(trimmed[(hashIndex + 1)..]).ToLowerInvariant();
+            fragment = Uri.UnescapeDataString(trimmed[(hashIndex + 1)..]);
         }
 
         var queryIndex = pathPart.IndexOf('?');
@@ -419,6 +447,9 @@ public partial class DocsInternalLinksTests
         }
     }
 
+    [GeneratedRegex(@"@\*.*?\*@|<!--.*?-->", RegexOptions.Singleline)]
+    private static partial Regex CommentRegex();
+
     [GeneratedRegex(@"@page\s+""([^""]+)""")]
     private static partial Regex PageDirectiveRegex();
 
@@ -434,10 +465,10 @@ public partial class DocsInternalLinksTests
     [GeneratedRegex(@"^@(?:\(\s*)?nameof\(\s*([^)]+?)\s*\)(?:\s*\))?$")]
     private static partial Regex NameofExpressionRegex();
 
-    [GeneratedRegex(@"\bid\s*=\s*""([^""]+)""")]
+    [GeneratedRegex(@"\sid\s*=\s*""([^""]+)""")]
     private static partial Regex HtmlIdRegex();
 
-    [GeneratedRegex(@"\bHref\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\sHref\s*=\s*""([^""]+)""", RegexOptions.IgnoreCase)]
     private static partial Regex HrefAttributeRegex();
 
     [GeneratedRegex(@"<DocsExploreCard\b([^>]*)>", RegexOptions.Singleline)]
