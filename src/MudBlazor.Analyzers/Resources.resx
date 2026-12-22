@@ -123,6 +123,15 @@
   <data name="MUD0002Title" xml:space="preserve">
     <value>Unknown MudBlazor attribute/parameter</value>
   </data>
+  <data name="MUD0003Title" xml:space="preserve">
+    <value>Conflicting Text and value parameters</value>
+  </data>
+  <data name="MUD0003Description" xml:space="preserve">
+    <value>Setting both Text and the primary value parameter on a MudBlazor input or picker creates competing sources of truth and can cause synchronization issues.</value>
+  </data>
+  <data name="MUD0003MessageFormat" xml:space="preserve">
+    <value>Do not set 'Text' together with '{0}' on '{1}'. Use '{0}' as the single source of truth; combining both can cause synchronization conflicts.</value>
+  </data>
   <data name="HelpLinkUrl" xml:space="preserve">
     <value>https://mudblazor.com/features/analyzers</value>
   </data>
