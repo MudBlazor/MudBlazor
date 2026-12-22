@@ -1,24 +1,24 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudButton Disabled="@_processing" OnClick="ProcessSomething" Variant="Variant.Filled" Color="Color.Primary">
-    @if (_processing)
+<MudButton Disabled="@_saving" OnClick="SaveChangesAsync" Variant="Variant.Filled" Color="Color.Primary">
+    @if (_saving)
     {
-        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true"/>
-        <MudText Class="ms-2">Processing</MudText>
+        <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+        <MudText Class="ms-2">Saving...</MudText>
     }
     else
     {
-        <MudText>Click me</MudText>
+        <MudText>Save changes</MudText>
     }
 </MudButton>
 
 @code {
-    private bool _processing = false;
+    private bool _saving;
 
-    async Task ProcessSomething()
+    private async Task SaveChangesAsync()
     {
-        _processing = true;
+        _saving = true;
         await Task.Delay(2000);
-        _processing = false;
+        _saving = false;
     }
 }

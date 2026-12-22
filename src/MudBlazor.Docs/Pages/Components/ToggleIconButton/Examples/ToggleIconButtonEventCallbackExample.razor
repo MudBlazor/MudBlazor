@@ -1,33 +1,35 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudToggleIconButton Toggled="AlarmOn" 
-                     ToggledChanged="OnToggledChanged"
-                     Icon="@Icons.Material.Filled.AlarmOff" 
-                     Color="@Color.Error" 
-                     ToggledIcon="@Icons.Material.Filled.AlarmOn" 
-                     ToggledColor="@Color.Success"
-                     title="@(AlarmOn ? "On" : "Off")" />
-
-<span>Alarm is @(AlarmOn ? "On" : "Off")</span>
-<span>@($"I have been switched on {SwitchedOnCount} times (Remaining: {MaxCount - SwitchedOnCount})")</span>
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+    <MudToggleIconButton Toggled="_bookmarked"
+                         ToggledChanged="OnToggledChanged"
+                         Icon="@Icons.Material.Filled.BookmarkBorder"
+                         Color="Color.Default"
+                         ToggledIcon="@Icons.Material.Filled.Bookmark"
+                         ToggledColor="Color.Primary"
+                         title="@(_bookmarked ? "Remove bookmark" : "Add bookmark")"
+                         aria-label="@(_bookmarked ? "Remove bookmark" : "Add bookmark")" />
+    <MudText Typo="Typo.body2">
+        @(_bookmarked ? "Bookmarked" : "Not bookmarked"): @_toggleCount of @MaxToggles activations used
+    </MudText>
+</MudStack>
 
 @code {
-    public bool AlarmOn { get; set; }
-    public int SwitchedOnCount { get; set; }
+    private const int MaxToggles = 5;
+    private bool _bookmarked;
+    private int _toggleCount;
 
-    private const int MaxCount = 5;
-
-    public void OnToggledChanged(bool toggled)
+    private void OnToggledChanged(bool toggled)
     {
-        // Because variable is not two-way bound, we need to update it ourselves.
-        AlarmOn = toggled;
-
-        if (AlarmOn)
+        if (toggled && _toggleCount >= MaxToggles)
         {
-            if (SwitchedOnCount < MaxCount)
-                SwitchedOnCount++;
-            else
-                AlarmOn = false; // We can force a state under specific condition (max count reached).
+            return;
+        }
+
+        _bookmarked = toggled;
+        if (_bookmarked)
+        {
+            _toggleCount++;
         }
     }
 }

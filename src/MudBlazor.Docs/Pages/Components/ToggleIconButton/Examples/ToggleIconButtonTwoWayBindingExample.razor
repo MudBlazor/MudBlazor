@@ -1,14 +1,16 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudToggleIconButton @bind-Toggled="AlarmOn"
-                     Icon="@Icons.Material.Filled.AlarmOff"
-                     Color="@Color.Error"
-                     ToggledIcon="@Icons.Material.Filled.AlarmOn"
-                     ToggledColor="@Color.Success"
-                     title="@(AlarmOn ? "On" : "Off")" />
-
-<span>Alarm is @(AlarmOn ? "On" : "Off")</span>
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+    <MudToggleIconButton @bind-Toggled="_notificationsEnabled"
+                         Icon="@Icons.Material.Filled.NotificationsOff"
+                         Color="Color.Default"
+                         ToggledIcon="@Icons.Material.Filled.Notifications"
+                         ToggledColor="Color.Primary"
+                         title="@(_notificationsEnabled ? "Mute notifications" : "Enable notifications")"
+                         aria-label="@(_notificationsEnabled ? "Mute notifications" : "Enable notifications")" />
+    <MudText Typo="Typo.body2">@(_notificationsEnabled ? "Notifications enabled" : "Notifications muted")</MudText>
+</MudStack>
 
 @code {
-    public bool AlarmOn { get; set; }
+    private bool _notificationsEnabled = true;
 }

@@ -1,80 +1,77 @@
 ﻿@page "/components/buttonfabmenu"
 
 <DocsPage>
-    <DocsPageHeader Title="Floating Action Button Menu" Component="@nameof(MudFabMenu)" />
+    <DocsPageHeader Title="Floating Action Button Menu" Component="@nameof(MudFabMenu)">
+        <Description>
+            For a single primary floating action without a menu, see <MudLink Href="/components/buttonfab">Floating Action Button</MudLink>.
+        </Description>
+    </DocsPageHeader>
     <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader Title="Basic usage" />
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    Group related quick actions inside a <CodeInline>MudFabMenu</CodeInline> using <CodeInline>MudFabMenuItem</CodeInline> children. By default, the menu opens on hover or click and uses <CodeInline>Variant.Filled</CodeInline>.
+                </Description>
+            </SectionHeader>
             <SectionContent Code="@nameof(FabMenuExampleBasic)">
                 <FabMenuExampleBasic />
             </SectionContent>
         </DocsPageSection>
+
         <DocsPageSection>
-            <SectionHeader Title="Styling" />
-            <SectionContent Code="@nameof(FabMenuExampleStyling)">
+            <SectionHeader Title="Variants">
+                <Description>
+                    Set <CodeInline>Variant</CodeInline> on <CodeInline>MudFabMenu</CodeInline> to apply <CodeInline>Filled</CodeInline> (default), <CodeInline>Outlined</CodeInline>, or <CodeInline>Text</CodeInline> styling; child items inherit the parent variant automatically. Use <CodeInline>DropShadow="false"</CodeInline> for a flat filled menu, and ensure adequate surface contrast when using <CodeInline>Outlined</CodeInline> or <CodeInline>Text</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(FabMenuExampleVariants)" ShowCode="false">
+                <FabMenuExampleVariants />
+            </SectionContent>
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Per-item variant overrides">
+                        <Description>
+                            Override <CodeInline>Variant</CodeInline> on individual <CodeInline>MudFabMenuItem</CodeInline> components when specific actions need different visual emphasis.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(FabMenuExampleVariantMixed)" ShowCode="false">
+                        <FabMenuExampleVariantMixed />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Labels and behavior">
+                <Description>
+                    Add <CodeInline>Label</CodeInline> and <CodeInline>AlignItems</CodeInline> for descriptive actions, adjust <CodeInline>Size</CodeInline> for compact toolbars, or disable hover opening and auto-close with <CodeInline>OpenOnMouseHover="false"</CodeInline> and <CodeInline>CloseOnMenuItemClicked="false"</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(FabMenuExampleStyling)" ShowCode="false">
                 <FabMenuExampleStyling />
             </SectionContent>
         </DocsPageSection>
+
         <DocsPageSection>
-            <SectionHeader Title="Direction" />
-            <SectionContent Code="@nameof(FabMenuExampleDirection)">
+            <SectionHeader Title="Direction">
+                <Description>
+                    Control which side menu items expand toward with <CodeInline>Direction</CodeInline> so the menu stays clear of viewport edges.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(FabMenuExampleDirection)" ShowCode="false">
                 <FabMenuExampleDirection />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Default Variant">
-                <Description>When no <CodeInline>Variant</CodeInline> is set, the menu and its items use <CodeInline>Variant.Filled</CodeInline> by default.</Description>
+            <SectionHeader Title="Controlled state and fixed positioning">
+                <Description>
+                    Bind <CodeInline>@(@"@bind-Open")</CodeInline> to control expansion programmatically, and set <CodeInline>Fixed="true"</CodeInline> to anchor the menu to the viewport corner.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantDefault)">
-                <FabMenuExampleVariantDefault />
+            <SectionContent Code="@nameof(FabMenuExampleControlled)" ShowCode="false">
+                <FabMenuExampleControlled />
             </SectionContent>
         </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Filled Variant">
-                <Description>Filled menus have elevation and a solid background. Use <CodeInline>DropShadow="false"</CodeInline> to remove the elevation.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantFilled)">
-                <FabMenuExampleVariantFilled />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Outlined Variant">
-                <Description>Outlined menus and items have a border that inherits its color from the <CodeInline>Color</CodeInline> property, with no background fill.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantOutlined)">
-                <FabMenuExampleVariantOutlined />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Text Variant">
-                <Description>Text menus and items have no background, border, or drop shadow. Only a hover effect is applied. Contrast against the underlying surface is the consumer's responsibility.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantText)">
-                <FabMenuExampleVariantText />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Inherited Variant">
-                <Description>Menu items inherit the <CodeInline>Variant</CodeInline> from the parent <CodeInline>MudFabMenu</CodeInline> when no <CodeInline>Variant</CodeInline> is set on the item itself. This example shows all three variants applied at the menu level so items inherit accordingly.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantInherited)">
-                <FabMenuExampleVariantInherited />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Mixed Variants">
-                <Description>Each <CodeInline>MudFabMenuItem</CodeInline> can have its own explicit <CodeInline>Variant</CodeInline>, allowing different styles within the same menu.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabMenuExampleVariantMixed)">
-                <FabMenuExampleVariantMixed />
-            </SectionContent>
-        </DocsPageSection>
-
     </DocsPageContent>
 </DocsPage>

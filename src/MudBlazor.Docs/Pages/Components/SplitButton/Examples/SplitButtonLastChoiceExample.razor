@@ -1,13 +1,14 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudSplitButton Label="@_selected" Color="Color.Primary" ToggleAriaLabel="Choose merge strategy" OnClick="Merge">
-    @foreach (var strategy in _strategies)
-    {
-        <MudMenuItem Label="@strategy" OnClick="@(() => _selected = strategy)" />
-    }
-</MudSplitButton>
-
-<MudText Class="mt-4">@_status</MudText>
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="4">
+    <MudSplitButton Label="@_selected" Color="Color.Primary" ToggleAriaLabel="Choose merge strategy" OnClick="Merge">
+        @foreach (var strategy in _strategies)
+        {
+            <MudMenuItem Label="@strategy" OnClick="@(() => _selected = strategy)" />
+        }
+    </MudSplitButton>
+    <MudText Typo="Typo.body2">@_status</MudText>
+</MudStack>
 
 @code {
     private readonly string[] _strategies = ["Create a merge commit", "Squash and merge", "Rebase and merge"];

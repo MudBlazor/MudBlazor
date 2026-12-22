@@ -1,28 +1,32 @@
 ﻿@page "/components/toggleiconbutton"
 
 <DocsPage>
-    <DocsPageHeader Title="Toggle Icon Button" Component="@nameof(MudToggleIconButton)" />
-
+    <DocsPageHeader Title="Toggle Icon Button" Component="@nameof(MudToggleIconButton)">
+        <Description>
+            Switches between two icon states, such as mute/unmute or bookmark/unbookmark. For a single stateless icon action, see <MudLink Href="/components/iconbutton">Icon Button</MudLink>; for multi-option selection, see <MudLink Href="/components/togglegroup">Toggle Group</MudLink>.
+        </Description>
+    </DocsPageHeader>
     <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader Title="Basic Usage">
-                <Description>Use two-way binding <CodeInline>@(@"@bind-Toggle=""...""")</CodeInline> to update a value in the parent component.</Description>
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    Use two-way binding with <CodeInline>@(@"@bind-Toggled")</CodeInline> and specify distinct <CodeInline>Icon</CodeInline>/<CodeInline>ToggledIcon</CodeInline> and <CodeInline>Color</CodeInline>/<CodeInline>ToggledColor</CodeInline> values for each state.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ToggleIconButtonTwoWayBindingExample)">
                 <ToggleIconButtonTwoWayBindingExample />
             </SectionContent>
         </DocsPageSection>
-    </DocsPageContent>
 
-    <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader Title="Without Binding">
-                <Description>You may act on the toggled state by using the <CodeInline>Toggled</CodeInline> EventCallback instead of a two-way binding.</Description>
+            <SectionHeader Title="Intercepting state changes">
+                <Description>
+                    Bind <CodeInline>Toggled</CodeInline> and handle <CodeInline>ToggledChanged</CodeInline> directly when you need to validate, throttle, or reject a toggle transition before updating state.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ToggleIconButtonEventCallbackExample)" ShowCode="false">
                 <ToggleIconButtonEventCallbackExample />
             </SectionContent>
         </DocsPageSection>
     </DocsPageContent>
-
 </DocsPage>

@@ -1,13 +1,13 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudButtonGroup Color="Color.Primary" Variant="Variant.Filled" DropShadow="@_dropShadow">
-    <MudButton>One</MudButton>
-    <MudButton>Two</MudButton>
-    <MudButton>Three</MudButton>
+<MudButtonGroup Color="Color.Primary" Variant="Variant.Filled">
+    <MudButton>Day</MudButton>
+    <MudButton>Week</MudButton>
+    <MudButton>Month</MudButton>
 </MudButtonGroup>
 
-<MudSwitch @bind-Value="_dropShadow" Label="Drop shadow" Color="Color.Primary" />
-
-@code {
-    private bool _dropShadow = false;
-}
+<MudButtonGroup Color="Color.Primary" Variant="Variant.Filled" DropShadow="false">
+    <MudButton>Day</MudButton>
+    <MudButton>Week</MudButton>
+    <MudButton>Month</MudButton>
+</MudButtonGroup>

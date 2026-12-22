@@ -3,13 +3,15 @@
 <DocsPage>
     <DocsPageHeader Title="Button Group" Component="@nameof(MudButtonGroup)">
         <Description>
-            <MudText>See also: <MudLink Href="/components/splitbutton">Split Button</MudLink>, <MudLink Href="/components/togglegroup">Toggle Group</MudLink></MudText>
+            Group related actions into a single horizontal or vertical bar. For a primary action paired with a dropdown menu, see <MudLink Href="/components/splitbutton">Split Button</MudLink>; for exclusive selection states, see <MudLink Href="/components/togglegroup">Toggle Group</MudLink>.
         </Description>
     </DocsPageHeader>
     <DocsPageContent>
-
         <DocsPageSection>
-            <SectionHeader Title="Basic Button Group">
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    Wrap <CodeInline>MudButton</CodeInline> components in a <CodeInline>MudButtonGroup</CodeInline> to apply a shared <CodeInline>Variant</CodeInline> and <CodeInline>Color</CodeInline> with joined borders.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ButtonGroupBasicExample)" ShowCode="false">
                 <ButtonGroupBasicExample />
@@ -17,57 +19,60 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Vertical Orientation">
-                <Description>With <CodeInline>Vertical="true"</CodeInline> the buttons are displayed vertically.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(ButtonGroupVerticalExample)" ShowCode="false">
-                <ButtonGroupVerticalExample />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Sizes and Colors">
+            <SectionHeader Title="Sizes, colors, and orientation">
+                <Description>
+                    Set <CodeInline>Size</CodeInline> and <CodeInline>Color</CodeInline> on the group to scale and style every child button consistently.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ButtonGroupSizesColorsExample)" ShowCode="false">
                 <ButtonGroupSizesColorsExample />
             </SectionContent>
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Vertical orientation">
+                        <Description>
+                            Set <CodeInline>Vertical="true"</CodeInline> to stack grouped actions in sidebars or narrow panels.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ButtonGroupVerticalExample)" ShowCode="false">
+                        <ButtonGroupVerticalExample />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Icon Buttons">
-                <Description><CodeInline>MudButtonGroup</CodeInline> can also make use of <CodeInline>MudIconButton</CodeInline> and <CodeInline>MudToggleIconButton</CodeInline>.</Description>
+            <SectionHeader Title="With icon buttons">
+                <Description>
+                    Combine <CodeInline>MudIconButton</CodeInline>, <CodeInline>MudToggleIconButton</CodeInline>, and <CodeInline>MudButton</CodeInline> inside a single group to build compact action toolbars.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(ButtonGroupIconButtonExample)">
+            <SectionContent Code="@nameof(ButtonGroupIconButtonExample)" ShowCode="false">
                 <ButtonGroupIconButtonExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Split Button">
-                <Description>For a primary action with a menu of related actions, use <MudLink Href="/components/splitbutton">MudSplitButton</MudLink>. It shares the button group's variants, colors and sizes.</Description>
+            <SectionHeader Title="Drop shadow and per-button styles">
+                <Description>
+                    Filled groups include elevation by default; set <CodeInline>DropShadow="false"</CodeInline> for a flat toolbar appearance.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(SplitButtonBasicExample)">
-                <SplitButtonBasicExample />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Drop Shadow">
-                <Description>With <CodeInline>DropShadow="false"</CodeInline> the drop shadow of button groups with <CodeInline>Variant="Variant.Filled"</CodeInline> is removed.</Description>
-            </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(ButtonGroupDropShadowExample)">
+            <SectionContent Code="@nameof(ButtonGroupDropShadowExample)" ShowCode="false">
                 <ButtonGroupDropShadowExample />
             </SectionContent>
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Per-button styles">
+                        <Description>
+                            Set <CodeInline>OverrideStyles="false"</CodeInline> to let individual buttons keep their own <CodeInline>Color</CodeInline> and <CodeInline>Variant</CodeInline>, such as highlighting a destructive action.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ButtonGroupCustomStylesExample)" ShowCode="false">
+                        <ButtonGroupCustomStylesExample />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
         </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Custom Styles">
-                <Description>With <CodeInline>OverrideStyles="false"</CodeInline> the <CodeInline>MudButtonGroup</CodeInline> no longer overrides the styles of the individual buttons.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(ButtonGroupCustomStylesExample)">
-                <ButtonGroupCustomStylesExample />
-            </SectionContent>
-        </DocsPageSection>
-
     </DocsPageContent>
 </DocsPage>

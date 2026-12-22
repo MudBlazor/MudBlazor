@@ -1,12 +1,17 @@
 ﻿@page "/components/buttonfab"
 
 <DocsPage>
-    <DocsPageHeader Title="Floating Action Button" Component="@nameof(MudFab)" />
+    <DocsPageHeader Title="Floating Action Button" Component="@nameof(MudFab)">
+        <Description>
+            For a floating button that expands into multiple related actions, see <MudLink Href="/components/buttonfabmenu">FAB Menu</MudLink>.
+        </Description>
+    </DocsPageHeader>
     <DocsPageContent>
-
         <DocsPageSection>
-            <SectionHeader Title="Simple FAB">
-                <Description>The simplest FAB with no variant set, using the default <CodeInline>Variant.Filled</CodeInline>.</Description>
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    Use a floating action button for the primary action on a screen. Set <CodeInline>Label</CodeInline> for an extended pill layout, <CodeInline>DropShadow="false"</CodeInline> for a flat surface, or <CodeInline>Disabled="true"</CodeInline> when unavailable.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(FabSimpleExample)">
                 <FabSimpleExample />
@@ -14,40 +19,25 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Filled FAB">
-                <Description>Filled FABs have elevation (box shadow) and are raised on click by default.</Description>
+            <SectionHeader Title="Variants">
+                <Description>
+                    <CodeInline>Variant.Filled</CodeInline> is the default and provides elevation. <CodeInline>Variant.Outlined</CodeInline> and <CodeInline>Variant.Text</CodeInline> omit the background container, so ensure sufficient contrast against the underlying surface.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(FabFilledExample)">
-                <FabFilledExample />
+            <SectionContent Code="@nameof(FabVariantsExample)" ShowCode="false">
+                <FabVariantsExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Text FAB">
-                <Description>Text FABs have no drop shadow, background or border and only a hover effect is used. The <CodeInline>Color</CodeInline> property only applies to the icon and label. Because there is no background container, contrast against the surface the FAB floats over is the consumer's responsibility.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabTextExample)">
-                <FabTextExample />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Outlined FAB">
-                <Description>Outlined FABs are similar to Text FABs except for the border that inherits its color from the set <CodeInline>Color</CodeInline> property. As with Text FABs, there is no background container, so contrast against the underlying surface is the consumer's responsibility.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FabOutlinedExample)">
-                <FabOutlinedExample />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Size">
-                <Description></Description>
+            <SectionHeader Title="Sizes">
+                <Description>
+                    Use <CodeInline>Size</CodeInline> to choose between <CodeInline>Size.Small</CodeInline>, <CodeInline>Size.Medium</CodeInline>, and <CodeInline>Size.Large</CodeInline> (default) depending on viewport density.
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(FabSizeExample)" ShowCode="false">
                 <FabSizeExample />
             </SectionContent>
         </DocsPageSection>
-
     </DocsPageContent>
 </DocsPage>

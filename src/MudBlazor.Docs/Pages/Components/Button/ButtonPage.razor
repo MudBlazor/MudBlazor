@@ -1,50 +1,50 @@
 @page "/components/button"
 
 <DocsPage>
-    <DocsPageHeader Title="Button" Component="@nameof(MudButton)" />
+    <DocsPageHeader Title="Button" Component="@nameof(MudButton)">
+        <Description>
+            Choose between text, outlined, and filled buttons to signal action priority. For icon-only actions, grouped buttons, or a primary action with a dropdown menu, see <MudLink Href="/components/iconbutton">Icon Button</MudLink>, <MudLink Href="/components/buttongroup">Button Group</MudLink>, and <MudLink Href="/components/splitbutton">Split Button</MudLink>.
+        </Description>
+    </DocsPageHeader>
     <DocsPageContent>
-        
         <DocsPageSection>
-            <SectionHeader Title="Filled Buttons">
-                <Description>Filled Buttons have elevation (box shadow) and is raised on click by default.</Description>
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    Three variants establish visual hierarchy: <CodeInline>Variant.Text</CodeInline> for low-emphasis actions, <CodeInline>Variant.Outlined</CodeInline> for secondary actions, and <CodeInline>Variant.Filled</CodeInline> for primary actions.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(ButtonFilledExample)">
-                <ButtonFilledExample/>
+            <SectionContent Code="@nameof(ButtonBasicExample)">
+                <ButtonBasicExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Colors and disabled states">
+                <Description>
+                    Apply theme palette values with <CodeInline>Color</CodeInline> to communicate intent, and set <CodeInline>Disabled="true"</CodeInline> when an action is unavailable.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(ButtonFilledExample)" ShowCode="false">
+                <ButtonFilledExample />
             </SectionContent>
             <SectionSubGroups>
                 <DocsPageSection>
-                    <SectionHeader Title="Drop Shadow">
-                        <Description>The drop shadow, sometimes also called elevation, can be controlled with the <CodeInline>DropShadow</CodeInline> bool.<CodeInline>Color</CodeInline> property only applies to the text.</Description>
+                    <SectionHeader Title="Drop shadow">
+                        <Description>
+                            Filled buttons include elevation by default. Set <CodeInline>DropShadow="false"</CodeInline> for a flat surface in dense toolbars or cards.
+                        </Description>
                     </SectionHeader>
                     <SectionContent Code="@nameof(ButtonDropShadowExample)" ShowCode="false">
-                        <ButtonDropShadowExample/>
+                        <ButtonDropShadowExample />
                     </SectionContent>
                 </DocsPageSection>
             </SectionSubGroups>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Text Buttons">
-                <Description>Text Buttons have no drop shadow, background or border and only hover effect is used. The <CodeInline>Color</CodeInline> property only applies to the text.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(ButtonTextExample)">
-                <ButtonTextExample/>
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Outlined Buttons">
-                <Description>Outlined Buttons are similar to Text Buttons except for the border that inherits its color from the set <CodeInline>Color</CodeInline> property.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(ButtonOutlinedExample)">
-                <ButtonOutlinedExample/>
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Size">
+            <SectionHeader Title="Sizes and width">
                 <Description>
-                    The default button size is <CodeInline>Size.Medium</CodeInline> and, by default, the icon size uses the button size.
+                    Choose <CodeInline>Size.Small</CodeInline>, <CodeInline>Size.Medium</CodeInline> (default), or <CodeInline>Size.Large</CodeInline> to match surrounding controls; leading and trailing icons scale with the button unless overridden with <CodeInline>IconSize</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ButtonSizeExample)" ShowCode="false">
@@ -52,83 +52,49 @@
             </SectionContent>
             <SectionSubGroups>
                 <DocsPageSection>
-                    <SectionHeader Title="FullWidth">
-                        <Description>Buttons that have <CodeInline>FullWidth=true</CodeInline> extend to 100% of available width.</Description>
+                    <SectionHeader Title="Full width">
+                        <Description>
+                            Set <CodeInline>FullWidth="true"</CodeInline> to stretch a button across its container, such as in narrow forms or checkout panels.
+                        </Description>
                     </SectionHeader>
-                    <SectionContent Code="@nameof(ButtonFullWidthExample)" ShowCode="false">
+                    <SectionContent Code="@nameof(ButtonFullWidthExample)" ShowCode="false" Block="true" FullWidth="true">
                         <ButtonFullWidthExample />
                     </SectionContent>
                 </DocsPageSection>
             </SectionSubGroups>
         </DocsPageSection>
-        
+
         <DocsPageSection>
             <SectionHeader Title="Icons">
                 <Description>
-                    You can define an icon for either the start or the end.
-                    <br/>
-                    Use <CodeInline>IconSize</CodeInline> to set a different icon size.
+                    Add a leading or trailing icon with <CodeInline>StartIcon</CodeInline> or <CodeInline>EndIcon</CodeInline> to reinforce the button label. Customize icon appearance with <CodeInline>IconColor</CodeInline> and <CodeInline>IconSize</CodeInline>.
                 </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(ButtonIconLabelExample)">
-                <ButtonIconLabelExample/>
+            <SectionContent Code="@nameof(ButtonIconLabelExample)" ShowCode="false">
+                <ButtonIconLabelExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Customized Buttons">
-                <Description></Description>
-            </SectionHeader>
-            <SectionSubGroups>
-                <DocsPageSection>
-                    <SectionHeader Title="Styled Button">
-                    </SectionHeader>
-                    <SectionContent Code="@nameof(ButtonCustomizedExample)" ShowCode="false">
-                        <ButtonCustomizedExample />
-                    </SectionContent>
-                </DocsPageSection>
-
-                <DocsPageSection>
-                    <SectionHeader Title="Loading Button">
-                    </SectionHeader>
-                    <SectionContent Code="@nameof(ButtonLoadingExample)" ShowCode="false">
-                        <ButtonLoadingExample />
-                    </SectionContent>
-                </DocsPageSection>
-
-                <DocsPageSection>
-                    <SectionHeader Title="Split Button">
-                        <Description>For a primary action with a menu of related actions, use <MudLink Href="/components/splitbutton">MudSplitButton</MudLink>.</Description>
-                    </SectionHeader>
-                    <SectionContent Code="@nameof(SplitButtonBasicExample)">
-                        <SplitButtonBasicExample />
-                    </SectionContent>
-                </DocsPageSection>
-            </SectionSubGroups>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Link Button">
-                <Description>Set the <CodeInline>Href</CodeInline> parameter and the MudButton will render an anchor element. If you also set the <CodeInline>Target</CodeInline> parameter to <CodeInline>_blank</CodeInline>, the component will add <CodeInline>rel="noopener"</CodeInline> automatically.
-                    If you set the <CodeInline>Disabled</CodeInline> parameter to <CodeInline>true</CodeInline>, the component will render a button with no <CodeInline>href</CodeInline> attribute.
+            <SectionHeader Title="Link buttons">
+                <Description>
+                    Set <CodeInline>Href</CodeInline> to render an anchor element. Combining <CodeInline>Target="_blank"</CodeInline> automatically adds <CodeInline>rel="noopener"</CodeInline>; setting <CodeInline>Rel</CodeInline> overrides that value (include <CodeInline>noopener</CodeInline> manually when needed). When <CodeInline>Disabled="true"</CodeInline>, a button without <CodeInline>href</CodeInline> is rendered.
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(ButtonLinkExample)" ShowCode="false">
-                <ButtonLinkExample/>
+                <ButtonLinkExample />
             </SectionContent>
+        </DocsPageSection>
 
-            <SectionSubGroups>
-                <DocsPageSection>
-                    <SectionHeader Title="Custom Rel Content">
-                        <Description>
-                            If you set a non-null string to <CodeInline>Rel</CodeInline> parameter, the component will add <CodeInline>rel</CodeInline> to the rendered button with the value you specified. This overrides the automatic addition of <CodeInline>rel="noopener"</CodeInline> when setting <CodeInline>Target</CodeInline> to <CodeInline>_blank</CodeInline>. If you want to preserve <CodeInline>noopener</CodeInline>, add it manually along with your custom <CodeInline>Rel</CodeInline> value, for example <CodeInline>rel="nofollow noopener"</CodeInline>.
-                        </Description>
-                    </SectionHeader>
-                    <SectionContent Code="@nameof(ButtonNofollowExample)" ShowCode="false">
-                        <ButtonNofollowExample />
-                    </SectionContent>
-                </DocsPageSection>
-            </SectionSubGroups>
+        <DocsPageSection>
+            <SectionHeader Title="Loading state">
+                <Description>
+                    Disable the button and render a small <MudLink Href="/components/progress">MudProgressCircular</MudLink> while an asynchronous action is in flight to prevent duplicate submissions.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(ButtonLoadingExample)" ShowCode="false">
+                <ButtonLoadingExample />
+            </SectionContent>
         </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
