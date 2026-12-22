@@ -1,0 +1,42 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Bar" ChartSeries="@_series" @bind-SelectedIndex="_index"
+          ChartLabels="@_xAxisLabels" ChartOptions="@_options"
+          Width="100%" Height="@($"{_height}px")" MatchBoundsToSize="@_matchBoundsToSize" />
+
+<MudGrid Class="mt-4" Spacing="2">
+    <MudItem xs="12" sm="6" Class="d-flex align-center">
+        <MudText Typo="Typo.body2">Selected series: @(_index < 0 ? "None" : _series[_index].Name)</MudText>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_matchBoundsToSize" Color="Color.Primary" Label="MatchBoundsToSize" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_height" Min="200" Max="450" Step="50">Chart height: @($"{_height}px")</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_options.XAxisLabelRotation" Min="0" Max="90" Step="15">X-axis label rotation: @($"{_options.XAxisLabelRotation}°")</MudSlider>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+    private int _height = 320;
+    private bool _matchBoundsToSize;
+
+    private readonly BarChartOptions _options = new()
+    {
+        XAxisTitle = "Month",
+        YAxisTitle = "Sales ($k)",
+        FixedBarWidth = 8,
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "North America", Data = new double[] { 42, 48, 55, 51, 64, 72, 68, 76, 61 } },
+        new() { Name = "Europe", Data = new double[] { 28, 32, 39, 36, 44, 49, 45, 52, 47 } },
+        new() { Name = "Asia-Pacific", Data = new double[] { 16, 19, 24, 27, 31, 35, 33, 38, 34 } },
+    ];
+
+    private readonly string[] _xAxisLabels = ["January", "February", "March", "April", "May", "June", "July", "August", "September"];
+}

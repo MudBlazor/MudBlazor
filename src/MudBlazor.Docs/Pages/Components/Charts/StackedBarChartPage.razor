@@ -7,31 +7,49 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader>
-                <Description></Description>
+            <SectionHeader Title="Basic stacked bar chart">
+                <Description>
+                    Set <CodeInline>ChartType="ChartType.StackedBar"</CodeInline> to stack series values per category so both individual contributions and totals are visible at a glance.
+                    Customize bar proportions, grid lines, and formatting with <CodeInline>StackedBarChartOptions</CodeInline> or shared <MudLink Href="/components/options">Chart Options</MudLink>.
+                </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(StackedBarExample1)">
+            <SectionContent Code="@nameof(StackedBarExample1)" Block="true">
                 <StackedBarExample1 />
-            </SectionContent>
-        </DocsPageSection>
-        
-        <DocsPageSection>
-            <SectionHeader Title="Value Labels">
-                <Description>Set <CodeInline>ShowValues</CodeInline> in <CodeInline>StackedBarChartOptions</CodeInline> to display the total of all visible series above each bar.</Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(StackedBarValueLabelsExample)">
-                <StackedBarValueLabelsExample/>
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Custom SVG Content">
-                <Description></Description>
+            <SectionHeader Title="Value labels">
+                <Description>
+                    Set <CodeInline>ShowValues</CodeInline> in <CodeInline>StackedBarChartOptions</CodeInline> to display the combined total of all visible series above each bar.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(StackedBarCustomGraphicsExample)">
-                <StackedBarCustomGraphicsExample/>
+            <SectionContent Code="@nameof(StackedBarValueLabelsExample)" ShowCode="false" Block="true">
+                <StackedBarValueLabelsExample />
             </SectionContent>
         </DocsPageSection>
-        
+
+        <DocsPageSection>
+            <SectionHeader Title="Custom SVG content">
+                <Description>
+                    Add a <CodeInline>CustomGraphics</CodeInline> fragment to render SVG reference lines or annotations over the stacked bars.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(StackedBarCustomGraphicsExample)" ShowCode="false" Block="true">
+                <StackedBarCustomGraphicsExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Interactive layout and selection">
+                <Description>
+                    Bind <CodeInline>SelectedIndex</CodeInline> to inspect clicked series, and configure <CodeInline>BarWidthRatio</CodeInline>, <CodeInline>LegendPosition</CodeInline>, <CodeInline>XAxisLabelRotation</CodeInline>, or <CodeInline>MatchBoundsToSize</CodeInline> dynamically.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(StackedBarInteractiveExample)" ShowCode="false" Block="true">
+                <StackedBarInteractiveExample />
+            </SectionContent>
+        </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>
