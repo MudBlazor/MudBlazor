@@ -20,11 +20,6 @@ public partial class MudDivider : MudComponentBase
     /// </summary>
     private bool ApplyDividerType => DividerType != DividerType.FullWidth || !Vertical;
 
-    /// <summary>
-    /// Return the scss class corresponding to <see cref="DividerType"/>.
-    /// </summary>
-    private string DividerTypeClass => $"mud-divider-{DividerType.ToStringFast(true)}";
-
     protected string Classname =>
         new CssBuilder("mud-divider")
             .AddClass("mud-divider-light", Light)
@@ -32,7 +27,7 @@ public partial class MudDivider : MudComponentBase
             .AddClass("mud-divider-with-content-line", HasContent)
             .AddClass("mud-divider-absolute", Absolute && !HasContent)
             .AddClass("mud-divider-flexitem", FlexItem && !HasContent)
-            .AddClass(DividerTypeClass, !HasContent && ApplyDividerType)
+            .AddClass(!HasContent && ApplyDividerType, $"mud-divider-{DividerType.ToStringFast(true)}")
             .AddClass(Class, !HasContent)
             .Build();
 
@@ -41,7 +36,7 @@ public partial class MudDivider : MudComponentBase
             .AddClass("mud-divider-with-content-vertical", Vertical)
             .AddClass("mud-divider-absolute", Absolute)
             .AddClass("mud-divider-flexitem", FlexItem)
-            .AddClass(DividerTypeClass, ApplyDividerType)
+            .AddClass(ApplyDividerType, $"mud-divider-{DividerType.ToStringFast(true)}")
             .AddClass(Class)
             .Build() : null;
 
