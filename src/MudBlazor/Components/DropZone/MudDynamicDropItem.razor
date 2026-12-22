@@ -7,7 +7,7 @@
          id="@_id"
          index="@Index"
          @attributes="UserAttributes"
-         draggable="@IsEffectivelyDraggable.ToString().ToLowerInvariant()"
+         draggable="@(IsEffectivelyDraggable ? "true" : "false")"
          @ondragstart="DragStartedAsync"
          @ontouchstart="OnTouchStart"
          @ontouchend="OnTouchEnd"

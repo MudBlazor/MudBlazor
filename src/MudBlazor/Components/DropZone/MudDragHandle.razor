@@ -4,7 +4,7 @@
 
 <div class="@Classname"
      style="@Style"
-     draggable="@((DropItem?.Disabled is false).ToString().ToLowerInvariant())"
+     draggable="@(DropItem?.Disabled is false ? "true" : "false")"
      @ondragstart="OnDragStartedAsync"
      @ondragstart:stopPropagation="true"
      @ondragend="OnDragEndedAsync"

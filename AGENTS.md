@@ -221,7 +221,7 @@ private Task ToggleAsync()
 - Add `[CascadingParameter(Name = "RightToLeft")] public bool RightToLeft { get; set; }` when layout depends on direction. In RTL, swap the handling of ArrowLeft and ArrowRight so they follow the mirrored layout.
 - Popover content renders under `MudPopoverProvider`, so its cascading values, such as `RightToLeft`, come from where the provider sits, not from the component that owns the popover. Read them inside the popover content, as `MudPickerContent` does.
 - Follow best ARIA practices without adding noise.
-- Do not bind `aria-*` state attributes to a `bool`. Blazor renders `true` as an empty attribute, which assistive technology reads as the default. Emit `"true"` and `"false"` strings (`"true"` or `null` for `aria-hidden`), and assert them with `GetAttribute`, not `HasAttribute`.
+- Do not bind `aria-*` state attributes to a `bool`. Blazor renders `true` as an empty attribute, which assistive technology reads as the default. Emit `"true"` and `"false"` string literals (e.g. `flag ? "true" : "false"`, not `flag.ToString().ToLowerInvariant()`; `"true"` or `null` for `aria-hidden`), and assert them with `GetAttribute`, not `HasAttribute`.
 - When generating HTML or ARIA attributes in component code, prefer fallback values so caller-provided attributes can override them; do not hard-force generated attributes unless the behavior requires it.
 - Ensure keyboard navigation works for interactive components.
 - Provide accessible names for interactive controls through a label, `aria-label`, or `aria-labelledby`.
