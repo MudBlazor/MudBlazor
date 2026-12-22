@@ -37,6 +37,10 @@ namespace MudBlazor
         [MemberNotNullWhen(true, nameof(ServerData))]
         internal override bool HasServerData => ServerData is not null;
 
+        internal IEnumerable<T> ServerPageItems => _serverData.Items ?? [];
+
+        internal override bool IsServerPageEmpty => HasServerData && !ServerPageItems.Any();
+
         /// <summary>
         /// Determines if the table is currently operating with active virtualization.
         /// Virtualization is considered active if Virtualize is true and a Height is specified.
@@ -839,7 +843,18 @@ namespace MudBlazor
 
         internal override void OnHeaderCheckboxClicked(bool checkedState)
         {
-            if (checkedState)
+            if (HasServerData)
+            {
+                if (checkedState)
+                {
+                    Context.Selection.UnionWith(ServerPageItems);
+                }
+                else
+                {
+                    Context.Selection.ExceptWith(ServerPageItems);
+                }
+            }
+            else if (checkedState)
             {
                 foreach (var item in FilteredItems)
                 {
