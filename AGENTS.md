@@ -147,6 +147,7 @@ If `src/.editorconfig` changed, format the whole tree with `dotnet format src --
 
 ### Styling and naming
 - Use `CssBuilder` for classes and `StyleBuilder` for inline styles.
+- Inside `MudBlazor`, prefer `CssBuilder.AddClass(when, $"...")` over `AddClass($"...", when)` for conditional interpolated classes; the `bool`-first internal overload uses an interpolated string handler that skips formatting and allocation when `when` is `false`.
 - Use CSS variables and design tokens. Do not hard-code colors.
 - Prefer positive parameter names. Avoid names like `DisableGutters`; prefer `Gutters`.
 
