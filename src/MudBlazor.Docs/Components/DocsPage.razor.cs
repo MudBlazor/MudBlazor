@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Models;
@@ -17,6 +18,26 @@ namespace MudBlazor.Docs.Components
     public partial class DocsPage : ComponentBase
     {
         [Parameter] public bool DisplayFooter { get; set; }
+
+        private static readonly (string Text, string Href)? BuildLink = GetBuildLink(
+            typeof(DocsPage).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
+                .FirstOrDefault(attribute => attribute.Key == "MudBlazorBuild")?.Value);
+
+        internal static (string Text, string Href)? GetBuildLink(string build)
+        {
+            const string repository = "https://github.com/MudBlazor/MudBlazor";
+            if (build is ['v', ..] && Version.TryParse(build[1..].Split('-', 2)[0], out _))
+            {
+                return ($"MudBlazor {build}", $"{repository}/releases/tag/{build}");
+            }
+
+            if (build is { Length: 40 } && build.All(char.IsAsciiHexDigit))
+            {
+                return ($"MudBlazor dev · {build[..7]}", $"{repository}/commit/{build}");
+            }
+
+            return null;
+        }
 
         private Queue<DocsSectionLink> _bufferedSections = new();
         private MudPageContentNavigation _contentNavigation;
