@@ -50,6 +50,21 @@ namespace MudBlazor.UnitTests.Charts
             comp.Markup.Should().Contain("mud-chart");
         }
 
+        [Test]
+        public async Task LineChartFallsBackToDefaultOptionsWhenChartOptionsBecomesNull()
+        {
+            var comp = Context.Render<Line<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { new() { Name = "Series 1", Data = new double[] { 10, 20 } } })
+                .Add(p => p.ChartLabels, new[] { "A", "B" })
+                .Add(p => p.ChartOptions, new LineChartOptions { ShowDataMarkers = true }));
+
+            comp.Markup.Should().Contain("mud-chart-line");
+
+            Assert.DoesNotThrowAsync(async () => await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ChartOptions, (LineChartOptions)null)));
+            comp.Markup.Should().Contain("mud-chart-line");
+        }
+
         [Theory]
         [TestCaseSource("GetInterpolationOptions")]
         public async Task LineChartExampleData(InterpolationOption opt)

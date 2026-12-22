@@ -36,8 +36,6 @@ namespace MudBlazor.Charts
         {
             ChartType = ChartType.Bar;
 
-            ChartOptions ??= new BarChartOptions();
-
             if (ChartReference is IMudAxisChart<T> axisChart)
             {
                 axisChart.OverlayChart = this;
@@ -45,6 +43,16 @@ namespace MudBlazor.Charts
             }
 
             base.OnInitialized();
+        }
+
+        /// <inheritdoc />
+        protected override void OnParametersSet()
+        {
+            // ChartOptions can be set back to null after the first render, so the default is applied on every
+            // parameter set; the chart reads it while rendering and would otherwise dereference null.
+            ChartOptions ??= new BarChartOptions();
+
+            base.OnParametersSet();
         }
 
         public override void RebuildChart()

@@ -21,7 +21,6 @@ namespace MudBlazor.Charts
         protected override void OnInitialized()
         {
             ChartType = ChartType.Line;
-            ChartOptions ??= new LineChartOptions();
 
             if (ChartReference is IMudAxisChart<T> axisChart)
             {
@@ -30,6 +29,16 @@ namespace MudBlazor.Charts
             }
 
             base.OnInitialized();
+        }
+
+        /// <inheritdoc />
+        protected override void OnParametersSet()
+        {
+            // ChartOptions can be set back to null after the first render, so the default is applied on every
+            // parameter set; the chart reads it while rendering and would otherwise dereference null.
+            ChartOptions ??= new LineChartOptions();
+
+            base.OnParametersSet();
         }
 
         public override void RebuildChart()
