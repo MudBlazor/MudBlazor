@@ -1,6 +1,5 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace MudBlazor.Docs.Models
@@ -8,11 +7,7 @@ namespace MudBlazor.Docs.Models
     // this is needed for the copy-to-clipboard feature
     public static partial class Snippets
     {
-        private static readonly Lazy<Dictionary<string, string>> CodeByName = new(() =>
-            typeof(Snippets)
-                .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.GetField)
-                .Where(f => f.FieldType == typeof(string))
-                .ToDictionary(f => f.Name, f => (string)f.GetValue(null), StringComparer.Ordinal));
+        private static readonly ConcurrentDictionary<string, string> CodeByName = new(StringComparer.Ordinal);
 
         public static string GetCode(string component)
         {
@@ -21,7 +16,11 @@ namespace MudBlazor.Docs.Models
                 return null;
             }
 
-            return CodeByName.Value.GetValueOrDefault(component);
+            return CodeByName.GetOrAdd(component, static name =>
+            {
+                var field = typeof(Snippets).GetField(name, BindingFlags.Public | BindingFlags.Static);
+                return field?.FieldType == typeof(string) ? (string)field.GetValue(null) : null;
+            });
         }
 
         // used for webapi examples
