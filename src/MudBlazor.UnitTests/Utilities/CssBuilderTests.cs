@@ -333,5 +333,31 @@ namespace UtilityTests
             cssBuilder.Should().Be(expected);
         }
 
+        /// <summary>
+        /// Verifies that null or empty class values do not introduce extra spaces between classes.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Null_Or_Empty_Does_Not_Add_Extra_Spaces()
+        {
+            var result = new CssBuilder("first")
+                .AddClass((string?)null)
+                .AddClass(string.Empty)
+                .AddClass("second")
+                .AddClass((string?)null)
+                .Build();
+
+            result.Should().Be("first second");
+        }
+
+        [Test]
+        public void AddClass_With_Null_Before_AddValue_Does_Not_Insert_Separator()
+        {
+            var result = new CssBuilder("first")
+                .AddClass((string?)null)
+                .AddValue("second")
+                .Build();
+
+            result.Should().Be("firstsecond");
+        }
     }
 }

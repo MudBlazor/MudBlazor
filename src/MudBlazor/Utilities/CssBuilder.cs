@@ -54,7 +54,7 @@ namespace MudBlazor.Utilities
         /// <returns>The <see cref="CssBuilder"/> instance.</returns>
         public CssBuilder(string? value) : this()
         {
-            if (value is not null)
+            if (!string.IsNullOrEmpty(value))
             {
                 _stringBuilder.Append(value);
             }
@@ -81,8 +81,16 @@ namespace MudBlazor.Utilities
         /// <returns>The <see cref="CssBuilder"/> instance.</returns>
         public CssBuilder AddClass(string? value)
         {
-            AddValue(" ");
-            AddValue(value);
+            if (!string.IsNullOrEmpty(value))
+            {
+                if (_stringBuilder.Length > 0)
+                {
+                    _stringBuilder.Append(' ');
+                }
+
+                _stringBuilder.Append(value);
+            }
+
             return this;
         }
 
@@ -167,7 +175,16 @@ namespace MudBlazor.Utilities
         /// Finalizes the completed CSS classes as a string.
         /// </summary>
         /// <returns>The string representation of the CSS classes.</returns>
-        public string Build() => StringBuilderCache.GetStringAndRelease(_stringBuilder).Trim();
+        public string Build()
+        {
+            if (_stringBuilder.Length == 0)
+            {
+                StringBuilderCache.Release(_stringBuilder);
+                return string.Empty;
+            }
+
+            return StringBuilderCache.GetStringAndRelease(_stringBuilder).Trim();
+        }
 
         // ToString should only and always call Build to finalize the rendered string.
         /// <inheritdoc />
