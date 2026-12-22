@@ -333,7 +333,7 @@ namespace MudBlazor.Utilities
                 }
             }
 
-            var formatted = value.ToString();
+            var formatted = value is IFormattable formattable ? formattable.ToString(null, null) : value.ToString();
             if (!string.IsNullOrEmpty(formatted))
             {
                 WriteLeadingSpaceIfNeeded();

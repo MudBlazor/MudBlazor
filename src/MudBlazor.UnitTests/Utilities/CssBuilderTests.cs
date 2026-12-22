@@ -428,5 +428,51 @@ namespace UtilityTests
 
             builder.Build().Should().Be("a val-0042 step-3");
         }
+
+        [Test]
+        public void AddClass_InterpolatedSpans_SkipEmptyValues()
+        {
+            var result = new CssBuilder("first")
+                .AddClass($"{ReadOnlySpan<char>.Empty}")
+                .AddClass($"{"second".AsSpan()}")
+                .Build();
+
+            result.Should().Be("first second");
+        }
+
+        [Test]
+        public void AddClass_InterpolatedValues_RespectNullAndLongFormats()
+        {
+            int? absent = null;
+            long number = 42;
+            long zero = 0;
+            string? missing = null;
+            var result = new CssBuilder("first")
+                .AddClass($"{missing}")
+                .AddClass($"{zero:##}")
+                .AddClass($"{absent}")
+                .AddClass($"{absent:D2}")
+                .AddClass($"{number}")
+                .AddClass($"{number:D80}")
+                .Build();
+
+            result.Should().Be("first 42 " + number.ToString("D80"));
+        }
+
+        private sealed class FormattedClass : IFormattable
+        {
+            public override string ToString() => "raw";
+            public string ToString(string? format, IFormatProvider? provider) => format ?? "default";
+        }
+
+        [Test]
+        public void AddClass_InterpolatedFormattable_MatchesStringInterpolation()
+        {
+            var value = new FormattedClass();
+            var expected = $"{value} {value:custom}";
+            var result = new CssBuilder().AddClass($"{value}").AddClass($"{value:custom}").Build();
+
+            result.Should().Be(expected);
+        }
     }
 }
