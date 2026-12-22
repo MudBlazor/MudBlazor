@@ -1,6 +1,6 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" class="@Classname" Style="@Style" @onclick:stopPropagation="true">
+<div @attributes="UserAttributesOrNull" class="@Classname" Style="@Style" @onclick:stopPropagation="true">
     @ChildContent
 </div>

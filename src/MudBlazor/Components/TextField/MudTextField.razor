@@ -24,7 +24,7 @@
             {
                 <MudInput T="string"
                           @ref="InputReference"
-                          @attributes="UserAttributes"
+                          @attributes="UserAttributesOrNull"
                           Label="@Label"
                           InputType="@InputType"
                           InputMode="@InputMode"
@@ -72,7 +72,7 @@
             else
             {
                 <MudMask @ref="_maskReference"
-                         @attributes="UserAttributes"
+                         @attributes="UserAttributesOrNull"
                          Label="@Label"
                          Mask="@_mask"
                          InputType="@InputType"

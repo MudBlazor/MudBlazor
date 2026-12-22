@@ -192,7 +192,7 @@ public partial class MudStack : MudComponentBase
     {
         builder.OpenElement(0, HtmlTag);
         builder.AddAttribute(1, "role", Role);
-        builder.AddMultipleAttributes(2, UserAttributes!);
+        builder.AddMultipleAttributes(2, UserAttributesOrNull!);
         builder.AddAttribute(3, "class", Classname);
         builder.AddAttribute(4, "style", Style);
         builder.AddContent(5, ChildContent);

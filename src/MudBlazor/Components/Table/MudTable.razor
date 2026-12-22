@@ -7,7 +7,7 @@
 
 @(ClearFilterCache()) @*Clear filtered items cache for this render*@
 
-<div @attributes="UserAttributes" class="@Classname" style="@Style">
+<div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
     @if (Items != null || ServerData != null)
     {
         <CascadingValue Value="TableContext" IsFixed="true">

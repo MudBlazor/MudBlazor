@@ -28,7 +28,7 @@
                   aria-describedby="@GetAriaDescribedByString()"
                   aria-invalid="@(HasErrors ? "true" : "false")"
                   aria-required="@(Required ? "true" : "false")"
-                  @attributes="UserAttributes"
+                  @attributes="UserAttributesOrNull"
                   id="@InputElementId"
                   type="@InputTypeString"
                   placeholder="@Placeholder"

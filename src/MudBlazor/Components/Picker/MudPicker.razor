@@ -74,7 +74,7 @@
                 }
                 else if (PickerVariant == PickerVariant.Static)
                 {
-                    <MudPaper @attributes="UserAttributes" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
+                    <MudPaper @attributes="UserAttributesOrNull" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
                         <div class="@PickerContainerClassname">
                             @if (PickerContent != null)
                             {
@@ -92,7 +92,7 @@
                 else if (Open && PickerVariant == PickerVariant.Dialog)
                 {
                     <MudOverlay Visible="@Open" OnClick="CloseOverlayAsync" DarkBackground="true" Class="mud-overlay-dialog">
-                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()" @attributes="UserAttributes" id="@_popupId" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
+                        <MudPaper role="@GetPopupRole()" aria-label="@GetPopupAriaLabel()" aria-labelledby="@GetPopupAriaLabelledBy()" aria-modal="@GetPopupAriaModal()" @attributes="UserAttributesOrNull" id="@_popupId" Class="@PickerPaperClassname" Style="@PickerPaperStylename" Square="@_pickerSquare">
                             @PopupBody
                         </MudPaper>
                     </MudOverlay>

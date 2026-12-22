@@ -3,7 +3,7 @@
 
 @if (ShowToolbar)
 {
-    <MudToolBar @attributes="UserAttributes" Class="@Classname" Style="@Style">
+    <MudToolBar @attributes="UserAttributesOrNull" Class="@Classname" Style="@Style">
         @ChildContent
     </MudToolBar>
 }

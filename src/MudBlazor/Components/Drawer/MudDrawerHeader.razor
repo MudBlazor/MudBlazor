@@ -3,13 +3,13 @@
 
 @if (LinkToIndex)
 {
-    <a @attributes="UserAttributes" class="@Classname" style="@Style" href="/">
+    <a @attributes="UserAttributesOrNull" class="@Classname" style="@Style" href="/">
         @ChildContent
     </a>
 }
 else
 {
-    <div @attributes="UserAttributes" class="@Classname" style="@Style">
+    <div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
         @ChildContent
     </div>
 }

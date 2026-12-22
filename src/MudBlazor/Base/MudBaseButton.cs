@@ -191,7 +191,7 @@ namespace MudBlazor
             builder.OpenElement(0, HtmlTag);
             builder.AddAttribute(1, "class", classname);
             builder.AddAttribute(2, "style", Style);
-            builder.AddMultipleAttributes(3, UserAttributes!);
+            builder.AddMultipleAttributes(3, UserAttributesOrNull!);
             builder.AddAttribute(4, "onclick", this.AsNonRenderingEventHandler<MouseEventArgs>(OnClickHandler));
             builder.AddAttribute(5, "type", ButtonType.ToStringFast(true));
             builder.AddAttribute(6, "href", Href);

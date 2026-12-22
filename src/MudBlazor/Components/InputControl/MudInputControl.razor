@@ -1,7 +1,7 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" class="@Classname" style="@Style">
+<div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
     <div class="mud-input-control-input-container">
         @InputContent
         @if (!string.IsNullOrEmpty(Label))

@@ -22,7 +22,7 @@
                        disabled="@(GetDisabledState())"
                        aria-required="@(Required ? "true" : "false")"
                        aria-describedby="@(HasErrors ? ErrorIdState.Value : null)"
-                       @attributes="UserAttributes"
+                       @attributes="UserAttributesOrNull"
                        @ondragenter="OnDragEnterAsync"
                        @ondrop="OnDropAsync"
                        @ondragleave="OnDragLeaveAsync"

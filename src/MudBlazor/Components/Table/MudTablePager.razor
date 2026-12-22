@@ -3,7 +3,7 @@
 @inherits MudComponentBase
 @inject InternalMudLocalizer Localizer
 
-<MudToolBar @attributes="UserAttributes" Class="@Classname" Style="@Style">
+<MudToolBar @attributes="UserAttributesOrNull" Class="@Classname" Style="@Style">
     @if (HorizontalAlignment == HorizontalAlignment.End ||
    (HorizontalAlignment == HorizontalAlignment.Right && !RightToLeft) ||
    (HorizontalAlignment == HorizontalAlignment.Left && RightToLeft) ||
