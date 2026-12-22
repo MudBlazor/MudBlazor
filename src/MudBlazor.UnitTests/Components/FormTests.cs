@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
+using MudBlazor.Interfaces;
 using MudBlazor.Resources;
 using MudBlazor.UnitTests.Dummy;
 using MudBlazor.UnitTests.TestComponents.Form;
@@ -981,6 +982,104 @@ namespace MudBlazor.UnitTests.Components
 
             isValidChanges.Should().BeEmpty();
         }
+
+        /// <summary>
+        /// Hiding a required field after a record is loaded from code updates IsValid but does not mark the form touched, although a masked field reports Touched after the load.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveRequiredFieldAfterCodeLoad_KeepsIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var touchedChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsTouchedChanged, (bool touched) => touchedChanges.Add(touched))
+                .Add(x => x.ChildContent, ContactFields(loaded: false, showCompany: true)));
+            var form = comp.Instance;
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, ContactFields(loaded: true, showCompany: true)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, ContactFields(loaded: true, showCompany: false)));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeFalse("the user has not edited anything");
+            touchedChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Hiding the only touched required field updates IsValid but keeps IsTouched true, because removing a field is not a reset.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveTouchedRequiredField_KeepsIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var touchedChanges = new List<bool>();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.IsTouchedChanged, (bool touched) => touchedChanges.Add(touched))
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+            await comp.Find("input").ChangeAsync("Because");
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.WaitForAssertionAsync(() => form.IsTouched.Should().BeTrue());
+            await comp.Find("input").ChangeAsync("");
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeFalse());
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeTrue();
+            touchedChanges.Should().Equal(true);
+        }
+
+        /// <summary>
+        /// A field edit still waiting for the validation delay when its field is hidden recomputes IsTouched over the remaining fields, as before #14410.
+        /// </summary>
+        [Test]
+        public async Task Form_RemoveFieldWithPendingEdit_RecomputesIsTouched()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, RequiredField("Reason", "Reason is required")));
+            var form = comp.Instance;
+
+            await comp.Find("input").ChangeAsync("Because");
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment)(_ => { })));
+            await comp.InvokeAsync(() => timeProvider.Advance(TimeSpan.FromMilliseconds(form.ValidationDelay)));
+
+            await comp.WaitForAssertionAsync(() => form.IsValid.Should().BeTrue());
+            form.IsTouched.Should().BeFalse("no remaining field is touched");
+        }
+
+        /// <summary>
+        /// Builds a contact section with a required name, a masked phone and an optional required company, empty or loaded with a record.
+        /// </summary>
+        private static RenderFragment ContactFields(bool loaded, bool showCompany) => builder =>
+        {
+            builder.OpenComponent<MudTextField<string>>(0);
+            builder.AddComponentParameter(1, nameof(MudTextField<string>.Label), "Name");
+            builder.AddComponentParameter(2, nameof(MudTextField<string>.Required), true);
+            builder.AddComponentParameter(3, nameof(MudTextField<string>.Value), loaded ? "Ann" : null);
+            builder.CloseComponent();
+            builder.OpenComponent<MudTextField<string>>(4);
+            builder.AddComponentParameter(5, nameof(MudTextField<string>.Label), "Phone");
+            builder.AddComponentParameter(6, nameof(MudTextField<string>.Mask), new PatternMask("(000) 000-0000"));
+            builder.AddComponentParameter(7, nameof(MudTextField<string>.Value), loaded ? "5551234567" : null);
+            builder.CloseComponent();
+            if (showCompany)
+            {
+                builder.OpenComponent<MudTextField<string>>(8);
+                builder.AddComponentParameter(9, nameof(MudTextField<string>.Label), "Company");
+                builder.AddComponentParameter(10, nameof(MudTextField<string>.Required), true);
+                builder.AddComponentParameter(11, nameof(MudTextField<string>.Value), loaded ? "Acme" : null);
+                builder.CloseComponent();
+            }
+        };
 
         /// <summary>
         /// Builds a required text field with the given label and required error.
@@ -2839,6 +2938,42 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Resetting or validating reaches the remaining child forms when the first one replaces another, and skips the removed one.
+        /// </summary>
+        [TestCase(nameof(MudForm.ResetAsync))]
+        [TestCase(nameof(MudForm.ResetValidationAsync))]
+        [TestCase(nameof(MudForm.ValidateAsync))]
+        public async Task ChildForms_ReplacedByFirstChildForm(string method)
+        {
+            var processed = new List<string>();
+            IRenderedComponent<MudForm> comp = null;
+            comp = Context.Render<MudForm>(parameters => parameters
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var name in new[] { "first", processed.Count == 0 ? "removed" : "added", "last" })
+                    {
+                        builder.OpenComponent<MudForm>(0);
+                        builder.AddComponentParameter(1, nameof(MudForm.ErrorsChanged), EventCallback.Factory.Create<string[]>(this, () =>
+                        {
+                            processed.Add(name);
+                            ((IMudStateHasChanged)comp.Instance).StateHasChanged();
+                        }));
+                        builder.SetKey(name);
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await comp.InvokeAsync(() => method switch
+            {
+                nameof(MudForm.ResetAsync) => comp.Instance.ResetAsync(),
+                nameof(MudForm.ResetValidationAsync) => comp.Instance.ResetValidationAsync(),
+                _ => comp.Instance.ValidateAsync(),
+            });
+
+            processed.Should().Equal("first", "last");
+        }
+
+        /// <summary>
         /// Regression test for: https://github.com/MudBlazor/MudBlazor/issues/12012.
         /// When a form has a validation error and the bound property is updated through code,
         /// the validation error should be cleared if the new value is valid, or updated if still invalid.
@@ -2969,6 +3104,9 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "not-a-guid" });
             await comp.Find("input").BlurAsync();
 
+            // bUnit's Bind only updates the local, so hand the committed value back as the parent's two-way binding would.
+            await fieldComp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, boundValue));
+
             field.ConversionError.Should().BeTrue();
             field.HasErrors.Should().BeTrue();
             form.IsValid.Should().BeFalse();
@@ -3011,6 +3149,30 @@ namespace MudBlazor.UnitTests.Components
             field.ConversionError.Should().BeTrue();
             field.HasErrors.Should().BeTrue();
             field.GetErrorText().Should().NotBeNullOrEmpty();
+        }
+
+        /// <summary>
+        /// A parent that stores a different value for a failed conversion's fallback keeps the conversion error, and a later value set by the app still clears it.
+        /// </summary>
+        [Test]
+        public async Task ConversionError_ParentCoercesFallbackValue_KeepsError()
+        {
+            var comp = Context.Render<FormCoercedValueTest>();
+            var form = comp.FindComponent<MudForm>().Instance;
+            var field = comp.FindComponent<MudTextField<int?>>().Instance;
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "1..2" });
+
+            comp.Find("#age").TextContent.Should().Be("0");
+            field.ConversionError.Should().BeTrue();
+            comp.Find("input").GetAttribute("aria-invalid").Should().Be("true");
+            form.IsValid.Should().BeFalse();
+
+            await comp.InvokeAsync(() => comp.Instance.SetAge(9));
+
+            field.ConversionError.Should().BeFalse();
+            comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
+            form.IsValid.Should().BeTrue();
         }
 
         /// <summary>

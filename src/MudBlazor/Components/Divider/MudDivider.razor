@@ -5,12 +5,12 @@
 {
     <div role="separator"
          aria-orientation="@(Vertical ? "vertical" : null)"
-         aria-labelledby="@_labelId"
+         aria-labelledby="@LabelId"
          @attributes="UserAttributes"
          class="@WrapperClassname"
          style="@Style">
         <hr class="@Classname" aria-hidden="true"/>
-        <span class="mud-divider-with-content-text" id="@_labelId">@ChildContent</span>
+        <span class="mud-divider-with-content-text" id="@LabelId">@ChildContent</span>
         <hr class="@Classname" aria-hidden="true"/>
     </div>
 }

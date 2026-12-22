@@ -22,12 +22,17 @@ namespace MudBlazor
         protected bool _isFocused;
         protected bool _forceTextUpdate;
 
+        // Set when this input sends the fallback value of a failed conversion through ValueChanged, until the next Value change from the parent.
+        // That change is the parent's reply, which may store a different value, as a DataGrid stores 0 for null in an int column, and must not clear the conversion error like an external change does.
+        // The reply can arrive a render later, as it does for the DataGrid's inline edit dialog, so the flag is not cleared on render.
+        private bool _conversionFallbackSent;
+
         /// <summary>
         /// The resolved input element ID.
         /// </summary>
         protected string? InputElementId => _inputIdState.Value;
-        private string? _userAttributesId = Identifier.Create("mudinput");
-        private readonly string _componentId = Identifier.Create("mudinput");
+        private string? _userAttributesId;
+        private string? _componentId;
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<T?> _valueState;
         private readonly ParameterState<string?> _formatState;
@@ -320,6 +325,10 @@ namespace MudBlazor
         /// <summary>
         /// The text displayed in the input.
         /// </summary>
+        /// <remarks>
+        /// Prefer binding <see cref="Value"/> (with <see cref="MudFormComponent{T, U}.Converter"/> or <see cref="Format"/> for display formatting) as the single source of truth.
+        /// Avoid setting <see cref="Text"/> alongside <see cref="Value"/> on the same input, as supplying both can leave the displayed text out of sync with the value.
+        /// </remarks>
         [Parameter, ParameterState]
         [Category(CategoryTypes.FormComponent.Data)]
         public string? Text { get; set; }
@@ -358,6 +367,10 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when the <see cref="Text"/> property has changed.
         /// </summary>
+        /// <remarks>
+        /// Prefer <see cref="ValueChanged"/> or <c>@bind-Value:after</c> to react to parsed value changes.
+        /// <see cref="TextChanged"/> can report raw or unparsable intermediate input, formatted updates, and programmatic changes.
+        /// </remarks>
         [Parameter]
         public EventCallback<string?> TextChanged { get; set; }
 
@@ -544,6 +557,7 @@ namespace MudBlazor
 
             _isDirty = true;
             _validated = false;
+            _conversionFallbackSent = ConversionError && ValueChanged.HasDelegate;
 
             // Use ParameterState to set Value instead of direct assignment
             // This ensures proper parameter lifecycle management
@@ -574,13 +588,15 @@ namespace MudBlazor
             _validated = false;
             var wasTouched = Touched;
             var hadConversionError = false;
+            var isConversionFallbackReply = _conversionFallbackSent;
+            _conversionFallbackSent = false;
 
             // When Value changes from parent, update Text from Value
             // But only if Text is not also being set in the same parameter update
             // Check ParameterView to see if Text is also present
             if (!arg.ParameterView.Contains<string?>(nameof(Text)))
             {
-                if (!arg.IsChildOriginatedChange)
+                if (!arg.IsChildOriginatedChange && !isConversionFallbackReply)
                 {
                     hadConversionError = ConversionError;
                     ResetConverterErrors();
@@ -689,7 +705,18 @@ namespace MudBlazor
                 Label = For.GetLabelString();
             }
 
-            _userAttributesId = UserAttributes.FirstOrDefault(userAttribute => userAttribute.Key.Equals("id", StringComparison.InvariantCultureIgnoreCase)).Value?.ToString();
+            _userAttributesId = null;
+            if (UserAttributes.Count > 0)
+            {
+                foreach (var userAttribute in UserAttributes)
+                {
+                    if (userAttribute.Key.Equals("id", StringComparison.InvariantCultureIgnoreCase))
+                    {
+                        _userAttributesId = userAttribute.Value?.ToString();
+                        break;
+                    }
+                }
+            }
 
             if (_inputIdState.Value is null)
             {
@@ -880,7 +907,7 @@ namespace MudBlazor
                 return;
             }
 
-            await _inputIdState.SetValueAsync(_componentId);
+            await _inputIdState.SetValueAsync(_componentId ??= Identifier.Create("mudinput"));
         }
     }
 }

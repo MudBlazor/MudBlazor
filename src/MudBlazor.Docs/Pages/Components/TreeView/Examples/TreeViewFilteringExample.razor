@@ -2,8 +2,9 @@
 
 <MudPaper Width="300px" Elevation="0">
     <MudStack AlignItems="AlignItems.Center">
-        <MudTextField T="string" Label="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" TextChanged="OnTextChanged" Immediate="true" Clearable="true" />
-        <MudTreeView Items="@_treeItemData" @ref="_treeView" FilterFunc="MatchesName">
+        <MudTextField T="string" Label="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" @bind-Value="_searchPhrase" @bind-Value:after="OnSearchChangedAsync" Immediate="true" Clearable="true" />
+        <MudSwitch T="bool" Value="_includeChildren" ValueChanged="OnIncludeChildrenChanged" Label="Show children of matches" Color="Color.Primary" />
+        <MudTreeView Items="@_treeItemData" @ref="_treeView" FilterFunc="MatchesName" FilterIncludesChildren="_includeChildren">
             <ItemTemplate>
                 <MudTreeViewItem @bind-Expanded="@context.Expanded" Items="@context.Children" Value="@context.Value"
                                  Icon="@context.Icon" Text="@context.Text" Visible="@context.Visible" />
@@ -17,7 +18,9 @@
 
     private MudTreeView<string> _treeView;
 
-    private string _searchPhrase;
+    private string _searchPhrase = string.Empty;
+
+    private bool _includeChildren;
 
     public class TreeItemPresenter : TreeItemData<string>
     {
@@ -46,14 +49,24 @@
         _treeItemData.Add(new TreeItemPresenter("History", Icons.Material.Filled.Label));
     }
 
-    private async void OnTextChanged(string searchPhrase) 
+    private Task OnSearchChangedAsync() => _treeView.FilterAsync();
+
+    private async Task OnIncludeChildrenChanged(bool includeChildren)
     {
-        _searchPhrase = searchPhrase;
+        _includeChildren = includeChildren;
+        // Render first, so that the tree view filters with the new value
+        StateHasChanged();
+        await Task.Yield();
         await _treeView.FilterAsync();
     }
 
     private Task<bool> MatchesName(ITreeItemData<string> item)
     {
+        if (string.IsNullOrEmpty(_searchPhrase))
+        {
+            return Task.FromResult(true);
+        }
+
         if (string.IsNullOrEmpty(item.Text))
         {
             return Task.FromResult(false);

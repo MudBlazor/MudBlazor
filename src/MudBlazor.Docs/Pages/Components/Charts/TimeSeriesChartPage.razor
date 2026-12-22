@@ -2,33 +2,40 @@
 @page "/components/chart-types/timeserieschart"
 
 <DocsPage>
-    <DocsPageHeader Title="Time Series Chart" Component="@nameof(MudBlazor.Charts.TimeSeries<T>)">
-    </DocsPageHeader>
+    <DocsPageHeader Title="Time Series Chart" Component="@nameof(MudBlazor.Charts.TimeSeries<T>)" />
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Basic Usage">
+            <SectionHeader Title="Basic time series chart">
                 <Description>
-                    To get a Line Chart use <CodeInline>Type="TimeSeriesDiplayType.Line"</CodeInline> to render the configured <CodeInline>TimeSeriesChartSeries</CodeInline> as a line graph.
-                    To get an Area Chart use <CodeInline>Type="TimeSeriesDiplayType.Area"</CodeInline> to render the configured <CodeInline>TimeSeriesChartSeries</CodeInline> as a area graph.
-                    Like in the other chart types, the Series in the chart are clickable. You can bind <CodeInline>SelectedIndex</CodeInline> to make your chart interactive.  
-                    Using the <CodeInline>ChartOptions</CodeInline> you can change the thickness of the lines by setting the parameter <CodeInline>LineStrokeWidth</CodeInline>. 
+                    Set <CodeInline>ChartType="ChartType.Timeseries"</CodeInline> and pass timestamped <CodeInline>TimeValue&lt;T&gt;</CodeInline> points in <CodeInline>ChartSeries</CodeInline> to plot irregular or continuous measurements over time.
+                    Use <CodeInline>SeriesDisplayOverrides</CodeInline> to switch individual series between <CodeInline>LineDisplayType.Line</CodeInline> and <CodeInline>LineDisplayType.Area</CodeInline>, and configure tick intervals through <CodeInline>TimeSeriesChartOptions</CodeInline>.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="TimeSeriesExample1">
+            <SectionContent Code="@nameof(TimeSeriesExample1)" ShowCode="false" Block="true">
                 <TimeSeriesExample1 />
             </SectionContent>
         </DocsPageSection>
+
         <DocsPageSection>
-            <SectionHeader Title="Daylight Saving Time">
+            <SectionHeader Title="Axis rounding and display options">
                 <Description>
-                    When all timestamps in the visible series have <CodeInline>DateTimeKind.Local</CodeInline>, points are positioned by elapsed time across clock changes.
-                    Axis labels show local time, so hourly labels repeat an hour when the clocks go back and skip an hour when they go forward.
-                    Timestamps with <CodeInline>DateTimeKind.Unspecified</CodeInline>, or series with mixed kinds, use wall-clock coordinates and can show a gap or a line that folds back.
-                    Since <CodeInline>DateTimeOffset.DateTime</CodeInline> produces an unspecified timestamp, pass <CodeInline>DateTimeOffset.LocalDateTime</CodeInline> for local labels or <CodeInline>DateTimeOffset.UtcDateTime</CodeInline> for UTC.
-                    Local time uses the browser's time zone on Blazor WebAssembly and the server's time zone on Blazor Server.
+                    Enable <CodeInline>TimeLabelSpacingRounding</CodeInline> and <CodeInline>TimeLabelSpacingRoundingPadSeries</CodeInline> to snap time ticks to clean boundaries, bind <CodeInline>SelectedIndex</CodeInline> for click feedback, and customize markers, stroke width, or label rotation.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(TimeSeriesInteractiveExample)" ShowCode="false" Block="true">
+                <TimeSeriesInteractiveExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Daylight saving time">
+                <Description>
+                    When all timestamps in the visible series use <CodeInline>DateTimeKind.Local</CodeInline>, points are positioned by elapsed time across clock changes and hourly labels repeat or skip an hour to match local time.
+                    Timestamps with <CodeInline>DateTimeKind.Unspecified</CodeInline> (such as <CodeInline>DateTimeOffset.DateTime</CodeInline>) or mixed kinds use wall-clock coordinates, so pass <CodeInline>DateTimeOffset.LocalDateTime</CodeInline> for local labels or <CodeInline>DateTimeOffset.UtcDateTime</CodeInline> for UTC; local time follows the browser on Blazor WebAssembly and the server on Blazor Server.
                 </Description>
             </SectionHeader>
         </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>

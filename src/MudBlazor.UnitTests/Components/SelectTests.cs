@@ -1870,6 +1870,72 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Ctrl+A on a closed multi-select keeps the selection, before the list has been opened and after it closes again.
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_CtrlAWhileClosed_KeepsSelection()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, ["Espresso", "Latte"])
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var value in new[] { "Espresso", "Latte", "Cortado" })
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await PressAsync(select, keys, "a", ctrlKey: true);
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+
+            await PressAsync(select, keys, " ");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(3));
+            await PressAsync(select, keys, "Escape");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().BeEmpty());
+
+            await PressAsync(select, keys, "A", ctrlKey: true);
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+        }
+
+        /// <summary>
+        /// Selecting all in an open list that has no options yet, or only a disabled one that says so, keeps the selection, with Ctrl+A and with the Select all option.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MultiSelect_SelectAllWithoutOptions_KeepsSelection(bool withLoadingOption)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectAll, true)
+                .Add(x => x.SelectedValues, ["Espresso", "Latte"])
+                .Add(x => x.ChildContent, builder =>
+                {
+                    if (withLoadingOption)
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), "Loading");
+                        builder.AddComponentParameter(2, nameof(MudSelectItem<string>.Disabled), true);
+                        builder.CloseComponent();
+                    }
+                }));
+            await PressAsync(select, keys, " ");
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(withLoadingOption ? 2 : 1));
+
+            await PressAsync(select, keys, "a", ctrlKey: true);
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+
+            await provider.Find("div.mud-list-item").ClickAsync();
+            select.Instance.GetState(x => x.SelectedValues).Should().BeEquivalentTo(["Espresso", "Latte"]);
+        }
+
+        /// <summary>
         /// In a multi-select, arrow, Home and End keys only move the highlight, and Enter toggles the highlighted option while the menu stays open.
         /// </summary>
         [Test]

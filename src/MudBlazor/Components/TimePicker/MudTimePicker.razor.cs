@@ -221,6 +221,28 @@ namespace MudBlazor
         }
 
         /// <inheritdoc />
+        protected override Task OnPickerClosedAsync()
+        {
+            DropUnsubmittedTime();
+
+            return base.OnPickerClosedAsync();
+        }
+
+        // The picker opens on the pending time, so a time left over from the last opening would look like the saved one.
+        private void DropUnsubmittedTime()
+        {
+            // A static picker stays on screen when closed, so it keeps showing the picked time.
+            // Closing waits for the time to be saved, and by then the picker may be open again with a new pick.
+            if (Open || PickerVariant == PickerVariant.Static)
+            {
+                return;
+            }
+
+            TimeIntermediate = _value;
+            UpdateTimeSetFromTime();
+        }
+
+        /// <inheritdoc />
         protected internal override Task SubmitAsync()
         {
             if (GetReadOnlyState())
@@ -718,13 +740,17 @@ namespace MudBlazor
 
                     break;
                 case "ArrowUp":
-                    if (!Open && !Editable)
+                    if (!Open)
                     {
-                        Open = true;
+                        // While an editable picker is closed, its arrow keys belong to the text box.
+                        if (!Editable)
+                        {
+                            await OpenAsync();
+                        }
                     }
                     else if (args.AltKey)
                     {
-                        Open = false;
+                        await CloseAsync(false);
                     }
                     else if (args.ShiftKey)
                     {
@@ -737,10 +763,13 @@ namespace MudBlazor
 
                     break;
                 case "ArrowDown":
-                    // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
-                    if (!Open && (!Editable || args.AltKey))
+                    if (!Open)
                     {
-                        Open = true;
+                        // An editable picker keeps its plain arrow keys, so it opens on Alt+ArrowDown, as in the APG combobox pattern.
+                        if (!Editable || args.AltKey)
+                        {
+                            await OpenAsync();
+                        }
                     }
                     else if (args.ShiftKey)
                     {
@@ -826,19 +855,12 @@ namespace MudBlazor
             return UpdateTimeAsync();
         }
 
-        protected async Task ReturnTimeBackUpAsync()
+        protected Task ReturnTimeBackUpAsync()
         {
-            if (Time == null)
-            {
-                TimeIntermediate = null;
-            }
-            else
-            {
-                _timeSet.Hour = Time.Value.Hours;
-                _timeSet.Minute = Time.Value.Minutes;
+            TimeIntermediate = Time;
+            UpdateTimeSetFromTime();
 
-                await UpdateTimeAsync();
-            }
+            return Task.CompletedTask;
         }
 
         private Task FormatChangedAsync()

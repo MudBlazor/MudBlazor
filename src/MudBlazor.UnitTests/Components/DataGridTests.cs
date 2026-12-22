@@ -21,6 +21,7 @@ using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Extensions;
 using MudBlazor.Interfaces;
 using MudBlazor.UnitTests.TestComponents.DataGrid;
+using MudBlazor.Utilities;
 using MudBlazor.Utilities.Clone;
 using NUnit.Framework;
 
@@ -1143,6 +1144,179 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Sorting while the first ServerData load runs asks for sorted rows, and the first load's late answer does not replace them.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridServerData_SortDuringFirstLoad_LoadsSortedRows()
+        {
+            var loads = new List<(GridState<string> State, TaskCompletionSource<GridData<string>> Result)>();
+            var sortChanges = 0;
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    loads.Add((state, new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously)));
+                    return loads[^1].Result.Task;
+                })
+                .Add(x => x.SortChanged, () => sortChanges++)
+                .Add(x => x.Columns, RecipeColumn()));
+            await dataGrid.WaitForAssertionAsync(() => loads.Should().HaveCount(1));
+
+            var sorting = dataGrid.Find("th .sortable-column-header").ClickAsync();
+            await dataGrid.WaitForAssertionAsync(() => loads.Should().HaveCount(2));
+            loads[1].State.SortDefinitions.Should().ContainSingle().Which.Descending.Should().BeFalse();
+            sortChanges.Should().Be(1);
+
+            loads[1].Result.SetResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 2 });
+            await sorting.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            loads[0].Result.SetResult(new GridData<string> { Items = ["Pancakes", "Apple Pie"], TotalItems = 2 });
+            await dataGrid.InvokeAsync(() => loads[0].Result.Task);
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal("Apple Pie", "Pancakes");
+            dataGrid.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Removing the initial sort while the first ServerData load runs asks for unsorted rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_RemoveSortDuringFirstLoad_LoadsUnsortedRows()
+        {
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) => state.SortDefinitions.Count > 0
+                    ? firstLoad.Task
+                    : Task.FromResult(new GridData<string> { Items = ["Pancakes", "Apple Pie"], TotalItems = 2 }))
+                .Add(x => x.Columns, RecipeColumn(SortDirection.Ascending)));
+            dataGrid.Instance.ServerItems.Should().BeEmpty();
+
+            await dataGrid.Find("th .sortable-column-header").ClickAsync(new MouseEventArgs { AltKey = true });
+
+            dataGrid.Instance.ServerItems.Should().Equal("Pancakes", "Apple Pie");
+        }
+
+        /// <summary>
+        /// A page or page size picked in the pager while the first ServerData load runs is loaded, and the grid then works normally even when that first load never ends.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_PagingDuringFirstLoad_LoadsThatPage([Values] bool changePageSize)
+        {
+            var requests = new List<(int Page, int PageSize)>();
+            var dataGrid = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.CurrentPage, 2)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add((state.Page, state.PageSize));
+                    return requests.Count == 1
+                        ? new TaskCompletionSource<GridData<int>>(TaskCreationOptions.RunContinuationsAsynchronously).Task
+                        : Task.FromResult(new GridData<int> { Items = Enumerable.Range(state.Page * state.PageSize, state.PageSize), TotalItems = 100 });
+                })
+                .Add(x => x.PagerContent, builder =>
+                {
+                    builder.OpenComponent<MudDataGridPager<int>>(0);
+                    builder.CloseComponent();
+                }));
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().Equal((2, 10)));
+
+            if (changePageSize)
+                await dataGrid.InvokeAsync(() => dataGrid.FindComponent<MudSelect<int>>().Instance.ValueChanged.InvokeAsync(25));
+            else
+                await dataGrid.Find("button[aria-label='Previous page']").ClickAsync();
+
+            var expected = changePageSize ? (Page: 0, PageSize: 25) : (Page: 1, PageSize: 10);
+            requests.Should().Equal((2, 10), expected);
+            dataGrid.Instance.ServerItems.Should().Equal(Enumerable.Range(expected.Page * expected.PageSize, expected.PageSize));
+            dataGrid.Instance.Loading.Should().BeFalse();
+
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.NavigateTo(Page.Next));
+            requests.Should().Equal((2, 10), expected, (expected.Page + 1, expected.PageSize));
+        }
+
+        /// <summary>
+        /// Sorting while the first VirtualizeServerData load runs asks for sorted rows.
+        /// </summary>
+        [Test]
+        public async Task DataGridVirtualizeServerData_SortDuringFirstLoad_LoadsSortedRows([Values] bool virtualize)
+        {
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, virtualize)
+                .Add(x => x.VirtualizeServerData, (state, _) => state.SortDefinitions.Count == 0
+                    ? firstLoad.Task
+                    : Task.FromResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 2 }))
+                .Add(x => x.Columns, RecipeColumn()));
+
+            await dataGrid.Find("th .sortable-column-header").ClickAsync();
+
+            await dataGrid.WaitForAssertionAsync(() => dataGrid.Instance.ServerItems.Should().Equal("Apple Pie", "Pancakes"));
+        }
+
+        /// <summary>
+        /// Opening with an initial sort and a pager that only shows once the total is known asks ServerData for the rows once.
+        /// </summary>
+        [Test]
+        public async Task DataGridServerData_PagerShownWithFirstRows_LoadsOnce()
+        {
+            var requests = new List<GridState<string>>();
+            var firstLoad = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add(state);
+                    return firstLoad.Task;
+                })
+                .Add(x => x.Columns, RecipeColumn(SortDirection.Ascending))
+                .Add(x => x.PagerContent, builder =>
+                {
+                    if (!firstLoad.Task.IsCompleted)
+                        return;
+
+                    builder.OpenComponent<MudDataGridPager<string>>(0);
+                    builder.CloseComponent();
+                }));
+
+            firstLoad.SetResult(new GridData<string> { Items = ["Apple Pie", "Pancakes"], TotalItems = 20 });
+            await dataGrid.WaitForAssertionAsync(() => dataGrid.FindAll(".mud-table-pagination-caption")[^1].TextContent.Trim().Should().Be("1-10 of 20"));
+
+            requests.Should().ContainSingle().Which.SortDefinitions.Should().ContainSingle();
+        }
+
+        /// <summary>
+        /// An app that sets the saved sort before it answers the first ServerData request isn't kept waiting for that request.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridServerData_SetSortDuringFirstLoad_DoesNotWaitForTheLoad()
+        {
+            var requests = 0;
+            var restored = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.ServerData, (_, _) =>
+                {
+                    requests++;
+                    return restored.Task;
+                })
+                .Add(x => x.Columns, RecipeColumn()));
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().Be(1));
+
+            var sorting = dataGrid.InvokeAsync(() => dataGrid.Instance.SetSortAsync("Name", SortDirection.Ascending, x => x));
+            await sorting.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            requests.Should().Be(1);
+        }
+
+        /// <summary>
+        /// A sortable column for a grid of recipe names.
+        /// </summary>
+        private static RenderFragment RecipeColumn(SortDirection initialDirection = SortDirection.None) => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<string, string>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<string, string>.Property), (Expression<Func<string, string>>)(x => x));
+            builder.AddAttribute(2, nameof(PropertyColumn<string, string>.InitialDirection), initialDirection);
+            builder.CloseComponent();
+        };
+
+        /// <summary>
         /// Disposing the grid cancels a ServerData load that is still running.
         /// </summary>
         [Test]
@@ -1192,6 +1366,73 @@ namespace MudBlazor.UnitTests.Components
 
             dataGrid.Instance.ServerItems.Should().Equal("Apple Pie");
             dataGrid.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A virtualized VirtualizeServerData request that ignores its token and finishes after a newer one does not replace the rows that select all uses.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridVirtualizeServerData_OlderVirtualizedRequestFinishingLast_DoesNotChangeSelectAll()
+        {
+            var requests = new List<TaskCompletionSource<GridData<string>>>();
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<SelectColumn<string>>(0);
+                    builder.CloseComponent();
+                })
+                .Add(x => x.VirtualizeServerData, (_, _) =>
+                {
+                    var request = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    requests.Add(request);
+                    return request.Task;
+                }));
+
+            // Virtualize requests rows again once it has measured the viewport, which cancels the grid's own first request.
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().HaveCount(2));
+
+            requests[1].SetResult(new GridData<string> { Items = ["Apple Pie"], TotalItems = 1 });
+            await dataGrid.InvokeAsync(() => requests[1].Task);
+            requests[0].SetResult(new GridData<string> { Items = ["Apple", "Apple Cider", "Apple Pie"], TotalItems = 3 });
+            await dataGrid.InvokeAsync(() => requests[0].Task);
+
+            await dataGrid.Find("thead input[type=checkbox]").ChangeAsync(true);
+
+            dataGrid.Instance.Selection.Should().Equal("Apple Pie");
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(1);
+        }
+
+        /// <summary>
+        /// A cancelled VirtualizeServerData request that finishes before the newer one still gives the grid its total, so a first load can show it.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task DataGridVirtualizeServerData_CancelledVirtualizedRequestFinishingFirst_ShowsItsTotal()
+        {
+            var requests = new List<TaskCompletionSource<GridData<string>>>();
+            var dataGrid = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Virtualize, true)
+                .Add(x => x.VirtualizeServerData, (_, _) =>
+                {
+                    var request = new TaskCompletionSource<GridData<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+                    requests.Add(request);
+                    return request.Task;
+                }));
+
+            // Virtualize requests rows again once it has measured the viewport, which cancels the grid's own first request.
+            await dataGrid.WaitForAssertionAsync(() => requests.Should().HaveCount(2));
+
+            requests[0].SetResult(new GridData<string> { Items = ["Apple"], TotalItems = 3 });
+            await dataGrid.InvokeAsync(() => requests[0].Task);
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(3);
+
+            requests[1].SetResult(new GridData<string> { Items = ["Apple Pie"], TotalItems = 1 });
+            await dataGrid.InvokeAsync(() => requests[1].Task);
+            dataGrid.Instance.GetFilteredItemsCount().Should().Be(1);
+            dataGrid.Instance.ServerItems.Should().Equal("Apple Pie");
         }
 
         /// <summary>
@@ -1689,6 +1930,26 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.FindAll("td")[8].Html().Trim().Should().Be("snakex64");
 
             //if no crash occurs, we know the datagrid is properly filtering out the GetOnly property when calling set
+        }
+
+        /// <summary>
+        /// Unparsable text in the form edit dialog's int editor keeps its conversion error and blocks Save, although the grid stores 0 for the failed value.
+        /// </summary>
+        [Test]
+        public async Task DataGridFormEdit_UnparsableNumber_KeepsErrorAndBlocksSave()
+        {
+            var comp = Context.Render<DataGridFormEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFormEditTest.Model>>();
+
+            await dataGrid.FindAll("tbody tr")[0].ClickAsync();
+            await comp.FindAll(".mud-dialog input")[1].ChangeAsync(new ChangeEventArgs { Value = "1..2" });
+
+            comp.FindAll(".mud-dialog input")[1].GetAttribute("aria-invalid").Should().Be("true");
+
+            await comp.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+
+            comp.FindAll("div.mud-dialog").Should().ContainSingle();
+            dataGrid.Instance.Items.First().Age.Should().Be(45);
         }
 
         /// <summary>
@@ -5005,6 +5266,56 @@ namespace MudBlazor.UnitTests.Components
                  .And.Contain("ends with")
                  .And.Contain("equals")
                  .And.Contain("contains");
+        }
+
+        /// <summary>
+        /// A filter from the panel's Add filter button starts with the column's default operator, so it filters as soon as it has a value.
+        /// </summary>
+        [Test]
+        public async Task AddFilterButton_TypedValue_FiltersWithDefaultOperator()
+        {
+            var comp = Context.Render<DataGridFilterChangedCallbacksTest>(parameters => parameters
+                .Add(x => x.FilterMode, DataGridFilterMode.Simple));
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFilterChangedCallbacksTest.Item>>();
+            await comp.InvokeAsync(() => dataGrid.Instance.OpenFilters());
+
+            await comp.Find(".filters-panel-content > button").ClickAsync();
+
+            comp.Find(".filter-operator .mud-select-input").TrimmedText().Should().Be("contains");
+            dataGrid.FindAll("tbody tr").Count.Should().Be(3, "a filter without a value matches every row");
+
+            await comp.Find(".filter-input input").InputAsync("sec");
+
+            dataGrid.FindAll("tbody tr").Should().ContainSingle().Which.TextContent.Should().Contain("second");
+        }
+
+        /// <summary>
+        /// A filter from the panel's Add filter button starts with the first of the column's own operators.
+        /// </summary>
+        [Test]
+        public async Task AddFilter_ColumnWithOwnOperators_StartsWithTheFirst()
+        {
+            var comp = Context.Render<DataGridFilterPerColumnTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFilterPerColumnTest.Model>>();
+
+            await comp.InvokeAsync(() => dataGrid.Instance.AddFilter());
+
+            dataGrid.Instance.FilterDefinitions.Should().ContainSingle().Which.Operator.Should().Be(FilterOperator.String.StartsWith);
+        }
+
+        /// <summary>
+        /// An operator set by a custom default filter definition is kept when a filter is added.
+        /// </summary>
+        [Test]
+        public async Task AddFilter_OperatorFromDefaultFilterDefinition_IsKept()
+        {
+            var comp = Context.Render<DataGridFiltersTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridFiltersTest.Model>>();
+            dataGrid.Instance.SetDefaultFilterDefinition(() => new FilterDefinition<DataGridFiltersTest.Model> { Operator = FilterOperator.String.EndsWith });
+
+            await comp.InvokeAsync(() => dataGrid.Instance.AddFilter());
+
+            dataGrid.Instance.FilterDefinitions.Should().ContainSingle().Which.Operator.Should().Be(FilterOperator.String.EndsWith);
         }
 
         [Test]
@@ -9485,6 +9796,61 @@ namespace MudBlazor.UnitTests.Components
             selectedItem.Should().Be(4);
         }
 
+        /// <summary>
+        /// With a bound SelectedItem, clicked rows stay selected, and so does a selected row that the app assigns again.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldKeepRowsSelected()
+        {
+            string selectedItem = null;
+            var comp = Context.Render<MudDataGrid<string>>(parameters => parameters
+                .Add(x => x.Items, ["Latte", "Mocha"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 0, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte");
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, "Latte"));
+            comp.Instance.Selection.Should().BeEquivalentTo("Latte", "Mocha");
+        }
+
+        /// <summary>
+        /// Deselecting a value-type row leaves nothing selected when SelectedItem is bound, although the cleared value is an item like 0.
+        /// The app can still select that item by assigning it.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_BoundSelectedItem_ShouldClearValueType([Values] bool multiSelection)
+        {
+            var selectedItem = 0;
+            var comp = Context.Render<MudDataGrid<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1])
+                .Add(x => x.MultiSelection, multiSelection)
+                .Add(x => x.SelectedItemChanged, item => selectedItem = item));
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEquivalentTo([1]);
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            comp.Instance.Selection.Should().BeEmpty();
+
+            await ClickRowAndPassBackSelectedItemAsync(comp, 1, () => selectedItem);
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, 0));
+            comp.Instance.Selection.Should().Contain(0);
+        }
+
+        /// <summary>
+        /// Clicks a row, then sets SelectedItem to the reported value as a page with <c>@bind-SelectedItem</c> does.
+        /// </summary>
+        private static async Task ClickRowAndPassBackSelectedItemAsync<T>(IRenderedComponent<MudDataGrid<T>> comp, int index, Func<T> selectedItem)
+        {
+            await comp.FindAll("tbody tr")[index].ClickAsync();
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItem, selectedItem()));
+        }
+
         [Test]
         public async Task DataGridSelectedItemEvents()
         {
@@ -10620,6 +10986,103 @@ namespace MudBlazor.UnitTests.Components
             testComponent.ToggledEvents.Should().HaveCount(1);
             testComponent.ToggledEvents[0].Item.Name.Should().Be("John");
             testComponent.ToggledEvents[0].Expanded.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Renders a grid whose callback for opened and closed rows is the given function.
+        /// </summary>
+        private IRenderedComponent<MudDataGrid<TestDataItem>> RenderHierarchyGrid(
+            IEnumerable<TestDataItem> items,
+            Func<DataGridHierarchyVisibilityToggledEventArgs<TestDataItem>, Task> onToggled,
+            Action<ComponentParameterCollectionBuilder<MudDataGrid<TestDataItem>>> configure) =>
+            Context.Render<MudDataGrid<TestDataItem>>(parameters =>
+            {
+                parameters
+                    .Add(x => x.Items, items)
+                    .Add(x => x.HierarchyVisibilityToggled, onToggled)
+                    .Add(x => x.Columns, NamePropertyColumn);
+                configure(parameters);
+            });
+
+        /// <summary>
+        /// With ExpandSingleRow, a row can be opened while the callback for an earlier one is still running.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_ExpandSingleRow_AllowsOpeningRowsWhileCallbackRuns()
+        {
+            var items = Enumerable.Range(1, 3).Select(id => new TestDataItem { Id = id, Name = $"Order {id}" }).ToList();
+            var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(items, args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return saving.Task;
+            }, parameters => parameters.Add(x => x.ExpandSingleRow, true));
+
+            Task ToggleAsync(TestDataItem item) => comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(item));
+            var first = ToggleAsync(items[0]);
+            var second = ToggleAsync(items[1]);
+            // A row only opens when its own callback starts, so a page can prepare its details there.
+            comp.Instance._openHierarchies.Should().BeEmpty();
+            var third = ToggleAsync(items[2]);
+            saving.SetResult();
+            await Task.WhenAll(first, second, third);
+
+            comp.Instance._openHierarchies.Should().Equal(items[2]);
+            events.Should().Equal((1, true), (1, false), (3, true));
+        }
+
+        /// <summary>
+        /// A row can be opened while turning on ExpandSingleRow is still reporting the rows it closed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_TurningOnExpandSingleRow_AllowsOpeningRowsWhileCallbackRuns()
+        {
+            var items = Enumerable.Range(1, 3).Select(id => new TestDataItem { Id = id, Name = $"Order {id}" }).ToList();
+            var saving = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(items, args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return saving.Task;
+            }, _ => { });
+            await comp.InvokeAsync(() => items.ForEach(item => comp.Instance._openHierarchies.Add(item)));
+
+            var change = comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ExpandSingleRow, true));
+            var toggle = comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(items[2]));
+            saving.SetResult();
+            await Task.WhenAll(change, toggle);
+
+            comp.Instance._openHierarchies.Should().Equal(items[2]);
+            events.Should().Equal((2, false), (1, false));
+        }
+
+        /// <summary>
+        /// With ExpandSingleRow and a Comparer, clicking the open row after a reload keeps it open without reporting that it closed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_HierarchyVisibilityToggled_ExpandSingleRow_UsesComparerForOpenRow()
+        {
+            static List<TestDataItem> Load() => [new() { Id = 1, Name = "Order 1" }, new() { Id = 2, Name = "Order 2" }];
+            var events = new List<(int Id, bool Expanded)>();
+            var comp = RenderHierarchyGrid(Load(), args =>
+            {
+                events.Add((args.Item.Id, args.Expanded));
+                return Task.CompletedTask;
+            }, parameters => parameters
+                .Add(x => x.ExpandSingleRow, true)
+                .Add(x => x.Comparer, EqualityComparer<TestDataItem>.Create((x, y) => x?.Id == y?.Id, x => x.Id)));
+
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.First()));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Items, Load()));
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.First()));
+
+            events.Should().Equal((1, true));
+            comp.Instance._openHierarchies.Should().Equal(comp.Instance.Items.First());
+
+            await comp.InvokeAsync(() => comp.Instance.ToggleHierarchyVisibilityAsync(comp.Instance.Items.Last()));
+
+            events.Should().Equal((1, true), (1, false), (2, true));
         }
 
         [Test]
@@ -11854,6 +12317,103 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.CanceledEditingItemCalled.Should().BeTrue();
         }
 
+        /// <summary>
+        /// An inline save that finishes while another row is being edited updates its own row and leaves the other edit open.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditAnotherRowWhileSaving_KeepsNewEdit()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await comp.Find(".edit-btn").ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Joan");
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            dataGrid.Instance.IsEditingItem(comp.Instance.Items[1]).Should().BeTrue();
+            comp.Find("tbody input").GetAttribute("value").Should().Be("Joan");
+        }
+
+        /// <summary>
+        /// An inline save closes its row even when a click on that row started the edit again while it was being saved.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditSameRowAgainWhileSaving_ClosesRow()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetEditingItemAsync(comp.Instance.Items[0]));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// An inline save closes its row when the callback put the saved copy in the list and a click started editing that copy.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditSavedCopyWhileSaving_ClosesRow()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, item =>
+            {
+                comp.Instance.Items[0] = item;
+                return saving.Task;
+            }));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            await dataGrid.InvokeAsync(() => dataGrid.Instance.SetEditingItemAsync(comp.Instance.Items[0]));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// An inline save ends its edit when the edit mode changes while it is being saved, so the row isn't still being edited once inline editing is back.
+        /// </summary>
+        [Test]
+        public async Task DataGridInlineEdit_EditModeChangedWhileSaving_EndsEdit()
+        {
+            var saving = new TaskCompletionSource<DataGridEditFormAction>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<DataGridInlineEditTest>();
+            var dataGrid = comp.FindComponent<MudDataGrid<DataGridInlineEditTest.Model>>();
+
+            await comp.FindAll(".edit-btn")[0].ClickAsync();
+            await comp.Find("tbody input").ChangeAsync("Jane");
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.CommittedItemChanges, _ => saving.Task));
+            var save = comp.Find(".commit-btn").ClickAsync();
+            // The component's own callback would render it and set the edit mode back to inline before the save ends.
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.EditMode, null)
+                .Add(x => x.CommittedItemChanged, _ => { }));
+            saving.SetResult(DataGridEditFormAction.Close);
+            await save;
+            await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.EditMode, DataGridEditMode.Inline));
+
+            comp.Instance.Items[0].Name.Should().Be("Jane");
+            comp.FindAll("tbody input").Should().BeEmpty();
+        }
+
         [Test]
         public void DataGridInlineEdit_EditModeInline_NoDialogOpened()
         {
@@ -12159,10 +12719,61 @@ namespace MudBlazor.UnitTests.Components
                     builder.CloseComponent();
                 }));
 
-            // The initial sort is set while the header renders, so the rows show it from the next render.
-            dataGrid.Render();
-
             dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal(expectedNames);
+        }
+
+        /// <summary>
+        /// Items that are ready on the first render open in the order set by InitialDirection (#9776).
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_SortsReadyItemsOnFirstRender()
+        {
+            var items = new[]
+            {
+                new TestModel1("B", 1),
+                new TestModel1("C", 2),
+                new TestModel1("A", 3)
+            };
+
+            var dataGrid = Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Ascending);
+                    builder.CloseComponent();
+                }));
+
+            dataGrid.FindAll("tbody td").Select(cell => cell.TextContent.Trim()).Should().Equal("A", "B", "C");
+        }
+
+        /// <summary>
+        /// The initial sort reaches ServerData in a single load and doesn't raise SortChanged.
+        /// </summary>
+        [Test]
+        public void DataGridInitialDirection_LoadsServerDataOnce()
+        {
+            var loadedSorts = new List<string>();
+            var sortChangedCount = 0;
+
+            Context.Render<MudDataGrid<TestModel1>>(parameters => parameters
+                .Add(x => x.SortChanged, _ => sortChangedCount++)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    loadedSorts.Add(string.Join(",", state.SortDefinitions.Select(x => $"{x.SortBy} {x.Descending}")));
+                    return Task.FromResult(new GridData<TestModel1> { Items = [new TestModel1("A", 1)], TotalItems = 1 });
+                })
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<TestModel1, string>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<TestModel1, string>.Property), (Expression<Func<TestModel1, string>>)(x => x.Name));
+                    builder.AddAttribute(2, nameof(Column<TestModel1>.InitialDirection), SortDirection.Descending);
+                    builder.CloseComponent();
+                }));
+
+            loadedSorts.Should().Equal("Name True");
+            sortChangedCount.Should().Be(0);
         }
 
         /// <summary>
@@ -12285,6 +12896,65 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A number filter that no decimal can hold still compares as larger or smaller than every value in a decimal column.
+        /// </summary>
+        [TestCase(1e30)]
+        [TestCase(-1e30)]
+        [TestCase(1e30f)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        [TestCase(double.NaN)]
+        public void FilterDefinitionNumber_DecimalColumn_ComparesNumberOutsideRange(object value)
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<PricedItem, decimal> { Property = x => x.Price };
+            var nullableColumn = new PropertyColumn<PricedItem, decimal?> { Property = x => x.Discount };
+#pragma warning restore BL0005
+            var number = Convert.ToDouble(value);
+            var expectations = new Dictionary<string, bool>
+            {
+                [FilterOperator.Number.Equal] = false,
+                [FilterOperator.Number.NotEqual] = true,
+                [FilterOperator.Number.GreaterThan] = number < 0,
+                [FilterOperator.Number.GreaterThanOrEqual] = number < 0,
+                [FilterOperator.Number.LessThan] = number > 0,
+                [FilterOperator.Number.LessThanOrEqual] = number > 0
+            };
+
+            using var scope = new AssertionScope();
+            foreach (var (filterOperator, expected) in expectations)
+            {
+                var filter = new FilterDefinition<PricedItem> { Column = column, Operator = filterOperator, Value = value }.GenerateFilterFunction();
+                var nullableFilter = new FilterDefinition<PricedItem> { Column = nullableColumn, Operator = filterOperator, Value = value }.GenerateFilterFunction();
+
+                foreach (var stored in new[] { decimal.MinValue, 0m, decimal.MaxValue })
+                {
+                    filter(new PricedItem { Price = stored }).Should().Be(expected, "{0} {1} {2}", stored, filterOperator, value);
+                    nullableFilter(new PricedItem { Discount = stored }).Should().Be(expected, "{0} {1} {2}", stored, filterOperator, value);
+                }
+
+                // An empty cell only matches "is not", as it does for any other number.
+                nullableFilter(new PricedItem()).Should().Be(filterOperator == FilterOperator.Number.NotEqual, "null {0} {1}", filterOperator, value);
+            }
+        }
+
+        /// <summary>
+        /// Queries get a number filter outside decimal's range as a null check, which providers such as EF Core can translate.
+        /// </summary>
+        [Test]
+        public void QueryFilterExtension_DecimalColumn_TranslatesNumberOutsideRange()
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<PricedItem, decimal?> { Property = x => x.Discount };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<PricedItem> { Column = column, Operator = FilterOperator.Number.LessThan, Value = 1e30 };
+
+            var query = Array.Empty<PricedItem>().AsQueryable().Where([filter]);
+
+            query.ToString().Should().EndWith(".Where(x => (x.Discount != null))");
+        }
+
+        /// <summary>
         /// Editing a decimal cell stores the number as typed, although the editor hands the column a double.
         /// </summary>
         [Test]
@@ -12303,6 +12973,78 @@ namespace MudBlazor.UnitTests.Components
             item.Discount.Should().Be(0.1m);
         }
 
+        private sealed class NumberRow<TNumber> where TNumber : struct
+        {
+            public TNumber Amount { get; set; }
+
+            public TNumber? OptionalAmount { get; set; }
+        }
+
+        private static RenderFragment NumberColumns<TNumber>() where TNumber : struct => builder =>
+        {
+            builder.OpenComponent<PropertyColumn<NumberRow<TNumber>, TNumber>>(0);
+            builder.AddAttribute(1, nameof(PropertyColumn<NumberRow<TNumber>, TNumber>.Property), (Expression<Func<NumberRow<TNumber>, TNumber>>)(x => x.Amount));
+            builder.CloseComponent();
+            builder.OpenComponent<PropertyColumn<NumberRow<TNumber>, TNumber?>>(2);
+            builder.AddAttribute(3, nameof(PropertyColumn<NumberRow<TNumber>, TNumber?>.Property), (Expression<Func<NumberRow<TNumber>, TNumber?>>)(x => x.OptionalAmount));
+            builder.CloseComponent();
+        };
+
+        private IRenderedComponent<MudDataGrid<NumberRow<TNumber>>> RenderNumberGrid<TNumber>(NumberRow<TNumber> row, DataGridEditMode editMode) where TNumber : struct =>
+            Context.Render<MudDataGrid<NumberRow<TNumber>>>(parameters => parameters
+                .Add(x => x.Items, [row])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, editMode)
+                .Add(x => x.Columns, NumberColumns<TNumber>()));
+
+        /// <summary>
+        /// The editor of a float column shows a number with decimals without the digits that double adds, and committing that number stores the same float.
+        /// </summary>
+        [TestCase(1.1f, "1.1")]
+        [TestCase(-0.1f, "-0.1")]
+        [TestCase(100000008f, "100000008")]
+        [TestCase(float.MaxValue, "3.4028234663852886E+38")]
+        [TestCase(float.Epsilon, "1E-45")]
+        [TestCase(float.NaN, "NaN")]
+        public async Task NumberEditor_FloatColumn_ShowsStoredNumber(float value, string shown)
+        {
+            var row = new NumberRow<float> { Amount = value, OptionalAmount = value };
+            var comp = RenderNumberGrid(row, DataGridEditMode.Cell);
+
+            comp.FindAll("tbody input").Select(x => x.GetAttribute("value")).Should().AllBe(shown);
+
+            foreach (var editor in comp.FindComponents<MudNumericField<double?>>())
+            {
+                var number = editor.Instance.Value;
+                await editor.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(0));
+                await editor.InvokeAsync(() => editor.Instance.ValueChanged.InvokeAsync(number));
+            }
+
+            row.Amount.Should().Be(value);
+            row.OptionalAmount.Should().Be(value);
+        }
+
+        /// <summary>
+        /// A float column with a culture shows the number without the digits that double adds, and a format still rounds the stored number.
+        /// </summary>
+        [TestCase(1.1f, null, "1,1")]
+        [TestCase(0.045f, "N2", "0,05")]
+        public void FloatColumn_WithCulture_ShowsStoredNumber(float value, string format, string shown)
+        {
+            var comp = Context.Render<MudDataGrid<NumberRow<float>>>(parameters => parameters
+                .Add(x => x.Items, [new NumberRow<float> { Amount = value }])
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<NumberRow<float>, float>>(0);
+                    builder.AddAttribute(1, nameof(PropertyColumn<NumberRow<float>, float>.Property), (Expression<Func<NumberRow<float>, float>>)(x => x.Amount));
+                    builder.AddAttribute(2, nameof(PropertyColumn<NumberRow<float>, float>.Format), format);
+                    builder.AddAttribute(3, nameof(PropertyColumn<NumberRow<float>, float>.Culture), CultureInfo.GetCultureInfo("de-DE"));
+                    builder.CloseComponent();
+                }));
+
+            comp.Find("tbody td").TextContent.Trim().Should().Be(shown);
+        }
+
         private sealed class NestedOrder
         {
             public NestedCustomer Customer { get; set; }
@@ -12311,6 +13053,16 @@ namespace MudBlazor.UnitTests.Components
         private sealed class NestedCustomer
         {
             public string Name { get; set; }
+
+            public int Points { get; set; }
+
+            public int? Discount { get; set; }
+
+            public bool Vip { get; set; }
+
+            public DateTime Since { get; set; }
+
+            public Severity Level { get; set; }
 
             public NestedAddress Address { get; set; }
         }
@@ -12346,6 +13098,103 @@ namespace MudBlazor.UnitTests.Components
             threeLevelColumn.CellContent(missingCustomer).Should().BeNull();
             threeLevelColumn.CellContent(missingAddress).Should().BeNull();
             threeLevelColumn.CellContent(populated).Should().Be("Hanoi");
+        }
+
+        /// <summary>
+        /// Filtering a nested property treats a row without the parent object as empty, like its cell, instead of throwing.
+        /// </summary>
+        [Test]
+        public async Task Filter_NestedPropertyWithMissingParent_TreatsRowAsEmpty()
+        {
+            var alice = new NestedOrder { Customer = new NestedCustomer { Name = "Alice" } };
+            var bob = new NestedOrder { Customer = new NestedCustomer { Name = "Bob" } };
+            var missingCustomer = new NestedOrder { Customer = null };
+            var comp = Context.Render<MudDataGrid<NestedOrder>>(parameters => parameters
+                .Add(x => x.Items, [alice, missingCustomer, bob])
+                .Add(x => x.Columns, builder =>
+                {
+                    builder.OpenComponent<PropertyColumn<NestedOrder, string>>(0);
+                    builder.AddComponentParameter(1, nameof(PropertyColumn<NestedOrder, string>.Property), (Expression<Func<NestedOrder, string>>)(x => x.Customer.Name));
+                    builder.CloseComponent();
+                }));
+            comp.FindAll("tbody tr").Should().HaveCount(3);
+
+            (await FilterAsync(FilterOperator.String.Contains, "Ali")).Should().Equal("Alice");
+            (await FilterAsync(FilterOperator.String.Empty)).Should().Equal("");
+            (await FilterAsync(FilterOperator.String.NotEmpty)).Should().Equal("Alice", "Bob");
+
+            async Task<IEnumerable<string>> FilterAsync(string filterOperator, string value = null)
+            {
+                await comp.InvokeAsync(comp.Instance.ClearFiltersAsync);
+                await comp.InvokeAsync(() => comp.Instance.AddFilterAsync(new FilterDefinition<NestedOrder>
+                {
+                    Column = comp.Instance.RenderedColumns.Single(),
+                    Operator = filterOperator,
+                    Value = value
+                }));
+
+                return comp.FindAll("tbody td").Select(cell => cell.TextContent.Trim());
+            }
+        }
+
+        /// <summary>
+        /// Filtering a nested value type compares a missing parent object as the default value, which is what its cell shows.
+        /// </summary>
+        [Test]
+        public void Filter_NestedValueTypeWithMissingParent_ComparesDefaultValue()
+        {
+            var order = new NestedOrder { Customer = null };
+
+            Matches(order, x => x.Customer.Points, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+            Matches(order, x => x.Customer.Points, FilterOperator.Number.GreaterThan, 0d).Should().BeFalse();
+            Matches(order, x => x.Customer.Discount, FilterOperator.Number.Empty).Should().BeTrue();
+            Matches(order, x => x.Customer.Discount, FilterOperator.Number.Equal, 0d).Should().BeFalse();
+            Matches(order, x => x.Customer.Discount.Value, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+            Matches(order, x => x.Customer.Vip, FilterOperator.Boolean.Is, false).Should().BeTrue();
+            Matches(order, x => x.Customer.Since, FilterOperator.DateTime.Before, new DateTime(2026, 1, 1)).Should().BeTrue();
+            Matches(order, x => x.Customer.Level, FilterOperator.Enum.IsAnyOf, new[] { Severity.Normal }).Should().BeTrue();
+            Matches(order, x => x.Customer.Address.City.Length, FilterOperator.Number.Equal, 0d).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Filtering by a member that works on a nullable value type without a value uses what the member returns, not the default value.
+        /// </summary>
+        [Test]
+        public void Filter_MemberOfNullableWithoutValue_UsesItsResult()
+        {
+            var order = new NestedOrder { Customer = new NestedCustomer { Discount = null } };
+
+            Matches(order, x => x.Customer.Discount.ToString(), FilterOperator.String.NotEqual, "5").Should().BeTrue();
+            Matches(order, x => x.Customer.Discount.GetValueOrDefault(5), FilterOperator.Number.Equal, 5d).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Returns whether an in-memory filter on the property keeps the order.
+        /// </summary>
+        private static bool Matches<TProperty>(NestedOrder order, Expression<Func<NestedOrder, TProperty>> property, string filterOperator, object value = null)
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<NestedOrder, TProperty> { Property = property };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<NestedOrder> { Column = column, Operator = filterOperator, Value = value };
+
+            return filter.GenerateFilterFunction()(order);
+        }
+
+        /// <summary>
+        /// Queries get the property as written, because providers such as EF Core can't translate the null checks added for in-memory filters.
+        /// </summary>
+        [Test]
+        public void QueryFilterExtension_NestedProperty_HasNoNullChecks()
+        {
+#pragma warning disable BL0005
+            var column = new PropertyColumn<NestedOrder, string> { Property = x => x.Customer.Name };
+#pragma warning restore BL0005
+            var filter = new FilterDefinition<NestedOrder> { Column = column, Operator = FilterOperator.String.Empty };
+
+            var query = Array.Empty<NestedOrder>().AsQueryable().Where([filter]);
+
+            query.ToString().Should().EndWith(".Where(x => IsNullOrWhiteSpace(x.Customer.Name))");
         }
 
         private sealed class CountingParameterExpression : Expression
@@ -12871,6 +13720,88 @@ namespace MudBlazor.UnitTests.Components
             startedStructCopy.Should().NotBeNull();
             startedStructCopy!.Value.Name.Should().Be("Grace");
             startedStructCopy.Value.SecretToken.Should().Be(42);
+        }
+
+        private class LazyNavigationOrder
+        {
+            public string Name { get; set; } = string.Empty;
+
+            [JsonIgnore]
+            public virtual JsonIgnoreNavigationInfo? Customer { get; set; }
+        }
+
+        // Stands in for an EF Core lazy-loading proxy whose DbContext is disposed: reading the unloaded navigation throws.
+        private sealed class DisposedContextOrderProxy : LazyNavigationOrder
+        {
+            public override JsonIgnoreNavigationInfo? Customer
+            {
+                get => throw new InvalidOperationException("An attempt was made to lazy-load navigation 'Customer' after the associated DbContext was disposed.");
+                set => base.Customer = value;
+            }
+        }
+
+        private sealed class AddressInfo
+        {
+            public string Street { get; set; } = string.Empty;
+        }
+
+        private sealed class ConstructorBoundOrder
+        {
+            public ConstructorBoundOrder(string name, AddressInfo shipTo)
+            {
+                Name = name;
+                ShipTo = shipTo;
+            }
+
+            public string Name { get; set; }
+
+            public AddressInfo ShipTo { get; private set; }
+        }
+
+        /// <summary>
+        /// Starting an inline edit still works when a [JsonIgnore] getter throws, as an EF Core lazy-loading navigation does after its DbContext is disposed.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_JsonIgnoreGetterThatThrows_StillEdits()
+        {
+            var item = new DisposedContextOrderProxy { Name = "Before" };
+            LazyNavigationOrder? editingCopy = null;
+            var comp = Context.Render<MudDataGrid<LazyNavigationOrder>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<LazyNavigationOrder>(this, x => editingCopy = x)));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(item));
+            editingCopy.Should().NotBeNull();
+
+            editingCopy!.Name = "After";
+            await comp.InvokeAsync(() => comp.Instance.CommitInlineEditAsync());
+            item.Name.Should().Be("After");
+        }
+
+        /// <summary>
+        /// A property with a private setter that System.Text.Json binds through the constructor is deep-cloned, so cancelling undoes nested edits.
+        /// </summary>
+        [Test]
+        public async Task DataGrid_InlineEdit_ConstructorBoundPrivateSetter_CancelUndoesNestedEdit()
+        {
+            var shipTo = new AddressInfo { Street = "Main" };
+            var item = new ConstructorBoundOrder("Order", shipTo);
+            ConstructorBoundOrder? editingCopy = null;
+            var comp = Context.Render<MudDataGrid<ConstructorBoundOrder>>(p => p
+                .Add(x => x.Items, [item])
+                .Add(x => x.ReadOnly, false)
+                .Add(x => x.EditMode, DataGridEditMode.Inline)
+                .Add(x => x.StartedEditingItem, EventCallback.Factory.Create<ConstructorBoundOrder>(this, x => editingCopy = x)));
+
+            await comp.InvokeAsync(() => comp.Instance.SetEditingItemAsync(item));
+            editingCopy.Should().NotBeNull();
+            editingCopy!.ShipTo.Should().NotBeSameAs(shipTo);
+
+            editingCopy.ShipTo.Street = "Elm";
+            await comp.InvokeAsync(() => comp.Instance.CancelEditingItemAsync());
+            item.ShipTo.Street.Should().Be("Main");
         }
 #nullable restore
 

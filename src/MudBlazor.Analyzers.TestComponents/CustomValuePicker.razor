@@ -1,0 +1,12 @@
+@inherits MudPicker<int>
+
+@{
+    base.BuildRenderTree(__builder);
+}
+
+@code {
+    [Parameter]
+    public int Value { get; set; }
+
+    protected override IConverter<int, string?> GetDefaultConverter() => new DefaultConverter<int>();
+}

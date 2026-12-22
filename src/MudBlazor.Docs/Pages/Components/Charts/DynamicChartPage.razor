@@ -3,33 +3,29 @@
 @page "/components/universalchart"
 
 <DocsPage>
-    <DocsPageHeader Title="MudChart: Advanced Use Cases" Component="@nameof(MudChart<T>)" />
+    <DocsPageHeader Title="Charts" SubTitle="Render interactive SVG line, bar, stacked bar, pie, donut, time series, heat map, radar, rose, sankey, and scatter plot charts." Component="@nameof(MudChart<T>)" />
 
     <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader Title="Dynamic Chart Type">
+            <SectionHeader Title="Dynamic chart type">
                 <Description>
-                    Display the same dataset in multiple chart formats by simply switching the <CodeInline>ChartType</CodeInline>.
+                    Render the same <CodeInline>ChartSeries</CodeInline> dataset across multiple chart types by changing the <CodeInline>ChartType</CodeInline> parameter at runtime.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(DynamicChartExample1)">
+            <SectionContent Code="@nameof(DynamicChartExample1)" ShowCode="false" Block="true">
                 <DynamicChartExample1 />
             </SectionContent>
         </DocsPageSection>
-    </DocsPageContent>
 
-    <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader Title="Mixed Chart (Combo Chart)">
+            <SectionHeader Title="Mixed chart (combo chart)">
                 <Description>
-                    Charts inheriting from <CodeInline>MudAxisChartBase</CodeInline> can be combined to create complex visualizations.
-                    You can overlay different chart types, such as Bar and Line charts, to display multiple datasets in a single chart.
-                    <br />
-                    An overlaid line spreads its points across the whole chart, so a line with fewer points than the chart has labels doesn't line up with them.
-                    Fill the missing points with <CodeInline>null</CodeInline> to keep each point at its own label, as shown in <MudLink Href="/components/linechart#null-data-points">Null Data Points</MudLink>.
+                    Overlay axis-based charts that inherit from <CodeInline>MudAxisChartBase</CodeInline> by nesting a child chart such as <CodeInline Tag="true">Line</CodeInline> inside <CodeInline Tag="true">MudChart</CodeInline>.
+                    Each layer keeps its own <CodeInline>ChartSeries</CodeInline> and chart-specific options while sharing the coordinate space.
+                    An overlaid line spreads its points across the whole chart, so fill missing points with <CodeInline>null</CodeInline> when a series has fewer points than labels (see <MudLink Href="/components/linechart#null-data-points">Null data points</MudLink>).
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(MixedChartExample1)">
+            <SectionContent Code="@nameof(MixedChartExample1)" ShowCode="false" Block="true">
                 <MixedChartExample1 />
             </SectionContent>
         </DocsPageSection>

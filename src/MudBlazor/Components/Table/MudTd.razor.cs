@@ -28,12 +28,12 @@ namespace MudBlazor
         [CascadingParameter]
         private MudTr? Row { get; set; }
 
-        private readonly string _linkCellId = Identifier.Create("mud-table-cell");
+        private string? _linkCellId;
 
         /// <summary>
         /// The id of this cell, which the row link uses as its accessible name.
         /// </summary>
-        private string LinkLabelId => GetEffectiveElementId(_linkCellId);
+        private string LinkLabelId => GetEffectiveElementId(_linkCellId ??= Identifier.Create("mud-table-cell"));
 
         /// <summary>
         /// The content within this cell.

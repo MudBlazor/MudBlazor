@@ -70,6 +70,9 @@ namespace MudBlazor
         /// <summary>
         /// Closes the snackbar after navigating away from the current page.
         /// </summary>
+        /// <remarks>
+        /// Defaults to <c>false</c>.  A snackbar that is still waiting to be shown is removed as well.
+        /// </remarks>
         public bool CloseAfterNavigation { get; set; }
 
         /// <summary>

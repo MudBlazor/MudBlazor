@@ -61,6 +61,7 @@ public partial class SectionContent
     [Parameter] public bool IsApiSection { get; set; }
 
     private bool _hasCode;
+    private bool _hasShownCode;
     private string _activeCode;
 
     protected override void OnParametersSet()
@@ -75,11 +76,15 @@ public partial class SectionContent
             _hasCode = true;
             _activeCode = Code;
         }
+
+        _hasShownCode |= _hasCode && ShowCode;
     }
 
     public void OnShowCode()
     {
         ShowCode = !ShowCode;
+        // Keep the code in the panel so its collapse transition can finish.
+        _hasShownCode |= ShowCode;
     }
 
     public void SetActiveCode(string value)

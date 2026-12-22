@@ -1,0 +1,71 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Donut" ChartSeries="@_data.AsChartDataSet()" ChartLabels="@_labels"
+          ChartOptions="@_options" @bind-SelectedIndex="_index" Width="100%" Height="300px" />
+
+<MudGrid Class="mt-4" Spacing="2" Justify="Justify.Center">
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_options.DonutRingRatio" Min="0.1" Max="0.6" Step="0.05">
+            Ring ratio: @_options.DonutRingRatio.ToString("0.00")
+        </MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="6" Class="d-flex align-center justify-center">
+        <MudText Typo="Typo.body2">
+            Selected: @(_index >= 0 && _index < _data.Length ? $"{_labels[_index]} ({_data[_index]})" : "None")
+        </MudText>
+    </MudItem>
+    <MudItem xs="12" Class="d-flex justify-center gap-2">
+        <MudButton OnClick="AddSegment" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Disabled="@(_dataSize >= _allLabels.Length)">Add segment</MudButton>
+        <MudButton OnClick="RemoveSegment" Variant="Variant.Outlined" Size="Size.Small" Disabled="@(_dataSize <= 2)">Remove segment</MudButton>
+        <MudButton OnClick="RandomizeData" Variant="Variant.Outlined" Size="Size.Small">Randomize</MudButton>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+    private int _dataSize = 4;
+    private double[] _data = [38, 29, 19, 14];
+    private string[] _labels = ["Solar", "Wind", "Hydro", "Nuclear"];
+
+    private readonly DonutChartOptions _options = new() { DonutRingRatio = 0.25 };
+
+    private readonly string[] _allLabels =
+    [
+        "Solar", "Wind", "Hydro", "Nuclear",
+        "Geothermal", "Biomass", "Storage", "Natural Gas"
+    ];
+
+    private void RandomizeData()
+    {
+        var updated = new double[_dataSize];
+        for (var i = 0; i < updated.Length; i++)
+        {
+            updated[i] = Math.Round(Random.Shared.NextDouble() * 80 + 10, 1);
+        }
+
+        _data = updated;
+        _labels = _allLabels[.._dataSize];
+        if (_index >= _dataSize)
+        {
+            _index = -1;
+        }
+    }
+
+    private void AddSegment()
+    {
+        if (_dataSize < _allLabels.Length)
+        {
+            _dataSize++;
+            RandomizeData();
+        }
+    }
+
+    private void RemoveSegment()
+    {
+        if (_dataSize > 2)
+        {
+            _dataSize--;
+            RandomizeData();
+        }
+    }
+}

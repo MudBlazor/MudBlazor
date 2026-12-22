@@ -2,6 +2,7 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -414,6 +415,358 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task InlineEdit_QueuedActionsDoNotReachPreviousTable(bool removeContext)
+        {
+            const string item = "Alpha";
+            var changes = new List<object>();
+            var table = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.CanCancelEdit, true)
+                .Add(x => x.RowEditingTemplate, value => value)
+                .Add(x => x.RowEditCancel, changes.Add)
+                .Add(x => x.RowEditCommit, changes.Add));
+            var context = table.Instance.TableContext;
+            await table.InvokeAsync(() => table.Instance.SetEditingItem(item));
+            var host = Context.Render<CascadingValue<TableContext>>(p => p
+                .Add(x => x.Value, context)
+                .AddChildContent<MudTr>(row => row.Add(x => x.Item, item)));
+            var actions = host.FindComponents<MudIconButton>().Select(button => button.Instance.OnClick).ToArray();
+            actions.Should().HaveCount(2);
+
+            // An event queued before the row changed parents must not edit the original table.
+            await host.SetParametersAndRenderAsync(p => p.Add(x => x.Value, removeContext ? null : new TableContext<string>()));
+            foreach (var action in actions)
+                await host.InvokeAsync(() => action.InvokeAsync(new MouseEventArgs()));
+
+            changes.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task InlineEdit_CancelWithoutCallback_ClosesEditor()
+        {
+            var table = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Items, new[] { "Alpha" })
+                .Add(x => x.CanCancelEdit, true)
+                .Add(x => x.RowTemplate, value => $"<td>{value}</td>")
+                .Add(x => x.RowEditingTemplate, value => $"<td>Editing {value}</td>"));
+
+            await table.Find("tbody tr").ClickAsync();
+            await table.FindAll("tbody button").Last().ClickAsync();
+
+            table.Find("tbody").TextContent.Should().Contain("Alpha").And.NotContain("Editing");
+        }
+
+        private sealed record SortPerson(string Name, int Age, string City);
+
+        private static readonly SortPerson[] _sortPeople =
+        [
+            new("Bob", 40, "Oslo"),
+            new("Cid", 20, "Lima"),
+            new("Ada", 30, "Rome"),
+        ];
+
+        /// <summary>
+        /// A header with one sort label per column, in which columns keep their identity when others are added or removed.
+        /// </summary>
+        private static RenderFragment SortHeader(params (string Name, SortDirection InitialDirection)[] columns) => SortHeader(true, columns);
+
+        private static RenderFragment SortHeader(bool keyed, (string Name, SortDirection InitialDirection)[] columns) => builder =>
+        {
+            foreach (var (name, initialDirection) in columns)
+            {
+                builder.OpenComponent<MudTh>(0);
+                builder.SetKey(keyed ? name : null);
+                builder.AddComponentParameter(1, nameof(MudTh.ChildContent), (RenderFragment)(th =>
+                {
+                    th.OpenComponent<MudTableSortLabel<SortPerson>>(0);
+                    AddSortLabelParameters(th, name, initialDirection);
+                    th.CloseComponent();
+                }));
+                builder.CloseComponent();
+            }
+        };
+
+        private static void AddSortLabelParameters(RenderTreeBuilder builder, string name, SortDirection initialDirection)
+        {
+            builder.AddComponentParameter(1, nameof(MudTableSortLabel<SortPerson>.InitialDirection), initialDirection);
+            builder.AddComponentParameter(2, nameof(MudTableSortLabel<SortPerson>.SortBy), (Func<SortPerson, object>)(x => SortValue(x, name)));
+            builder.AddComponentParameter(3, nameof(MudTableSortLabel<SortPerson>.SortLabel), name);
+            builder.AddComponentParameter(4, nameof(MudTableSortLabel<SortPerson>.ChildContent), (RenderFragment)(c => c.AddContent(0, name)));
+        }
+
+        private static object SortValue(SortPerson person, string column) => column switch
+        {
+            "Name" => person.Name,
+            "Age" => person.Age,
+            _ => person.City,
+        };
+
+        private static IElement FindSortLabel(IRenderedComponent<MudTable<SortPerson>> comp, string column)
+            => comp.FindAll("span.mud-table-sort-label").Single(x => x.TextContent.Trim() == column);
+
+        private static IEnumerable<string> SortedColumns(IRenderedComponent<MudTable<SortPerson>> comp)
+            => comp.FindAll("span.mud-table-sort-label")
+                .Where(x => x.QuerySelector(".mud-direction-asc, .mud-direction-desc") is not null)
+                .Select(x => x.TextContent.Trim());
+
+        private static IEnumerable<string> RowNames(IRenderedComponent<MudTable<SortPerson>> comp)
+            => comp.FindAll("tbody tr td").Select(x => x.TextContent);
+
+        /// <summary>
+        /// Showing another column keeps the sort the user chose, including no sort at all.
+        /// </summary>
+        [TestCase(1, new[] { "Age" }, new[] { "Cid", "Ada", "Bob" })]
+        [TestCase(2, new[] { "Age" }, new[] { "Bob", "Ada", "Cid" })]
+        [TestCase(3, new string[0], new[] { "Bob", "Cid", "Ada" })]
+        public async Task TableSort_ColumnShownAfterUserSort_KeepsSort(int clicks, string[] sortedColumns, string[] names)
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.AllowUnsorted, true)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
+
+            for (var i = 0; i < clicks; i++)
+            {
+                await FindSortLabel(comp, "Age").ClickAsync();
+            }
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            comp.FindAll("span.mud-table-sort-label").Count.Should().Be(3);
+            SortedColumns(comp).Should().Equal(sortedColumns);
+            RowNames(comp).Should().Equal(names);
+        }
+
+        /// <summary>
+        /// With ServerData, showing another column keeps the arrow on the column the loaded rows are sorted by.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnShownAfterUserSortWithServerData_KeepsSort()
+        {
+            var requests = new List<string>();
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add(state.SortLabel);
+                    return Task.FromResult(new TableData<SortPerson> { Items = _sortPeople.OrderBy(x => SortValue(x, state.SortLabel)), TotalItems = _sortPeople.Length });
+                })
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.None))));
+
+            requests.Should().Equal("Name", "Age");
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+
+            await comp.InvokeAsync(comp.Instance.ReloadServerData);
+            requests.Should().Equal("Name", "Age", "Age");
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None))));
+
+            requests.Should().Equal("Name", "Age", "Age");
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+        }
+
+        [TestCase("unchanged")]
+        [TestCase("reused")]
+        [TestCase("new sort")]
+        [TestCase("initial sort")]
+        [TestCase("removed")]
+        [TestCase("detached")]
+        public async Task TableSort_RemovalBeforeRender_RespectsCurrentLabels(string change)
+        {
+            Func<SortPerson, object> byName = person => person.Name;
+            Func<SortPerson, object> byAge = person => person.Age;
+            Func<SortPerson, object> byCity = person => person.City;
+            var name = Context.Render<MudTableSortLabel<SortPerson>>(p => p
+                .Add(x => x.InitialDirection, SortDirection.Ascending)
+                .Add(x => x.SortBy, byName));
+            var age = Context.Render<MudTableSortLabel<SortPerson>>(p => p.Add(x => x.SortBy, byAge));
+            var city = Context.Render<MudTableSortLabel<SortPerson>>(p => p.Add(x => x.SortBy, byCity));
+            var context = new TableContext<SortPerson> { Table = new MudTable<SortPerson>() };
+
+            // Exercise the interval between disposing the extra header and the table's next render.
+            await name.InvokeAsync(async () =>
+            {
+                context.AddSortLabel(name.Instance);
+                context.AddSortLabel(age.Instance);
+                await context.SetSortFunc(age.Instance, true);
+                context.AddSortLabel(city.Instance);
+                context.RemoveSortLabel(city.Instance);
+            });
+
+            if (change != "unchanged")
+                await age.SetParametersAndRenderAsync(p => p.Add(x => x.SortBy, byCity));
+
+            await name.InvokeAsync(async () =>
+            {
+                switch (change)
+                {
+                    case "new sort":
+                        await context.SetSortFunc(name.Instance, true);
+                        break;
+                    case "initial sort":
+                        context.InitializeSorting();
+                        break;
+                    case "removed":
+                        context.RemoveSortLabel(name.Instance);
+                        context.RemoveSortLabel(age.Instance);
+                        break;
+                    case "detached":
+                        context.Table = null;
+                        break;
+                }
+
+                context.RefreshSortAfterRemoval();
+            });
+
+            var expected = change switch
+            {
+                "new sort" or "initial sort" => byName,
+                "reused" => byCity,
+                _ => byAge
+            };
+            context.SortBy.Should().BeSameAs(expected);
+        }
+
+        /// <summary>
+        /// Removing an inserted column restores the sort function of the reused label.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnRemovedFromUnkeyedLoop_RowsFollowSortArrow()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)]))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("City", SortDirection.None), ("Age", SortDirection.None)])));
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)])));
+            SortedColumns(comp).Should().Equal("Age");
+            RowNames(comp).Should().Equal("Cid", "Ada", "Bob");
+        }
+
+        /// <summary>
+        /// In a header loop without keys, a column inserted before the sorted one takes over its label, and the rows follow the arrow.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnInsertedInUnkeyedLoopAfterUserSort_SortsByColumnWithArrow()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("Age", SortDirection.None)]))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(false, [("Name", SortDirection.Ascending), ("City", SortDirection.None), ("Age", SortDirection.None)])));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Replacing the sorted label with another one in the same render applies the initial sort, although the new label is added before the old one is removed.
+        /// </summary>
+        [Test]
+        public async Task TableSort_SortedLabelReplacedInOneRender_AppliesInitialDirection()
+        {
+            static RenderFragment Labels(params (string Name, SortDirection InitialDirection)[] labels) => builder =>
+            {
+                foreach (var (name, initialDirection) in labels)
+                {
+                    builder.OpenComponent<MudTableSortLabel<SortPerson>>(0);
+                    builder.SetKey(name);
+                    AddSortLabelParameters(builder, name, initialDirection);
+                    builder.CloseComponent();
+                }
+            };
+
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, Labels(("Name", SortDirection.None), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, Labels(("Name", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Until the user sorts, a column that is shown later still applies the current InitialDirection values.
+        /// </summary>
+        [Test]
+        public async Task TableSort_ColumnShownBeforeUserSort_AppliesInitialDirection()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.None), ("Age", SortDirection.None), ("City", SortDirection.Ascending))));
+
+            SortedColumns(comp).Should().Equal("City");
+            RowNames(comp).Should().Equal("Cid", "Bob", "Ada");
+        }
+
+        /// <summary>
+        /// Hiding the sorted column and showing it again returns to the initial sort and its arrow.
+        /// </summary>
+        [Test]
+        public async Task TableSort_SortedColumnHiddenAndShown_AppliesInitialDirection()
+        {
+            var bothColumns = SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None));
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, bothColumns)
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending))));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.HeaderContent, bothColumns));
+
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
+        }
+
+        /// <summary>
+        /// Calling InitializeSorting after the user sorted returns to the initial sort, which a column shown later keeps.
+        /// </summary>
+        [Test]
+        public async Task TableSort_InitializeSortingAfterUserSort_AppliesInitialDirection()
+        {
+            var comp = Context.Render<MudTable<SortPerson>>(p => p
+                .Add(x => x.Items, _sortPeople)
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None)))
+                .Add(x => x.RowTemplate, item => $"<td>{item.Name}</td>"));
+
+            await FindSortLabel(comp, "Age").ClickAsync();
+            await comp.InvokeAsync(comp.Instance.Context.InitializeSorting);
+            await comp.SetParametersAndRenderAsync(p => p
+                .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.None))));
+
+            SortedColumns(comp).Should().Equal("Name");
+            RowNames(comp).Should().Equal("Ada", "Bob", "Cid");
         }
 
         /// <summary>
@@ -4657,6 +5010,135 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("#selected-count").TextContent.Trim().Should().Be("1");
             comp.FindAll("tbody tr")[0].ClassList.Should().Contain("row-selected");
+        }
+
+        /// <summary>
+        /// Content derived from the selection must follow the select-all checkbox, like it follows the row checkboxes.
+        /// </summary>
+        [Test]
+        public async Task TableMultiSelection_SelectionDerivedContent_FollowsSelectAllCheckbox()
+        {
+            var comp = Context.Render<TableSelectionDerivedContentTest>();
+
+            await comp.Find("thead .mud-checkbox input").ChangeAsync(true);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("4");
+            comp.FindAll("tbody tr.row-selected").Should().HaveCount(4);
+
+            await comp.Find("thead .mud-checkbox input").ChangeAsync(false);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("0");
+            comp.FindAll("tbody tr.row-selected").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Content derived from the selection must follow a group checkbox.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_SelectionDerivedContent_FollowsGroupCheckbox()
+        {
+            var comp = Context.Render<TableSelectionDerivedContentTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            await table.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(item => item % 2))
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var firstGroup = () => comp.FindComponents<MudTableGroupRow<int>>()[0].FindComponent<MudCheckBox<bool?>>().Find("input");
+
+            await firstGroup().ChangeAsync(true);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("2");
+            comp.FindAll("tbody tr.row-selected").Should().HaveCount(2);
+
+            await firstGroup().ChangeAsync(false);
+
+            comp.Find("#selected-count").TextContent.Trim().Should().Be("0");
+            comp.FindAll("tbody tr.row-selected").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The checkbox of a collapsed group must follow a selection that the page changes (#7187).
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_CollapsedGroupCheckbox_FollowsSelectedItems()
+        {
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1, 2, 3])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(item => item % 2) { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var evenGroup = () => comp.FindComponents<MudCheckBox<bool?>>()[0];
+            Task SelectAsync(params int[] items) => comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SelectedItems, [.. items]));
+
+            await evenGroup().Find("input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0, 2]);
+
+            await SelectAsync();
+            evenGroup().Instance.ReadValue.Should().BeFalse("nothing is selected");
+
+            await SelectAsync(0, 1);
+            evenGroup().Instance.ReadValue.Should().BeNull("one of its two items is selected");
+
+            await SelectAsync(0, 2);
+            evenGroup().Instance.ReadValue.Should().BeTrue("both of its items are selected");
+
+            await SelectAsync();
+            await evenGroup().Find("input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0, 2], "one click selects the group again");
+        }
+
+        /// <summary>
+        /// A collapsed group stays checked when its items are loaded again and the comparer finds them in the selection.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_CollapsedGroupCheckbox_UsesComparer()
+        {
+            var comp = Context.Render<MudTable<string>>(parameters => parameters
+                .Add(x => x.Items, ["a", "b"])
+                .Add(x => x.Comparer, StringComparer.OrdinalIgnoreCase)
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.GroupBy, new TableGroupDefinition<string>(_ => "Letters") { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            await comp.Find(".mud-checkbox input").ChangeAsync(true);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Items, ["A", "B"]));
+
+            comp.FindComponent<MudCheckBox<bool?>>().Instance.ReadValue.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// A clicked group checkbox shows what is selected when the page removes items in <c>SelectedItemsChanged</c>.
+        /// </summary>
+        [Test]
+        public async Task TableGrouping_GroupCheckbox_FollowsSelectionTrimmedByCallback([Values] bool expanded)
+        {
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(x => x.Items, [0, 1])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItemsChanged, items => items.Remove(1))
+                .Add(x => x.GroupBy, new TableGroupDefinition<int>(_ => "Numbers") { Expandable = true, IsInitiallyExpanded = expanded })
+                .Add(x => x.GroupHeaderTemplate, group => $"<th>{group.Key}</th>"));
+            var group = () => comp.FindComponent<MudCheckBox<bool?>>();
+
+            await group().Find("input").ChangeAsync(true);
+
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([0]);
+            group().Instance.ReadValue.Should().BeNull("one of its two items is selected");
+        }
+
+        /// <summary>
+        /// A collapsed, checkable group row rendered without a table shows its header and leaves its checkbox unticked.
+        /// </summary>
+        [Test]
+        public void TableGrouping_CollapsedGroupRowWithoutTable_RendersHeader()
+        {
+            var comp = Context.Render<MudTableGroupRow<int>>(parameters => parameters
+                .Add(x => x.GroupDefinition, new TableGroupDefinition<int>(_ => "Numbers") { Expandable = true, IsInitiallyExpanded = false })
+                .Add(x => x.Items, new[] { 0, 1 }.GroupBy(_ => (object)"Numbers").Single())
+                .Add(x => x.Checkable, true)
+                .Add(x => x.HeaderTemplate, group => $"<th>{group.Key}</th>"));
+
+            comp.Find("th").TextContent.Should().Be("Numbers");
+            comp.FindComponent<MudCheckBox<bool?>>().Instance.ReadValue.Should().BeFalse();
         }
 
         /// <summary>

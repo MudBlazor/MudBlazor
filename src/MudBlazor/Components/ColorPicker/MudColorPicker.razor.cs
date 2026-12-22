@@ -369,6 +369,11 @@ namespace MudBlazor
 
         private async Task SelectPaletteColorAsync(MudColor color)
         {
+            if (GetReadOnlyState())
+            {
+                return;
+            }
+
             await SetColorAsync(color);
             _collectionOpen = false;
 
@@ -602,6 +607,11 @@ namespace MudBlazor
 
         private Task OnColorOverlayClick(PointerEventArgs e)
         {
+            if (GetReadOnlyState())
+            {
+                return Task.CompletedTask;
+            }
+
             SetSelectorBasedOnPointerEvents(e, true);
 
             return HandleColorOverlayClickedAsync();
@@ -609,7 +619,7 @@ namespace MudBlazor
 
         private async Task OnPointerMoveAsync(PointerEventArgs e)
         {
-            if (e.Buttons == 1 && DragEffect)
+            if (e.Buttons == 1 && DragEffect && !GetReadOnlyState())
             {
                 SetSelectorBasedOnPointerEvents(e, true);
 
@@ -629,7 +639,7 @@ namespace MudBlazor
         {
             // Flush the final color update when the pointer leaves during a drag,
             // since pointermove/pointerup won't fire on this element anymore.
-            if (e.Buttons == 1 && DragEffect)
+            if (e.Buttons == 1 && DragEffect && !GetReadOnlyState())
             {
                 return UpdateColorBaseOnSelectionAsync();
             }

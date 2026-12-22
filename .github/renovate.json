@@ -1,7 +1,9 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "extends": [
-        "config:recommended"
+        "config:recommended",
+        "github>MudBlazor/Workflows//renovate/maintenance",
+        "github>MudBlazor/Workflows//renovate/tests"
     ],
     "ignorePresets": [
         ":ignoreModulesAndTests",
@@ -12,7 +14,6 @@
         "build"
     ],
     "commitMessagePrefix": "Build: ",
-    "timezone": "Etc/UTC",
     "lockFileMaintenance": {
         "enabled": true
     },
@@ -100,7 +101,7 @@
             "enabled": false
         },
         {
-            "description": "One branch for everything that feeds the Bun build, so two open PRs can never rewrite bun.lock at once. The Saturday window closes before the 06:00 AutoTriage sweep, and groupSingleUpdates keeps the group title on weeks when only one package moves.",
+            "description": "Group Bun build updates to avoid competing edits to bun.lock. Keep the group title even when only one package changes.",
             "matchFileNames": [
                 "src/package.json",
                 "src/Directory.Build.props",
@@ -109,9 +110,6 @@
             ],
             "groupName": "bun",
             "groupSlug": "bun",
-            "schedule": [
-                "* 0-5 * * 6"
-            ],
             "minimumReleaseAge": "3 days",
             "groupSingleUpdates": true,
             "reviewers": [
@@ -141,10 +139,7 @@
             ],
             "groupName": null,
             "minimumReleaseAge": null,
-            "reviewers": [],
-            "schedule": [
-                "before 4am on monday"
-            ]
+            "reviewers": []
         },
         {
             "description": "Renovate will not put lock file maintenance in a branch with anything else, so this cannot join the group above. It is also the only thing that moves a transitive in bun.lock, because the bun manager has no updateLockedDependency.",
@@ -157,7 +152,7 @@
             "groupName": "bun lock file",
             "groupSlug": "bun-lock-file",
             "schedule": [
-                "* 0-5 1-7 * 6"
+                "* 1-4 1-7 * 6"
             ],
             "minimumReleaseAge": null,
             "groupSingleUpdates": false,
@@ -166,29 +161,9 @@
             ]
         },
         {
-            "description": "Group the Microsoft.Testing.Platform runner stack; these packages move and break together. Majors stay separate so breaking changes arrive alone.",
-            "matchPackageNames": [
-                "Microsoft.NET.Test.Sdk",
-                "Microsoft.Testing**",
-                "nunit",
-                "NUnit3TestAdapter",
-                "coverlet**",
-                "JunitXml.TestLogger"
-            ],
-            "matchUpdateTypes": [
-                "minor",
-                "patch"
-            ],
-            "groupName": "test platform",
-            "groupSlug": "test-platform"
-        },
-        {
-            "description": "Claude Code ships almost daily, so take one bump a week.",
+            "description": "Give new Claude Code releases three days before using them in CI.",
             "matchPackageNames": [
                 "@anthropic-ai/claude-code"
-            ],
-            "schedule": [
-                "before 4am on monday"
             ],
             "minimumReleaseAge": "3 days"
         }

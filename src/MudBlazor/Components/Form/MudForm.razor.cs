@@ -238,6 +238,10 @@ namespace MudBlazor
         protected HashSet<string> _errors = [];
         private bool _disposed;
 
+        // Null when no evaluation is pending, true while every pending one comes from a removed field.
+        // Those recompute IsValid and Errors but leave IsTouched as it was, because removing a field is not a reset.
+        private bool? _keepTouched;
+
         protected bool GetDisabledState() => Disabled || ParentDisabled;
 
         protected bool GetReadOnlyState() => ReadOnly || ParentReadOnly;
@@ -246,13 +250,18 @@ namespace MudBlazor
 
         protected async Task OnEvaluateForm()
         {
+            var keepTouched = _keepTouched == true;
+            _keepTouched = null;
             _errors.Clear();
             foreach (var error in _formControls.SelectMany(control => control.ValidationErrors))
                 _errors.Add(error);
             var valid = EvaluateIsValid();
 
             var oldTouched = _touched;
-            _touched = _formControls.Any(x => x.Touched);
+            if (!keepTouched)
+            {
+                _touched = _formControls.Any(x => x.Touched);
+            }
             try
             {
                 _shouldRender = false;
@@ -344,7 +353,7 @@ namespace MudBlazor
 
             if (ChildForms.Count > 0)
             {
-                await Task.WhenAll(ChildForms.Select(x => x.ValidateAsync()));
+                await Task.WhenAll(EnumerateChildForms().Select(x => x.ValidateAsync()));
             }
 
             EvaluateForm(debounce: false);
@@ -363,7 +372,7 @@ namespace MudBlazor
                 await control.ResetAsync();
             }
 
-            foreach (var form in ChildForms)
+            foreach (var form in EnumerateChildForms())
             {
                 await form.ResetAsync();
             }
@@ -384,7 +393,7 @@ namespace MudBlazor
                 await control.ResetValidationAsync();
             }
 
-            foreach (var form in ChildForms)
+            foreach (var form in EnumerateChildForms())
             {
                 await form.ResetValidationAsync();
             }
@@ -402,6 +411,10 @@ namespace MudBlazor
         {
             _touched = false;
         }
+
+        // Resetting or validating a child form can add or remove others, so this loops over a copy.
+        // The filter must stay lazy, so that a form removed before its turn is skipped.
+        private IEnumerable<MudForm> EnumerateChildForms() => ChildForms.ToArray().Where(ChildForms.Contains);
 
         private void SetDefaultControlValidation(IFormComponent formComponent)
         {
@@ -421,8 +434,10 @@ namespace MudBlazor
             IsValidChanged.InvokeAsync(IsValid).CatchAndLog();
         }
 
-        private void EvaluateForm(bool debounce = true)
+        private void EvaluateForm(bool debounce = true, bool keepTouched = false)
         {
+            // A pending evaluation from anything else still recomputes IsTouched when a removal joins it.
+            _keepTouched = keepTouched && _keepTouched is not false;
             _timer?.Dispose();
             if (debounce && ValidationDelay > 0)
                 _timer = TimeProvider.CreateTimer(OnTimerComplete, null, TimeSpan.FromMilliseconds(ValidationDelay), Timeout.InfiniteTimeSpan);
@@ -465,7 +480,7 @@ namespace MudBlazor
             // A removed field can hold the only error or the only empty required value, so validity must be recomputed without it.
             if (formControl.HasErrors || formControl.Required)
             {
-                EvaluateForm();
+                EvaluateForm(keepTouched: true);
             }
         }
 
