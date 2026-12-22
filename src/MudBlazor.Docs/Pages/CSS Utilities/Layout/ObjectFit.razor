@@ -5,8 +5,33 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Class Reference" HideTitle="true" />
+            <SectionHeader Title="Class reference" HideTitle="true" />
             <DocsAutoGen_Layout_ObjectFit/>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Basic usage" />
+            <SectionSubGroups>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Cover and contain">
+                        <Description>Use <CodeInline>object-cover</CodeInline> to fill a container while cropping overflow, or <CodeInline>object-contain</CodeInline> to preserve the full image within its bounds.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ObjectFitCoverContainExample)" HighLight="object-cover,object-contain">
+                        <ObjectFitCoverContainExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Fill, none, and scale down">
+                        <Description>Use <CodeInline>object-fill</CodeInline> to stretch to fit, <CodeInline>object-none</CodeInline> to display at natural size, or <CodeInline>object-scale-down</CodeInline> to shrink only when larger than the container.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ObjectFitModesExample)" HighLight="object-fill,object-none,object-scale-down" ShowCode="false">
+                        <ObjectFitModesExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+            </SectionSubGroups>
         </DocsPageSection>
 
     </DocsPageContent>

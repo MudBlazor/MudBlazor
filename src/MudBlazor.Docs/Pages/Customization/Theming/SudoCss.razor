@@ -1,17 +1,47 @@
 ﻿@page "/customization/pseudocss"
+
 <DocsPage>
-    <DocsPageHeader Title="Pseudo CSS scopes" MetaDescription="Configure MudThemeProvider to scope theme styles to a CSS selector or a shadow DOM host.">
-        <Description>When building Web Components you might want to scope the CSS using the shadow DOM, this setting will allow the MudThemeProvider to generate different Pseudo CSS scopes</Description>
-    </DocsPageHeader>
+    <DocsPageHeader Title="Pseudo CSS scopes" SubTitle="Configure the CSS selector scope where MudThemeProvider emits theme custom properties." MetaDescription="Configure MudThemeProvider to scope theme styles to a CSS selector or a shadow DOM host." />
     <DocsPageContent>
+
         <DocsPageSection>
-            <SectionHeader Title="MudBlazor Pseudo CSS">
-                <Description>You can pass in any pseudo scope</Description>
+            <SectionHeader Title="How scoping works">
+                <Description>
+                    By default, <CodeInline>MudThemeProvider</CodeInline> writes all <CodeInline>--mud-*</CodeInline> custom properties under the <CodeInline>:root</CodeInline> pseudo-class.
+                    When hosting MudBlazor inside a Web Component or Shadow DOM, switch <CodeInline>MudTheme.PseudoCss.Scope</CodeInline> to <CodeInline>:host</CodeInline> so theme variables resolve inside the shadow root.
+                </Description>
             </SectionHeader>
-            <MudText Class="mt-4 mb-16">These values can be changed in the <CodeInline>MudTheme.PseudoCss</CodeInline> class, where :root is the default</MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Outlined="true" Class="mt-2">
+                <thead>
+                    <tr>
+                        <th>Scope</th>
+                        <th>Behavior</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><CodeInline>:root</CodeInline></td>
+                        <td>Default. Emits theme CSS variables at the document root for standard Blazor applications.</td>
+                    </tr>
+                    <tr>
+                        <td><CodeInline>:host</CodeInline></td>
+                        <td>Scopes theme CSS variables to the Shadow DOM host element when embedding inside a Web Component.</td>
+                    </tr>
+                </tbody>
+            </MudSimpleTable>
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                <CodeInline>PseudoCss.Scope</CodeInline> automatically normalizes leading colons (for example, <CodeInline>"host"</CodeInline> becomes <CodeInline>":host"</CodeInline>) and falls back to <CodeInline>":root"</CodeInline> when empty or <CodeInline>null</CodeInline>.
+            </MudAlert>
         </DocsPageSection>
+
         <DocsPageSection>
-            <MudDivider Class="my-16" Style="opacity:0;" />
+            <SectionHeader Title="Customizing the scope">
+                <Description>
+                    Assign any valid CSS pseudo-class selector to <CodeInline>PseudoCss.Scope</CodeInline> on your <CodeInline>MudTheme</CodeInline> instance.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(PseudoCssScopeExample)" />
         </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>
