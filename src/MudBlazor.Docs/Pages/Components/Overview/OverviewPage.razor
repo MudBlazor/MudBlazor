@@ -6,7 +6,7 @@
         <SpecialHeaderContent>
             <MudText Typo="Typo.h2" HtmlTag="h1" Class="docs-title d-inline">Explore&nbsp;<span class="mud-primary-text">MudBlazor</span></MudText>
             <br>
-            <MudText Typo="Typo.subtitle1" Class="docs-title-description">Discover our library and all its components to power your next project.</MudText>
+            <MudText Typo="Typo.subtitle1" Class="docs-title-description">Browse every component, chart, and utility in the library.</MudText>
         </SpecialHeaderContent>
     </DocsPageHeader>
     <DocsPageContent>
@@ -15,97 +15,149 @@
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Foundation</MudText>
-                        <MudText Typo="Typo.subtitle1">Theming, Colors, Typography…</MudText>
+                        <MudText Typo="Typo.subtitle1">Colors, typography, elevation…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
                     <div class="explore-mudblazor-items">
+                        <DocsExploreCard Title="Breakpoints" Link="/features/breakpoints">
+                            <div class="d-flex align-end gap-1">
+                                <MudPaper Elevation="25" Width="16px" Height="28px" Class="rounded-sm" />
+                                <MudPaper Elevation="25" Width="26px" Height="38px" Class="rounded-sm" />
+                                <MudPaper Elevation="25" Width="40px" Height="50px" Class="rounded-sm mud-theme-primary" />
+                            </div>
+                        </DocsExploreCard>
+
                         <DocsExploreCard Title="Colors" Link="/features/colors">
                             <MudPaper Height="24px" Width="24px" Class="relative mb-n6 ml-n8">
-                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-dark absolute" Style="bottom:0;left: 0; transform: rotate(0deg);transform-origin: bottom center;"/>
-                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-tertiary absolute" Style="bottom:0;left: 0; transform: rotate(30deg);transform-origin: bottom center;"/>
-                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-secondary absolute" Style="bottom:0;left: 0; transform: rotate(60deg);transform-origin: bottom center;"/>
+                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-dark absolute" Style="bottom:0;left: 0; transform: rotate(0deg);transform-origin: bottom center;" />
+                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-tertiary absolute" Style="bottom:0;left: 0; transform: rotate(30deg);transform-origin: bottom center;" />
+                                <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-secondary absolute" Style="bottom:0;left: 0; transform: rotate(60deg);transform-origin: bottom center;" />
                                 <MudPaper Elevation="25" Height="68px" Width="24px" Class="mud-theme-primary d-flex justify-center align-end absolute" Style="bottom:0;left: 0; transform: rotate(90deg);transform-origin: bottom center;">
-                                    <MudPaper Elevation="0" Height="8px" Width="8px" Class="rounded-circle ma-2"/>
+                                    <MudPaper Elevation="0" Height="8px" Width="8px" Class="rounded-circle ma-2" />
                                 </MudPaper>
                             </MudPaper>
                         </DocsExploreCard>
-        
-                        <DocsExploreCard Title="Typography" Link="/components/typography">
-                            <MudIcon Icon="@Icons.Material.Filled.TextFields" Color="Color.Primary" Style="font-size:64px;"/>
+
+                        <DocsExploreCard Title="Elevation" Link="/features/elevation">
+                            <MudPaper Elevation="25" Height="68px" Width="68px" Class="rounded-lg" />
                         </DocsExploreCard>
-                        
-                        <DocsExploreCard Title="Shadows" Link="/features/elevation">
-                            <MudPaper Elevation="25" Height="68px" Width="68px" Class="rounded-lg "/>
-                        </DocsExploreCard>
-                        
-                        <DocsExploreCard Title="Icons" Link="/features/icons">
+
+                        <DocsExploreCard Title="Icon Reference" Link="/features/icons">
                             <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-4">
                                 <MudIcon Icon="@Icons.Custom.Brands.MudBlazor" Color="Color.Primary" Size="Size.Large" />
                             </MudPaper>
                         </DocsExploreCard>
+
+                        <DocsExploreCard Title="Typography" Link="/components/typography">
+                            <MudIcon Icon="@Icons.Material.Filled.TextFields" Color="Color.Primary" Style="font-size:64px;" />
+                        </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Layout</MudText>
-                        <MudText Typo="Typo.subtitle1">Container, Grid, Surfaces…</MudText>
+                        <MudText Typo="Typo.subtitle1">Container, grid, surfaces…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
                     <div class="explore-mudblazor-items">
                         <DocsExploreCard Title="App Bar">
                             <MudPaper Elevation="25" Width="100%" Height="68px">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Square="true" Class="mud-theme-primary rounded-t"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Square="true" Class="mud-theme-primary rounded-t" />
                             </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Breakpoint Provider">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex align-center justify-space-between">
+                                <MudIcon Icon="@Icons.Material.Rounded.PhoneAndroid" Size="Size.Small" Class="mud-text-secondary" />
+                                <MudIcon Icon="@Icons.Material.Rounded.TabletMac" Size="Size.Small" Class="mud-text-secondary" />
+                                <MudIcon Icon="@Icons.Material.Rounded.DesktopWindows" Color="Color.Primary" Size="Size.Small" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Collapse">
+                            <div class="d-flex flex-column flex-grow-1">
+                                <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
+                                    <MudPaper Elevation="0" Width="50%" Height="8px" Class="mud-theme-primary mr-auto" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.UnfoldLess" Color="Color.Primary" Size="Size.Small" />
+                                </MudPaper>
+                                <MudPaper Elevation="25" Width="100%" Class="pa-2 mt-1">
+                                    <MudPaper Elevation="0" Width="80%" Height="6px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="60%" Height="6px" Class="docs-gray-bg mt-1" />
+                                </MudPaper>
+                            </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Container">
                             <MudPaper Elevation="25" Width="100%" Height="68px" Class="px-3">
-                                <MudPaper Elevation="0" Width="100%" Height="100%" Square="true" Class="mud-theme-primary"/>
+                                <MudPaper Elevation="0" Width="100%" Height="100%" Square="true" Class="mud-theme-primary" />
                             </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Divider">
+                            <MudPaper Width="100%" Height="1px" Elevation="25" Class="flex-grow-1 mud-theme-primary" />
                         </DocsExploreCard>
                         <DocsExploreCard Title="Drawer">
                             <MudPaper Elevation="25" Width="100%" Height="68px">
-                                <MudPaper Elevation="0" Width="24px" Height="100%" Square="true" Class="mud-theme-primary rounded-l"/>
+                                <MudPaper Elevation="0" Width="24px" Height="100%" Square="true" Class="mud-theme-primary rounded-l" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Element">
+                            <MudPaper Elevation="25" Class="px-3 py-2 d-flex align-center justify-center">
+                                <MudIcon Icon="@Icons.Material.Rounded.Code" Color="Color.Primary" Size="Size.Medium" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Grid">
                             <div class="d-block">
-                                <MudPaper Elevation="25" Class="pa-4 mx-1 flex-grow-1"/>
-                                <MudPaper Elevation="25" Class="pa-4 mx-1 mt-2 flex-grow-1"/>
+                                <MudPaper Elevation="25" Class="pa-4 mx-1 flex-grow-1" />
+                                <MudPaper Elevation="25" Class="pa-4 mx-1 mt-2 flex-grow-1" />
                             </div>
                             <div class="d-block">
-                                <MudPaper Elevation="25" Class="pa-4 mx-1 flex-grow-1 mud-theme-primary"/>
-                                <MudPaper Elevation="25" Class="pa-4 mx-1 mt-2 flex-grow-1"/>
+                                <MudPaper Elevation="25" Class="pa-4 mx-1 flex-grow-1 mud-theme-primary" />
+                                <MudPaper Elevation="25" Class="pa-4 mx-1 mt-2 flex-grow-1" />
                             </div>
                         </DocsExploreCard>
-                        <DocsExploreCard Title="Hidden"/>
+                        <DocsExploreCard Title="Hidden">
+                            <MudPaper Elevation="25" Class="pa-3 rounded-lg d-flex justify-center align-center border-2 border-dashed mud-border-lines-default">
+                                <MudIcon Icon="@Icons.Material.Outlined.VisibilityOff" Color="Color.Primary" Size="Size.Medium" />
+                            </MudPaper>
+                        </DocsExploreCard>
                         <DocsExploreCard Title="Paper">
                             <MudPaper Height="80%" Width="80%" Elevation="25" />
                         </DocsExploreCard>
-                        <DocsExploreCard Title="Divider">
-                            <MudPaper Width="100%" Height="1px" Elevation="25" Class="flex-grow-1 mud-theme-primary"/>
+                        <DocsExploreCard Title="Spacer">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex align-center">
+                                <MudPaper Elevation="0" Width="16px" Height="12px" Class="mud-theme-primary" />
+                                <MudSpacer />
+                                <MudIcon Icon="@Icons.Material.Rounded.SwapHoriz" Size="Size.Small" Class="mud-text-secondary" />
+                                <MudSpacer />
+                                <MudPaper Elevation="0" Width="16px" Height="12px" Class="mud-theme-primary" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Split Panel">
+                            <MudPaper Elevation="25" Width="100%" Height="64px" Class="d-flex overflow-hidden">
+                                <MudPaper Elevation="0" Width="45%" Height="100%" Square="true" Class="docs-gray-bg" />
+                                <MudPaper Elevation="0" Width="6px" Height="100%" Square="true" Class="mud-theme-primary d-flex align-center justify-center" />
+                                <MudPaper Elevation="0" Width="55%" Height="100%" Square="true" />
+                            </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Stack">
                             <MudStack>
-                                <MudPaper Elevation="25" Class="py-2 px-4"/>
-                                <MudPaper Elevation="25" Class="py-2 px-4"/>
-                                <MudPaper Elevation="25" Class="py-2 px-4"/>
+                                <MudPaper Elevation="25" Class="py-2 px-4" />
+                                <MudPaper Elevation="25" Class="py-2 px-4" />
+                                <MudPaper Elevation="25" Class="py-2 px-4" />
                             </MudStack>
                         </DocsExploreCard>
-                        <DocsExploreCard Title="ToolBar">
+                        <DocsExploreCard Title="Tool Bar">
                             <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
-                                <MudPaper Elevation="0" Width="8px" Height="8px" Square="true" Class="mud-theme-primary"/>
+                                <MudPaper Elevation="0" Width="8px" Height="8px" Square="true" Class="mud-theme-primary" />
                             </MudPaper>
                         </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Buttons</MudText>
-                        <MudText Typo="Typo.subtitle1">Regular, Icon, FAB…</MudText>
+                        <MudText Typo="Typo.subtitle1">Regular, icon, FAB…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
@@ -115,11 +167,34 @@
                                 <MudPaper Elevation="0" Class="px-2 py-1" Style="border-radius: 2px;" />
                             </MudPaper>
                         </DocsExploreCard>
+                        <DocsExploreCard Title="Button FAB">
+                            <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-2 mud-theme-primary">
+                                <MudIcon Icon="@Icons.Material.Filled.Add" Color="Color.Inherit" Size="Size.Small" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Button FAB Menu">
+                            <div class="d-flex flex-column align-center gap-1">
+                                <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-1">
+                                    <MudIcon Icon="@Icons.Material.Filled.Edit" Color="Color.Primary" Style="font-size:12px;" />
+                                </MudPaper>
+                                <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-2 mud-theme-primary">
+                                    <MudIcon Icon="@Icons.Material.Filled.Add" Color="Color.Inherit" Size="Size.Small" />
+                                </MudPaper>
+                            </div>
+                        </DocsExploreCard>
                         <DocsExploreCard Title="Button Group">
                             <MudPaper Elevation="25" Class="pa-2 flex-grow-1 mud-theme-primary d-flex">
                                 <MudPaper Elevation="0" Class="px-2 py-1 flex-grow-1" Style="border-radius: 2px;" />
                                 <MudPaper Elevation="0" Class="px-2 py-1 mx-3 flex-grow-1" Style="border-radius: 2px;" />
                                 <MudPaper Elevation="0" Class="px-2 py-1 flex-grow-1" Style="border-radius: 2px;" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Icon Button">
+                            <MudIcon Icon="@Icons.Material.Filled.Delete" Color="Color.Primary" Size="Size.Small" />
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Scroll To Top">
+                            <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-2 mud-theme-primary">
+                                <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowUp" Color="Color.Inherit" Size="Size.Small" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Split Button">
@@ -128,31 +203,18 @@
                                 <MudIcon Icon="@Icons.Material.Filled.ArrowDropDown" Color="Color.Inherit" Size="Size.Small" Class="ml-2" />
                             </MudPaper>
                         </DocsExploreCard>
-                        <DocsExploreCard Title="Button FAB">
-                            <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-2 mud-theme-primary">
-                                <MudIcon Icon="@Icons.Material.Filled.Add" Color="Color.Inherit" Size="Size.Small" />
-                            </MudPaper>
-                        </DocsExploreCard>
-                        <DocsExploreCard Title="Icon Button">
-                            <MudIcon Icon="@Icons.Material.Filled.Delete" Color="Color.Primary" Size="Size.Small" />
-                        </DocsExploreCard>
                         <DocsExploreCard Title="Toggle Icon Button">
                             <MudIcon Icon="@Icons.Material.Outlined.DarkMode" Color="Color.Dark" Size="Size.Small" />
                             <MudIcon Icon="@Icons.Material.Rounded.ArrowRightAlt" Color="Color.Dark" Size="Size.Small" Class="mx-1" />
                             <MudIcon Icon="@Icons.Material.Outlined.LightMode" Color="Color.Warning" Size="Size.Medium" />
                         </DocsExploreCard>
-                        <DocsExploreCard Title="Scroll To Top">
-                            <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-2 mud-theme-primary">
-                                <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowUp" Color="Color.Inherit" Size="Size.Small" />
-                            </MudPaper>
-                        </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Inputs</MudText>
-                        <MudText Typo="Typo.subtitle1">Forms, Fields, Pickers…</MudText>
+                        <MudText Typo="Typo.subtitle1">Forms, fields, pickers…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
@@ -160,12 +222,12 @@
                         <DocsExploreCard Title="Autocomplete">
                             <div class="d-flex flex-column flex-grow-1">
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
-                                    <MudIcon Icon="@Icons.Material.Rounded.Search" Color="Color.Primary" Style="font-size:12px;"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="ml-1 docs-gray-bg"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.Search" Color="Color.Primary" Style="font-size:12px;" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="ml-1 docs-gray-bg" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start mt-2">
-                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
@@ -176,58 +238,48 @@
                         </DocsExploreCard>
                         <DocsExploreCard Title="Color Picker">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg"/>
-                                <MudIcon Icon="@Icons.Material.Outlined.Palette" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg" />
+                                <MudIcon Icon="@Icons.Material.Outlined.Palette" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Date Picker">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg"/>
-                                <MudIcon Icon="@Icons.Material.Filled.Event" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg" />
+                                <MudIcon Icon="@Icons.Material.Filled.Event" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Date Range Picker">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
+                                <MudPaper Elevation="0" Width="40%" Height="10px" Class="mud-theme-primary" />
+                                <MudPaper Elevation="0" Width="20%" Height="4px" Class="docs-gray-bg mx-1" />
+                                <MudPaper Elevation="0" Width="40%" Height="10px" Class="mud-theme-primary mr-1" />
+                                <MudIcon Icon="@Icons.Material.Filled.DateRange" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Field">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="File Upload">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg"/>
-                                <MudIcon Icon="@Icons.Material.Filled.FileUpload" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg" />
+                                <MudIcon Icon="@Icons.Material.Filled.FileUpload" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Form">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
-                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
-                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
-                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
-                                <MudPaper Elevation="0" Width="50%" Height="8px" Class="docs-gray-bg mt-2"/>
-                                <MudPaper Elevation="0" Width="30%" Height="8px" Class="mud-theme-primary ml-auto mt-2"/>
-                            </MudPaper>
-                        </DocsExploreCard>
-                        <DocsExploreCard Title="Focus Trap">
-                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
-                                <MudPaper Outlined="true" Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg my-2" Style="border-color:var(--mud-palette-primary);"/>
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
-                            </MudPaper>
-                        </DocsExploreCard>
-                        <DocsExploreCard Title="Highlighter">
-                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
-                                <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg"/>
-                                <div class="d-flex mud-width-full mt-2">
-                                    <MudPaper Elevation="0" Width="20%" Height="8px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="8px" Class="mud-theme-warning mr-1"/>
-                                    <MudPaper Elevation="0" Width="40%" Height="8px" Class="docs-gray-bg"/>
-                                </div>
-                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
+                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
+                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
+                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
+                                <MudPaper Elevation="0" Width="50%" Height="8px" Class="docs-gray-bg mt-2" />
+                                <MudPaper Elevation="0" Width="30%" Height="8px" Class="mud-theme-primary ml-auto mt-2" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Numeric Field">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
-                                <MudIcon Icon="@Icons.Material.Rounded.UnfoldMore" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
+                                <MudIcon Icon="@Icons.Material.Rounded.UnfoldMore" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Radio">
@@ -247,72 +299,79 @@
                         <DocsExploreCard Title="Select">
                             <div class="d-flex flex-column flex-grow-1">
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start mt-2">
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Slider">
                             <MudPaper Elevation="25" Width="100%" Height="4px" Class="rounded-lg">
                                 <MudPaper Elevation="25" Width="50%" Height="100%" Class="rounded-lg d-flex align-center justify-end mud-theme-primary relative">
-                                    <MudPaper Elevation="25" Class="pa-2 my-n4 rounded-circle mud-theme-primary"/>
+                                    <MudPaper Elevation="25" Class="pa-2 my-n4 rounded-circle mud-theme-primary" />
                                 </MudPaper>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Switch">
                             <MudPaper Elevation="25" Width="100%" Class="pa-1 mx-2 rounded-lg d-flex align-center justify-end rounded-pill">
-                                <MudPaper Elevation="25" Class="pa-3 ma-n1 rounded-circle mud-theme-primary"/>
+                                <MudPaper Elevation="25" Class="pa-3 ma-n1 rounded-circle mud-theme-primary" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Text Field">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Time Picker">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 rounded-lg d-flex align-center">
-                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg"/>
-                                <MudIcon Icon="@Icons.Material.Rounded.Schedule" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="mr-1 docs-gray-bg" />
+                                <MudIcon Icon="@Icons.Material.Rounded.Schedule" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Toggle Group">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-1 d-flex rounded-lg">
+                                <MudPaper Elevation="0" Width="33%" Height="16px" Class="docs-gray-bg" />
+                                <MudPaper Elevation="0" Width="34%" Height="16px" Class="mud-theme-primary mx-1" />
+                                <MudPaper Elevation="0" Width="33%" Height="16px" Class="docs-gray-bg" />
                             </MudPaper>
                         </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
-                        <MudText Typo="Typo.h5">Data Display</MudText>
-                        <MudText Typo="Typo.subtitle1">Lists, Tables, Tabs…</MudText>
+                        <MudText Typo="Typo.h5">Data display</MudText>
+                        <MudText Typo="Typo.subtitle1">Lists, tables, tabs…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
                     <div class="explore-mudblazor-items">
                         <DocsExploreCard Title="Avatar">
                             <MudAvatar Elevation="25" Color="Color.Primary">
-                                <MudIcon Icon="@Icons.Material.Rounded.Person"/>
+                                <MudIcon Icon="@Icons.Material.Rounded.Person" />
                             </MudAvatar>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Card">
                             <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start">
                                 <MudSkeleton SkeletonType="SkeletonType.Rectangle" Animation="Animation.False" Width="100%" Height="42px" Class="rounded-t" />
                                 <div class="px-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2" />
                                 </div>
                                 <div class="px-2 pb-2 d-flex mt-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="6px" Class="mud-theme-primary"/>
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary mr-1" />
+                                    <MudPaper Elevation="0" Width="30%" Height="6px" Class="mud-theme-primary" />
                                 </div>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Carousel">
                             <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start flex-grow-1">
                                 <div class="d-flex justify-space-between align-center mud-height-full mud-width-full py-5">
-                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowLeft" Color="Color.Primary" Size="Size.Small"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Primary" Size="Size.Small"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowLeft" Color="Color.Primary" Size="Size.Small" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Primary" Size="Size.Small" />
                                 </div>
                                 <div class="d-flex justify-center mud-width-full pb-1">
                                     <MudPaper Elevation="25" Class="rounded-circle mud-theme-primary pa-1" />
@@ -329,38 +388,38 @@
                         </DocsExploreCard>
                         <DocsExploreCard Title="Chip Set">
                             <MudPaper Elevation="25" Class="px-1 py-1 d-flex rounded-pill">
-                                <MudIcon Icon="@Icons.Material.Rounded.Check" Color="Color.Primary" Style="font-size:10px;"/>
-                                <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-4 py-1 rounded-pill ml-1"/>
+                                <MudIcon Icon="@Icons.Material.Rounded.Check" Color="Color.Primary" Style="font-size:10px;" />
+                                <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-4 py-1 rounded-pill ml-1" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Data Grid">
                             <MudPaper Elevation="25" Width="100%" Class="px-2 pb-2 pt-3 rounded-lg">
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary mx-1"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary mx-1" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
                                 </div>
                                 <div class="d-flex my-1">
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg mx-1"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg mx-1" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
                                 </div>
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg mx-1"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg mx-1" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
                                 </div>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Drop Zone">
                             <MudPaper Elevation="25" Class="d-flex flex-wrap pa-1 rounded-lg relative">
-                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-primary ma-1"/>
-                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1"/>
-                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1"/>
-                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1"/>
+                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-primary ma-1" />
+                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1" />
+                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1" />
+                                <MudPaper Elevation="0" Width="34px" Height="34px" Class="border-2 border-dashed mud-border-lines-default ma-1" />
                                 <div class="absolute mud-width-full mud-height-full d-flex justify-center align-center">
                                     <MudPaper Elevation="25" Width="34px" Height="34px" Class="ml-n6 mt-n6 d-flex justify-center align-center">
-                                        <MudIcon Icon="@Icons.Material.Outlined.Image" Class="mud-text-secondary"/>
+                                        <MudIcon Icon="@Icons.Material.Outlined.Image" Class="mud-text-secondary" />
                                     </MudPaper>
                                 </div>
                             </MudPaper>
@@ -368,38 +427,56 @@
                         <DocsExploreCard Title="Expansion Panels">
                             <div class="d-flex flex-column flex-grow-1">
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
-                                    <MudPaper Elevation="0" Width="30%" Height="8px" Class="docs-gray-bg mr-auto"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                    <MudPaper Elevation="0" Width="30%" Height="8px" Class="docs-gray-bg mr-auto" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Class="my-n2 mr-n1" Size="Size.Small" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex flex-column mt-2">
                                     <div class="d-flex flex-grow-1">
-                                        <MudPaper Elevation="0" Width="40%" Height="8px" Class="docs-gray-bg mr-auto"/>
-                                        <MudIcon Icon="@Icons.Material.Rounded.ArrowDropUp" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small"/>
+                                        <MudPaper Elevation="0" Width="40%" Height="8px" Class="docs-gray-bg mr-auto" />
+                                        <MudIcon Icon="@Icons.Material.Rounded.ArrowDropUp" Color="Color.Primary" Class="my-n2 mr-n1" Size="Size.Small" />
                                     </div>
-                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg mr-auto mt-2"/>
+                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg mr-auto mt-2" />
                                 </MudPaper>
+                            </div>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Highlighter">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
+                                <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg" />
+                                <div class="d-flex mud-width-full mt-2">
+                                    <MudPaper Elevation="0" Width="20%" Height="8px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="30%" Height="8px" Class="mud-theme-warning mr-1" />
+                                    <MudPaper Elevation="0" Width="40%" Height="8px" Class="docs-gray-bg" />
+                                </div>
+                                <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Icons">
+                            <div class="d-flex align-center gap-2">
+                                <MudIcon Icon="@Icons.Material.Filled.Favorite" Color="Color.Secondary" Size="Size.Small" />
+                                <MudIcon Icon="@Icons.Material.Filled.Bolt" Color="Color.Primary" Size="Size.Medium" />
+                                <MudIcon Icon="@Icons.Material.Filled.CheckCircle" Color="Color.Success" Size="Size.Small" />
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Image">
                             <MudPaper Elevation="25" Width="100%" Class="px-2 py-9 rounded-lg overflow-hidden relative">
-                                <MudPaper Elevation="25" Class="rounded-circle absolute mud-theme-warning" Width="12px" Height="12px" Style=" left: 8px;top: 8px;"/>
-                                <MudPaper Elevation="25" Class="rounded-lg absolute z-10" Width="52px" Height="52px" Style="background-color: var(--mud-palette-primary-lighten); transform: rotate(45deg); left: 0;bottom: -32px;"/>
-                                <MudPaper Elevation="25" Class="rounded-lg absolute z-0 mud-theme-primary" Width="72px" Height="72px" Style="transform: rotate(45deg); right: 0;bottom: -42px;"/>
+                                <MudPaper Elevation="25" Class="rounded-circle absolute mud-theme-warning" Width="12px" Height="12px" Style="left: 8px;top: 8px;" />
+                                <MudPaper Elevation="25" Class="rounded-lg absolute z-10" Width="52px" Height="52px" Style="background-color: var(--mud-palette-primary-lighten); transform: rotate(45deg); left: 0;bottom: -32px;" />
+                                <MudPaper Elevation="25" Class="rounded-lg absolute z-0 mud-theme-primary" Width="72px" Height="72px" Style="transform: rotate(45deg); right: 0;bottom: -42px;" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="List">
                             <div class="d-flex flex-column justify-center align-center">
                                 <div class="d-flex flex-grow-1">
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary"/>
-                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill"/>
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary" />
+                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill" />
                                 </div>
                                 <div class="d-flex flex-grow-1 my-2">
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary"/>
-                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill"/>
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary" />
+                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill" />
                                 </div>
                                 <div class="d-flex flex-grow-1">
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary"/>
-                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill"/>
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mud-theme-primary" />
+                                    <MudPaper Elevation="25" Class="py-1 px-8 ml-1 rounded-pill" />
                                 </div>
                             </div>
                         </DocsExploreCard>
@@ -412,126 +489,240 @@
                         <DocsExploreCard Title="Popover">
                             <div class="d-flex flex-column">
                                 <MudPaper Elevation="25" Class="mx-4 px-3 py-1 flex-grow-0">
-                                    <MudPaper Elevation="0" Class="px-2 py-1 docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Class="px-2 py-1 docs-gray-bg" />
                                 </MudPaper>
-                                <MudPaper Elevation="25" Width="100%" Class="px-10 py-5 d-flex flex-column mt-2 mud-theme-primary"/>
+                                <MudPaper Elevation="25" Width="100%" Class="px-10 py-5 d-flex flex-column mt-2 mud-theme-primary" />
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Simple Table">
                             <MudPaper Elevation="25" Width="100%" Class="px-2 pb-2 pt-3 rounded-lg">
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1" />
                                 </div>
                                 <div class="d-flex my-1">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1" />
                                 </div>
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1" />
                                 </div>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Stepper">
-                            <div class="d-flex flex-column flex-grow-1">
-                                <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex">
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="mud-theme-primary mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg"/>
+                            <div class="d-flex align-center justify-center mud-width-full">
+                                <MudPaper Elevation="25" Width="16px" Height="16px" Class="rounded-circle mud-theme-primary d-flex align-center justify-center">
+                                    <MudIcon Icon="@Icons.Material.Rounded.Check" Color="Color.Inherit" Style="font-size:10px;" />
                                 </MudPaper>
-                                <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex flex-column mt-1">
-                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mr-auto"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mr-auto mt-2"/>
-                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mr-auto mt-2"/>
-                                </MudPaper>
+                                <MudPaper Elevation="0" Width="18px" Height="2px" Class="mud-theme-primary mx-1" />
+                                <MudPaper Elevation="25" Width="16px" Height="16px" Class="rounded-circle mud-theme-primary" />
+                                <MudPaper Elevation="0" Width="18px" Height="2px" Class="docs-gray-bg mx-1" />
+                                <MudPaper Elevation="25" Width="16px" Height="16px" Class="rounded-circle" />
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Table">
                             <MudPaper Elevation="25" Width="100%" Class="px-2 pb-2 pt-3 rounded-lg">
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary ml-1" />
                                 </div>
                                 <div class="d-flex my-1">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="mud-theme-primary ml-1" />
                                 </div>
                                 <div class="d-flex">
-                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1"/>
+                                    <MudPaper Elevation="0" Width="40%" Height="12px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg ml-1" />
                                 </div>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Tabs">
                             <div class="d-flex flex-column flex-grow-1">
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex">
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="mud-theme-primary mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="mud-theme-primary mr-1" />
+                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="30%" Height="12px" Class="docs-gray-bg" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex flex-column mt-1">
-                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mr-auto"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mr-auto mt-2"/>
-                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mr-auto mt-2"/>
+                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mr-auto" />
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mr-auto mt-2" />
+                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mr-auto mt-2" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Timeline">
                             <div class="d-flex flex-column justify-center align-center">
                                 <div class="d-flex">
-                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill"/>
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1"/>
-                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent"/>
+                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill" />
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1" />
+                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent" />
                                 </div>
                                 <div class="d-flex mt-2">
-                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent"/>
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1 mud-theme-primary"/>
-                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill"/>
+                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent" />
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1 mud-theme-primary" />
+                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill" />
                                 </div>
                                 <div class="d-flex mt-2">
-                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill"/>
-                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1"/>
-                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent"/>
+                                    <MudPaper Elevation="25" Class="py-1 px-4 rounded-pill" />
+                                    <MudPaper Elevation="25" Class="rounded-circle pa-1 mx-1" />
+                                    <MudPaper Elevation="0" Class="pa-1 px-4 mud-transparent" />
                                 </div>
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Tooltip">
                             <div class="d-flex flex-column align-center flex-grow-1 px-3">
                                 <MudPaper Elevation="25" Class="d-flex justify-center align-center rounded-circle pa-1">
-                                    <MudIcon Icon="@Icons.Material.Filled.Add" Color="Color.Inherit" Size="Size.Medium" Style="font-size:14px;"/>
+                                    <MudIcon Icon="@Icons.Material.Filled.Add" Color="Color.Inherit" Size="Size.Medium" Style="font-size:14px;" />
                                 </MudPaper>
                                 <MudPaper Elevation="0" Width="100%" Class="pa-2 d-flex flex-column align-start mt-3 mud-theme-primary z-20">
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg" />
                                 </MudPaper>
-                                <MudPaper Elevation="0" Width="18px" Height="18px" Class="mud-theme-primary rounded-0 mt-n6 z-10" Style="transform:rotate(45deg);"/>
+                                <MudPaper Elevation="0" Width="18px" Height="18px" Class="mud-theme-primary rounded-0 mt-n6 z-10" Style="transform:rotate(45deg);" />
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Tree View">
                             <div class="d-flex flex-column flex-grow-1">
                                 <MudPaper Elevation="25" Width="100%" Class="px-2 py-1 d-flex align-center">
-                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowDown" Color="Color.Primary" Class="my-n2 ml-n2" Size="Size.Small"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowDown" Color="Color.Primary" Class="my-n2 ml-n2" Size="Size.Small" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="80%" Class="px-2 py-1 d-flex align-center ml-auto mt-2">
-                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Default" Class="my-n2 ml-n2" Size="Size.Small"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Default" Class="my-n2 ml-n2" Size="Size.Small" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="80%" Class="px-2 py-1 d-flex align-center ml-auto mt-2">
-                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Default" Class="my-n2 ml-n2" Size="Size.Small"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.KeyboardArrowRight" Color="Color.Default" Class="my-n2 ml-n2" Size="Size.Small" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
+                <MudItem xs="12" md="3" Class="mt-16">
+                    <div class="docs-sticky-info explore-text">
+                        <MudText Typo="Typo.h5">Charts</MudText>
+                        <MudText Typo="Typo.subtitle1">Bar, line, pie, radar…</MudText>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" md="9" Class="mt-16">
+                    <div class="explore-mudblazor-items">
+                        <DocsExploreCard Title="Bar Chart">
+                            <div class="d-flex align-end gap-1" style="height: 52px;">
+                                <MudPaper Elevation="25" Width="12px" Height="28px" Class="mud-theme-primary rounded-t-sm" />
+                                <MudPaper Elevation="25" Width="12px" Height="46px" Class="mud-theme-secondary rounded-t-sm" />
+                                <MudPaper Elevation="25" Width="12px" Height="34px" Class="mud-theme-primary rounded-t-sm" />
+                                <MudPaper Elevation="25" Width="12px" Height="52px" Class="mud-theme-tertiary rounded-t-sm" />
+                            </div>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Donut Chart">
+                            <svg width="56" height="56" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="12" fill="none" stroke="var(--mud-palette-lines-default)" stroke-width="5" />
+                                <circle cx="18" cy="18" r="12" fill="none" stroke="var(--mud-palette-primary)" stroke-width="5" stroke-dasharray="42 76" stroke-dashoffset="0" />
+                                <circle cx="18" cy="18" r="12" fill="none" stroke="var(--mud-palette-secondary)" stroke-width="5" stroke-dasharray="20 76" stroke-dashoffset="-42" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Heat Map Chart">
+                            <div class="d-flex flex-column gap-1">
+                                <div class="d-flex gap-1">
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.25;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.7;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.45;" />
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.9;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.35;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 1;" />
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.5;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.85;" />
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="rounded-sm mud-theme-primary" Style="opacity: 0.2;" />
+                                </div>
+                            </div>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Line Chart">
+                            <svg width="72" height="48" viewBox="0 0 72 48">
+                                <polyline points="4,38 22,22 40,30 56,10 68,16" fill="none" stroke="var(--mud-palette-primary)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+                                <polyline points="4,44 22,34 40,38 56,26 68,28" fill="none" stroke="var(--mud-palette-secondary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Pie Chart">
+                            <svg width="56" height="56" viewBox="0 0 36 36">
+                                <circle cx="18" cy="18" r="15" fill="var(--mud-palette-lines-default)" />
+                                <path d="M18,18 L18,3 A15,15 0 0,1 32,23 Z" fill="var(--mud-palette-primary)" />
+                                <path d="M18,18 L32,23 A15,15 0 0,1 10,31 Z" fill="var(--mud-palette-secondary)" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Radar Chart">
+                            <svg width="58" height="58" viewBox="0 0 60 60">
+                                <polygon points="30,6 52,22 44,48 16,48 8,22" fill="none" stroke="var(--mud-palette-lines-default)" stroke-width="1.5" />
+                                <polygon points="30,14 44,24 39,41 21,41 16,24" fill="var(--mud-palette-primary)" fill-opacity="0.3" stroke="var(--mud-palette-primary)" stroke-width="2" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Rose Chart">
+                            <svg width="56" height="56" viewBox="0 0 40 40">
+                                <path d="M20,20 L20,4 A16,16 0 0,1 34,12 Z" fill="var(--mud-palette-primary)" />
+                                <path d="M20,20 L31,14 A12,12 0 0,1 31,26 Z" fill="var(--mud-palette-secondary)" />
+                                <path d="M20,20 L28,25 A9,9 0 0,1 20,29 Z" fill="var(--mud-palette-tertiary)" />
+                                <path d="M20,20 L20,33 A13,13 0 0,1 8,24 Z" fill="var(--mud-palette-primary)" fill-opacity="0.6" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Sankey Chart">
+                            <svg width="72" height="48" viewBox="0 0 72 48">
+                                <rect x="4" y="6" width="8" height="22" rx="1" fill="var(--mud-palette-primary)" />
+                                <rect x="4" y="32" width="8" height="12" rx="1" fill="var(--mud-palette-secondary)" />
+                                <rect x="60" y="6" width="8" height="14" rx="1" fill="var(--mud-palette-primary)" />
+                                <rect x="60" y="24" width="8" height="20" rx="1" fill="var(--mud-palette-tertiary)" />
+                                <path d="M12,12 C36,12 36,12 60,12" fill="none" stroke="var(--mud-palette-primary)" stroke-opacity="0.45" stroke-width="8" />
+                                <path d="M12,24 C36,24 36,30 60,30" fill="none" stroke="var(--mud-palette-primary)" stroke-opacity="0.3" stroke-width="6" />
+                                <path d="M12,38 C36,38 36,38 60,38" fill="none" stroke="var(--mud-palette-secondary)" stroke-opacity="0.45" stroke-width="6" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Scatter Plot Chart">
+                            <svg width="72" height="48" viewBox="0 0 72 48">
+                                <circle cx="14" cy="34" r="3.5" fill="var(--mud-palette-primary)" />
+                                <circle cx="24" cy="24" r="3.5" fill="var(--mud-palette-primary)" />
+                                <circle cx="34" cy="28" r="3.5" fill="var(--mud-palette-secondary)" />
+                                <circle cx="44" cy="14" r="3.5" fill="var(--mud-palette-primary)" />
+                                <circle cx="54" cy="20" r="3.5" fill="var(--mud-palette-secondary)" />
+                                <circle cx="62" cy="10" r="3.5" fill="var(--mud-palette-tertiary)" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Stacked Bar Chart">
+                            <div class="d-flex align-end gap-1" style="height: 52px;">
+                                <div class="d-flex flex-column">
+                                    <MudPaper Elevation="0" Width="14px" Height="16px" Class="mud-theme-secondary rounded-t-sm" />
+                                    <MudPaper Elevation="0" Width="14px" Height="20px" Class="mud-theme-primary" />
+                                </div>
+                                <div class="d-flex flex-column">
+                                    <MudPaper Elevation="0" Width="14px" Height="22px" Class="mud-theme-secondary rounded-t-sm" />
+                                    <MudPaper Elevation="0" Width="14px" Height="28px" Class="mud-theme-primary" />
+                                </div>
+                                <div class="d-flex flex-column">
+                                    <MudPaper Elevation="0" Width="14px" Height="14px" Class="mud-theme-secondary rounded-t-sm" />
+                                    <MudPaper Elevation="0" Width="14px" Height="26px" Class="mud-theme-primary" />
+                                </div>
+                            </div>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Time Series Chart">
+                            <svg width="72" height="48" viewBox="0 0 72 48">
+                                <path d="M4,42 L18,28 L34,32 L50,14 L68,20 L68,42 Z" fill="var(--mud-palette-primary)" fill-opacity="0.2" />
+                                <polyline points="4,42 18,28 34,32 50,14 68,20" fill="none" stroke="var(--mud-palette-primary)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Universal Chart">
+                            <MudIcon Icon="@Icons.Material.Rounded.AutoGraph" Color="Color.Primary" Style="font-size:44px;" />
+                        </DocsExploreCard>
+                    </div>
+                </MudItem>
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Navigation</MudText>
-                        <MudText Typo="Typo.subtitle1">Links, Menus, Navigation</MudText>
+                        <MudText Typo="Typo.subtitle1">Links, menus, navigation…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
@@ -544,36 +735,35 @@
                         </DocsExploreCard>
                         <DocsExploreCard Title="Link">
                             <MudIcon Icon="@Icons.Material.Filled.Link" Size="Size.Large" Color="Color.Primary" />
-
                         </DocsExploreCard>
                         <DocsExploreCard Title="Menu">
                             <div class="d-flex flex-column">
                                 <MudPaper Elevation="25" Class="mx-4 px-3 py-1 flex-grow-0 mud-theme-primary">
-                                    <MudPaper Elevation="0" Height="4px" Class="px-2 docs-gray-bg"/>
+                                    <MudPaper Elevation="0" Height="4px" Class="px-2 docs-gray-bg" />
                                 </MudPaper>
                                 <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start mt-2">
-                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="80%" Height="8px" Class="docs-gray-bg" />
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg mt-2" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Nav Menu">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
-                                <div class="d-flex align-center  mud-width-full">
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Class="my-n2 mr-n2" Size="Size.Small"/>
+                                <div class="d-flex align-center mud-width-full">
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropDown" Class="my-n2 mr-n2" Size="Size.Small" />
                                 </div>
                                 <div class="d-flex align-center mud-width-full mt-3">
-                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropUp" Color="Color.Primary" Class="my-n2 mr-n2" Size="Size.Small"/>
+                                    <MudPaper Elevation="0" Width="100%" Height="8px" Class="docs-gray-bg" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.ArrowDropUp" Color="Color.Primary" Class="my-n2 mr-n2" Size="Size.Small" />
                                 </div>
-                                <MudPaper Elevation="0" Height="8px" Class="mud-theme-primary mt-3 ml-auto mr-3 px-6"/>
-                                <MudPaper Elevation="0" Height="8px" Class="docs-gray-bg mt-3 ml-auto mr-3 px-6"/>
+                                <MudPaper Elevation="0" Height="8px" Class="mud-theme-primary mt-3 ml-auto mr-3 px-6" />
+                                <MudPaper Elevation="0" Height="8px" Class="docs-gray-bg mt-3 ml-auto mr-3 px-6" />
                             </MudPaper>
                         </DocsExploreCard>
-                        <DocsExploreCard Title="NavigationBar">
+                        <DocsExploreCard Title="Navigation Bar">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
-                                <div class="d-flex align-center  mud-width-full">
+                                <div class="d-flex align-center mud-width-full">
                                     <MudPaper Elevation="0" Width="100%" Height="16px" Class="docs-gray-bg">
                                         <MudStack Row="true" Justify="Justify.SpaceBetween">
                                             <MudPaper Class="mud-theme-primary" Width="25%" Height="8px" />
@@ -590,113 +780,152 @@
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
                         <MudText Typo="Typo.h5">Feedback</MudText>
-                        <MudText Typo="Typo.subtitle1">Alerts, Progress, Information</MudText>
+                        <MudText Typo="Typo.subtitle1">Alerts, progress, dialogs…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
                     <div class="explore-mudblazor-items">
                         <DocsExploreCard Title="Alert">
                             <MudPaper Elevation="25" Class="pa-2 d-flex">
-                                <MudIcon Icon="@Icons.Material.Rounded.WarningAmber" Color="Color.Warning" Class="ml-n1 my-n1" Size="Size.Small"/>
-                                <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-8 py-1 ml-1"/>
+                                <MudIcon Icon="@Icons.Material.Rounded.WarningAmber" Color="Color.Warning" Class="ml-n1 my-n1" Size="Size.Small" />
+                                <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-8 py-1 ml-1" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Badge">
                             <MudPaper Elevation="25" Class="px-3 py-1 flex-grow-0 d-flex">
-                                <MudPaper Elevation="0" Class="px-4 py-1 docs-gray-bg"/>
+                                <MudPaper Elevation="0" Class="px-4 py-1 docs-gray-bg" />
                             </MudPaper>
-                            <MudPaper Elevation="25" Height="12px" Width="12px" Class="rounded-circle ml-n2 mt-n3 mud-theme-primary"/>
+                            <MudPaper Elevation="25" Height="12px" Width="12px" Class="rounded-circle ml-n2 mt-n3 mud-theme-primary" />
                         </DocsExploreCard>
                         <DocsExploreCard Title="Dialog">
                             <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start">
                                 <div class="px-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="40%" Height="4px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="40%" Height="4px" Class="docs-gray-bg mt-2" />
                                 </div>
                                 <div class="px-2 pb-2 d-flex justify-end mt-4 mud-width-full">
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary"/>
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary" />
                                 </div>
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Message Box">
                             <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start">
                                 <div class="px-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2"/>
+                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2" />
                                 </div>
                                 <div class="px-2 pb-2 d-flex justify-end mt-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary"/>
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary" />
                                 </div>
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Overlay">
+                            <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start relative">
+                                <div class="px-2 mud-width-full">
+                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2" />
+                                    <MudPaper Elevation="0" Width="40%" Height="4px" Class="docs-gray-bg mt-2" />
+                                </div>
+                                <div class="px-2 pb-2 d-flex justify-end mt-4 mud-width-full">
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1" />
+                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary" />
+                                </div>
+                                <MudOverlay Visible="true" DarkBackground="true" Absolute="true" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Progress">
                             <MudPaper Elevation="25" Width="100%" Class="pr-6 rounded-pill">
-                                <MudPaper Elevation="0" Class="px-3 py-1 mud-theme-primary rounded-pill"/>
+                                <MudPaper Elevation="0" Class="px-3 py-1 mud-theme-primary rounded-pill" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Skeleton">
                             <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column align-start">
-                                <MudPaper Elevation="0" Width="60%" Height="8px" Class="docs-gray-bg"/>
-                                <MudPaper Elevation="0" Width="14px" Height="14px" Class="docs-gray-bg rounded-circle mt-1"/>
-                                <MudPaper Elevation="0" Width="100%" Height="30px" Class="docs-gray-bg mt-1"/>
+                                <MudPaper Elevation="0" Width="60%" Height="8px" Class="docs-gray-bg" />
+                                <MudPaper Elevation="0" Width="14px" Height="14px" Class="docs-gray-bg rounded-circle mt-1" />
+                                <MudPaper Elevation="0" Width="100%" Height="30px" Class="docs-gray-bg mt-1" />
                             </MudPaper>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Snackbar">
                             <div class="d-flex justify-end align-start mud-height-full mud-width-full">
                                 <MudPaper Elevation="25" Class="pa-1 d-flex mt-n6 align-center mr-n6">
-                                    <MudIcon Icon="@Icons.Material.Rounded.EventNote" Color="Color.Primary" Style="font-size:14px;"/>
-                                    <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-6 pt-2 mx-1"/>
-                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Style="font-size:14px;"/>
+                                    <MudIcon Icon="@Icons.Material.Rounded.EventNote" Color="Color.Primary" Style="font-size:14px;" />
+                                    <MudPaper Elevation="0" Width="100%" Class="docs-gray-bg px-6 pt-2 mx-1" />
+                                    <MudIcon Icon="@Icons.Material.Rounded.Close" Style="font-size:14px;" />
                                 </MudPaper>
                             </div>
                         </DocsExploreCard>
-                        <DocsExploreCard Title="Overlay">
-                            <MudPaper Elevation="25" Width="100%" Class="d-flex flex-column align-start relative">
-                                <div class="px-2 mud-width-full">
-                                    <MudPaper Elevation="0" Width="60%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="100%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="80%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                    <MudPaper Elevation="0" Width="40%" Height="4px" Class="docs-gray-bg mt-2"/>
-                                </div>
-                                <div class="px-2 pb-2 d-flex justify-end mt-4 mud-width-full">
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="docs-gray-bg mr-1"/>
-                                    <MudPaper Elevation="0" Width="20%" Height="6px" Class="mud-theme-primary"/>
-                                </div>
-                                <MudOverlay Visible="true" DarkBackground="true" Absolute="true" />
+                    </div>
+                </MudItem>
+
+                <MudItem xs="12" md="3" Class="mt-16">
+                    <div class="docs-sticky-info explore-text">
+                        <MudText Typo="Typo.h5">Interaction</MudText>
+                        <MudText Typo="Typo.subtitle1">Focus, shortcuts, gestures…</MudText>
+                    </div>
+                </MudItem>
+                <MudItem xs="12" md="9" Class="mt-16">
+                    <div class="explore-mudblazor-items">
+                        <DocsExploreCard Title="Exit Prompt">
+                            <MudPaper Elevation="25" Class="pa-3 rounded-lg d-flex align-center gap-2">
+                                <MudIcon Icon="@Icons.Material.Rounded.ExitToApp" Color="Color.Warning" Size="Size.Medium" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Focus Trap">
+                            <MudPaper Elevation="25" Width="100%" Class="pa-2 d-flex flex-column">
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
+                                <MudPaper Outlined="true" Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg my-2" Style="border-color:var(--mud-palette-primary);" />
+                                <MudPaper Elevation="0" Width="100%" Height="12px" Class="docs-gray-bg" />
+                            </MudPaper>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Hotkey">
+                            <div class="d-flex align-center gap-1">
+                                <MudPaper Elevation="25" Class="px-2 py-1 rounded">
+                                    <MudText Typo="Typo.caption">Ctrl</MudText>
+                                </MudPaper>
+                                <MudText Typo="Typo.caption">+</MudText>
+                                <MudPaper Elevation="25" Class="px-2 py-1 rounded mud-theme-primary">
+                                    <MudText Typo="Typo.caption">K</MudText>
+                                </MudPaper>
+                            </div>
+                        </DocsExploreCard>
+                        <DocsExploreCard Title="Swipe Area">
+                            <MudPaper Elevation="25" Class="pa-3 rounded-lg d-flex align-center justify-center">
+                                <MudIcon Icon="@Icons.Material.Rounded.Swipe" Color="Color.Primary" Size="Size.Medium" />
                             </MudPaper>
                         </DocsExploreCard>
                     </div>
                 </MudItem>
-                
+
                 <MudItem xs="12" md="3" Class="mt-16">
                     <div class="docs-sticky-info explore-text">
-                        <MudText Typo="Typo.h5">Utilities</MudText>
-                        <MudText Typo="Typo.subtitle1">CSS Class Utilities</MudText>
+                        <MudText Typo="Typo.h5">CSS utilities</MudText>
+                        <MudText Typo="Typo.subtitle1">Spacing, flex, display…</MudText>
                     </div>
                 </MudItem>
                 <MudItem xs="12" md="9" Class="mt-16">
                     <div class="explore-mudblazor-items">
                         <DocsExploreCard Title="Border Radius" Link="/utilities/border-radius">
-                            <MudPaper Elevation="25" Height="68px" Width="68px" Class="rounded-tr-xl rounded-bl-xl rounded-tl-lg rounded-br-lg"/>
+                            <MudPaper Elevation="25" Height="68px" Width="68px" Class="rounded-tr-xl rounded-bl-xl rounded-tl-lg rounded-br-lg" />
                         </DocsExploreCard>
                         <DocsExploreCard Title="Display" Link="/utilities/display">
                             <div>
-                                <MudPaper Elevation="25" Height="32px" Width="32px"/>
-                                <MudPaper Elevation="25" Height="32px" Width="32px" Class="mt-2"/>
+                                <MudPaper Elevation="25" Height="32px" Width="32px" />
+                                <MudPaper Elevation="25" Height="32px" Width="32px" Class="mt-2" />
                             </div>
                         </DocsExploreCard>
                         <DocsExploreCard Title="Flex" Link="/utilities/flex">
-                            <MudPaper Elevation="25" Height="32px" Width="32px"/>
-                            <MudPaper Elevation="25" Height="32px" Width="32px" Class="ml-2"/>
+                            <MudPaper Elevation="25" Height="32px" Width="32px" />
+                            <MudPaper Elevation="25" Height="32px" Width="32px" Class="ml-2" />
                         </DocsExploreCard>
                         <DocsExploreCard Title="Spacing" Link="/utilities/spacing">
-                            <MudPaper Elevation="25" Class="pa-2 ma-2"/>
-                            <MudPaper Elevation="25" Class="pa-3 ma-2"/>
-                            <MudPaper Elevation="25" Class="pa-4 ma-2"/>
+                            <MudPaper Elevation="25" Class="pa-2 ma-2" />
+                            <MudPaper Elevation="25" Class="pa-3 ma-2" />
+                            <MudPaper Elevation="25" Class="pa-4 ma-2" />
                         </DocsExploreCard>
                     </div>
                 </MudItem>
@@ -704,7 +933,3 @@
         </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
-
-@code {
-    [Inject] IMenuService MenuService { get; set; } 
-}
