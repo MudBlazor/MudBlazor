@@ -27,7 +27,7 @@
                 <MudText Typo="Typo.body1" Class="ms-sm-2 flex-sm-shrink-0">Powered by .NET @Environment.Version.ToString()</MudText>
                 @if (Commit is not null)
                 {
-                    <MudText Typo="Typo.body1" Class="d-none d-sm-inline ms-1 mr-16 mr-lg-0">·&nbsp;@Commit[..7]</MudText>
+                    <MudText Typo="Typo.body1" Class="d-none d-sm-inline ms-1 mr-16 mr-lg-0" title="@Commit">·&nbsp;@Commit[..7]</MudText>
                 }
             </MudToolBar>
         </MudContainer>
