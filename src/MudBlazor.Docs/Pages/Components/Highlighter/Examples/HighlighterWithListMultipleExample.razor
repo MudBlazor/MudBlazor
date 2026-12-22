@@ -3,17 +3,17 @@
 <MudPaper Elevation="0">
     <MudList T="string">
         <MudListSubheader>
-            <MudTextField @bind-Value="searchTerm" AdornmentIcon="@Icons.Material.Filled.People"
-                          Adornment="Adornment.End" Immediate="true" Variant="Variant.Outlined"
-                          Label="Names to search"/>
+            <MudTextField @bind-Value="_searchTerm" AdornmentIcon="@Icons.Material.Filled.People"
+                          Adornment="Adornment.End" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense"
+                          Label="Names to highlight (comma-separated)" />
         </MudListSubheader>
 
         @{
-            string[] searchTerms = searchTerm.Split(split);
-            for (int i = 0; i < searchTerms.Length; i++)
-                searchTerms[i] = searchTerms[i].Trim();
+            var searchTerms = string.IsNullOrWhiteSpace(_searchTerm)
+                ? Array.Empty<string>()
+                : _searchTerm.Split(_delimiters, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }
-        @foreach (var name in names)
+        @foreach (var name in _names)
         {
             <MudListItem @key="name" Icon="@Icons.Material.Filled.Person">
                 <MudHighlighter Text="@name" HighlightedTexts="@searchTerms" />
@@ -23,10 +23,14 @@
 </MudPaper>
 
 @code {
-    string searchTerm = "William Jordan, Oliver";
-    IEnumerable<string> names = new List<string>
-    {
-        "William Jordan", "Oliver Jones", "William Johnson", "Daniel Williams", "Oliver Simpson"
-    };
-    static readonly char[] split = new char[] { ';', ',', '.' };
+    private string _searchTerm = "William Jordan, Oliver";
+    private readonly List<string> _names =
+    [
+        "William Jordan",
+        "Oliver Jones",
+        "William Johnson",
+        "Daniel Williams",
+        "Oliver Simpson"
+    ];
+    private static readonly char[] _delimiters = [';', ',', '.'];
 }

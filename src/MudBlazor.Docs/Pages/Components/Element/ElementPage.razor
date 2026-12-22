@@ -5,12 +5,9 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Basic example">
+            <SectionHeader Title="Basic usage">
                 <Description>
-                    <CodeInline>MudElement</CodeInline> has an <CodeInline>HtmlTag</CodeInline> parameter that
-                    tells it which html element to render. It also accepts all possible html attributes and passes them on
-                    to the underlying element. Furthermore, you can set the parameters <CodeInline>Class</CodeInline> and
-                    <CodeInline>Style</CodeInline> for styling.
+                    Set <CodeInline>HtmlTag</CodeInline> to choose the rendered HTML element while forwarding standard attributes along with <CodeInline>Class</CodeInline> and <CodeInline>Style</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(MudElementSimpleExample)">
@@ -19,10 +16,9 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Interactive example">
+            <SectionHeader Title="Dynamic HTML tag">
                 <Description>
-                    In this example the rendered html element changes dynamically. This is the main use-case of
-                    <CodeInline>MudElement</CodeInline>.
+                    Change <CodeInline>HtmlTag</CodeInline> at runtime when a component needs to switch semantic elements (such as between an anchor, button, or input) without duplicating markup.
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(MudElementChangingExample)" ShowCode="false">
@@ -31,13 +27,9 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Obtaining an ElementReference">
+            <SectionHeader Title="Element reference">
                 <Description>
-                    If you need access to the underlying element, you can two-way bind an <CodeInline>ElementReference</CodeInline>
-                    to <CodeInline>MudElement</CodeInline> which in turn passes it to the element it renders.
-                    <br />
-                    Just make sure that you use use <CodeInline>@("@")bind-Ref</CodeInline> instead of just <CodeInline>Ref</CodeInline>
-                    so the underlying reference can be passed out into your variable.
+                    Use two-way binding with <CodeInline>@("@")bind-Ref</CodeInline> to capture the underlying <CodeInline>ElementReference</CodeInline> for DOM operations such as programmatic focus.
                 </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(MudElementRefExample)" ShowCode="false">
@@ -47,5 +39,3 @@
 
     </DocsPageContent>
 </DocsPage>
-
-

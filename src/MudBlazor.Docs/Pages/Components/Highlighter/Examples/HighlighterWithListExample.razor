@@ -3,23 +3,25 @@
 <MudPaper Elevation="0">
     <MudList T="string">
         <MudListSubheader>
-            <MudTextField @bind-Value="searchTerm" AdornmentIcon="@Icons.Material.Filled.Brush"
-                          Adornment="Adornment.End" Immediate="true" Variant="Variant.Outlined" />
+            <MudTextField @bind-Value="_searchTerm" Label="Filter documents" AdornmentIcon="@Icons.Material.Filled.Search"
+                          Adornment="Adornment.End" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" />
         </MudListSubheader>
 
-        @foreach (var sentence in sentences)
+        @foreach (var document in _documents)
         {
-            <MudListItem @key="sentence" Icon="@Icons.Material.Filled.Folder">
-                <MudHighlighter Text="@sentence" HighlightedText="@searchTerm" />
+            <MudListItem @key="document" Icon="@Icons.Material.Filled.Folder">
+                <MudHighlighter Text="@document" HighlightedText="@_searchTerm" />
             </MudListItem>
         }
     </MudList>
 </MudPaper>
 
 @code {
-    string searchTerm = "item";
-    IEnumerable<string> sentences = new List<string>
-    {
-        "This is the first item", "This is the second item", "This is the third item"
-    };
+    private string _searchTerm = "report";
+    private readonly List<string> _documents =
+    [
+        "Q3 usage report",
+        "Annual security report",
+        "Weekly uptime report"
+    ];
 }

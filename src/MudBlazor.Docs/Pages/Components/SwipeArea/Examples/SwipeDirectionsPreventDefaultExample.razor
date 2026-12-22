@@ -1,13 +1,23 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudSwipeArea @ref="_swipeArea" OnSwipeEnd="HandleSwipeEnd" Style="width: 100%; height: 300px; background-color:var(--mud-palette-surface)" Sensitivity="_sensitivity" PreventDefault="@_preventDefault">
-    <MudText Style="user-select: none;" Typo="@Typo.body1">@($"{_swipeDirection} - Swiped: {_swipeDelta}px")</MudText>
-</MudSwipeArea>
-<MudSwitch @bind-Value="_preventDefault" Color="Color.Primary">Prevent Default</MudSwitch>
-<MudNumericField @bind-Value="_sensitivity" Label="Sensitivity" Min="0" />
+<MudStack Class="mud-width-full" Spacing="3">
+    <MudSwipeArea OnSwipeEnd="HandleSwipeEnd"
+                  Sensitivity="_sensitivity"
+                  PreventDefault="_preventDefault"
+                  Class="d-flex align-center justify-center rounded border-dashed border-2 mud-border-lines-default"
+                  Style="width: 100%; height: 180px; background-color: var(--mud-palette-surface);">
+        <MudText Style="user-select: none;" Typo="Typo.body1">
+            @(_swipeDelta is null ? "Swipe inside this area" : $"{_swipeDirection} ({_swipeDelta:F0} px)")
+        </MudText>
+    </MudSwipeArea>
+
+    <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap" Spacing="4">
+        <MudSwitch @bind-Value="_preventDefault" Color="Color.Primary" Label="Prevent Default" />
+        <MudNumericField @bind-Value="_sensitivity" Label="Sensitivity (px)" Min="0" Margin="Margin.Dense" Variant="Variant.Outlined" Style="max-width: 180px;" />
+    </MudStack>
+</MudStack>
 
 @code {
-    private MudSwipeArea _swipeArea;
     private SwipeDirection _swipeDirection;
     private bool _preventDefault = true;
     private int _sensitivity = 100;
