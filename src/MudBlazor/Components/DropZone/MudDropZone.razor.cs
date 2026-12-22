@@ -219,10 +219,10 @@ namespace MudBlazor
         private async Task DropAsync()
         {
             var drop = HandleDrop();
-            // Blazor renders at event dispatch and async completion, not at every await.
-            // GetItems() is synchronous, and the discarded value is its array result; enumerating it updates _indices.
-            // It runs before ItemDropped only when Commit yields before invoking the callback.
-            // An OnlyZone renders no items, so only zones that show items prime their order.
+            // With AllowReorder false, HandleDrop clears _indices before its first await. GetItems() is synchronous
+            // and does not render; enumerating it numbers the items already in this zone. This happens before
+            // ItemDropped adds the dropped item only when Commit yields before invoking it.
+            // An OnlyZone shows no items, so it never calls the items selector.
             if (!OnlyZone)
             {
                 _ = GetItems();
