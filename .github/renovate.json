@@ -1,7 +1,9 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
     "extends": [
-        "config:recommended"
+        "config:recommended",
+        "github>MudBlazor/Workflows//renovate/maintenance",
+        "github>MudBlazor/Workflows//renovate/tests"
     ],
     "ignorePresets": [
         ":ignoreModulesAndTests",
@@ -12,15 +14,8 @@
         "build"
     ],
     "commitMessagePrefix": "Build: ",
-    "timezone": "Etc/UTC",
-    "schedule": [
-        "* 1-4 * * 6"
-    ],
     "lockFileMaintenance": {
-        "enabled": true,
-        "schedule": [
-            "* 1-4 * * 6"
-        ]
+        "enabled": true
     },
     "constraints": {
         "bun": "1.4.5"
@@ -164,23 +159,6 @@
             "reviewers": [
                 "meenzen"
             ]
-        },
-        {
-            "description": "Group the Microsoft.Testing.Platform runner stack; these packages move and break together. Majors stay separate so breaking changes arrive alone.",
-            "matchPackageNames": [
-                "Microsoft.NET.Test.Sdk",
-                "Microsoft.Testing**",
-                "nunit",
-                "NUnit3TestAdapter",
-                "coverlet**",
-                "JunitXml.TestLogger"
-            ],
-            "matchUpdateTypes": [
-                "minor",
-                "patch"
-            ],
-            "groupName": "test platform",
-            "groupSlug": "test-platform"
         },
         {
             "description": "Give new Claude Code releases three days before using them in CI.",
