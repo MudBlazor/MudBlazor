@@ -62,7 +62,7 @@ namespace MudBlazor
                 .AddClass($"mud-navmenu-margin-{Margin.ToStringFast(true)}")
                 .AddClass("mud-navmenu-dense", Dense)
                 .AddClass("mud-navmenu-rounded", Rounded)
-                .AddClass($"mud-navmenu-bordered mud-border-{Color.ToStringFast(true)}", Bordered)
+                .AddClass(Bordered, $"mud-navmenu-bordered mud-border-{Color.ToStringFast(true)}")
                 .AddClass(Class)
                 .Build();
 

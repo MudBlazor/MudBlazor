@@ -16,17 +16,17 @@ public partial class MudSplitPanel : MudComponentBase, IAsyncDisposable
         .Build();
 
     private string ClassnameFirstPanel => new CssBuilder("child-panel")
-        .AddClass($"mud-elevation-{Elevation}", Elevation != 0 && FirstPanel != null)
+        .AddClass(Elevation != 0 && FirstPanel != null, $"mud-elevation-{Elevation}")
         .AddClass("transparent", FirstPanel == null || Transparent)
-        .AddClass($"pa-{Padding}", Padding != 0)
+        .AddClass(Padding != 0, $"pa-{Padding}")
         .AddClass("rounded", Rounded)
         .AddClass(ClassFirstPanel)
         .Build();
 
     private string ClassnameSecondPanel => new CssBuilder("child-panel")
-        .AddClass($"mud-elevation-{Elevation}", Elevation != 0 && SecondPanel != null)
+        .AddClass(Elevation != 0 && SecondPanel != null, $"mud-elevation-{Elevation}")
         .AddClass("transparent", SecondPanel == null || Transparent)
-        .AddClass($"pa-{Padding}", Padding != 0)
+        .AddClass(Padding != 0, $"pa-{Padding}")
         .AddClass("rounded", Rounded)
         .AddClass(ClassSecondPanel)
         .Build();

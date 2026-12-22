@@ -26,7 +26,7 @@ namespace MudBlazor
 
         protected string Classname =>
             new CssBuilder("mud-form")
-                .AddClass($"gap-{Spacing}", Spacing >= 0)
+                .AddClass(Spacing >= 0, $"gap-{Spacing}")
                 .AddClass(Class)
                 .Build();
 

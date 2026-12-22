@@ -26,7 +26,7 @@ namespace MudBlazor
             .Build();
 
         protected string NavigationButtonsClassName => new CssBuilder()
-            .AddClass($"align-self-{ConvertPosition(ArrowsPosition).ToStringFast(true)}", !(NavigationButtonsClass ?? "").Contains("align-self-"))
+            .AddClass(!(NavigationButtonsClass ?? "").Contains("align-self-"), $"align-self-{ConvertPosition(ArrowsPosition).ToStringFast(true)}")
             .AddClass("mud-carousel-elements-rtl", RightToLeft)
             .AddClass(NavigationButtonsClass)
             .Build();

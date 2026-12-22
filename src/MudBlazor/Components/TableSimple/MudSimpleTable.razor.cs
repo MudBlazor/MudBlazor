@@ -19,7 +19,7 @@ namespace MudBlazor
                 .AddClass($"mud-table-striped", Striped)
                 .AddClass($"mud-table-square", Square)
                 .AddClass($"mud-table-sticky-header", FixedHeader)
-                .AddClass($"mud-elevation-{Elevation}", !Outlined)
+                .AddClass(!Outlined, $"mud-elevation-{Elevation}")
                 .AddClass(Class)
                 .Build();
 
