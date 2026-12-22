@@ -383,5 +383,32 @@ namespace MudBlazor.Analyzers {
                 return ResourceManager.GetString("MUD0003Title", resourceCulture);
             }
         }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Parent and child MudBlazor components rely on matching generic type arguments for cascading parameters..
+        /// </summary>
+        internal static string MUD0004Description {
+            get {
+                return ResourceManager.GetString("MUD0004Description", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to &apos;{0}&apos; uses &apos;{1}&apos;, but its enclosing &apos;{2}&apos; uses &apos;{3}&apos;. Use the same type for both components..
+        /// </summary>
+        internal static string MUD0004MessageFormat {
+            get {
+                return ResourceManager.GetString("MUD0004MessageFormat", resourceCulture);
+            }
+        }
+
+        /// <summary>
+        ///   Looks up a localized string similar to Generic type argument mismatch between parent and child component.
+        /// </summary>
+        internal static string MUD0004Title {
+            get {
+                return ResourceManager.GetString("MUD0004Title", resourceCulture);
+            }
+        }
     }
 }

@@ -67,5 +67,14 @@
                 </Description>
             </SectionHeader>
         </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="MUD0004">
+                <Description>
+                    Warns when a child component uses a different generic type from its parent.
+                    For example, a <CodeInline>MudSelectItem</CodeInline> with <CodeInline>Value="1"</CodeInline> infers <CodeInline>int</CodeInline>.
+                    If the enclosing <CodeInline>MudSelect</CodeInline> uses <CodeInline>int?</CodeInline>, set <CodeInline>T="int?"</CodeInline> on the item too so it can register with the select.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
