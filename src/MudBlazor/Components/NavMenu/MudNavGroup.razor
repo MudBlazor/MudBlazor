@@ -13,7 +13,7 @@
             tabindex="@ButtonTabIndex"
             class="@ButtonClassname"
             aria-controls="@_navigationContext.MenuId"
-            aria-expanded="@_navigationContext.Expanded.ToString().ToLowerInvariant()"
+            aria-expanded="@(_navigationContext.Expanded ? "true" : "false")"
             aria-label="@Localizer[LanguageResource.MudNavGroup_ToggleExpand, Title ?? _navigationContext.MenuId]">
         @if (!string.IsNullOrEmpty(Icon))
         {
@@ -34,7 +34,7 @@
             <MudIcon Disabled="@Disabled" Icon="@ExpandIcon" Class="@ExpandIconClassname" />
         }
     </button>
-    <MudCollapse aria-hidden="@((!_navigationContext.Expanded).ToString().ToLowerInvariant())"
+    <MudCollapse aria-hidden="@(!_navigationContext.Expanded ? "true" : "false")"
                  Expanded="@_navigationContext.Expanded"
                  MaxHeight="@MaxHeight"
                  Class="mud-navgroup-collapse">
