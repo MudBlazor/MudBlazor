@@ -1,0 +1,22 @@
+@namespace MudBlazor.Docs.Examples
+
+<div class="d-flex flex-wrap gap-6 justify-center">
+    <div class="d-flex flex-column gap-2">
+        <MudText Typo="Typo.caption">overflow-hidden</MudText>
+        <MudPaper Class="overflow-hidden pa-4" Width="260px" Height="110px" Elevation="0" Outlined="true">
+            <MudText Typo="Typo.body2">
+                Content that exceeds the container height is clipped cleanly at the boundary without adding scrollbars.
+                This is useful for cards, avatars, and fixed-height previews where scrolling is not desired.
+            </MudText>
+        </MudPaper>
+    </div>
+    <div class="d-flex flex-column gap-2">
+        <MudText Typo="Typo.caption">overflow-auto</MudText>
+        <MudPaper Class="overflow-auto pa-4" Width="260px" Height="110px" Elevation="0" Outlined="true">
+            <MudText Typo="Typo.body2">
+                Content that exceeds the container height triggers scrollbars only when needed.
+                Scroll inside this box to read the rest of the text while keeping the outer layout compact and predictable.
+            </MudText>
+        </MudPaper>
+    </div>
+</div>
