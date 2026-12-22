@@ -24,11 +24,11 @@
             <MudToolBar Gutters="false" Dense="true">
                 <MudText Typo="Typo.body1">Copyright © 2020-@DateTime.Now.Year MudBlazor</MudText>
                 <MudSpacer />
+                <MudText Typo="Typo.body1">Powered by .NET @Environment.Version.ToString()</MudText>
                 @if (Commit is not null)
                 {
-                    <MudText Typo="Typo.body1" Class="d-none d-sm-inline mx-3">@Commit[..7]</MudText>
+                    <MudText Typo="Typo.body1" Class="d-none d-sm-inline ms-1 mr-16 mr-lg-0">·&nbsp;@Commit[..7]</MudText>
                 }
-                <MudText Typo="Typo.body1">Powered by .NET @Environment.Version.ToString()</MudText>
             </MudToolBar>
         </MudContainer>
     }
