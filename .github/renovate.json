@@ -14,12 +14,12 @@
     "commitMessagePrefix": "Build: ",
     "timezone": "Etc/UTC",
     "schedule": [
-        "* 7-10 * * 6"
+        "* 6-9 * * 6"
     ],
     "lockFileMaintenance": {
         "enabled": true,
         "schedule": [
-            "* 7-10 * * 6"
+            "* 6-9 * * 6"
         ]
     },
     "constraints": {
@@ -157,7 +157,7 @@
             "groupName": "bun lock file",
             "groupSlug": "bun-lock-file",
             "schedule": [
-                "* 7-10 1-7 * 6"
+                "* 6-9 1-7 * 6"
             ],
             "minimumReleaseAge": null,
             "groupSingleUpdates": false,
