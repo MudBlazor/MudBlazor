@@ -1519,9 +1519,11 @@ namespace MudBlazor.UnitTests.Components
         /// Changes an awaiting ItemDropped handler makes after its await, including to an item in an uninvolved third zone, are shown in every zone (#14293).
         /// </summary>
         [Test]
+        [CancelAfter(5000)]
         public async Task DropZone_Drop_ShowsAwaitedItemDroppedChangesInAllZones()
         {
             var resetItem = Context.JSInterop.SetupVoid("mudDragAndDrop.resetItem", _ => true);
+            var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var items = new List<RenamedDropItem> { new() { Name = "Draft", Zone = "a" }, new() { Name = "Kept", Zone = "a" }, new() { Name = "Other", Zone = "b" }, new() { Name = "Third", Zone = "c" } };
 
@@ -1531,6 +1533,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.ItemRenderer, item => $"<span class=\"name\">{item.Name}</span>")
                 .Add(x => x.ItemDropped, async info =>
                 {
+                    entered.SetResult();
                     await gate.Task;
                     info.Item.Zone = info.DropzoneIdentifier;
                     info.Item.Name += " (moved)";
@@ -1545,6 +1548,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find(".zone-b").DragEnterAsync(new DragEventArgs());
             var drop = comp.Find(".zone-b").DropAsync(new DragEventArgs());
             await comp.InvokeAsync(resetItem.SetVoidResult);
+            await entered.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
             await comp.InvokeAsync(() => gate.SetResult());
             await drop;
 
@@ -1591,7 +1595,40 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A card dropped into a zone with several existing cards lands after them when reordering is off.
+        /// Dropping on an OnlyZone never asks the items selector to show items in that zone (#14293).
+        /// </summary>
+        [Test]
+        public async Task DropZone_DropOnOnlyZone_SkipsItemsSelector()
+        {
+            var resetItem = Context.JSInterop.SetupVoid("mudDragAndDrop.resetItem", _ => true);
+            var onlyZoneSelectorCalls = 0;
+            var drops = 0;
+            var comp = Context.Render<MudDropContainer<string>>(p => p
+                .Add(x => x.Items, ["Alpha", "Beta"])
+                .Add(x => x.ItemsSelector, (_, zone) =>
+                {
+                    if (zone == "trash")
+                    {
+                        onlyZoneSelectorCalls++;
+                    }
+
+                    return zone == "source";
+                })
+                .Add(x => x.ItemRenderer, item => item)
+                .Add(x => x.ItemDropped, _ => { drops++; })
+                .AddChildContent<MudDropZone<string>>(z => z.Add(x => x.Identifier, "source").Add(x => x.Class, "zone-source"))
+                .AddChildContent<MudDropZone<string>>(z => z.Add(x => x.Identifier, "trash").Add(x => x.Class, "zone-trash").Add(x => x.OnlyZone, true)));
+
+            await comp.Find(".zone-source .mud-drop-item").DragStartAsync(new DragEventArgs());
+            await comp.Find(".zone-trash").DragEnterAsync(new DragEventArgs());
+            await RunWithPendingResetItem(comp, resetItem, () => comp.Find(".zone-trash").DropAsync(new DragEventArgs()));
+
+            drops.Should().Be(1);
+            onlyZoneSelectorCalls.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A card dropped into a zone with several existing cards lands after them when reordering is off (#14293).
         /// </summary>
         [Test]
         public async Task DropZone_Drop_LandsAfterExistingItems()

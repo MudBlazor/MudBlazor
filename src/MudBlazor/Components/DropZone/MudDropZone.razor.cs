@@ -219,8 +219,14 @@ namespace MudBlazor
         private async Task DropAsync()
         {
             var drop = HandleDrop();
-            // AllowReorder false clears _indices inside HandleDrop before its first await. Number the cards already in the zone before ItemDropped adds the dropped one. GetItems does not render.
-            _ = GetItems();
+            // Blazor renders at event dispatch and async completion, not at every await.
+            // GetItems() is synchronous, and the discarded value is its array result; enumerating it updates _indices.
+            // It runs before ItemDropped only when Commit yields before invoking the callback.
+            // An OnlyZone renders no items, so only zones that show items prime their order.
+            if (!OnlyZone)
+            {
+                _ = GetItems();
+            }
             await drop;
         }
 
