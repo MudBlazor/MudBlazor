@@ -149,6 +149,14 @@ internal class ParameterStateInternal<T> : ParameterState<T>, IParameterComponen
         return Task.CompletedTask;
     }
 
+    /// <summary>
+    /// Discards a value set through <see cref="SetValueAsync"/> and takes the parameter value the parent supplied instead, without invoking the callback.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="OnParametersSet"/> only takes over a parent value that differs from the previous parameter value, so a parent that answers a child's change with the value it already held leaves the child's own value in place.
+    /// </remarks>
+    public void AcceptParameterValue() => _value = _getParameterValueFunc();
+
     /// <inheritdoc />
     public void OnInitialized()
     {

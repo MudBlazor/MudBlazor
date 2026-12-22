@@ -1,0 +1,29 @@
+﻿<MudTextField T="string" Label="Name" Value="_value" ValueChanged="OnChanged" Immediate="Immediate" />
+
+@code {
+    private string _value = string.Empty;
+
+    [Parameter]
+    public bool Immediate { get; set; }
+
+    /// <summary>
+    /// When set, a value without a 1 is stored only after this gate completes.
+    /// </summary>
+    public TaskCompletionSource? Gate { get; set; }
+
+    private async Task OnChanged(string text)
+    {
+        if (text.Contains('1'))
+        {
+            _value = "Incorrect?";
+            return;
+        }
+
+        if (Gate is not null)
+        {
+            await Gate.Task;
+        }
+
+        _value = text;
+    }
+}

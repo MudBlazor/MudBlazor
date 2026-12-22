@@ -27,6 +27,18 @@ namespace MudBlazor
         // The reply can arrive a render later, as it does for the DataGrid's inline edit dialog, so the flag is not cleared on render.
         private bool _conversionFallbackSent;
 
+        // Set when the parent's ValueChanged handler has completed, until the render that follows.
+        // Blazor skips SetParametersAsync when a parent answers with the Value it already held, as one that coerces input back to a fixed text does (#13282), so only that render can tell that the parent's value still differs from the one the user entered.
+        // It is set after the handler completes, so an async handler that has not stored the value yet is never mistaken for a correction.
+        private bool _valueSentToParent;
+
+        // Set while a parent answers sent values with a different one, and cleared when it accepts one.
+        // Without that history, a parent that does not store the value at all, such as a plain ValueChanged lambda, would reset the input after every edit.
+        private bool _parentCoercesValue;
+
+        // Set when the parent's answer to the sent value arrived as a Value change in the current round.
+        private bool _coercionSeen;
+
         /// <summary>
         /// The resolved input element ID.
         /// </summary>
@@ -562,6 +574,7 @@ namespace MudBlazor
             // Use ParameterState to set Value instead of direct assignment
             // This ensures proper parameter lifecycle management
             await _valueState.SetValueAsync(value);
+            _valueSentToParent = ValueChanged.HasDelegate;
 
             // If force is true but value hasn't changed, ParameterState won't fire the callback
             // so we need to manually invoke it to maintain backward compatibility
@@ -590,6 +603,12 @@ namespace MudBlazor
             var hadConversionError = false;
             var isConversionFallbackReply = _conversionFallbackSent;
             _conversionFallbackSent = false;
+
+            if (_valueSentToParent && !arg.IsChildOriginatedChange && !isConversionFallbackReply)
+            {
+                _parentCoercesValue = true;
+                _coercionSeen = true;
+            }
 
             // When Value changes from parent, update Text from Value
             // But only if Text is not also being set in the same parameter update
@@ -773,6 +792,37 @@ namespace MudBlazor
             }
 
             await base.OnAfterRenderAsync(firstRender);
+
+            if (!_valueSentToParent)
+            {
+                return;
+            }
+
+            _valueSentToParent = false;
+            var coercionSeen = _coercionSeen;
+            _coercionSeen = false;
+
+            var parentMatches = EqualityComparer<T?>.Default.Equals(ReadValue, _valueState.RenderValue);
+            if (parentMatches && !coercionSeen)
+            {
+                _parentCoercesValue = false;
+            }
+
+            // The parent has rendered before this input does, so a Value that still differs from the sent one is the parent's answer.
+            // A conversion error keeps the unparsable text, as the parent's answer is only the stored fallback value (#14574).
+            if (!parentMatches && _parentCoercesValue && !ConversionError && _valueState is ParameterStateInternal<T?> valueState)
+            {
+                valueState.AcceptParameterValue();
+                await SuppressInteractionEffectsWhileAsync(() => UpdateTextPropertyAsync(false));
+
+                if (Touched)
+                {
+                    FieldChanged(ReadValue);
+                }
+
+                await BeginValidateAsync();
+                StateHasChanged();
+            }
         }
 
         /// <inheritdoc />
