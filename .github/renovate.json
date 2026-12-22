@@ -22,6 +22,9 @@
     },
     "vulnerabilityAlerts": {
         "enabled": true,
+        "addLabels": [
+            "security"
+        ],
         "reviewers": [
             "team:core-team"
         ]
