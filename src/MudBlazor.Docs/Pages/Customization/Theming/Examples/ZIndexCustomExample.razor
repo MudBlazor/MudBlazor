@@ -7,12 +7,10 @@
     {
         ZIndex = new ZIndex()
         {
-            Drawer = 1100,
-            Popover = 1200,
-            AppBar = 1300,
-            Dialog = 1400,
-            Snackbar = 1500,
-            Tooltip = 1600
+            // Place popovers above the app bar (default 1300) so menus and
+            // selects opened near the top bar are never clipped behind it.
+            Popover = 1350,
+            Dialog = 1400
         }
     };
 }
