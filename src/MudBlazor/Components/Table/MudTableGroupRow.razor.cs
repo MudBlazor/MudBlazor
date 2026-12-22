@@ -21,14 +21,14 @@ namespace MudBlazor
         protected string HeaderClassname => new CssBuilder("mud-table-row")
             .AddClass(HeaderClass)
             .AddClass(GroupDefinition?.GroupHeaderClass)
-            .AddClass($"mud-table-row-group-indented-{GroupDefinition?.Level - 1}",
-                (GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1)
+            .AddClass((GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1,
+                $"mud-table-row-group-indented-{GroupDefinition?.Level - 1}")
             .Build();
 
         protected string FooterClassname => new CssBuilder("mud-table-row")
             .AddClass(FooterClass)
-            .AddClass($"mud-table-row-group-indented-{GroupDefinition?.Level - 1}",
-                (GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1)
+            .AddClass((GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1,
+                $"mud-table-row-group-indented-{GroupDefinition?.Level - 1}")
             .Build();
 
         protected string ActionsStylename => new StyleBuilder()

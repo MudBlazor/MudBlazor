@@ -14,9 +14,9 @@ namespace MudBlazor
         protected string Classname =>
             new CssBuilder("mud-input")
                 .AddClass($"mud-input-{Variant.ToStringFast(true)}")
-                .AddClass($"mud-input-{Variant.ToStringFast(true)}-with-label", !string.IsNullOrEmpty(Label))
-                .AddClass($"mud-input-adorned-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
-                .AddClass($"mud-input-margin-{Margin.ToStringFast(true)}", Margin != Margin.None)
+                .AddClass(!string.IsNullOrEmpty(Label), $"mud-input-{Variant.ToStringFast(true)}-with-label")
+                .AddClass(Adornment != Adornment.None, $"mud-input-adorned-{Adornment.ToStringFast(true)}")
+                .AddClass(Margin != Margin.None, $"mud-input-margin-{Margin.ToStringFast(true)}")
                 .AddClass("mud-input-underline", Underline && Variant != Variant.Outlined)
                 // Without the mud-shrink class, the label will become a placeholder
                 // Apply "mud-shrink" only if ShrinkLabel is false AND
@@ -34,13 +34,13 @@ namespace MudBlazor
                 .AddClass("mud-input-root")
                 .AddClass("mud-input-slot-nopadding", !InnerPadding)
                 .AddClass($"mud-input-root-{Variant.ToStringFast(true)}")
-                .AddClass($"mud-input-adorned-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
-                .AddClass($"mud-input-root-margin-{Margin.ToStringFast(true)}", Margin != Margin.None)
+                .AddClass(Adornment != Adornment.None, $"mud-input-adorned-{Adornment.ToStringFast(true)}")
+                .AddClass(Margin != Margin.None, $"mud-input-root-margin-{Margin.ToStringFast(true)}")
                 .Build();
 
         protected string AdornmentClassname =>
             new CssBuilder()
-                .AddClass($"mud-input-adornment-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
+                .AddClass(Adornment != Adornment.None, $"mud-input-adornment-{Adornment.ToStringFast(true)}")
                 .AddClass($"mud-text", !string.IsNullOrEmpty(AdornmentText))
                 .AddClass($"mud-input-root-filled-shrink", Variant == Variant.Filled)
                 .Build();
