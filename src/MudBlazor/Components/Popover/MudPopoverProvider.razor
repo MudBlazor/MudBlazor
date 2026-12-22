@@ -1,8 +1,9 @@
 ﻿@namespace MudBlazor
+@inherits MudComponentBase
 
 @if (Enabled)
 {
-    <div class="@PopoverService.PopoverOptions.ContainerClass">
+    <div @attributes="UserAttributes" class="@Classname" style="@Style">
         <SectionOutlet SectionName="mud-overlay-to-popover-provider" />
         @foreach (var handler in PopoverService.ActivePopovers)
         {
