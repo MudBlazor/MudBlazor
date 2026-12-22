@@ -1,0 +1,23 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Bar" ChartSeries="@_series" ChartLabels="@_labels"
+          ChartOptions="@_options" Width="100%" Height="300px" />
+
+@code {
+    private readonly ChartOptions _options = new()
+    {
+        ChartPalette = ["#2563EB", "#0D9488"],
+        ShowLegend = true,
+        ShowToolTips = true,
+        TooltipTitleFormat = "{{Y_VALUE}} deployments",
+        TooltipSubtitleFormat = "{{X_VALUE}}",
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Production", Data = new double[] { 24, 31, 28, 36, 42, 39 } },
+        new() { Name = "Staging", Data = new double[] { 48, 52, 46, 58, 63, 60 } },
+    ];
+
+    private readonly string[] _labels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
+}

@@ -11,6 +11,8 @@ namespace MudBlazor
     public abstract class MudDebouncedInput<T> : MudBaseInput<T>
     {
         private DebounceDispatcher? _debouncer;
+        private DebounceDispatcher? _pendingDebouncer;
+        private int _debounceGeneration;
 
         protected MudDebouncedInput()
         {
@@ -43,14 +45,20 @@ namespace MudBlazor
         /// <inheritdoc />
         protected internal override bool EffectiveImmediate => Immediate || DebounceInterval > 0;
 
+        /// <summary>
+        /// Indicates whether typed text is still waiting for <see cref="DebounceInterval"/> to elapse before it updates the value.
+        /// </summary>
+        private protected bool HasPendingUpdate => _pendingDebouncer is not null;
+
         /// <inheritdoc />
         protected override Task UpdateTextPropertyAsync(bool updateValue)
         {
-            // Don't update text if we're debouncing and the value hasn't actually changed
+            // Don't update text if we're debouncing and the value hasn't actually changed.
+            // _pendingDebouncer stays set after the timer elapses until OnDebouncedUpdateAsync runs on the component dispatcher (#14077).
             var suppressTextUpdate = !updateValue
                                      && DebounceInterval > 0
                                      && _debouncer is not null
-                                     && _debouncer.IsPending;
+                                     && _pendingDebouncer is not null;
 
             return suppressTextUpdate
                 ? Task.CompletedTask
@@ -58,25 +66,36 @@ namespace MudBlazor
         }
 
         /// <inheritdoc />
-        protected override Task UpdateValuePropertyAsync(bool updateText)
+        protected override async Task UpdateValuePropertyAsync(bool updateText)
         {
             // This method is called when Value property needs to be refreshed from the current Text property, so typically because Text property has changed.
             // We want to debounce only text-input, not a value being set, so the debouncing is only done when updateText==false (because that indicates the
             // change came from a Text setter)
             if (updateText)
             {
+                if (_pendingDebouncer is { } pendingDebouncer)
+                {
+                    _pendingDebouncer = null;
+                    _debounceGeneration++;
+                    await pendingDebouncer.CancelAsync();
+                }
+
                 // we have a change coming not from the Text setter, no debouncing is needed
-                return base.UpdateValuePropertyAsync(updateText);
+                await base.UpdateValuePropertyAsync(updateText);
+                return;
             }
             // if debounce interval is 0 or no debouncer, we update immediately
             if (DebounceInterval <= 0 || _debouncer is null)
             {
-                return base.UpdateValuePropertyAsync(updateText);
+                await base.UpdateValuePropertyAsync(updateText);
+                return;
             }
 
+            var generation = ++_debounceGeneration;
+            _pendingDebouncer = _debouncer;
+
             // Debounce the update - use fire-and-forget pattern to match the old Timer implementation.
-            _ = _debouncer.DebounceAsync(OnDebouncedUpdate);
-            return Task.CompletedTask;
+            _ = _debouncer.DebounceAsync(() => OnDebouncedUpdateAsync(generation));
         }
 
         /// <inheritdoc />
@@ -105,8 +124,17 @@ namespace MudBlazor
             if (args.Value <= 0)
             {
                 // not debounced, dispose debouncer if any
+                var hasPendingUpdate = _pendingDebouncer is not null;
+                _pendingDebouncer = null;
+                _debounceGeneration++;
                 _debouncer?.Dispose();
                 _debouncer = null;
+
+                if (hasPendingUpdate)
+                {
+                    await base.UpdateValuePropertyAsync(false);
+                }
+
                 return;
             }
 
@@ -132,15 +160,18 @@ namespace MudBlazor
 
         private async Task<bool> SynchronizePendingValueForValidationAsync()
         {
-            if (DebounceInterval <= 0 || _debouncer is null || !_debouncer.IsPending)
+            if (_pendingDebouncer is not { } pendingDebouncer)
             {
                 return false;
             }
 
+            _pendingDebouncer = null;
+            _debounceGeneration++;
+
             var pendingValue = ConvertGet(ReadText);
             var pendingValueChanged = !EqualityComparer<T?>.Default.Equals(ReadValue, pendingValue);
 
-            await _debouncer.CancelAsync();
+            await pendingDebouncer.CancelAsync();
 
             if (!pendingValueChanged)
             {
@@ -153,10 +184,16 @@ namespace MudBlazor
             return true;
         }
 
-        private Task OnDebouncedUpdate()
+        private Task OnDebouncedUpdateAsync(int generation)
         {
             return InvokeAsync(async () =>
             {
+                if (generation != _debounceGeneration)
+                {
+                    return;
+                }
+
+                _pendingDebouncer = null;
                 await base.UpdateValuePropertyAsync(false);
                 await OnDebounceIntervalElapsed.InvokeAsync(ReadText);
             });
@@ -166,6 +203,8 @@ namespace MudBlazor
         protected override async ValueTask DisposeAsyncCore()
         {
             await base.DisposeAsyncCore();
+            _pendingDebouncer = null;
+            _debounceGeneration++;
             _debouncer?.Dispose();
             _debouncer = null;
         }

@@ -7,72 +7,90 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Basic Usage">
+            <SectionHeader Title="Basic line chart">
                 <Description>
-                    To get a Line Chart use <CodeInline>ChartType="ChartType.Line"</CodeInline> to render the configured <CodeInline>ChartSeries</CodeInline> as line graphs.
-                    Like in the other chart types, the Series in the chart are clickable. You can bind <CodeInline>SelectedIndex</CodeInline> to make your chart interactive.  
-                    Using the <CodeInline>ChartOptions</CodeInline> you can change the thickness of the lines by setting the parameter <CodeInline>LineStrokeWidth</CodeInline>. 
+                    Set <CodeInline>ChartType="ChartType.Line"</CodeInline> to plot trends across ordered categories using <CodeInline>ChartSeries</CodeInline> and <CodeInline>ChartLabels</CodeInline>.
+                    Configure stroke widths, markers, interpolation, and axis titles with <CodeInline>LineChartOptions</CodeInline> or shared <MudLink Href="/components/options">Chart Options</MudLink>.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExample1)">
+            <SectionContent Code="@nameof(LineExample1)" Block="true">
                 <LineExample1 />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Y-Axis Ticks">
-                <Description>By default the chart picks a round tick interval for the Y-axis that fits the data. Set <CodeInline>YAxisTicks</CodeInline> in the <CodeInline>ChartOptions</CodeInline> to use a fixed interval instead, or back to <CodeInline>0</CodeInline> to let the chart pick again.</Description>
-            </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExampleYAxisTicks)">
-                <LineExampleYAxisTicks />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Interpolation">
-                <Description>The <CodeInline>ChartOptions</CodeInline> parameter <CodeInline>InterpolationOption</CodeInline> lets you control the smoothness of
-                    the lines via different interpolation algorithms.</Description>
-            </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExampleInterpolation)">
-                <LineExampleInterpolation />
-            </SectionContent>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Hide Chart Series">
+            <SectionHeader Title="Hide chart series">
                 <Description>
-                    If you set the parameter <CodeInline>CanHideSeries</CodeInline> then the legend will show check boxes 
-                    that allow the user to toggle the visibility of certain chart series. 
+                    Set <CodeInline>CanHideSeries="true"</CodeInline> to render checkboxes in the legend so users can toggle individual series on or off.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExampleHideLines)">
+            <SectionContent Code="@nameof(LineExampleHideLines)" ShowCode="false" Block="true">
                 <LineExampleHideLines />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Null Data Points">
+            <SectionHeader Title="Null data points">
                 <Description>
-                    When a <CodeInline>ChartSeries</CodeInline> contains null values, visible gaps appear in the chart
-                    unless <CodeInline>ConnectNullPoints</CodeInline> is enabled via <CodeInline>ChartOptions</CodeInline>.
+                    Missing values (<CodeInline>null</CodeInline>) render as gaps in the line by default; set <CodeInline>ConnectNullPoints</CodeInline> to <CodeInline>true</CodeInline> in <CodeInline>LineChartOptions</CodeInline> to bridge across them.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExampleNullDataPoints)">
+            <SectionContent Code="@nameof(LineExampleNullDataPoints)" ShowCode="false" Block="true">
                 <LineExampleNullDataPoints />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Tooltips on Touch">
+            <SectionHeader Title="Curves and axis scale">
                 <Description>
-                    Tooltips open when the mouse hovers a point. Set <CodeInline>ShowToolTipsOnTouch</CodeInline> in <CodeInline>ChartOptions</CodeInline> to open them with a finger too:
-                    drag sideways across the chart, or press and hold and then move in any direction, to walk the tooltip from point to point, and lift to hide it. A tap opens the nearest point.
-                    Dragging up or down still scrolls the page, but a sideways drag that starts on the chart moves the tooltip instead of scrolling a horizontal container around it.
-                    Time series and scatter charts have the same option.
+                    Fine-tune how lines are smoothed between points and how vertical axis ticks are spaced using <CodeInline>LineChartOptions</CodeInline>.
                 </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(LineExampleTouch)">
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Interpolation">
+                        <Description>
+                            Set <CodeInline>InterpolationOption</CodeInline> to switch between straight segments and spline smoothing algorithms.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(LineExampleInterpolation)" ShowCode="false" Block="true">
+                        <LineExampleInterpolation />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Y-axis ticks">
+                        <Description>
+                            The Y-axis picks a round tick interval automatically when <CodeInline>YAxisTicks</CodeInline> is <CodeInline>0</CodeInline>; set a positive value to enforce a fixed step size.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(LineExampleYAxisTicks)" ShowCode="false" Block="true">
+                        <LineExampleYAxisTicks />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Tooltips on touch">
+                <Description>
+                    Enable <CodeInline>ShowToolTipsOnTouch</CodeInline> in <CodeInline>LineChartOptions</CodeInline> so touch users can tap, drag sideways, or press and hold to scrub tooltips across points while keeping vertical page scrolling intact.
+                    The same option is available on <MudLink Href="/components/timeserieschart">Time Series</MudLink> and <MudLink Href="/components/scatterplotchart">Scatter Plot</MudLink> charts.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(LineExampleTouch)" ShowCode="false" Block="true">
                 <LineExampleTouch />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Area fill and interactive options">
+                <Description>
+                    Use <CodeInline>SeriesDisplayOverrides</CodeInline> to mix line and area series, bind <CodeInline>SelectedIndex</CodeInline> for click interaction, and adjust stroke width, markers, or X-axis label spacing.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(LineInteractiveExample)" ShowCode="false" Block="true">
+                <LineInteractiveExample />
             </SectionContent>
         </DocsPageSection>
 

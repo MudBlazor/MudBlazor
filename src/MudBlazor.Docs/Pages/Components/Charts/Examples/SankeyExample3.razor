@@ -2,37 +2,40 @@
 
 @namespace MudBlazor.Docs.Examples
 
-<MudPaper Class="doc-section-component-container">
-    <MudChart T="int" @ref="_mudChart" ChartType="ChartType.Sankey" ChartSeries="@Series.AsList()" Width="@_width" Height="@_height" @bind-SelectedIndex="_selectedIndex"/>
-</MudPaper>
+<MudChart T="int" @ref="_mudChart" ChartType="ChartType.Sankey" ChartSeries="@_series"
+          Width="100%" Height="320px" @bind-SelectedIndex="_selectedIndex" />
 
-<MudGrid>
-    <MudItem xs="12">
-        <MudText>Node selected: @(_selectedIndex >= 0 ? Chart.Nodes.ElementAt(_selectedIndex).Name : "")</MudText>
-    </MudItem>
-</MudGrid>
+<MudStack Row="true" Justify="Justify.Center" Class="mt-3">
+    <MudText Typo="Typo.body2">
+        Selected node: @(_selectedIndex >= 0 && Chart != null && _selectedIndex < Chart.Nodes.Count ? Chart.Nodes.ElementAt(_selectedIndex).Name : "None")
+    </MudText>
+</MudStack>
 
 @code {
-    private MudChart<int> _mudChart = null!;
-    private string _width = "650px";
-    private string _height = "350px";
+    private MudChart<int> _mudChart;
     private int _selectedIndex = -1;
 
-    public Sankey<int> Chart => _mudChart.ChartReference as Sankey<int>;
+    private Sankey<int> Chart => _mudChart?.ChartReference as Sankey<int>;
 
-    private readonly List<SankeyEdge<int>> _edges =
+    private readonly List<ChartSeries<int>> _series =
     [
-        new("Balls", "Soccer ball", 20),
-        new("Balls", "Football", 10),
-        new("Balls", "Tennis ball", 30),
-        
-        new("Soccer ball", "Good condition", 17),
-        new("Soccer ball", "Bad condition", 3),
-        new("Football", "Good condition", 5),
-        new("Football", "Bad condition", 5),
-        new("Tennis ball", "Good condition", 10),
-        new("Tennis ball", "Bad condition", 20),
-    ];
+        new()
+        {
+            Name = "Support Routing",
+            Data = new List<SankeyEdge<int>>
+            {
+                new("Incoming", "Billing", 120),
+                new("Incoming", "Technical", 210),
+                new("Incoming", "Account", 90),
 
-    private ChartSeries<int> Series => new() { Name = "Ball Catalog", Data = _edges };
+                new("Billing", "Self-Service", 75),
+                new("Billing", "Agent", 45),
+                new("Technical", "Self-Service", 80),
+                new("Technical", "Agent", 95),
+                new("Technical", "Escalated", 35),
+                new("Account", "Self-Service", 65),
+                new("Account", "Agent", 25),
+            },
+        }
+    ];
 }

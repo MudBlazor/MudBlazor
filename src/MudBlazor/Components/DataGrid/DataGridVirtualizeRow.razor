@@ -123,7 +123,7 @@
 
         return new Dictionary<string, object?>(1)
         {
-            ["aria-selected"] = rowSelectionState.Value.ToString().ToLowerInvariant()
+            ["aria-selected"] = rowSelectionState.Value ? "true" : "false"
         };
     }
 }

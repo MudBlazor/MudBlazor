@@ -218,6 +218,43 @@ namespace MudBlazor.UnitTests.Components
             CheckBoxValue(comp, "Cafe Latte").Should().Be(true);
         }
 
+        /// <summary>
+        /// An item added after the first render is checked when its value is in SelectedValues, and adding it raises no change.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_ItemAddedLater_IsCheckedWhenItsValueIsSelected()
+        {
+            var changes = 0;
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
+                .Add(x => x.SelectedValues, ["Espresso", "Cortado"])
+                .Add(x => x.SelectedValuesChanged, (IReadOnlyCollection<string>? _) => changes++)
+                .Add(x => x.ChildContent, Items("Espresso")));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, Items("Espresso", "Cortado", "Mocha")));
+
+            ItemRow(comp, "Espresso").GetAttribute("aria-selected").Should().Be("true");
+            ItemRow(comp, "Cortado").GetAttribute("aria-selected").Should().Be("true");
+            ItemRow(comp, "Mocha").GetAttribute("aria-selected").Should().Be("false");
+            changes.Should().Be(0);
+        }
+
+        /// <summary>
+        /// An item in a nested list that is added later is checked when its value is in the outer list's SelectedValues.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_NestedItemAddedLater_IsCheckedWhenItsValueIsSelected()
+        {
+            var comp = Context.Render<MudList<string>>(builder => builder
+                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
+                .Add(x => x.SelectedValues, ["Starred"])
+                .Add(x => x.ChildContent, MailboxItems(withInbox: false)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ChildContent, MailboxItems(withInbox: true)));
+
+            ItemRow(comp, "Starred").GetAttribute("aria-selected").Should().Be("true");
+        }
+
         [Test]
         public async Task MultiSelection_DisabledItems_IgnoreClicks_WhileEnabledItemsToggle()
         {
@@ -437,16 +474,90 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
-        public void ListItem_ChildContent_OverridesTextAndSecondaryText()
+        public async Task ListItem_ChildContent_OverridesText_ButSecondaryTextRendersAsSibling()
         {
             var comp = Context.Render<MudList<string>>(builder => builder
                 .AddChildContent<MudListItem<string>>(item => item
                     .Add(x => x.Text, "ignored-text")
-                    .Add(x => x.SecondaryText, "ignored-secondary")
+                    .Add(x => x.SecondaryText, "kept-secondary")
                     .AddChildContent("<span class=\"custom-content\">Custom</span>")));
 
+            var listItem = comp.FindComponent<MudListItem<string>>();
+
             comp.Find("span.custom-content").TextContent.Should().Be("Custom");
-            comp.Markup.Should().NotContain("ignored");
+            comp.Markup.Should().NotContain("ignored-text");
+
+            var textContainer = comp.Find("div.mud-list-item-text");
+            textContainer.Children.Should().HaveCount(2);
+            textContainer.Children[0].TagName.Should().Be("P");
+            textContainer.Children[0].QuerySelector("p").Should().BeNull("secondary text must not be nested inside the primary paragraph");
+            textContainer.Children[1].TagName.Should().Be("P");
+            textContainer.Children[1].ClassList.Should().Contain("mud-list-item-secondary-text");
+            textContainer.Children[1].TextContent.Should().Contain("kept-secondary");
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SecondaryText, "updated-secondary"));
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("updated-secondary");
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SecondaryText, null));
+            comp.FindAll(".mud-list-item-secondary-text").Should().BeEmpty();
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment?)null)
+                .Add(x => x.SecondaryText, "restored-secondary"));
+            comp.Find("div.mud-list-item-text > p:first-child").TextContent.Should().Contain("ignored-text");
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("restored-secondary");
+        }
+
+        [Test]
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public async Task ListItem_SecondaryTextWithoutPrimaryText_ReservesPrimaryLineAndHandlesTransitions(string? initialText)
+        {
+            var comp = Context.Render<MudList<int>>(builder => builder
+                .AddChildContent<MudListItem<int>>(item => item
+                    .Add(x => x.Value, 8)
+                    .Add(x => x.Text, initialText)
+                    .Add(x => x.SecondaryText, "Single line")));
+
+            var listItem = comp.FindComponent<MudListItem<int>>();
+
+            var textContainer = comp.Find("div.mud-list-item-text");
+            textContainer.Children.Should().HaveCount(2);
+            textContainer.Children[0].TagName.Should().Be("P");
+            textContainer.Children[0].QuerySelector("br").Should().NotBeNull("empty or whitespace primary text must reserve the primary line when SecondaryText is set");
+            textContainer.Children[0].QuerySelector("p").Should().BeNull();
+            textContainer.Children[1].TagName.Should().Be("P");
+            textContainer.Children[1].ClassList.Should().Contain("mud-list-item-secondary-text");
+            textContainer.Children[1].TextContent.Should().Contain("Single line");
+
+            // Supplying primary Text removes the placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Text, "Primary"));
+            comp.Find("div.mud-list-item-text > p:first-child").TextContent.Should().Contain("Primary");
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("Single line");
+
+            // Clearing Text back to empty restores the placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Text, string.Empty));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().NotBeNull();
+
+            // Supplying ChildContent renders ChildContent without a placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent("<span>Custom</span>"));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("Single line");
+
+            // Clearing ChildContent and SecondaryText removes both the placeholder <br /> and secondary paragraph
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment?)null)
+                .Add(x => x.SecondaryText, null));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.FindAll(".mud-list-item-secondary-text").Should().BeEmpty();
         }
 
         [Test]
@@ -856,6 +967,20 @@ namespace MudBlazor.UnitTests.Components
                 builder.AddAttribute(3, nameof(MudListItem<string>.Text), "Inbox");
                 builder.AddAttribute(4, nameof(MudListItem<string>.Expanded), true);
                 builder.AddAttribute(5, nameof(MudListItem<string>.NestedList), nestedList);
+                builder.CloseComponent();
+            }
+        };
+
+        /// <summary>
+        /// Builds one keyed item per text, so an item keeps its instance when others are added or removed.
+        /// </summary>
+        private static RenderFragment Items(params string[] texts) => builder =>
+        {
+            foreach (var text in texts)
+            {
+                builder.OpenComponent<MudListItem<string>>(0);
+                builder.SetKey(text);
+                builder.AddAttribute(1, nameof(MudListItem<string>.Text), text);
                 builder.CloseComponent();
             }
         };

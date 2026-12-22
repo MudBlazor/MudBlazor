@@ -1036,6 +1036,136 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Leaving a field that updates while typing keeps the digits its Format hides when nothing was typed (#10225).
+        /// </summary>
+        [TestCase(true, 0, false)]
+        [TestCase(true, 0, true)]
+        [TestCase(false, 300, false)]
+        public async Task NumericField_WithFormat_BlurWithoutTyping_KeepsValue(bool immediate, double debounceInterval, bool readOnly)
+        {
+            var changes = new List<double>();
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(x => x.Immediate, immediate)
+                .Add(x => x.DebounceInterval, debounceInterval)
+                .Add(x => x.ReadOnly, readOnly)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Format, "N2")
+                .Add(x => x.Value, 1.2345)
+                .Add(x => x.ValueChanged, value => { changes.Add(value); }));
+
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadText.Should().Be("1.23");
+            comp.Instance.ReadValue.Should().Be(1.2345);
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A typed value keeps the digits its Format hides after leaving the field, and after passing through it again (#10225).
+        /// </summary>
+        [Test]
+        public async Task NumericField_Immediate_WithFormat_KeepsTypedValueAcrossBlurs()
+        {
+            var comp = Context.Render<NumericFieldCultureTest>();
+
+            await comp.Find("#immediate").KeyDownAsync(new KeyboardEventArgs { Key = "5" });
+            await comp.Find("#immediate").InputAsync("1.2345");
+
+            for (var i = 0; i < 2; i++)
+            {
+                await comp.Find("#immediate").BlurAsync();
+
+                comp.Find("#immediate").GetAttribute("value").Should().Be("1.23");
+                comp.Instance.FieldImmediate.Value.Should().Be(1.2345);
+            }
+        }
+
+        /// <summary>
+        /// Leaving a debounced field stores the text typed before the interval elapsed, even when it matches how the old value was displayed.
+        /// </summary>
+        [Test]
+        public async Task NumericField_Debounced_WithFormat_BlurStoresPendingTextThatMatchesOldDisplay()
+        {
+            Context.AddFakeTimeProvider();
+
+            // OnlyValidateIfDirty skips validation on this blur, which would otherwise store the pending text first.
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 300)
+                .Add(x => x.OnlyValidateIfDirty, true)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Format, "N2")
+                .Add(x => x.Value, 1.2345));
+
+            await comp.Find("input").InputAsync("1.2");
+            await comp.Find("input").InputAsync("1.23");
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadValue.Should().Be(1.23);
+        }
+
+        /// <summary>
+        /// Leaving a field that updates while typing still applies Max to a value set from code, even when a custom validation replaces the built-in range check.
+        /// </summary>
+        [Test]
+        public async Task NumericField_Immediate_BlurWithoutTyping_AppliesMax()
+        {
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(x => x.Immediate, true)
+                .Add(x => x.Validation, new Func<double, bool>(_ => true))
+                .Add(x => x.Max, 100)
+                .Add(x => x.Value, 150));
+
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadValue.Should().Be(100);
+            comp.Instance.ReadText.Should().Be("100");
+        }
+
+        /// <summary>
+        /// Leaving a field keeps the digits its Format hides when the value was stepped after invalid text, and the conversion error is cleared.
+        /// </summary>
+        [Test]
+        public async Task NumericField_Immediate_WithFormat_BlurKeepsValueSteppedAfterInvalidText()
+        {
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(x => x.Immediate, true)
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.Format, "N2")
+                .Add(x => x.Step, 1.2345));
+
+            await comp.Find("input").InputAsync("abc");
+            await comp.InvokeAsync(comp.Instance.Increment);
+            comp.Instance.ConversionError.Should().BeTrue();
+
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadText.Should().Be("1.23");
+            comp.Instance.ReadValue.Should().Be(1.2345);
+            comp.Instance.ConversionError.Should().BeFalse();
+            comp.Instance.HasErrors.Should().BeFalse();
+            comp.Markup.Should().NotContain("Not a valid number");
+        }
+
+        /// <summary>
+        /// The error for invalid text stays visible when the field is left again without typing.
+        /// </summary>
+        [Test]
+        public async Task NumericField_Immediate_WithFormat_InvalidTextErrorStaysAcrossBlurs()
+        {
+            var comp = Context.Render<MudNumericField<double?>>(parameters => parameters
+                .Add(x => x.Immediate, true)
+                .Add(x => x.Format, "N2")
+                .Add(x => x.Value, 1.2345));
+
+            await comp.Find("input").InputAsync("abc");
+            await comp.Find("input").BlurAsync();
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ReadValue.Should().BeNull();
+            comp.Markup.Should().Contain("Not a valid number");
+        }
+
+        /// <summary>
         /// Testing that <see cref="MudBaseInput{T}.EffectiveImmediate"/> reflects the Immediate and Debounce state of this component.
         /// </summary>
         /// <remarks>Added for <a href="https://github.com/MudBlazor/MudBlazor/pull/13610">PR #13610</a></remarks>
@@ -1395,6 +1525,52 @@ namespace MudBlazor.UnitTests.Components
             // e.g. 1.00222222 (one comma something in en-US) turns into 100.222.222 (hundred million something in de-DE)
             timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
             comp.WaitForAssertion(() => numericField.ReadText.Should().Be(comp.Instance.Value.ToString(comp.Instance.Format, comp.Instance.Culture)));
+        }
+
+        /// <summary>
+        /// Blurring a debounced numeric field with OnlyValidateIfDirty flushes the value via UpdateValuePropertyAsync(true), cancelling the pending debounce so the text formats on blur and no stale commit fires later (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        public async Task DebouncedNumericField_OnlyValidateIfDirty_BlurFlushesAndCancelsPendingDebounce()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+
+            var comp = Context.Render<MudNumericField<double>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnlyValidateIfDirty, true)
+                .Add(p => p.Format, "F2")
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+            var numericField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("42");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                var syncContext = SynchronizationContext.Current;
+                SynchronizationContext.SetSynchronizationContext(null);
+                try
+                {
+                    timeProvider.Advance(TimeSpan.FromMilliseconds(300));
+                }
+                finally
+                {
+                    SynchronizationContext.SetSynchronizationContext(syncContext);
+                }
+
+                return comp.Find("input").BlurAsync();
+            });
+
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            numericField.ReadValue.Should().Be(42d);
+            numericField.ReadText.Should().Be("42.00");
+            elapsedTexts.Should().BeEmpty();
         }
 
         /// <summary>

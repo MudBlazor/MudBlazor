@@ -81,7 +81,7 @@ namespace MudBlazor
         /// Gets the result of closing the dialog.
         /// </summary>
         /// <typeparam name="T">The type of value to return.</typeparam>
-        /// <returns>The results of closing the dialog.</returns>
+        /// <returns>The data the dialog was closed with, or the default value of <c>T</c> if there is none, such as after canceling, or if it can't be cast.</returns>
         Task<T?> GetReturnValueAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>();
     }
 }

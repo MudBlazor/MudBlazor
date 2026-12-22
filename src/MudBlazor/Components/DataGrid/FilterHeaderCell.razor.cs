@@ -75,7 +75,7 @@ namespace MudBlazor
         }
 
         private string? valueString => fieldType.IsString && Column.FilterContext.FilterDefinition?.Value is not null ? (string)Column.FilterContext.FilterDefinition.Value : default;
-        private double? valueNumber => fieldType.IsNumber ? (double?)Column.FilterContext.FilterDefinition?.Value : default;
+        private double? valueNumber => fieldType.IsNumber ? Filter<T>.ToNumberValue(Column.FilterContext.FilterDefinition?.Value) : default;
         private bool? valueBool => fieldType.IsBoolean && Column.FilterContext.FilterDefinition?.Value is not null ? (bool?)Column.FilterContext.FilterDefinition.Value : default;
         private Enum? valueEnum => fieldType.IsEnum && Column.FilterContext.FilterDefinition?.Value is not null ? (Enum)Column.FilterContext.FilterDefinition.Value : default;
         private IReadOnlyCollection<Enum?>? valueEnums => Filter<T>.ToEnumValues(Column.FilterContext.FilterDefinition?.Value);

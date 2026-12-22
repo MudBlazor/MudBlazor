@@ -1,21 +1,33 @@
-﻿@namespace MudBlazor.Docs.Examples
+﻿@using MudBlazor.Charts
 
-<MudPaper Class="doc-section-component-container mx-8">
-    <MudChart T="double" ChartType="ChartType.Rose" ChartSeries="@_series" ChartOptions="@_options" Width="100%" Height="400px" ChartLabels="@_labels" />
-</MudPaper>
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Rose" ChartSeries="@_series" ChartLabels="@_labels"
+          ChartOptions="@_options" @bind-SelectedIndex="_selectedIndex" Width="100%" Height="360px" />
+
+<MudStack Row="true" Justify="Justify.Center" Class="mt-3">
+    <MudText Typo="Typo.body2">
+        Selected sector: @(_selectedIndex >= 0 && _selectedIndex < _labels.Length ? _labels[_selectedIndex] : "None")
+    </MudText>
+</MudStack>
 
 @code {
-    private List<ChartSeries<double>> _series = new List<ChartSeries<double>>()
-    {
-        new ChartSeries<double>() { Name = "Sales Q1", Data = new double[] { 10, 40, 20, 30 } },
-        new ChartSeries<double>() { Name = "Sales Q2", Data = new double[] { 15, 35, 25, 35 } }
-    };
-    private string[] _labels = { "Product A", "Product B", "Product C", "Product D" };
-    private RoseChartOptions _options = new RoseChartOptions
+    private int _selectedIndex = -1;
+
+    private readonly string[] _labels = ["Cloud", "Enterprise", "Support", "Training"];
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Q1 Revenue", Data = new double[] { 32, 44, 21, 14 } },
+        new() { Name = "Q2 Revenue", Data = new double[] { 38, 48, 25, 18 } },
+    ];
+
+    private readonly RoseChartOptions _options = new()
     {
         AngleOffset = 90,
-        ScaleFactor = 1.0,
+        ScaleFactor = 0.95,
         ShowAsPercentage = true,
-        AggregationOption = Charts.AggregationOption.GroupByDataSet
+        ShowValues = true,
+        AggregationOption = AggregationOption.GroupByDataSet,
     };
 }

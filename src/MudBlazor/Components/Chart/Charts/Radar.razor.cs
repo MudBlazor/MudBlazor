@@ -34,6 +34,18 @@ public partial class Radar<T> : MudRadialChartBase<T, RadarChartOptions> where T
         base.OnInitialized();
     }
 
+    protected override void OnParametersSet()
+    {
+        base.OnParametersSet();
+
+        // The browser doesn't raise mouseout for an element that is removed, so a hovered marker that is gone is cleared here.
+        if (_hoveredSegment is SvgPathPoint hovered
+            && !_paths.OfType<SvgPolygon>().Any(x => x.Index == hovered.Index && hovered.PointIndex < x.Points.Count))
+        {
+            OnSegmentMouseOut();
+        }
+    }
+
     public override void RebuildChart()
     {
         _paths.Clear();

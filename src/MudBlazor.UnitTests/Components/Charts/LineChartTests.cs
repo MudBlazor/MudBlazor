@@ -327,6 +327,72 @@ namespace MudBlazor.UnitTests.Charts
             areaPaths[0].GetAttribute("fill-opacity").Should().Be("0.4");
         }
 
+        /// <summary>
+        /// The area of a series with negative values is filled up to the 0 grid line.
+        /// </summary>
+        [TestCase(InterpolationOption.Straight)]
+        [TestCase(InterpolationOption.NaturalSpline)]
+        public void LineChart_AreaWithNegativeValues_EndsAtZeroGridLine(InterpolationOption interpolation)
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Line)
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Profit", Data = new double[] { 12, -7, 25, -33 } }])
+                .Add(p => p.ChartOptions, new LineChartOptions { LineDisplayType = LineDisplayType.Area, InterpolationOption = interpolation }));
+
+            GetAreaBaseline(comp).Should().Be(GetZeroGridLineY(comp));
+        }
+
+        /// <summary>
+        /// The area of an overlay is filled up to the 0 grid line of the chart below it.
+        /// </summary>
+        [Test]
+        public async Task LineChart_OverlayAreaOnNegativeValues_EndsAtZeroGridLine()
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Profit", Data = new double[] { 60, -45, 30 } }])
+                .AddChildContent<Line<double>>(overlay => overlay
+                    .Add(p => p.ChartSeries, [new ChartSeries<double> { Name = "Average", Data = new double[] { 12, -7, 25 } }])
+                    .Add(p => p.ChartOptions, new LineChartOptions { LineDisplayType = LineDisplayType.Area })));
+            await comp.InvokeAsync(comp.FindComponent<Bar<double>>().Instance.RebuildChart);
+
+            GetAreaBaseline(comp).Should().Be(GetZeroGridLineY(comp));
+        }
+
+        /// <summary>
+        /// A smoothed series clamped to zero keeps its values when another series is negative.
+        /// </summary>
+        [Test]
+        public void LineChart_ClampToZeroBesideNegativeSeries_KeepsPositiveValues()
+        {
+            IReadOnlyList<string> GetMarkers(bool clampToZero) => Context.Render<MudChart<double>>(parameters => parameters
+                    .Add(p => p.ChartType, ChartType.Line)
+                    .Add(p => p.ChartSeries,
+                    [
+                        new ChartSeries<double> { Name = "Sales", Data = new double[] { 20, 35, 30, 45 } },
+                        new ChartSeries<double> { Name = "Profit", Data = new double[] { 5, -10, -20, 10 } }
+                    ])
+                    .Add(p => p.ChartOptions, new LineChartOptions { ClampToZero = clampToZero, InterpolationOption = InterpolationOption.NaturalSpline }))
+                .FindAll("circle.mud-chart-point").Select(x => x.GetAttribute("cy")!).ToList();
+
+            GetMarkers(clampToZero: true).Should().Equal(GetMarkers(clampToZero: false));
+        }
+
+        /// <summary>
+        /// Gets the height at which the filled area ends, from the point its path draws below or above the last reading.
+        /// </summary>
+        private static string GetAreaBaseline(IRenderedComponent<MudChart<double>> comp) =>
+            comp.FindAll("path.mud-chart-line").Select(x => x.GetAttribute("d")!).Single(d => d.EndsWith(" Z")).Split(' ')[^5];
+
+        /// <summary>
+        /// Gets the height of the grid line labeled 0.
+        /// </summary>
+        private static string GetZeroGridLineY(IRenderedComponent<MudChart<double>> comp)
+        {
+            var zeroIndex = comp.FindAll("g.mud-charts-yaxis text").Select(x => x.TextContent).ToList().IndexOf("0");
+            return comp.FindAll("g.mud-charts-gridlines-yaxis path")[zeroIndex].GetAttribute("d")!.Split(' ')[2];
+        }
+
         [TestCase(true, 6)]
         [TestCase(false, 0)]
         public void LineChart_ShowToolTips_GatesDataPointCircles(bool showToolTips, int expectedCircles)
@@ -391,6 +457,163 @@ namespace MudBlazor.UnitTests.Charts
             // Mousing out clears the hovered state.
             await comp.FindAll("circle.mud-chart-point")[0].MouseOutAsync(new());
             comp.FindAll("path.mud-chart-serie-hovered").Count.Should().Be(0, "mousing out clears the hovered state");
+        }
+
+        /// <summary>
+        /// The legend checkbox of an overlay series hides and shows only that series.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendCheckboxTogglesItsOwnSeries()
+        {
+            var overlay = new List<ChartSeries<double>>
+            {
+                new() { Name = "Target", Data = new double[] { 50, 60, 40 } },
+                new() { Name = "Average", Data = new double[] { 70, 80, 90 } }
+            };
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.StackedBar)
+                .Add(p => p.CanHideSeries, true)
+                .Add(p => p.ChartSeries, [new() { Name = "Sales", Data = new double[] { 100, 120, 90 } }])
+                .AddChildContent<Line<double>>(line => line
+                    .Add(p => p.ChartSeries, overlay)
+                    .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = ["#111111", "#222222"] })));
+
+            // Without the browser's size measurements, the outer chart has to rebuild once to pick up its overlay.
+            await comp.InvokeAsync(() => comp.FindComponent<StackedBar<double>>().Instance.RebuildChart());
+
+            string[] LineColors() => comp.FindAll("path.mud-chart-line").Select(line => line.GetAttribute("stroke")!).ToArray();
+            LineColors().Should().Equal("#111111", "#222222");
+
+            // The first checkbox belongs to the bars.
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(false);
+            LineColors().Should().Equal("#222222");
+            overlay.Select(series => series.Visible).Should().Equal(false, true);
+
+            await comp.FindAll(".mud-checkbox-input")[2].ChangeAsync(false);
+            LineColors().Should().BeEmpty();
+
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(true);
+            LineColors().Should().Equal("#111111");
+            overlay.Select(series => series.Visible).Should().Equal(true, false);
+        }
+
+        /// <summary>
+        /// When bars and an overlay line share a series, the line's legend checkbox hides both and unchecks both.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendCheckboxUpdatesBarsSharingTheSeries()
+        {
+            var sales = new List<ChartSeries<double>> { new() { Name = "Sales", Data = new double[] { 100, 120, 90 } } };
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.CanHideSeries, true)
+                .Add(p => p.ChartSeries, sales)
+                .AddChildContent<Line<double>>(line => line.Add(p => p.ChartSeries, sales)));
+            await comp.InvokeAsync(() => comp.FindComponent<Bar<double>>().Instance.RebuildChart());
+
+            await comp.FindAll(".mud-checkbox-input")[1].ChangeAsync(false);
+
+            comp.FindAll("path.mud-chart-bar, path.mud-chart-line").Should().BeEmpty();
+            comp.FindAll(".mud-checkbox-input").Select(checkbox => checkbox.IsChecked()).Should().Equal(false, false);
+        }
+
+        /// <summary>
+        /// The legend marks bars and overlay lines with the colors they are drawn in, however many colors each palette has.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendUsesTheDrawnColors([Values] bool canHideSeries, [Values(0, 1, 2, 5)] int barColors, [Values(0, 1, 3, 5)] int lineColors)
+        {
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.CanHideSeries, canHideSeries)
+                .Add(p => p.ChartOptions, new BarChartOptions { ChartPalette = Enumerable.Range(0, barColors).Select(i => $"#B{i}B{i}B{i}").ToArray() })
+                .Add(p => p.ChartSeries, [new() { Name = "Coffee", Data = new double[] { 100 } }, new() { Name = "Tea", Data = new double[] { 120 } }])
+                .AddChildContent<Line<double>>(line => line
+                    .Add(p => p.ChartSeries, [new() { Name = "Target", Data = new double[] { 50, 60 } }, new() { Name = "Average", Data = new double[] { 70, 80 } }, new() { Name = "Last year", Data = new double[] { 90, 85 } }])
+                    .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = Enumerable.Range(0, lineColors).Select(i => $"#A{i}A{i}A{i}").ToArray() })));
+            await comp.InvokeAsync(() => comp.FindComponent<Bar<double>>().Instance.RebuildChart());
+
+            var drawn = comp.FindAll("path.mud-chart-bar, path.mud-chart-line").Select(path => path.GetAttribute("stroke")!).ToArray();
+            var legend = comp.FindAll(".mud-chart-legend-marker, .mud-chart-legend-checkbox").Select(entry => entry.GetAttribute("style")!.Split(':')[1].Trim(' ', ';'));
+
+            drawn.Should().HaveCount(5);
+            legend.Should().Equal(drawn);
+        }
+
+        /// <summary>
+        /// The legend shows an overlay's new colors, names and visibility in the same render that draws them.
+        /// </summary>
+        [Test]
+        public async Task OverlayLegendFollowsNewOverlayParameters()
+        {
+            var mainRebuilds = 0;
+            var barOptions = new BarChartOptions { YAxisToStringFunc = value => { mainRebuilds += value == 0 ? 1 : 0; return $"{value}"; } };
+            var comp = Context.Render<MudChart<double>>(parameters => parameters
+                .Add(p => p.ChartType, ChartType.Bar)
+                .Add(p => p.CanHideSeries, true)
+                .Add(p => p.ChartOptions, barOptions)
+                .Add(p => p.ChartSeries, [new() { Name = "Coffee", Data = new double[] { 100 } }]));
+
+            Task SetOverlayAsync(string[] palette, params (string Name, bool Visible)[] series) => comp.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent<Line<double>>(line => line
+                    .Add(p => p.ChartSeries, series.Select(x => new ChartSeries<double> { Name = x.Name, Visible = x.Visible, Data = new double[] { 50, 60 } }).ToList())
+                    .Add(p => p.ChartOptions, new LineChartOptions { ChartPalette = palette })));
+            string[] Legend() => comp.FindAll(".mud-chart-legend-checkbox").Skip(1)
+                .Select(entry => $"{entry.TextContent.Trim()} {entry.GetAttribute("style")!.Split(' ')[1]} {entry.QuerySelector("input")!.IsChecked()}").ToArray();
+
+            // The main chart lists an overlay that was added later from the second render on.
+            await SetOverlayAsync(["#111111"], ("Target", true));
+            await SetOverlayAsync(["#111111"], ("Target", true));
+            Legend().Should().Equal("Target #111111; True");
+
+            await SetOverlayAsync(["#222222"], ("Target", true));
+            Legend().Should().Equal("Target #222222; True");
+
+            await SetOverlayAsync(["#222222"], ("Goal", true));
+            Legend().Should().Equal("Goal #222222; True");
+
+            await SetOverlayAsync(["#222222"], ("Goal", false));
+            Legend().Should().Equal("Goal #222222; False");
+
+            await SetOverlayAsync(["#222222"], ("Goal", false), ("Average", true));
+            Legend().Should().Equal("Goal #222222; False", "Average #222222; True");
+
+            // New objects that look the same in the legend don't draw the main chart twice.
+            mainRebuilds = 0;
+            await SetOverlayAsync(["#222222"], ("Goal", false), ("Average", true));
+            mainRebuilds.Should().Be(1);
+
+            // A hidden legend has nothing to catch up with.
+            mainRebuilds = 0;
+            barOptions.ShowLegend = false;
+            await SetOverlayAsync(["#333333"], ("Target", true));
+            mainRebuilds.Should().Be(1);
+        }
+
+        /// <summary>
+        /// Changing the chart type together with the overlay doesn't rebuild the old chart, which can't read the new data.
+        /// </summary>
+        [Test]
+        public async Task ChangingChartTypeAndOverlayLeavesTheOldChartAlone()
+        {
+            static void AddTarget(ComponentParameterCollectionBuilder<MudChart<double>> parameters, string name) => parameters
+                .AddChildContent<Line<double>>(line => line.Add(p => p.ChartSeries, [new() { Name = name, Data = new double[] { 5, 8 } }]));
+
+            var comp = Context.Render<MudChart<double>>(parameters =>
+            {
+                parameters.Add(p => p.ChartType, ChartType.ScatterPlot).Add(p => p.ChartSeries, [new() { Name = "Sales", Data = new (double, double)[] { (1, 5), (2, 8) } }]);
+                AddTarget(parameters, "Target");
+            });
+            await comp.SetParametersAndRenderAsync(parameters => AddTarget(parameters, "Target"));
+            comp.FindAll(".mud-chart-legend-item").Should().HaveCount(2);
+
+            await comp.SetParametersAndRenderAsync(parameters =>
+            {
+                parameters.Add(p => p.ChartType, ChartType.Line).Add(p => p.ChartSeries, [new() { Name = "Sales", Data = new double[] { 5, 8 } }]);
+                AddTarget(parameters, "Goal");
+            });
+
+            comp.FindAll("path.mud-chart-line").Should().NotBeEmpty();
         }
 
         /// <summary>

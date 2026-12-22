@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class SwitchTest : BunitTest
+    public class SwitchTests : BunitTest
     {
         [Test]
         public async Task Switch_KeyboardNavigation()

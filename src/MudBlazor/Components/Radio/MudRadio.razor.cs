@@ -21,7 +21,8 @@ namespace MudBlazor
     {
         private IMudRadioGroup? _parent;
         private readonly string _elementId = Identifier.Create("radio");
-        private readonly string _ariaId = Identifier.Create("radio-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("radio-aria-");
 
         public MudRadio()
         {

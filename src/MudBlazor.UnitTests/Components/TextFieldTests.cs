@@ -145,6 +145,25 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A DateTimeOffset field without a Format accepts an edit to the text it displays instead of showing a conversion error.
+        /// </summary>
+        [Test]
+        public async Task TextField_DateTimeOffset_WithoutFormat_AcceptsEditedText()
+        {
+            var bound = new DateTimeOffset(2025, 11, 30, 13, 45, 12, TimeSpan.FromHours(2));
+            var comp = Context.Render<MudTextField<DateTimeOffset>>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Bind(x => x.Value, bound, v => bound = v));
+
+            comp.Find("input").GetAttribute("value").Should().Be("11/30/2025 13:45:12 +02:00");
+            await comp.Find("input").ChangeAsync("11/30/2025 14:50:12 +02:00");
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ConversionError.Should().BeFalse();
+            bound.Should().BeExactly(new DateTimeOffset(2025, 11, 30, 14, 50, 12, TimeSpan.FromHours(2)));
+        }
+
+        /// <summary>
         /// After ResetValidationAsync, blurring an empty required field must re-run validation and show the required error again (#11503).
         /// </summary>
         [Test]
@@ -1778,14 +1797,213 @@ namespace MudBlazor.UnitTests.Components
             // while typing after the format change, the uncommitted text is retained
             textField.ReadText.Should().Be(currentText);
 
-            // once the final debounce occurs, both value and text are reset because the typed text
-            // defines an invalid DateTime, now rendered with the new Format
+            // once the final debounce occurs, the value resets to default because the typed text defines an invalid DateTime,
+            // while the unparsable text stays visible alongside the conversion error (#7518)
             timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
             comp.WaitForAssertion(() =>
             {
                 textField.ReadValue.Should().Be(expectedFinalDateTime);
-                textField.ReadText.Should().Be(expectedFinalDateTime.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
+                textField.ConversionError.Should().BeTrue();
+                textField.ReadText.Should().Be(currentText);
             });
+
+            // entering a valid date in the updated format clears the conversion error and formats with the new Format
+            var validDate = new DateTime(2024, 8, 15);
+            var validTimers = timeProvider.TimersCreated;
+            // The previous commit can still be re-rendering off the test thread, which replaces the input's event handler.
+            // Looking up the input and dispatching on the renderer makes the two atomic.
+            await comp.InvokeAsync(() => comp.Find("input").InputAsync(new ChangeEventArgs { Value = validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture) }));
+            await timeProvider.WaitForTimerAsync(validTimers);
+            timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
+            comp.WaitForAssertion(() =>
+            {
+                textField.ConversionError.Should().BeFalse();
+                textField.ReadValue.Should().Be(validDate);
+                textField.ReadText.Should().Be(validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
+            });
+        }
+
+        /// <summary>
+        /// Advances the fake clock with no ambient synchronization context so InvokeAsync enqueues behind the active dispatcher turn.
+        /// </summary>
+        private static void AdvanceOffSynchronizationContext(TimerTrackingFakeTimeProvider timeProvider, TimeSpan delta)
+        {
+            var syncContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                timeProvider.Advance(delta);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(syncContext);
+            }
+        }
+
+        /// <summary>
+        /// When a busy Interactive Server circuit runs blur after the debounce timer elapses but before the queued commit runs on the dispatcher, blur flushes the pending text instead of validating stale Value and clearing the input (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        public async Task DebouncedTextField_BlurBeforeQueuedCommitRuns_PreservesTypedTextAndValidates()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+
+            var comp = Context.Render<DebouncedTextFieldRerenderTest>();
+            var textField = comp.FindComponent<MudTextField<string>>().Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("user@example.com");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                // Hold the renderer synchronization context while the debounce interval expires off-context.
+                // This queues OnDebouncedUpdateAsync behind this turn, matching a busy Interactive Server circuit.
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
+
+                return comp.Find("input").BlurAsync();
+            });
+
+            // Drain any stale queued OnDebouncedUpdateAsync work item so its generation guard runs before assertions.
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            await comp.WaitForAssertionAsync(() =>
+            {
+                comp.Find("input").GetAttribute("value").Should().Be("user@example.com");
+                comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
+                textField.HasErrors.Should().BeFalse();
+                comp.Instance.Value.Should().Be("user@example.com");
+            });
+        }
+
+        /// <summary>
+        /// When a parent re-render runs on a busy circuit after the debounce timer elapses but before the queued commit executes on the dispatcher, the pending text is preserved until the queued commit runs (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        [CancelAfter(5000)]
+        public async Task DebouncedTextField_RerenderBeforeQueuedCommitRuns_PreservesTypedTextAndCommits()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Value, null)
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.Label, "Initial")
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("user@example.com");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+
+                // Force SetParametersAsync with unchanged Value while the queued commit is still waiting on the dispatcher.
+                return comp.SetParametersAndRenderAsync(parameters => parameters
+                    .Add(p => p.Value, null)
+                    .Add(p => p.Label, "Updated"));
+            });
+
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadText.Should().Be("user@example.com");
+            textField.ReadValue.Should().Be("user@example.com");
+            elapsedTexts.Should().Equal("user@example.com");
+        }
+
+        /// <summary>
+        /// A new keystroke arriving before an already-queued debounce commit runs on the dispatcher supersedes the stale commit without clearing the new pending debounce state (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        [CancelAfter(5000)]
+        public async Task DebouncedTextField_NewInputBeforeQueuedCommitRuns_IgnoresStaleQueuedCommit()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("first");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            var nextTimers = timeProvider.TimersCreated;
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+                return comp.Find("input").InputAsync("second");
+            });
+            await timeProvider.WaitForTimerAsync(nextTimers);
+
+            // Allow any stale queued InvokeAsync work item from "first" to drain on the dispatcher.
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            textField.ReadValue.Should().BeNull();
+            textField.ReadText.Should().Be("second");
+            elapsedTexts.Should().BeEmpty();
+
+            timeProvider.Advance(TimeSpan.FromMilliseconds(300));
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadValue.Should().Be("second");
+            elapsedTexts.Should().Equal("second");
+        }
+
+        /// <summary>
+        /// Disabling DebounceInterval before an already-queued debounce commit runs commits the pending text immediately and suppresses the stale elapsed callback (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        public async Task DebouncedTextField_DisableDebounceBeforeQueuedCommitRuns_CommitsPendingText()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("pending");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+                return comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DebounceInterval, 0));
+            });
+
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            textField.ReadValue.Should().Be("pending");
+            textField.ReadText.Should().Be("pending");
+            elapsedTexts.Should().BeEmpty();
         }
 
         /// <summary>

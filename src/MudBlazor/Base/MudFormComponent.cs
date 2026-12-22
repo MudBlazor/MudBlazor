@@ -267,10 +267,23 @@ namespace MudBlazor
         private protected bool _suppressInteractionEffects;
 
         /// <summary>
+        /// Whether a <see cref="SuppressInteractionEffectsWhileAsync"/> sync is running.
+        /// </summary>
+        /// <remarks>
+        /// Derived inputs check this before they mark this component <see cref="Touched"/> or call <see cref="FieldChanged"/>.
+        /// </remarks>
+        protected bool InteractionEffectsSuppressed => _suppressInteractionEffects;
+
+        /// <summary>
         /// Runs a programmatic or parameter-driven value/text sync without marking this component
         /// <see cref="Touched"/> or firing <see cref="FieldChanged"/> - those reflect user interaction only.
         /// </summary>
-        private protected async Task SuppressInteractionEffectsWhileAsync(Func<Task> synchronize)
+        /// <remarks>
+        /// Await the returned task.
+        /// The suppression is restored when <paramref name="synchronize"/> completes, so a sync that is not awaited can swallow a concurrent user interaction.
+        /// </remarks>
+        /// <param name="synchronize">The value or text sync to run.</param>
+        protected async Task SuppressInteractionEffectsWhileAsync(Func<Task> synchronize)
         {
             var previous = _suppressInteractionEffects;
             _suppressInteractionEffects = true;

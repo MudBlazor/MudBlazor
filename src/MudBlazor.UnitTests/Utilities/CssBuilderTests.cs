@@ -333,5 +333,146 @@ namespace UtilityTests
             cssBuilder.Should().Be(expected);
         }
 
+        /// <summary>
+        /// Verifies that interpolated classes append directly into the builder with proper spacing.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Interpolated_String_Appends_Correctly()
+        {
+            var color = "primary";
+            var elevation = 4;
+
+            var result = new CssBuilder("mud-root")
+                .AddClass($"mud-{color}-text")
+                .AddClass($"mud-elevation-{elevation}")
+                .Build();
+
+            result.Should().Be("mud-root mud-primary-text mud-elevation-4");
+        }
+
+        /// <summary>
+        /// Verifies that conditional interpolated classes do not evaluate their expressions when the condition is false.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Conditional_Interpolated_String_ShortCircuits_When_False()
+        {
+            var evaluated = false;
+            string GetSuffix()
+            {
+                evaluated = true;
+                return "evaluated";
+            }
+
+            var result = new CssBuilder("mud-root")
+                .AddClass(false, $"mud-{GetSuffix()}")
+                .AddClass(true, $"mud-active-{1}")
+                .Build();
+
+            evaluated.Should().BeFalse();
+            result.Should().Be("mud-root mud-active-1");
+        }
+
+        /// <summary>
+        /// Verifies that null or empty class values do not introduce extra spaces between classes.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Null_Or_Empty_Does_Not_Add_Extra_Spaces()
+        {
+            var result = new CssBuilder("first")
+                .AddClass((string?)null)
+                .AddClass(string.Empty)
+                .AddClass("second")
+                .AddClass((string?)null)
+                .Build();
+
+            result.Should().Be("first second");
+        }
+
+        [Test]
+        public void AddClass_With_Null_Before_AddValue_Does_Not_Insert_Separator()
+        {
+            var result = new CssBuilder("first")
+                .AddClass((string?)null)
+                .AddValue("second")
+                .Build();
+
+            result.Should().Be("firstsecond");
+        }
+
+        /// <summary>
+        /// Verifies that an empty object formatted inside an interpolated class does not add a stray space.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Interpolated_Empty_Object_Does_Not_Add_Extra_Space()
+        {
+            object empty = string.Empty;
+
+            var result = new CssBuilder("a")
+                .AddClass($"{empty}")
+                .AddClass("b")
+                .Build();
+
+            result.Should().Be("a b");
+        }
+
+        /// <summary>
+        /// Verifies that interpolated classes support format specifiers and discarded return values.
+        /// </summary>
+        [Test]
+        public void AddClass_With_Interpolated_Format_And_Discarded_Return_Appends_Correctly()
+        {
+            var builder = new CssBuilder("a");
+            builder.AddClass($"val-{42:D4}");
+            builder.AddClass(true, $"step-{3}");
+            builder.AddClass(false, $"skip-{9}");
+
+            builder.Build().Should().Be("a val-0042 step-3");
+        }
+
+        [Test]
+        public void AddClass_InterpolatedSpans_SkipEmptyValues()
+        {
+            var result = new CssBuilder("first")
+                .AddClass($"{ReadOnlySpan<char>.Empty}")
+                .AddClass($"{"second".AsSpan()}")
+                .Build();
+
+            result.Should().Be("first second");
+        }
+
+        [Test]
+        public void AddClass_InterpolatedValues_RespectNullAndLongFormats()
+        {
+            int? absent = null;
+            long number = 42;
+            long zero = 0;
+            string? missing = null;
+            var result = new CssBuilder("first")
+                .AddClass($"{missing}")
+                .AddClass($"{zero:##}")
+                .AddClass($"{absent}")
+                .AddClass($"{absent:D2}")
+                .AddClass($"{number}")
+                .AddClass($"{number:D80}")
+                .Build();
+
+            result.Should().Be("first 42 " + number.ToString("D80"));
+        }
+
+        private sealed class FormattedClass : IFormattable
+        {
+            public override string ToString() => "raw";
+            public string ToString(string? format, IFormatProvider? provider) => format ?? "default";
+        }
+
+        [Test]
+        public void AddClass_InterpolatedFormattable_MatchesStringInterpolation()
+        {
+            var value = new FormattedClass();
+            var expected = $"{value} {value:custom}";
+            var result = new CssBuilder().AddClass($"{value}").AddClass($"{value:custom}").Build();
+
+            result.Should().Be(expected);
+        }
     }
 }

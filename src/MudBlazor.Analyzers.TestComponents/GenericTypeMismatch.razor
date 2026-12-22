@@ -1,0 +1,142 @@
+@using MudBlazor
+
+@* MudSelect<int?> with MudSelectItem<int> *@
+<MudSelect T="int?" @bind-Value="_nullableInt">
+    <MudSelectItem Value="1">One</MudSelectItem>
+    <MudSelectItem T="int?" Value="2">Two</MudSelectItem>
+</MudSelect>
+
+@* Both parent and child inferred via TypeInference *@
+<MudSelect @bind-Value="_nullableInt">
+    <MudSelectItem Value="1">Inferred</MudSelectItem>
+</MudSelect>
+
+@* Derived non-generic child inside MudSelect<int?> *@
+<MudSelect T="int?" @bind-Value="_nullableInt">
+    <IntSelectItem Value="1">Derived</IntSelectItem>
+</MudSelect>
+
+@* @if and @foreach nested inside parent *@
+<MudRadioGroup T="int?" @bind-Value="_nullableInt">
+    @if (_showItems)
+    {
+        @foreach (var n in _numbers)
+        {
+            <MudRadio Value="@n">@n</MudRadio>
+        }
+    }
+    <MudRadio T="int?" Value="2">Two</MudRadio>
+</MudRadioGroup>
+
+@* MudChipSet<int?> with MudChip<int> *@
+<MudChipSet T="int?" @bind-SelectedValue="_nullableInt">
+    <MudChip Value="1">One</MudChip>
+    <MudChip T="int?" Value="2">Two</MudChip>
+</MudChipSet>
+
+@* MudList<string> with MudListItem<int>, plus valid nested MudList<int> *@
+<MudList T="string">
+    <MudListItem Value="1">Mismatch</MudListItem>
+    <MudListItem T="string" Value="@("ok")">
+        <NestedList>
+            <MudList T="int">
+                <MudListItem Value="42">Nested match</MudListItem>
+            </MudList>
+        </NestedList>
+    </MudListItem>
+</MudList>
+
+@* MudToggleGroup<int?> with MudToggleItem<int> *@
+<MudToggleGroup T="int?" @bind-Value="_nullableInt">
+    <MudToggleItem Value="1">One</MudToggleItem>
+    <MudToggleItem T="int?" Value="2">Two</MudToggleItem>
+</MudToggleGroup>
+
+@* MudTreeView<int?> with MudTreeViewItem<int> *@
+<MudTreeView T="int?">
+    <MudTreeViewItem Value="1" Text="One" />
+    <MudTreeViewItem T="int?" Value="2" Text="Two" />
+</MudTreeView>
+
+@* MudDropContainer<string> with MudDropZone<int> *@
+<MudDropContainer T="string" Items="_dropItems" ItemsSelector="@((item, zone) => true)">
+    <ChildContent>
+        <MudDropZone T="int" Identifier="zone-1" />
+        <MudDropZone T="string" Identifier="zone-2" />
+    </ChildContent>
+</MudDropContainer>
+
+@* MudDataGrid<RowItem> with TemplateColumn<OtherRowItem> *@
+<MudDataGrid T="RowItem" Items="_rows">
+    <Columns>
+        <TemplateColumn T="OtherRowItem" Title="Bad" />
+        <PropertyColumn Property="x => x.Name" />
+    </Columns>
+</MudDataGrid>
+
+@* Valid: string? bound variable with MudSelectItem<string> (same CLR type) *@
+<MudSelect @bind-Value="_nullableString">
+    <MudSelectItem T="string" Value="@("a")">A</MudSelectItem>
+</MudSelect>
+
+@* Valid: nested MudDropContainer where inner MudDropZone<string> binds to outer MudDropContainer<string> *@
+<MudDropContainer T="string" Items="_dropItems" ItemsSelector="@((item, zone) => true)">
+    <ChildContent>
+        <MudDropContainer T="RowItem" Items="_rows" ItemsSelector="@((item, zone) => true)">
+            <ItemRenderer>
+                <MudDropZone T="string" Identifier="@context.Name" />
+            </ItemRenderer>
+        </MudDropContainer>
+    </ChildContent>
+</MudDropContainer>
+
+@* Suppressed via #pragma warning disable MUD0004 *@
+@{
+#pragma warning disable MUD0004
+}
+<MudSelect T="int?" @bind-Value="_nullableInt">
+    <MudSelectItem Value="1">Suppressed</MudSelectItem>
+</MudSelect>
+@{
+#pragma warning restore MUD0004
+}
+
+<MudSelect T="int?">
+    <MudStack>
+        <MudSelectItem Value="3">After restore</MudSelectItem>
+    </MudStack>
+    <GenericSelectWrapper TItem="int">
+        <MudSelectItem Value="4">Uses the wrapper's select</MudSelectItem>
+    </GenericSelectWrapper>
+    <GenericSelectWrapper DefaultItem="1">
+        <MudSelectItem Value="5">Uses the inferred wrapper's select</MudSelectItem>
+    </GenericSelectWrapper>
+</MudSelect>
+
+<MudList T="int">
+    <MudMenu>
+        <MudListItem T="object">Uses the menu's list</MudListItem>
+    </MudMenu>
+</MudList>
+
+<MudSelect Value="@((Left: 1, Right: 2))">
+    <MudSelectItem Value="@((X: 1, Y: 2))">Same tuple type</MudSelectItem>
+</MudSelect>
+
+<MudRadioGroup T="int">
+    <MudRadioGroup T="int?">
+        <MudRadio Value="1">Nearest group wins</MudRadio>
+    </MudRadioGroup>
+</MudRadioGroup>
+
+@code {
+    private bool _showItems = true;
+    private readonly int[] _numbers = [1, 2];
+    private int? _nullableInt;
+    private string? _nullableString;
+    private readonly List<string> _dropItems = ["a"];
+    private readonly List<RowItem> _rows = [new("Alpha")];
+
+    public sealed record RowItem(string Name);
+    public sealed record OtherRowItem(string Name);
+}

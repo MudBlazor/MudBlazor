@@ -69,7 +69,7 @@ namespace MudBlazor
         /// The secondary text displayed.
         /// </summary>
         /// <remarks>
-        /// This text is displayed under <see cref="Text"/>, in a smaller size.
+        /// This text is displayed under <see cref="Text"/> or <see cref="ChildContent"/>, in a smaller size.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.List.Behavior)]

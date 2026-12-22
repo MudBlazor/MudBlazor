@@ -218,10 +218,26 @@ namespace MudBlazor
             }
             else
             {
-                var snackbarsToRemove = ShownSnackbars.Where(s => s.State.Options.CloseAfterNavigation).ToArray();
-                foreach (var snackbar in snackbarsToRemove)
+                Snackbar[] snackbars;
+                _snackBarLock.EnterWriteLock();
+                try
                 {
-                    Remove(snackbar);
+                    snackbars = _snackBarList.Where(snackbar => snackbar.State.Options.CloseAfterNavigation).ToArray();
+                    foreach (var snackbar in snackbars)
+                    {
+                        snackbar.OnClose -= Remove;
+                        snackbar.Dispose();
+                        _snackBarList.Remove(snackbar);
+                    }
+                }
+                finally
+                {
+                    _snackBarLock.ExitWriteLock();
+                }
+
+                if (snackbars.Length > 0)
+                {
+                    OnSnackbarsUpdated?.Invoke();
                 }
             }
         }

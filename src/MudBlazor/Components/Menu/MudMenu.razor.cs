@@ -399,6 +399,10 @@ namespace MudBlazor
         /// </summary>
         private string? GetAriaControls() => _openState.Value ? _listId : null;
 
+        // WebKit focuses a clicked button only if it has a tabindex, and the open menu gets its first key from the focused button.
+        // A disabled button can't be focused, so focus traps must not find a tabindex on it.
+        private string? GetActivatorTabIndex() => Disabled || ParentDisabled ? null : "0";
+
         /// <summary>
         /// Gets the transition duration for the popover, using dense menus to disable animations.
         /// </summary>
@@ -435,6 +439,9 @@ namespace MudBlazor
         /// </summary>
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
+
+        [CascadingParameter(Name = "ParentDisabled")]
+        private bool ParentDisabled { get; set; }
 
         protected bool GetActivatorHidden() => ActivatorContent is null && string.IsNullOrWhiteSpace(Label) && string.IsNullOrWhiteSpace(Icon);
 
@@ -967,9 +974,9 @@ namespace MudBlazor
                         {
                             await submenu.OpenSubMenuAsync(EventArgs.Empty);
                         }
-                        else
+                        else if (!menuItem.GetDisabled())
                         {
-                            await menuItem.OnClick.InvokeAsync();
+                            await menuItem.OnClick.InvokeAsync(new MouseEventArgs());
                         }
                         break;
 
@@ -1114,7 +1121,12 @@ namespace MudBlazor
                 // The popover has not been placed yet, so letting the browser scroll to the item would jump the page.
                 if (_lastInteractionWasKeyboard && _menuItems.Count > 0)
                 {
-                    _focusedIndex = 0;
+                    // An arrow key may have moved to an item while the container was being focused.
+                    if (_focusedIndex == -1)
+                    {
+                        _focusedIndex = 0;
+                    }
+
                     await FocusItemAsync(_focusedIndex, preventScroll: true);
                 }
             }
@@ -1265,7 +1277,10 @@ namespace MudBlazor
                 }
                 else if (e.Key == "ArrowUp")
                 {
-                    _focusedIndex = _menuItems.Count - 1;
+                    // A submenu's activator item registers too, after the other items, so count only the submenu itself.
+                    // A submenu without an activator item can't be focused.
+                    var activators = _menuItems.OfType<MudMenu>().Select(x => x._menuItemActivator).ToList<object?>();
+                    _focusedIndex = _menuItems.FindLastIndex(x => x is MudMenu menu ? menu._menuItemActivator is not null : !activators.Contains(x));
                     _ = InvokeAsync(() => FocusItemAsync(_focusedIndex));
                 }
             }

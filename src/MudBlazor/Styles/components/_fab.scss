@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-fab {
   padding: 0;
@@ -66,7 +66,7 @@
     box-shadow: none;
   }
 
-  &.mud-focus-visible {
+  &:focus-visible {
     box-shadow: none;
   }
 

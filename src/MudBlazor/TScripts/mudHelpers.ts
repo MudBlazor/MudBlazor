@@ -187,15 +187,19 @@ export function mudObserveElementSize(dotNetReference: DotNet.DotNetObject, elem
     const throttledNotify = (width: number, height: number) => {
         const timestamp = Date.now();
         const timeSinceLast = timestamp - lastNotifiedTime;
+
+        // Every size replaces a scheduled one, whose timer can be overdue and would otherwise report the earlier size last.
+        if (scheduledCall !== null) {
+            clearTimeout(scheduledCall);
+            scheduledCall = null;
+        }
+
         if (timeSinceLast >= debounceMillis) {
             // Enough time has passed, notify immediately.
             lastNotifiedTime = timestamp;
             notify(width, height, timestamp);
         } else {
             // Otherwise, schedule a notification after the remaining delay.
-            if (scheduledCall !== null) {
-                clearTimeout(scheduledCall);
-            }
             scheduledCall = setTimeout(() => {
                 lastNotifiedTime = Date.now();
                 scheduledCall = null;

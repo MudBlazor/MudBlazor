@@ -1,0 +1,14 @@
+﻿<MudForm ValidationDelay="0">
+    <MudTextField T="int?" Label="Age" Value="_age" ValueChanged="v => _age = v ?? 0" />
+</MudForm>
+<span id="age">@_age</span>
+
+@code {
+    private int? _age = 5;
+
+    public void SetAge(int? age)
+    {
+        _age = age;
+        StateHasChanged();
+    }
+}

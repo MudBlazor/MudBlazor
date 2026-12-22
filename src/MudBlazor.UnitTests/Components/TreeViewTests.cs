@@ -665,6 +665,60 @@ namespace MudBlazor.UnitTests.Components
             categoriesNode.Children.Should().Contain(e => e.Text.Equals("Social") && !e.Visible);
         }
 
+        /// <summary>
+        /// Verifies that FilterIncludesChildren keeps the children of a matching item visible (#10906).
+        /// </summary>
+        [Test]
+        public void TreeViewFilterFunc_FilterIncludesChildren_KeepsChildrenOfMatch()
+        {
+            // Arrange and act
+            var searchPhrase = "Categories";
+            var comp = Context.Render<TreeViewFilterFuncTest>(element =>
+            {
+                element.Add(x => x.SearchPhrase, searchPhrase);
+                element.Add(x => x.FilterIncludesChildren, true);
+                element.Add(x => x.FilterFunc, (e) =>
+                {
+                    if (string.IsNullOrEmpty(e.Text))
+                    {
+                        return Task.FromResult(false);
+                    }
+
+                    return Task.FromResult(e.Text.Contains(searchPhrase, StringComparison.OrdinalIgnoreCase));
+                });
+            });
+
+            // Assert that the element "Trash" is invisible
+            comp.Instance.Items.Should().Contain(e => e.Text.Equals("Trash") && !e.Visible);
+
+            // Assert that the element "Categories" is visible and expanded
+            comp.Instance.Items.Should().Contain(e => e.Text.Equals("Categories") && e.Visible && e.Expanded);
+
+            // Assert that the element "Social" is visible although it does not match
+            var categoriesNode = comp.Instance.Items.ElementAt(1);
+            categoriesNode.Children.Should().Contain(e => e.Text.Equals("Social") && e.Visible);
+        }
+
+        /// <summary>
+        /// Verifies that without FilterIncludesChildren the children are filtered before their parent, so its filter sees their new visibility.
+        /// </summary>
+        [Test]
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TreeViewFilterFunc_FiltersChildrenBeforeParent(bool virtualize)
+        {
+            // "Categories" matches only when one of its children was hidden by the current filter
+            var comp = Context.Render<TreeViewFilterFuncTest>(element =>
+            {
+                element.Add(x => x.Virtualize, virtualize);
+                element.Add(x => x.FilterFunc, e => Task.FromResult(e.Text == "Categories" && e.Children!.Any(c => !c.Visible)));
+            });
+
+            var categoriesNode = comp.Instance.Items.ElementAt(1);
+            categoriesNode.Visible.Should().BeTrue();
+            categoriesNode.Children.Should().Contain(e => e.Text.Equals("Social") && !e.Visible);
+        }
+
         [Test]
         public void TreeViewFilterFunc_FindChildElement()
         {

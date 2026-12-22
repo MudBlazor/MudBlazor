@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class SwipeTest : BunitTest
+    public class SwipeTests : BunitTest
     {
         [Test]
         public async Task Swipe_1()
@@ -45,6 +45,32 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.Instance.SwipeDirection.Should().Be(SwipeDirection.TopToBottom));
             await comp.WaitForAssertionAsync(() => comp.Instance.SwipeDelta.Should().Be(-200));
+        }
+
+        /// <summary>
+        /// A swipe started while the handler of the previous swipe is still running raises <see cref="MudSwipeArea.OnSwipeEnd"/> too.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Swipe_StartedWhileHandlerIsRunning_RaisesOnSwipeEnd()
+        {
+            var handler = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var directions = new List<SwipeDirection>();
+            var comp = Context.Render<MudSwipeArea>(parameters => parameters
+                .Add(p => p.OnSwipeEnd, (SwipeEventArgs e) =>
+                {
+                    directions.Add(e.SwipeDirection);
+                    return handler.Task;
+                }));
+
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 200 });
+            var firstSwipe = comp.Find(".mud-swipearea").PointerUpAsync(new PointerEventArgs { ClientX = 0 });
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 0 });
+            handler.SetResult();
+            await firstSwipe.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            await comp.Find(".mud-swipearea").PointerUpAsync(new PointerEventArgs { ClientX = 200 });
+
+            directions.Should().Equal(SwipeDirection.RightToLeft, SwipeDirection.LeftToRight);
         }
 
         [Test]

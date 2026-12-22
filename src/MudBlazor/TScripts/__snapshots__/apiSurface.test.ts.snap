@@ -106,7 +106,6 @@ exports[`window API surface is unchanged 1`] = `
     "_shouldIgnorePointerEvent": "function(2)",
     "cancelListener": "function(1)",
     "dispose": "function(0)",
-    "dotnet": "null",
     "listenForPointerEvents": "function(3)",
     "logger": "function(0)",
     "pointerDownHandler": "function(1)",

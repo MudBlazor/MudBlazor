@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-button-group-root {
   border-radius: var(--mud-default-borderradius);
@@ -292,6 +292,18 @@
 
     &:focus-visible, &:active {
       box-shadow: var(--mud-elevation-4);
+    }
+  }
+
+  &.mud-button-group-disable-elevation .mud-button-root {
+    @media(hover: hover) and (pointer: fine) {
+      &:hover {
+        box-shadow: none;
+      }
+    }
+
+    &:focus-visible, &:active {
+      box-shadow: none;
     }
   }
 
