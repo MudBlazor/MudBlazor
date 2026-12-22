@@ -2,45 +2,34 @@
 
 @namespace MudBlazor.Docs.Examples
 
-<MudPaper Class="doc-section-component-container">
-    <MudChart T="int" ChartType="ChartType.Sankey" Width="650px" Height="350px" ChartSeries="@_series"/>
-</MudPaper>
+<MudChart T="int" ChartType="ChartType.Sankey" Width="100%" Height="350px" ChartSeries="@_series" />
 
 @code {
-
-    private List<ChartSeries<int>> _series = new()
-    {
+    private readonly List<ChartSeries<int>> _series =
+    [
         new()
-        { 
-            Name = "Income Flow", 
-            Data = new List<SankeyEdge<int>> 
+        {
+            Name = "Monthly Budget",
+            Data = new List<SankeyEdge<int>>
             {
-                //Income
                 new("Income", "Expenses", 2800),
-                new("Income", "Savings", 400),
+                new("Income", "Savings", 600),
 
-                // Expenses
-                new("Expenses", "Housing", 1200),
-                new("Expenses", "Food", 500),
-                new("Expenses", "Insurance", 250),
-                new("Expenses", "Mobility", 125),
-                new("Expenses", "Travel", 425),
+                new("Expenses", "Housing", 1300),
+                new("Expenses", "Food", 550),
+                new("Expenses", "Insurance", 300),
+                new("Expenses", "Transport", 350),
                 new("Expenses", "Leisure", 300),
-                // Savings
-                new("Savings", "Interest", 10),
-                new("Savings", "Stocks", 390),
 
-                // Housing
-                new("Housing", "Rent", 950),
-                new("Housing", "Other", 250),
-                // Insurance
-                new("Insurance", "Home insurance", 50),
-                new("Insurance", "Car insurance", 75),
-                new("Insurance", "Health insurance", 125),
-                // Travel
-                new("Travel", "Car", 300),
-                new("Travel", "Public transport", 125),
+                new("Savings", "Index Funds", 450),
+                new("Savings", "Emergency Fund", 150),
+
+                new("Housing", "Rent", 1050),
+                new("Housing", "Utilities", 250),
+
+                new("Transport", "Transit Pass", 140),
+                new("Transport", "Fuel & Maintenance", 210),
             },
         }
-    };
+    ];
 }
