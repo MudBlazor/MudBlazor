@@ -26,7 +26,7 @@
                 <MudSpacer />
                 @if (Commit is not null)
                 {
-                    <MudLink Href="@($"https://github.com/MudBlazor/MudBlazor/commit/{Commit}")" Class="d-none d-sm-inline mx-3">MudBlazor @Commit[..7]</MudLink>
+                    <MudText Typo="Typo.body1" Class="d-none d-sm-inline mx-3">@Commit[..7]</MudText>
                 }
                 <MudText Typo="Typo.body1">Powered by .NET @Environment.Version.ToString()</MudText>
             </MudToolBar>

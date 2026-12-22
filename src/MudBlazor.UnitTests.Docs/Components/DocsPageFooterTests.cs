@@ -25,7 +25,7 @@ public sealed class DocsPageFooterTests
     [TestCase("1.0.0")]
     [TestCase("1.0.0+local")]
     [TestCase("1.0.0+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
-    public void OmitsLinkWithoutACommit(string version)
+    public void ReturnsNullWithoutACommit(string version)
     {
         DocsPage.GetCommit(version).Should().BeNull();
     }
