@@ -6,7 +6,7 @@
     <InputContent>
         <label class="@LabelClassname" style="@Style" id="@_elementId" @onkeydown="@HandleKeyDownAsync" @onclick:stopPropagation="@StopClickPropagation">
             <span class="@IconClassname">
-                <input aria-labelledby="@(string.IsNullOrWhiteSpace(AriaLabel) ? null : _ariaId)" aria-describedby="@(GroupHasErrors ? GroupErrorId : null)" @attributes="GetInputAttributes()" type="radio" class="mud-radio-input" checked="@Checked" name="@GroupName" disabled="@GetDisabledState()" @onclick:preventDefault="@GetReadOnlyState()" @onclick="OnClickAsync" />
+                <input aria-labelledby="@(string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaId)" aria-describedby="@(GroupHasErrors ? GroupErrorId : null)" @attributes="GetInputAttributes()" type="radio" class="mud-radio-input" checked="@Checked" name="@GroupName" disabled="@GetDisabledState()" @onclick:preventDefault="@GetReadOnlyState()" @onclick="OnClickAsync" />
                 <MudIcon Disabled="@Disabled" Icon="@GetIcon()" Color="HasErrors ? Color.Error : Color.Inherit" Size="@Size" />
             </span>
             @if (!string.IsNullOrEmpty(Label))
@@ -21,7 +21,7 @@
             }
             @if (AriaLabel is not null)
             {
-                <span id="@_ariaId" class="mud-sr-only">
+                <span id="@AriaId" class="mud-sr-only">
                     @AriaLabel
                 </span>
             }

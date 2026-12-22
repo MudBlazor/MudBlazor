@@ -133,6 +133,7 @@ If `src/.editorconfig` changed, format the whole tree with `dotnet format src --
 - A handler bound in a component's markup re-renders that component after it runs. Wrap handlers that only forward an event or rarely change state in `this.AsNonRenderingEventHandler(...)` (`EventUtil`), and render explicitly when they do change state.
 - A child re-renders whenever its parent does if any parameter has a type Blazor doesn't treat as immutable, such as a collection, tuple, delegate, `RenderFragment`, or any class, even when the same instance is passed again. Prefer strings, primitives, and enums for parameters that change rarely.
 - Use `default` for an absent `EventCallback`, not `EventCallback.Empty`. `Empty` holds a no-op delegate, so Blazor still attaches a DOM listener, and on Blazor Server every such event costs a round trip.
+- Generate fallback element IDs lazily (`_id ??= Identifier.Create(...)`) rather than in field initializers when the ID is only used conditionally or can be overridden via `UserAttributes`.
 
 ### Root element
 - A library component renders its own root element. Do not wrap it in `MudElement`; that is a public component for consumers, and inside the library it costs a second component per instance for one tag. See [Avoid thousands of component instances](https://learn.microsoft.com/aspnet/core/blazor/performance/rendering#avoid-thousands-of-component-instances).
