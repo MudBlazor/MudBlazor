@@ -180,28 +180,47 @@ namespace MudBlazor
         /// </summary>
         protected bool ActivatesSubMenu => Class?.Contains("mud-menu-sub-menu-activator") == true;
 
-        protected internal async Task OnClickHandlerAsync(MouseEventArgs ev)
+        protected internal Task OnClickHandlerAsync(MouseEventArgs ev) => ActivateAsync(ev, fromKeyboard: false);
+
+        internal Task OnKeyboardActivationAsync() => ActivateAsync(new MouseEventArgs(), fromKeyboard: true);
+
+        private async Task ActivateAsync(MouseEventArgs ev, bool fromKeyboard)
         {
             if (GetDisabled())
             {
                 return;
             }
 
-            // Invoke the user's handler first, before navigating or closing the menu.
-            if (OnClick.HasDelegate)
-            {
-                await OnClick.InvokeAsync(ev);
-            }
+            var pendingMenu = AutoClose && OnClick.HasDelegate ? ParentMenu?.GetRootMenu() : null;
+            if (pendingMenu is not null && !pendingMenu.TryBeginItemClick())
+                return;
 
-            // Manual navigation is only required when the target is empty and a forced reload is necessary; all other scenarios are managed by the HTML anchor.
-            if (ForceLoad && !string.IsNullOrEmpty(Href) && string.IsNullOrEmpty(Target))
+            try
             {
-                UriHelper.NavigateTo(Href, forceLoad: ForceLoad);
-            }
+                if (OnClick.HasDelegate)
+                {
+                    // Let the activation key finish before an action moves focus into a new dialog.
+                    // Run pointer callbacks directly to preserve user activation for browser APIs.
+                    if (pendingMenu is not null && fromKeyboard)
+                        await Task.Yield();
 
-            if (AutoClose && ParentMenu is not null)
+                    await OnClick.InvokeAsync(ev);
+                }
+
+                // Manual navigation is only required when the target is empty and a forced reload is necessary; all other scenarios are managed by the HTML anchor.
+                if (ForceLoad && !string.IsNullOrEmpty(Href) && string.IsNullOrEmpty(Target))
+                {
+                    UriHelper.NavigateTo(Href, forceLoad: ForceLoad);
+                }
+
+                if (AutoClose && ParentMenu is not null)
+                {
+                    await ParentMenu.CloseAllMenusAsync();
+                }
+            }
+            finally
             {
-                await ParentMenu.CloseAllMenusAsync();
+                pendingMenu?.EndItemClick();
             }
         }
 
