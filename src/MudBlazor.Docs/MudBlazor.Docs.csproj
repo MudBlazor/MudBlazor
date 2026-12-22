@@ -7,17 +7,6 @@
     <EnumGenerator_ForceInternal>true</EnumGenerator_ForceInternal>
   </PropertyGroup>
 
-  <!-- A manual redeploy can check out a different tag from the ref that started the workflow. -->
-  <Target Name="GetDocsBuild" BeforeTargets="GetAssemblyAttributes" DependsOnTargets="InitializeSourceControlInformation">
-    <Exec Condition="'$(GITHUB_ACTIONS)' == 'true'" Command="git tag --points-at HEAD --list &quot;v[0-9]*.[0-9]*.[0-9]*&quot;" ConsoleToMSBuild="true">
-      <Output TaskParameter="ConsoleOutput" PropertyName="DocsReleaseTag" />
-    </Exec>
-    <ItemGroup>
-      <AssemblyMetadata Include="MudBlazorBuild" Value="$(DocsReleaseTag)" Condition="'$(DocsReleaseTag)' != ''" />
-      <AssemblyMetadata Include="MudBlazorBuild" Value="$(SourceRevisionId)" Condition="'$(DocsReleaseTag)' == ''" />
-    </ItemGroup>
-  </Target>
-
   <!--Analyzer Config-->
   <PropertyGroup>
     <MudAllowedAttributePattern>LowerCase</MudAllowedAttributePattern>

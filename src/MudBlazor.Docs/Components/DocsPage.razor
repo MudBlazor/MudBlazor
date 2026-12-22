@@ -19,17 +19,16 @@
     }
     else
     {
-        // Leave room for the scroll-to-top button when the right drawer is hidden.
+        // Just show copyright and version
         <MudContainer MaxWidth="MaxWidth.Large">
-            <MudToolBar Gutters="false" Dense="true" WrapContent="true" Class="justify-space-between gap-x-4 pr-16 pr-lg-0">
+            <MudToolBar Gutters="false" Dense="true">
                 <MudText Typo="Typo.body1">Copyright © 2020-@DateTime.Now.Year MudBlazor</MudText>
-                <div class="d-flex flex-wrap gap-x-3">
-                    @if (BuildLink is { } link)
-                    {
-                        <MudLink Typo="Typo.body1" Href="@link.Href">@link.Text</MudLink>
-                    }
-                    <MudText Typo="Typo.body1">Powered by .NET @Environment.Version</MudText>
-                </div>
+                <MudSpacer />
+                @if (Commit is not null)
+                {
+                    <MudLink Href="@($"https://github.com/MudBlazor/MudBlazor/commit/{Commit}")" Class="d-none d-sm-inline mx-3">MudBlazor @Commit[..7]</MudLink>
+                }
+                <MudText Typo="Typo.body1">Powered by .NET @Environment.Version.ToString()</MudText>
             </MudToolBar>
         </MudContainer>
     }

@@ -19,25 +19,11 @@ namespace MudBlazor.Docs.Components
     {
         [Parameter] public bool DisplayFooter { get; set; }
 
-        private static readonly (string Text, string Href)? BuildLink = GetBuildLink(
-            typeof(DocsPage).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-                .FirstOrDefault(attribute => attribute.Key == "MudBlazorBuild")?.Value);
+        private static readonly string Commit = GetCommit(typeof(DocsPage).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
 
-        internal static (string Text, string Href)? GetBuildLink(string build)
-        {
-            const string repository = "https://github.com/MudBlazor/MudBlazor";
-            if (build is ['v', ..] && Version.TryParse(build[1..].Split('-', 2)[0], out _))
-            {
-                return ($"MudBlazor {build}", $"{repository}/releases/tag/{build}");
-            }
-
-            if (build is { Length: 40 } && build.All(char.IsAsciiHexDigit))
-            {
-                return ($"MudBlazor dev · {build[..7]}", $"{repository}/commit/{build}");
-            }
-
-            return null;
-        }
+        internal static string GetCommit(string version) =>
+            version?.Split('+') is [_, { Length: 40 } sha] && sha.All(char.IsAsciiHexDigit) ? sha : null;
 
         private Queue<DocsSectionLink> _bufferedSections = new();
         private MudPageContentNavigation _contentNavigation;

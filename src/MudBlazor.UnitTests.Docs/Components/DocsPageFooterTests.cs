@@ -14,30 +14,19 @@ namespace MudBlazor.UnitTests.Docs.Components;
 [TestFixture]
 public sealed class DocsPageFooterTests
 {
-    [TestCase("v9.17.0")]
-    [TestCase("v9.0.0-rc.1")]
-    public void ReleaseLinksToTheExactTag(string tag)
-    {
-        var link = DocsPage.GetBuildLink(tag);
-
-        link.Value.Text.Should().Be($"MudBlazor {tag}");
-        link.Value.Href.Should().Be($"https://github.com/MudBlazor/MudBlazor/releases/tag/{tag}");
-    }
-
     [Test]
-    public void DevelopmentLinkUsesTheFullCommitWithAShortLabel()
+    public void ReadsCommitFromInformationalVersion()
     {
-        var link = DocsPage.GetBuildLink("d5090e43105525ca7c15cd81ba81616cd144c59c");
-
-        link.Value.Text.Should().Be("MudBlazor dev · d5090e4");
-        link.Value.Href.Should().Be("https://github.com/MudBlazor/MudBlazor/commit/d5090e43105525ca7c15cd81ba81616cd144c59c");
+        const string commit = "d5090e43105525ca7c15cd81ba81616cd144c59c";
+        DocsPage.GetCommit($"1.0.0+{commit}").Should().Be(commit);
     }
 
     [TestCase(null)]
-    [TestCase("")]
     [TestCase("1.0.0")]
-    public void MissingSourceInformationOmitsTheLink(string build)
+    [TestCase("1.0.0+local")]
+    [TestCase("1.0.0+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")]
+    public void OmitsLinkWithoutACommit(string version)
     {
-        DocsPage.GetBuildLink(build).Should().BeNull();
+        DocsPage.GetCommit(version).Should().BeNull();
     }
 }
