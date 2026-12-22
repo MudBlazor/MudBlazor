@@ -529,6 +529,10 @@ namespace MudBlazor
         /// <summary>
         /// The currently selected value, as a string.
         /// </summary>
+        /// <remarks>
+        /// Prefer binding the picker's typed value parameter (such as <c>Date</c>, <c>DateRange</c>, <c>Time</c>, or <c>Value</c>) as the single source of truth.
+        /// Avoid setting <see cref="Text"/> alongside the typed value parameter on the same picker, as supplying both can leave the displayed text out of sync with the value.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Data)]
         public virtual string? Text

@@ -2,7 +2,7 @@
 
 <MudPaper Width="300px" Elevation="0">
     <MudStack AlignItems="AlignItems.Center">
-        <MudTextField T="string" Label="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" TextChanged="OnTextChanged" Immediate="true" Clearable="true" />
+        <MudTextField T="string" Label="Search" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" @bind-Value="_searchPhrase" @bind-Value:after="OnSearchChangedAsync" Immediate="true" Clearable="true" />
         <MudSwitch T="bool" Value="_includeChildren" ValueChanged="OnIncludeChildrenChanged" Label="Show children of matches" Color="Color.Primary" />
         <MudTreeView Items="@_treeItemData" @ref="_treeView" FilterFunc="MatchesName" FilterIncludesChildren="_includeChildren">
             <ItemTemplate>
@@ -49,11 +49,7 @@
         _treeItemData.Add(new TreeItemPresenter("History", Icons.Material.Filled.Label));
     }
 
-    private async void OnTextChanged(string searchPhrase) 
-    {
-        _searchPhrase = searchPhrase;
-        await _treeView.FilterAsync();
-    }
+    private Task OnSearchChangedAsync() => _treeView.FilterAsync();
 
     private async Task OnIncludeChildrenChanged(bool includeChildren)
     {
@@ -66,6 +62,11 @@
 
     private Task<bool> MatchesName(ITreeItemData<string> item)
     {
+        if (string.IsNullOrEmpty(_searchPhrase))
+        {
+            return Task.FromResult(true);
+        }
+
         if (string.IsNullOrEmpty(item.Text))
         {
             return Task.FromResult(false);
