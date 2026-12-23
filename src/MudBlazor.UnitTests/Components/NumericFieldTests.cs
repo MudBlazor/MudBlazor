@@ -1267,6 +1267,57 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.ReadValue.Should().Be(value);
         }
 
+        /// <summary>
+        /// A negative Step reverses Increment and Decrement and stops at Min and Max instead of jumping to the opposite one (#14600).
+        /// </summary>
+        [Test]
+        public async Task NumericField_NegativeStep_ReversesDirection()
+        {
+            await AssertNegativeStepAsync<int>(5, -1, 0, 100, 4);
+            await AssertNegativeStepAsync<int?>(5, -1, 0, 100, 4);
+            await AssertNegativeStepAsync<double>(5, -0.5, 0, 100, 4.5);
+
+            async Task AssertNegativeStepAsync<T>(T value, T step, T min, T max, T incremented)
+            {
+                var comp = Context.Render<MudNumericField<T>>(parameters => parameters
+                    .Add(x => x.Min, min)
+                    .Add(x => x.Max, max)
+                    .Add(x => x.Step, step)
+                    .Add(x => x.Value, value));
+
+                await comp.InvokeAsync(comp.Instance.Increment);
+                comp.Instance.ReadValue.Should().Be(incremented);
+                await comp.InvokeAsync(comp.Instance.Decrement);
+                comp.Instance.ReadValue.Should().Be(value);
+
+                await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, min));
+                await comp.InvokeAsync(comp.Instance.Increment);
+                comp.Instance.ReadValue.Should().Be(min);
+
+                await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, max));
+                await comp.InvokeAsync(comp.Instance.Decrement);
+                comp.Instance.ReadValue.Should().Be(max);
+            }
+        }
+
+        /// <summary>
+        /// Overflowing the numeric type with a negative Step keeps the limit that was reached (#14600).
+        /// </summary>
+        [Test]
+        public async Task NumericField_NegativeStep_OverflowKeepsReachedLimit()
+        {
+            var comp = Context.Render<MudNumericField<int>>(parameters => parameters
+                .Add(x => x.Step, -1)
+                .Add(x => x.Value, int.MinValue));
+
+            await comp.InvokeAsync(comp.Instance.Increment);
+            comp.Instance.ReadValue.Should().Be(int.MinValue);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Value, int.MaxValue));
+            await comp.InvokeAsync(comp.Instance.Decrement);
+            comp.Instance.ReadValue.Should().Be(int.MaxValue);
+        }
+
         [Test]
         public async Task NumericField_SpinButtonsShouldFocusInput()
         {
