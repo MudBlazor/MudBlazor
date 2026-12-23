@@ -1880,6 +1880,20 @@ namespace MudBlazor.UnitTests.Components
             await focus.Should().NotThrowAsync();
         }
 
+        [Test]
+        public async Task Menu_ClosedByParameter_RemovesKeySubscription()
+        {
+            var service = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var menu = Context.Render<MudMenu>(p => p.Add(x => x.Open, false));
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
+            service.ObserversCount.Should().Be(1);
+
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, false));
+
+            service.ObserversCount.Should().Be(0);
+        }
+
         /// <summary>
         /// A menu removed while open, for example by navigating away, drops its key subscription so the service no longer holds the menu (#13855).
         /// </summary>
