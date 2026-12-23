@@ -33,7 +33,7 @@ namespace MudBlazor
         private bool _collectionOpen;
         private readonly string _id = Identifier.Create();
         private ThrottleDispatcher? _throttleDispatcher;
-        private Func<PointerEventArgs, Task>? _pointerMoveHandler;
+        private EventCallback<PointerEventArgs>? _pointerMoveCallback;
         private readonly ParameterState<bool> _alphaState;
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<MudColor?> _valueState;
@@ -618,39 +618,28 @@ namespace MudBlazor
             return HandleColorOverlayClickedAsync();
         }
 
-        // A pointer moving over the spectrum without a pressed button changes nothing, so it should not render the picker.
-        // Moves during a drag still render before and after the update, as a regular handler would.
-        private EventCallback<PointerEventArgs> PointerMoveCallback =>
-            EventCallback.Factory.Create(this, _pointerMoveHandler ??= this.AsNonRenderingEventHandler<PointerEventArgs>(OnPointerMoveRenderingWhileDraggingAsync));
+        private EventCallback<PointerEventArgs> PointerMoveCallback => _pointerMoveCallback ??= CreatePointerMoveCallback();
 
-        private async Task OnPointerMoveRenderingWhileDraggingAsync(PointerEventArgs e)
+        private EventCallback<PointerEventArgs> CreatePointerMoveCallback()
         {
-            if (e.Buttons != 1 || !DragEffect)
-            {
-                return;
-            }
-
-            var task = OnPointerMoveAsync(e);
-            StateHasChanged();
-            await task;
-            StateHasChanged();
+            // Keep Blazor's normal rendering during a drag, but skip it for idle pointer moves.
+            var drag = EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync);
+            return EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<PointerEventArgs>(
+                e => e.Buttons == 1 && DragEffect && !GetReadOnlyState() ? drag.InvokeAsync(e) : Task.CompletedTask));
         }
 
         private async Task OnPointerMoveAsync(PointerEventArgs e)
         {
-            if (e.Buttons == 1 && DragEffect && !GetReadOnlyState())
-            {
-                SetSelectorBasedOnPointerEvents(e, true);
+            SetSelectorBasedOnPointerEvents(e, true);
 
-                if (_throttleDispatcher is null)
-                {
-                    // Update instantly because debounce is not enabled.
-                    await UpdateColorBaseOnSelectionAsync();
-                }
-                else
-                {
-                    await _throttleDispatcher.ThrottleAsync(() => InvokeAsync(UpdateColorBaseOnSelectionAsync));
-                }
+            if (_throttleDispatcher is null)
+            {
+                // Update instantly because debounce is not enabled.
+                await UpdateColorBaseOnSelectionAsync();
+            }
+            else
+            {
+                await _throttleDispatcher.ThrottleAsync(() => InvokeAsync(UpdateColorBaseOnSelectionAsync));
             }
         }
 

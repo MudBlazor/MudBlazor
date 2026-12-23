@@ -19,7 +19,7 @@ namespace MudBlazor
         private bool _isSwipeOnProgress;
         private bool _preventDefaultChanged;
         private ElementReference _componentRef;
-        private Func<PointerEventArgs, Task>? _pointerMoveHandler;
+        private EventCallback<PointerEventArgs>? _pointerMoveCallback;
 
         /// <summary>
         /// The content within this swipe area.
@@ -130,31 +130,18 @@ namespace MudBlazor
             _yDownway = arg.ClientY;
         }
 
-        // A pointer moving over the area without a swipe in progress changes nothing, so it should not render the area and its content.
-        // Moves during a swipe still render before and after the move, as a regular handler would.
-        private EventCallback<PointerEventArgs> PointerMoveCallback =>
-            EventCallback.Factory.Create(this, _pointerMoveHandler ??= this.AsNonRenderingEventHandler<PointerEventArgs>(OnPointerMoveRenderingWhileSwipingAsync));
+        private EventCallback<PointerEventArgs> PointerMoveCallback => _pointerMoveCallback ??= CreatePointerMoveCallback();
 
-        private async Task OnPointerMoveRenderingWhileSwipingAsync(PointerEventArgs arg)
+        private EventCallback<PointerEventArgs> CreatePointerMoveCallback()
         {
-            if (!_isSwipeOnProgress)
-            {
-                return;
-            }
-
-            var task = OnPointerMoveAsync(arg);
-            StateHasChanged();
-            await task;
-            StateHasChanged();
+            // Keep Blazor's normal rendering during a drag, but skip it for idle pointer moves.
+            var drag = EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync);
+            return EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<PointerEventArgs>(
+                e => _isSwipeOnProgress ? drag.InvokeAsync(e) : Task.CompletedTask));
         }
 
         private async Task OnPointerMoveAsync(PointerEventArgs arg)
         {
-            if (!_isSwipeOnProgress)
-            {
-                return;
-            }
-
             var xDiff = (_xDownway - arg.ClientX) ?? 0;
             var yDiff = (_yDownway - arg.ClientY) ?? 0;
 
