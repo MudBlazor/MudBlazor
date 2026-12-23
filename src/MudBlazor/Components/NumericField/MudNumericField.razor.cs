@@ -47,7 +47,7 @@ namespace MudBlazor
                 InputMode = InputMode.@decimal;
         }
 
-        private sealed record NumberTraits(T? MinValue, T? MaxValue, T? One, bool AllowsFractions, Func<T?, T?, bool, T?>? Offset, Func<T?, bool>? IsNegative);
+        private sealed record NumberTraits(T? MinValue, T? MaxValue, T? One, bool AllowsFractions, Func<T?, T?, bool, T?>? Offset, Func<T?, bool> IsNegative);
 
         [UnconditionalSuppressMessage(
             "Trimming",
@@ -58,7 +58,7 @@ namespace MudBlazor
             var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
             var interfaces = type.GetInterfaces();
             if (!Implements(typeof(IMinMaxValue<>)) || !Implements(typeof(INumberBase<>)))
-                return new NumberTraits(default, default, default, false, null, null);
+                return new NumberTraits(default, default, default, false, null, _ => false);
 
             return (NumberTraits)typeof(MudNumericField<T>)
                 .GetMethod(nameof(GetNumberTraits), BindingFlags.NonPublic | BindingFlags.Static)!
@@ -296,19 +296,22 @@ namespace MudBlazor
         /// <param name="factor">Multiplication factor (1 or -1) will be applied to the step</param>
         private async Task Change(double factor = 1)
         {
+            var increment = factor > 0;
+
             // A negative step reverses the direction, so incrementing lowers the value.
-            var raisesValue = factor > 0 != (_number.IsNegative?.Invoke(Step) ?? false);
+            if (_number.IsNegative(Step))
+                factor = -factor;
 
             try
             {
-                var nextValue = _number.Offset is null ? default : _number.Offset(ReadValue, Step, factor > 0);
+                var nextValue = _number.Offset is null ? default : _number.Offset(ReadValue, Step, increment);
 
                 // validate that the data type is a value type before we compare them
                 if (typeof(T).IsValueType && ReadValue is not null)
                 {
-                    if (raisesValue && _comparer.Compare(nextValue, ReadValue) < 0)
+                    if (factor > 0 && _comparer.Compare(nextValue, ReadValue) < 0)
                         nextValue = Max;
-                    else if (!raisesValue && _comparer.Compare(nextValue, ReadValue) > 0)
+                    else if (factor < 0 && _comparer.Compare(nextValue, ReadValue) > 0)
                         nextValue = Min;
                 }
 
@@ -317,8 +320,8 @@ namespace MudBlazor
             }
             catch (OverflowException)
             {
-                // if next value overflows the primitive type, lets set it to Min or Max depending on the direction
-                await SetValueAndUpdateTextAsync(raisesValue ? Max : Min, true);
+                // if next value overflows the primitive type, lets set it to Min or Max depending on if factor is positive or negative
+                await SetValueAndUpdateTextAsync(factor > 0 ? Max : Min, true);
             }
         }
 
