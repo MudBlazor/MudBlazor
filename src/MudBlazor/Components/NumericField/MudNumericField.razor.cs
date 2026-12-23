@@ -47,7 +47,7 @@ namespace MudBlazor
                 InputMode = InputMode.@decimal;
         }
 
-        private sealed record NumberTraits(T? MinValue, T? MaxValue, T? One, bool AllowsFractions, Func<T?, T?, bool, T?>? Offset);
+        private sealed record NumberTraits(T? MinValue, T? MaxValue, T? One, bool AllowsFractions, Func<T?, T?, bool, T?>? Offset, Func<T?, bool> IsNegative);
 
         [UnconditionalSuppressMessage(
             "Trimming",
@@ -58,7 +58,7 @@ namespace MudBlazor
             var type = Nullable.GetUnderlyingType(typeof(T)) ?? typeof(T);
             var interfaces = type.GetInterfaces();
             if (!Implements(typeof(IMinMaxValue<>)) || !Implements(typeof(INumberBase<>)))
-                return new NumberTraits(default, default, default, false, null);
+                return new NumberTraits(default, default, default, false, null, _ => false);
 
             return (NumberTraits)typeof(MudNumericField<T>)
                 .GetMethod(nameof(GetNumberTraits), BindingFlags.NonPublic | BindingFlags.Static)!
@@ -69,7 +69,7 @@ namespace MudBlazor
         }
 
         private static NumberTraits GetNumberTraits<TNumber>() where TNumber : IMinMaxValue<TNumber>, INumberBase<TNumber>
-            => new((T?)(object)TNumber.MinValue, (T?)(object)TNumber.MaxValue, (T?)(object)TNumber.One, AllowsFractions<TNumber>(), Offset<TNumber>);
+            => new((T?)(object)TNumber.MinValue, (T?)(object)TNumber.MaxValue, (T?)(object)TNumber.One, AllowsFractions<TNumber>(), Offset<TNumber>, x => TNumber.IsNegative((TNumber)(object)x!));
 
         // A type that can represent one half accepts fractional input.
         private static bool AllowsFractions<TNumber>() where TNumber : INumberBase<TNumber>
@@ -296,9 +296,15 @@ namespace MudBlazor
         /// <param name="factor">Multiplication factor (1 or -1) will be applied to the step</param>
         private async Task Change(double factor = 1)
         {
+            var increment = factor > 0;
+
+            // A negative step reverses the direction, so incrementing lowers the value.
+            if (_number.IsNegative(Step))
+                factor = -factor;
+
             try
             {
-                var nextValue = _number.Offset is null ? default : _number.Offset(ReadValue, Step, factor > 0);
+                var nextValue = _number.Offset is null ? default : _number.Offset(ReadValue, Step, increment);
 
                 // validate that the data type is a value type before we compare them
                 if (typeof(T).IsValueType && ReadValue is not null)
