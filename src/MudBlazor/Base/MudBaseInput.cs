@@ -18,7 +18,7 @@ namespace MudBlazor
         /// <remarks>
         /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change or a user edit occurs.
         /// </remarks>
-        private bool _validated;
+        private protected bool _validated;
         // Counts in-flight SetValueAndUpdateTextAsync calls so an overlapping blur (for example during an async @bind-Value:after) does not validate before the commit finishes.
         private int _pendingValueCommits;
         protected bool _isFocused;
