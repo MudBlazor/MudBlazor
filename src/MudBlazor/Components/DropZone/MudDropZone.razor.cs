@@ -219,9 +219,9 @@ namespace MudBlazor
         private async Task DropAsync()
         {
             var drop = HandleDrop();
-            // With AllowReorder false, HandleDrop clears _indices before its first await. GetItems() is synchronous
-            // and does not render; enumerating it numbers the items already in this zone. This happens before
-            // ItemDropped adds the dropped item only when Commit yields before invoking it.
+            // With AllowReorder false, HandleDrop clears _indices before its first await.
+            // GetItems() is synchronous and does not render; enumerating it numbers the items already in this zone.
+            // This happens before ItemDropped adds the dropped item only when Commit yields before invoking it.
             // An OnlyZone shows no items, so it never calls the items selector.
             if (!OnlyZone)
             {
