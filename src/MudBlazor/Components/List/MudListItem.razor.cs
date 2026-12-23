@@ -360,7 +360,7 @@ namespace MudBlazor
                             new("NumpadEnter", preventDown: "key+none")
                         ]);
 
-                    // Set before awaiting so a dispose while the subscribe is in flight still unsubscribes.
+                    // Disposal can run while the JS connection is pending.
                     _subscribedElementId = effectiveElementId;
                     await KeyInterceptorService.SubscribeAsync(effectiveElementId, options, keys => keys
                         .When(CanHandleKeys, builder => builder

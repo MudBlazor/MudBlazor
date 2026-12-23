@@ -469,7 +469,7 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         var needsKeyInterceptor = CanHandleKeys() && (IsButton || IsClosable);
         if (needsKeyInterceptor && !_hasKeyInterceptorSubscription)
         {
-            // Set before awaiting so a dispose while the subscribe is in flight still unsubscribes.
+            // Disposal can run while the JS connection is pending.
             _hasKeyInterceptorSubscription = true;
             await SubscribeToKeyInterceptorAsync();
         }
