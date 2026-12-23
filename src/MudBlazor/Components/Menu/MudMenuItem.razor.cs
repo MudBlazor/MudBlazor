@@ -149,7 +149,7 @@ namespace MudBlazor
             builder.AddAttribute(3, "href", Href);
             builder.AddAttribute(4, "target", Target);
             builder.AddAttribute(5, "role", "menuitem");
-            builder.AddMultipleAttributes(6, UserAttributes!);
+            builder.AddMultipleAttributes(6, UserAttributesOrNull!);
             builder.AddAttribute(7, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickHandlerAsync));
             builder.AddAttribute(8, "tabindex", GetDisabled() ? "-1" : "0");
             builder.AddAttribute(9, "aria-disabled", GetDisabled() ? "true" : "false");

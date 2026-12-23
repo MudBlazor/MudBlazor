@@ -234,18 +234,26 @@ namespace MudBlazor
         {
             await base.OnBlurredAsync(obj);
 
-            if (Immediate || DebounceInterval > 0)
+            // Text that already shows the value is not parsed, because Format can hide digits and parsing would drop them from the value (#10225).
+            // Other text still needs parsing, because blur can race with the browser's change event.
+            // So does text waiting for the debounce period, even when it matches, because the value does not include it yet.
+            var textShowsValue = string.Equals(ReadText, ConvertSet(ReadValue), StringComparison.Ordinal);
+            if (!textShowsValue || HasPendingUpdate)
             {
-                await UpdateValuePropertyAsync(true); //Required to set the value after a blur before the debounce period has elapsed
+                await UpdateValuePropertyAsync(true);
             }
-            else
+            else if (EffectiveImmediate)
             {
-                // For non-immediate, non-debounced inputs, browser onchange timing can race with blur handlers.
-                // Parse current text only when it is not already the formatted representation of the current value.
-                var formattedValueText = ConvertSet(ReadValue);
-                if (!string.Equals(ReadText, formattedValueText, StringComparison.Ordinal))
+                // An error for text that is no longer shown is stale, and a value set from code may be outside Min and Max.
+                var hadConversionError = ConversionError;
+                ResetConverterErrors();
+                await SetValueAndUpdateTextAsync(ReadValue);
+
+                // The error message stays on screen until the next validation.
+                // Invalid text leaves the default value, so any other value means the message no longer applies.
+                if (hadConversionError && !EqualityComparer<T?>.Default.Equals(ReadValue, default))
                 {
-                    await UpdateValuePropertyAsync(true);
+                    await BeginValidateAsync();
                 }
             }
 

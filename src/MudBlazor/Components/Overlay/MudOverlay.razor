@@ -18,7 +18,7 @@
 @code {
     private RenderFragment OverlayFragment => 
         @<div aria-hidden="@(ChildContent is null ? "true" : null)"
-              @attributes="UserAttributes"
+              @attributes="UserAttributesOrNull"
               id="@_elementId"
               class="@Classname"
               style="@Styles"

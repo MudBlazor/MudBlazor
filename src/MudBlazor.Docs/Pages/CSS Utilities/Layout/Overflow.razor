@@ -1,12 +1,37 @@
 ﻿@page "/utilities/overflow"
 
 <DocsPage>
-    <DocsPageHeader Title="Overflow" SubTitle="Utilities that specifies how an element handles content that is too large for the container." />
+    <DocsPageHeader Title="Overflow" SubTitle="Utilities for controlling how an element handles content that overflows its container." />
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Class Reference" HideTitle="true" />
+            <SectionHeader Title="Class reference" HideTitle="true" />
             <DocsAutoGen_Layout_Overflow/>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Basic usage" />
+            <SectionSubGroups>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Hidden and auto">
+                        <Description>Use <CodeInline>overflow-hidden</CodeInline> to clip overflowing content cleanly, or <CodeInline>overflow-auto</CodeInline> to add scrollbars only when content exceeds the container.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(OverflowBasicExample)" HighLight="overflow-hidden,overflow-auto" ShowCode="false">
+                        <OverflowBasicExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Horizontal and vertical">
+                        <Description>Target a single axis with <CodeInline>overflow-x-auto</CodeInline> for horizontally scrollable strips or <CodeInline>overflow-y-auto</CodeInline> for fixed-height vertical lists.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(OverflowAxisExample)" HighLight="overflow-x-auto,overflow-y-auto" ShowCode="false">
+                        <OverflowAxisExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+            </SectionSubGroups>
         </DocsPageSection>
 
     </DocsPageContent>

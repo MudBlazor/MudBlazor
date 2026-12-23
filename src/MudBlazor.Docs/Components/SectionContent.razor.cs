@@ -21,7 +21,7 @@ public partial class SectionContent
         new CssBuilder("docs-section-content")
             .AddClass($"outlined", Outlined && ChildContent != null)
             .AddClass($"darken", DarkenBackground)
-            .AddClass("show-code", _hasCode && ShowCode)
+            .AddClass("show-code", _hasCode && _showCode)
             .AddClass(Class)
             .Build();
     protected string ToolbarClassname =>
@@ -43,15 +43,21 @@ public partial class SectionContent
     protected string SourceClassname =>
         new CssBuilder("docs-section-source")
             .AddClass($"outlined", Outlined && ChildContent != null)
-            .AddClass("show-code", _hasCode && ShowCode)
+            .AddClass("show-code", _hasCode && _showCode)
             .Build();
 
     private readonly string _snippetId = Identifier.Create();
 
+    /// <summary>
+    /// Maximum number of displayed lines for a rendered example to expand its source code by default
+    /// when <see cref="ShowCode"/> is not explicitly specified.
+    /// </summary>
+    internal const int AutoCollapseLineThreshold = 15;
+
     [Parameter] public string Class { get; set; }
     [Parameter] public bool DarkenBackground { get; set; }
     [Parameter] public bool Outlined { get; set; } = true;
-    [Parameter] public bool ShowCode { get; set; } = true;
+    [Parameter] public bool? ShowCode { get; set; }
     [Parameter] public bool Block { get; set; }
     [Parameter] public bool FullWidth { get; set; }
     [Parameter] public string Code { get; set; }
@@ -61,6 +67,9 @@ public partial class SectionContent
     [Parameter] public bool IsApiSection { get; set; }
 
     private bool _hasCode;
+    private bool _showCode;
+    private bool _showCodeInitialized;
+    private bool? _previousShowCode;
     private bool _hasShownCode;
     private string _activeCode;
 
@@ -77,14 +86,69 @@ public partial class SectionContent
             _activeCode = Code;
         }
 
-        _hasShownCode |= _hasCode && ShowCode;
+        if (ShowCode.HasValue)
+        {
+            if (!_showCodeInitialized || _previousShowCode != ShowCode)
+            {
+                _showCode = ShowCode.Value;
+            }
+        }
+        else if (!_showCodeInitialized)
+        {
+            _showCode = ShouldExpandByDefault();
+        }
+
+        _previousShowCode = ShowCode;
+        _showCodeInitialized = true;
+        _hasShownCode |= _hasCode && _showCode;
+    }
+
+    private bool ShouldExpandByDefault()
+    {
+        if (!_hasCode)
+        {
+            return false;
+        }
+
+        if (ChildContent == null)
+        {
+            return true;
+        }
+
+        var snippet = Snippets.GetCode(_activeCode);
+        if (snippet == null)
+        {
+            return true;
+        }
+
+        return CountLines(snippet) <= AutoCollapseLineThreshold;
+    }
+
+    internal static int CountLines(string code)
+    {
+        var span = code.AsSpan().Trim();
+        if (span.IsEmpty)
+        {
+            return 0;
+        }
+
+        var lines = 1;
+        foreach (var ch in span)
+        {
+            if (ch == '\n')
+            {
+                lines++;
+            }
+        }
+
+        return lines;
     }
 
     public void OnShowCode()
     {
-        ShowCode = !ShowCode;
+        _showCode = !_showCode;
         // Keep the code in the panel so its collapse transition can finish.
-        _hasShownCode |= ShowCode;
+        _hasShownCode |= _showCode;
     }
 
     public void SetActiveCode(string value)

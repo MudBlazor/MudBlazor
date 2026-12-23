@@ -14,7 +14,8 @@ namespace MudBlazor
     public partial class MudCheckBox<T> : MudBooleanInput<T>
     {
         private readonly string _elementId = Identifier.Create("checkbox");
-        private readonly string _ariaId = Identifier.Create("cbox-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("cbox-aria-");
 
         [Inject]
         private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
@@ -33,10 +34,10 @@ namespace MudBlazor
             .Build();
 
         protected override string IconClassname => new CssBuilder("mud-button-root mud-icon-button")
-            .AddClass($"mud-{Color.ToStringFast(true)}-text", !GetDisabledState() && (UncheckedColor == null || BoolValue == true))
-            .AddClass($"mud-{UncheckedColor?.ToStringFast(true)}-text", !GetDisabledState() && UncheckedColor != null && BoolValue != true)
-            .AddClass($"hover:mud-{Color.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && (UncheckedColor == null || BoolValue == true))
-            .AddClass($"hover:mud-{UncheckedColor?.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && UncheckedColor != null && BoolValue != true)
+            .AddClass(!GetDisabledState() && (UncheckedColor == null || BoolValue == true), $"mud-{Color.ToStringFast(true)}-text")
+            .AddClass(!GetDisabledState() && UncheckedColor != null && BoolValue != true, $"mud-{UncheckedColor?.ToStringFast(true)}-text")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && (UncheckedColor == null || BoolValue == true), $"hover:mud-{Color.ToStringFast(true)}-hover")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && UncheckedColor != null && BoolValue != true, $"hover:mud-{UncheckedColor?.ToStringFast(true)}-hover")
             .AddClass($"mud-checkbox-dense", Dense)
             .AddClass($"mud-ripple mud-ripple-checkbox", Ripple && !GetReadOnlyState() && !GetDisabledState())
             .AddClass($"mud-disabled", GetDisabledState())

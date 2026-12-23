@@ -1,58 +1,43 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudPaper Class="pa-4">
-    <MudChart T="double" ChartType="ChartType.HeatMap" ChartSeries="@_series" ChartOptions="@_options"
-              ChartLabels="@_xLabels" Width="100%" Height="350px"></MudChart>
-</MudPaper>
-<MudPaper Class="pa-4 mt-2 d-flex justify-center">
-    <MudItem xs="4" Class="d-flex align-center">
-        <MudCheckBox T="bool" @bind-Value="_enableSmoothGradient" @bind-Value:after="BuildOptions" Color="Color.Primary">
-            Smooth Gradient
-        </MudCheckBox>
-    </MudItem>
-    <MudButton @onclick="RandomizeData" Variant="Variant.Filled" Class="mx-4">Randomize</MudButton>
-</MudPaper>
+<MudChart T="double" ChartType="ChartType.HeatMap" ChartSeries="@_series" ChartLabels="@_xLabels"
+          ChartOptions="@_options" Width="100%" Height="280px" />
+
+<MudStack Row="true" Justify="Justify.Center" Spacing="4" Class="mt-4" Wrap="Wrap.Wrap">
+    <MudCheckBox T="bool" @bind-Value="_enableSmoothGradient" @bind-Value:after="BuildOptions" Color="Color.Primary" Label="Smooth gradient" />
+    <MudCheckBox T="bool" @bind-Value="_showLabels" @bind-Value:after="BuildOptions" Color="Color.Primary" Label="Show cell labels" />
+    <MudCheckBox T="bool" @bind-Value="_showToolTips" @bind-Value:after="BuildOptions" Color="Color.Primary" Label="Show tooltips" />
+</MudStack>
 
 @code {
     private bool _enableSmoothGradient = true;
-    private readonly string[] _colors = ["#5AC8FA", "#34C759", "#007AFF"];
-    private List<ChartSeries<double>> _series = [];
+    private bool _showLabels = true;
+    private bool _showToolTips = true;
     private HeatMapChartOptions _options = new();
-    private string[] _xLabels = [];
+
+    private readonly string[] _xLabels = ["Mon", "Tue", "Wed", "Thu", "Fri"];
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Morning", Data = new double[] { 24.5, 38.2, 45.0, 41.8, 30.4 } },
+        new() { Name = "Midday", Data = new double[] { 62.1, 78.4, 86.7, 81.2, 69.5 } },
+        new() { Name = "Evening", Data = new double[] { 48.3, 55.9, 60.2, 57.6, 74.0 } },
+    ];
 
     protected override void OnInitialized()
     {
-        base.OnInitialized();
         BuildOptions();
-        RandomizeData();
     }
 
     private void BuildOptions()
     {
-        var options = new HeatMapChartOptions
+        _options = new HeatMapChartOptions
         {
-            ChartPalette = _colors,
-            EnableSmoothGradient = _enableSmoothGradient
+            ChartPalette = ["#5AC8FA", "#34C759", "#007AFF"],
+            EnableSmoothGradient = _enableSmoothGradient,
+            ShowLabels = _showLabels,
+            ShowToolTips = _showToolTips,
+            ValueFormatString = "F1",
         };
-        _options = options;
-    }
-
-    private void RandomizeData()
-    {
-        string[] xaxis = ["A", string.Empty, "C",];
-        var heatMapSeries = new List<ChartSeries<double>>();
-        var dataPoints = xaxis.Length;
-        foreach (var x in xaxis)
-        {
-            var data = new double[dataPoints];
-            for (int i = 0; i < dataPoints; i++)
-            {
-                data[i] = Math.Round(Random.Shared.NextDouble() * 100, 2);
-            }
-            heatMapSeries.Add(new ChartSeries<double> { Name = x, Data = data });
-        }
-        _xLabels = xaxis;
-        _series = heatMapSeries;
-        BuildOptions();
     }
 }

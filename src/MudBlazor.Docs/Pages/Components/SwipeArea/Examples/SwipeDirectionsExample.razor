@@ -1,9 +1,13 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudSwipeArea OnSwipeEnd="@(e => _swipeDirection = e.SwipeDirection)" Style="width: 100%; height: 300px; background-color:var(--mud-palette-surface)">
-    <MudText Style="user-select: none;" Typo="@Typo.body1">@_swipeDirection</MudText>
+<MudSwipeArea OnSwipeEnd="@(e => _swipeDirection = e.SwipeDirection)"
+              Class="d-flex align-center justify-center rounded border-dashed border-2 mud-border-lines-default"
+              Style="width: 100%; height: 180px; background-color: var(--mud-palette-surface);">
+    <MudText Style="user-select: none;" Typo="Typo.body1">
+        @(_swipeDirection == SwipeDirection.None ? "Swipe in any direction" : $"Swiped: {_swipeDirection}")
+    </MudText>
 </MudSwipeArea>
 
 @code {
-    private SwipeDirection _swipeDirection;
+    private SwipeDirection _swipeDirection = SwipeDirection.None;
 }

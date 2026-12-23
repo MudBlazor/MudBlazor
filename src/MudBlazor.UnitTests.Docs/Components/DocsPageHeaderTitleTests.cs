@@ -4,6 +4,7 @@
 
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -23,6 +24,20 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
     /// <summary>
     /// Verifies that component pages include Blazor and Component in the page title and render the header title as an h1 element.
     /// </summary>
+    [Test]
+    public void CanonicalUrlExcludesQueryAndFragment()
+    {
+        RegisterDocsPageServices();
+        Context.Services.GetRequiredService<NavigationManager>().NavigateTo("/components/button?utm_source=docs#loading");
+        var headOutlet = Context.Render<HeadOutlet>();
+
+        Context.Render<DocsPage>(page => page.AddChildContent<DocsPageHeader>(parameters => parameters
+            .Add(x => x.Title, "Button")));
+
+        headOutlet.Find("link[rel='canonical']").GetAttribute("href").Should().Be("https://mudblazor.com/components/button");
+        headOutlet.Find("meta[property='og:url']").GetAttribute("content").Should().Be("https://mudblazor.com/components/button");
+    }
+
     [Test]
     public void ComponentPage_IncludesBlazorAndComponentInTitleAndRendersH1()
     {
@@ -84,6 +99,20 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
             .Add(x => x.Title, "Installation")));
 
         headOutlet.Find("meta[property='og:title']").GetAttribute("content").Should().Be("Installation - MudBlazor");
+    }
+
+    [TestCase(null, "h5")]
+    [TestCase("h2", "h2")]
+    public void SectionTitleKeepsTypographyAndAnchor(string tag, string expectedTag)
+    {
+        RegisterDocsPageServices();
+
+        var page = Context.Render<DocsPage>(p => p.AddChildContent<DocsPageSection>(section =>
+            section.AddChildContent<SectionHeader>(header => header
+                .Add(x => x.Title, "Where to ask")
+                .Add(x => x.TitleTag, tag))));
+
+        page.Find($"#where-to-ask {expectedTag}.mud-typography-h5").TextContent.Trim().Should().Be("Where to ask");
     }
 
     /// <summary>

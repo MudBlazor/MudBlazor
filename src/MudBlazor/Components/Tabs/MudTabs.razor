@@ -2,7 +2,7 @@
 @inherits MudComponentBase
 @inject InternalMudLocalizer Localizer
 
-<div @attributes="UserAttributes" class="@TabsClassnames" style="@Style">
+<div @attributes="UserAttributesOrNull" class="@TabsClassnames" style="@Style">
     <CascadingValue Value="this" IsFixed="true">
         <div class="@TabBarClassnames">
             <div @ref="@_tabsInnerSize" class="mud-tabs-tabbar-inner" style="@MaxHeightStyles" id="@_elementId">

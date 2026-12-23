@@ -1,46 +1,152 @@
 ﻿@page "/mud/community/contribution"
-@using MudBlazor.Docs.Utilities
-
-<PageTitle>Contribution - MudBlazor</PageTitle>
 
 <DocsPage DisplayFooter="true">
-    <DocsPageHeader Title="Contribution" />
+    <DocsPageHeader Title="Contribution" SubTitle="Help out through bug fixes, documentation, new features, and reviews." MetaDescription="Contribute to MudBlazor with bug fixes, documentation, new features, or PR reviews. Read CONTRIBUTING.md and browse good first issues." />
     <DocsPageContent>
-        @if (string.IsNullOrEmpty(_contribution))
-        {
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-        }
-        else
-        {
-            <MudStack Spacing="2" Class="mud-typography mud-typography-body1 docs-contribution-markdown">
-                @((MarkupString)GetBody(_contribution))
-            </MudStack>
-        }
+        <MudPaper Outlined="true" Class="docs-info-hero pa-4 pa-sm-5 mb-6">
+            <MudText Typo="Typo.h6" HtmlTag="h2" Class="mb-2"><b>Welcome, contributors</b></MudText>
+            <MudText Typo="Typo.body1" Class="mb-4">
+                Whether it is your first pull request or you contribute regularly, every improvement helps. Please review our <MudLink Href="https://github.com/MudBlazor/MudBlazor/blob/dev/CODE_OF_CONDUCT.md" Target="_blank">Code of Conduct</MudLink> and the full guide in <MudLink Href="https://github.com/MudBlazor/MudBlazor/blob/dev/CONTRIBUTING.md" Target="_blank">CONTRIBUTING.md</MudLink> before getting started.
+            </MudText>
+            <div class="d-flex flex-wrap gap-3">
+                <MudButton Variant="Variant.Filled"
+                           Color="Color.Primary"
+                           DropShadow="false"
+                           Href="https://github.com/MudBlazor/MudBlazor/blob/dev/CONTRIBUTING.md"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Read CONTRIBUTING.md
+                </MudButton>
+                <MudButton Variant="Variant.Outlined"
+                           Color="Color.Primary"
+                           Href="https://github.com/MudBlazor/MudBlazor/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Good First Issues
+                </MudButton>
+                <MudButton Variant="Variant.Text"
+                           Color="Color.Default"
+                           Href="https://discord.gg/mudblazor"
+                           Target="_blank"
+                           EndIcon="@Icons.Material.Rounded.OpenInNew"
+                           Class="docs-no-text-transform">
+                    Join Discord
+                </MudButton>
+            </div>
+        </MudPaper>
+
+        <DocsPageSection>
+            <SectionHeader TitleTag="h2" Title="Ways to contribute">
+                <Description>
+                    Pick an area that fits your skills and available time.
+                </Description>
+            </SectionHeader>
+
+            <MudGrid Spacing="3" Class="mb-6">
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.BugReport" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Fix bugs</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Reproduce an issue, add a regression test, and submit a focused fix targeting <CodeInline>dev</CodeInline>.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.MenuBook" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Improve docs</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Refine component examples, clarify explanations, or expand XML API documentation.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.Widgets" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Propose features</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Open an issue first for larger changes to align on API design and accessibility.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" sm="6">
+                    <MudPaper Outlined="true" Class="docs-info-card pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <div class="docs-info-icon-badge">
+                                <MudIcon Icon="@Icons.Material.Rounded.Forum" />
+                            </div>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Review &amp; help</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Test open PRs locally or answer questions in <MudLink Href="https://github.com/MudBlazor/MudBlazor/discussions" Target="_blank">Discussions</MudLink> and <MudLink Href="https://discord.gg/mudblazor" Target="_blank">Discord</MudLink>.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader TitleTag="h2" Title="Before opening a PR">
+                <Description>
+                    A quick checklist before you push. Full details and code examples live on GitHub.
+                </Description>
+            </SectionHeader>
+
+            <MudGrid Spacing="3" Class="mb-4">
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">1</span>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Target <CodeInline>dev</CodeInline></b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Fork the repository, branch from <CodeInline>dev</CodeInline>, and keep one focused topic per pull request.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">2</span>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Verify locally</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Add unit tests for logic changes and verify visible updates in the local docs or test viewer.
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+
+                <MudItem xs="12" md="4">
+                    <MudPaper Outlined="true" Class="docs-contribution-step pa-4">
+                        <div class="d-flex align-center gap-3 mb-2">
+                            <span class="docs-contribution-step-number">3</span>
+                            <MudText Typo="Typo.subtitle1" HtmlTag="h3"><b>Follow the guide</b></MudText>
+                        </div>
+                        <MudText Typo="Typo.body2" Class="mud-text-secondary">
+                            Check <MudLink Href="https://github.com/MudBlazor/MudBlazor/blob/dev/CONTRIBUTING.md" Target="_blank">CONTRIBUTING.md</MudLink> for <CodeInline>ParameterState</CodeInline>, formatting, and AI-assisted PR guidelines (<MudLink Href="https://github.com/MudBlazor/MudBlazor/blob/dev/AGENTS.md" Target="_blank">AGENTS.md</MudLink>).
+                        </MudText>
+                    </MudPaper>
+                </MudItem>
+            </MudGrid>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>
-
-@code {
-    private string _contribution;
-
-    [Inject]
-    private HttpClient HttpClient { get; set; }
-
-    [Inject]
-    private NavigationManager NavigationManager { get; set; }
-
-    protected override async Task OnInitializedAsync()
-    {
-        var response = await HttpClient.GetAsync("https://raw.githubusercontent.com/MudBlazor/MudBlazor/dev/CONTRIBUTING.md");
-        _contribution = await response.Content.ReadAsStringAsync();
-    }
-
-    private string GetBody(string value)
-    {
-        var html = MarkdownToHtml.Parse(
-            value,
-            new Uri(NavigationManager.Uri, UriKind.RelativeOrAbsolute),
-            MarkdownToHtml.RenderMode.ContributionPageRender);
-
-        return html;
-    }
-}

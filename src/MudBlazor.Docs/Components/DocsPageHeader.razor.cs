@@ -61,6 +61,16 @@ public sealed partial class DocsPageHeader
     private string ComputedSubTitle { get; set; }
 
     /// <summary>
+    /// Plain text for search results when the introduction contains formatted content.
+    /// </summary>
+    [Parameter]
+    public string MetaDescription { get; set; }
+
+    private string PageDescription => MetaDescription ?? (IsApi && string.IsNullOrEmpty(ComputedSubTitle)
+        ? $"Browse the MudBlazor API reference for {Title}, including its public members and related types."
+        : ComputedSubTitle);
+
+    /// <summary>
     /// The description of this page.
     /// </summary>
     [Parameter]
@@ -166,6 +176,6 @@ public sealed partial class DocsPageHeader
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        return NavigationManager.Uri.Replace(NavigationManager.BaseUri, "https://mudblazor.com/");
+        return "https://mudblazor.com/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0];
     }
 }

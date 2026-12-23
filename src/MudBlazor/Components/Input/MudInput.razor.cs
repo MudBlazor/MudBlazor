@@ -275,8 +275,8 @@ namespace MudBlazor
                 attributes.TryAdd("aria-describedby", describedBy);
             }
 
-            attributes.TryAdd("aria-invalid", HasErrors.ToString().ToLowerInvariant());
-            attributes.TryAdd("aria-required", Required.ToString().ToLowerInvariant());
+            attributes.TryAdd("aria-invalid", HasErrors ? "true" : "false");
+            attributes.TryAdd("aria-required", Required ? "true" : "false");
 
             // The presenter is a div, so the native disabled attribute on the hidden input no longer
             // conveys the disabled state to assistive tech; mirror it as aria-disabled.
@@ -299,20 +299,26 @@ namespace MudBlazor
         /// It is still the element that posts the value in a native form, so it needs <c>name</c> and <c>form</c>.
         /// The explicit <c>id</c> attribute after the splat takes precedence, so keeping <c>id</c> here only preserves the previous attribute set.
         /// </remarks>
-        private Dictionary<string, object?> GetInputElementUserAttributes()
+        private Dictionary<string, object?>? GetInputElementUserAttributes()
         {
             if (InputType != InputType.Hidden || ChildContent is null)
             {
-                return UserAttributes;
+                return UserAttributesOrNull;
             }
 
-            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            if (UserAttributesOrNull is null)
+            {
+                return null;
+            }
+
+            Dictionary<string, object?>? attributes = null;
             foreach (var (key, value) in UserAttributes)
             {
                 if (string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(key, "name", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(key, "form", StringComparison.OrdinalIgnoreCase))
                 {
+                    attributes ??= new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                     attributes[key] = value;
                 }
             }

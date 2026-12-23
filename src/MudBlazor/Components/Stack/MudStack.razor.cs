@@ -21,11 +21,11 @@ public partial class MudStack : MudComponentBase
     protected string Classname =>
         new CssBuilder("d-flex")
             .AddClass(getFlexDirection())
-            .AddClass($"justify-{Justify?.ToStringFast(true)}", Justify is not null)
-            .AddClass($"align-{AlignItems?.ToStringFast(true)}", AlignItems is not null)
-            .AddClass($"flex-{Wrap?.ToStringFast(true)}", Wrap is not null)
-            .AddClass($"gap-{Spacing}", Spacing >= 0)
-            .AddClass($"flex-grow-{StretchItems?.ToStringFast(true)}", StretchItems is not null and not MudBlazor.StretchItems.None)
+            .AddClass(Justify is not null, $"justify-{Justify?.ToStringFast(true)}")
+            .AddClass(AlignItems is not null, $"align-{AlignItems?.ToStringFast(true)}")
+            .AddClass(Wrap is not null, $"flex-{Wrap?.ToStringFast(true)}")
+            .AddClass(Spacing >= 0, $"gap-{Spacing}")
+            .AddClass(StretchItems is not null and not MudBlazor.StretchItems.None, $"flex-grow-{StretchItems?.ToStringFast(true)}")
             .AddClass(Class)
             .Build();
 
@@ -192,7 +192,7 @@ public partial class MudStack : MudComponentBase
     {
         builder.OpenElement(0, HtmlTag);
         builder.AddAttribute(1, "role", Role);
-        builder.AddMultipleAttributes(2, UserAttributes!);
+        builder.AddMultipleAttributes(2, UserAttributesOrNull!);
         builder.AddAttribute(3, "class", Classname);
         builder.AddAttribute(4, "style", Style);
         builder.AddContent(5, ChildContent);

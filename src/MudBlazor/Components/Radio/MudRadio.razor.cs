@@ -21,7 +21,8 @@ namespace MudBlazor
     {
         private IMudRadioGroup? _parent;
         private readonly string _elementId = Identifier.Create("radio");
-        private readonly string _ariaId = Identifier.Create("radio-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("radio-aria-");
 
         public MudRadio()
         {
@@ -44,10 +45,10 @@ namespace MudBlazor
 
         protected override string IconClassname => new CssBuilder("mud-button-root mud-icon-button")
             .AddClass("mud-ripple mud-ripple-radio", Ripple && !GetDisabledState() && !GetReadOnlyState())
-            .AddClass($"mud-{Color.ToStringFast(true)}-text", !GetDisabledState() && (UncheckedColor == null || Checked))
-            .AddClass($"mud-{UncheckedColor?.ToStringFast(true)}-text", !GetDisabledState() && UncheckedColor != null && !Checked)
-            .AddClass($"hover:mud-{Color.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && (UncheckedColor == null || Checked))
-            .AddClass($"hover:mud-{UncheckedColor?.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && UncheckedColor != null && !Checked)
+            .AddClass(!GetDisabledState() && (UncheckedColor == null || Checked), $"mud-{Color.ToStringFast(true)}-text")
+            .AddClass(!GetDisabledState() && UncheckedColor != null && !Checked, $"mud-{UncheckedColor?.ToStringFast(true)}-text")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && (UncheckedColor == null || Checked), $"hover:mud-{Color.ToStringFast(true)}-hover")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && UncheckedColor != null && !Checked, $"hover:mud-{UncheckedColor?.ToStringFast(true)}-hover")
             .AddClass("mud-radio-dense", Dense)
             .AddClass("mud-disabled", GetDisabledState())
             .AddClass("mud-readonly", GetReadOnlyState())

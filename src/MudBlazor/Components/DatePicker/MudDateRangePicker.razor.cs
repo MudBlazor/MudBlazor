@@ -489,7 +489,7 @@ namespace MudBlazor
                 return b
                     .AddClass("mud-range")
                     .AddClass("mud-range-between")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 
@@ -532,7 +532,7 @@ namespace MudBlazor
                     .AddClass("mud-range-selection")
                     .AddClass("mud-range-selection-before", day < firstDate.Date)
                     .AddClass($"mud-range-selection-{Color.ToStringFast(true)}")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 

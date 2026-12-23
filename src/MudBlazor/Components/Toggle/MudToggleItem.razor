@@ -3,8 +3,8 @@
 @typeparam T
 
 <MudButton role="checkbox"
-           aria-checked="@(Selected.ToString().ToLowerInvariant())"
-           @attributes="UserAttributes"
+           aria-checked="@(Selected ? "true" : "false")"
+           @attributes="UserAttributesOrNull"
            Class="@Classname"
            Style="@Style"
            OnClick="HandleOnClickAsync"

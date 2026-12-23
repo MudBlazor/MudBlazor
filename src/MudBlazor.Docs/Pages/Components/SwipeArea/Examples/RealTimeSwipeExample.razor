@@ -1,29 +1,38 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudSwipeArea @ref="@_swipeArea" Class="mud-background border-dashed border-2 mud-border-primary" Style="width: 100%; height: 300px" OnSwipeMove="HandleSwipeMove" OnSwipeEnd="@Reset" OnSwipeLeave="@OnSwipeLeave">
-    <MudText Class="pa-2" Style="user-select: none;" Typo="@Typo.body1">@($"{_swipeDirection[1].ToString()} {_swipeDirection[0].ToString()}")</MudText>
-</MudSwipeArea>
+<MudStack Class="mud-width-full" Spacing="3">
+    <MudSwipeArea @ref="_swipeArea"
+                  Class="d-flex align-center justify-center rounded mud-background border-dashed border-2 mud-border-primary"
+                  Style="width: 100%; height: 200px;"
+                  OnSwipeMove="HandleSwipeMove"
+                  OnSwipeEnd="Reset"
+                  OnSwipeLeave="OnSwipeLeave">
+        <MudText Class="pa-2" Style="user-select: none;" Typo="Typo.body1">
+            @($"{_swipeDirection[1]} / {_swipeDirection[0]}")
+        </MudText>
+    </MudSwipeArea>
 
-<MudStack Class="mud-height-full mud-width-full" Row Wrap="Wrap.Wrap" Justify="Justify.Center">
-    <MudChip T="string" Style="user-select: none;" Color="Color.Primary">Left: @_leftSwipe</MudChip>
-    <MudChip T="string" Style="user-select: none;" Color="Color.Primary">Right: @_rightSwipe</MudChip>
-    <MudChip T="string" Style="user-select: none;" Color="Color.Primary">Top: @_topSwipe</MudChip>
-    <MudChip T="string" Style="user-select: none;" Color="Color.Primary">Bottom: @_bottomSwipe</MudChip>
+    <MudStack Row="true" Wrap="Wrap.Wrap" Justify="Justify.Center" Spacing="2">
+        <MudChip T="string" Style="user-select: none;" Variant="Variant.Outlined" Color="Color.Primary">Left: @_leftSwipe.ToString("F0") px</MudChip>
+        <MudChip T="string" Style="user-select: none;" Variant="Variant.Outlined" Color="Color.Primary">Right: @_rightSwipe.ToString("F0") px</MudChip>
+        <MudChip T="string" Style="user-select: none;" Variant="Variant.Outlined" Color="Color.Primary">Top: @_topSwipe.ToString("F0") px</MudChip>
+        <MudChip T="string" Style="user-select: none;" Variant="Variant.Outlined" Color="Color.Primary">Bottom: @_bottomSwipe.ToString("F0") px</MudChip>
+    </MudStack>
+    <MudText Typo="Typo.caption" Align="Align.Center">Values reset when the swipe ends or leaves the area.</MudText>
 </MudStack>
-<MudText Align="Align.Center">*Value resets if swipe goes out of area.</MudText>
 
 @code {
     private double _leftSwipe;
     private double _rightSwipe;
     private double _topSwipe;
     private double _bottomSwipe;
-    private MudSwipeArea _swipeArea = null!;
+    private MudSwipeArea _swipeArea;
     private List<SwipeDirection> _swipeDirection = [SwipeDirection.None, SwipeDirection.None];
 
     private void HandleSwipeMove(MultiDimensionSwipeEventArgs e)
     {
         _swipeDirection = [e.SwipeDirections[0], e.SwipeDirections[1]];
-        for (int i = 0; i < e.SwipeDirections.Count; i++)
+        for (var i = 0; i < e.SwipeDirections.Count; i++)
         {
             if (e.SwipeDirections[i] == SwipeDirection.LeftToRight)
             {

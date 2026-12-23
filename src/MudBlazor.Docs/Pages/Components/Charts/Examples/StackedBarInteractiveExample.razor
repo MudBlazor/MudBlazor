@@ -1,0 +1,52 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.StackedBar" ChartSeries="@_series" ChartLabels="@_xAxisLabels"
+          LegendPosition="@_legendPosition" ChartOptions="@_options" @bind-SelectedIndex="_index"
+          MatchBoundsToSize="@_matchBoundsToSize" Width="100%" Height="320px" />
+
+<MudGrid Class="mt-4" Spacing="2">
+    <MudItem xs="12" sm="6" Class="d-flex align-center">
+        <MudText Typo="Typo.body2">Selected series: @(_index < 0 ? "None" : _series[_index].Name)</MudText>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_matchBoundsToSize" Color="Color.Primary" Label="MatchBoundsToSize" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSlider @bind-Value="_options.BarWidthRatio" Min="0.1" Max="1" Step="0.1">Bar width ratio: @_options.BarWidthRatio.ToString("0.0")</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSlider @bind-Value="_options.XAxisLabelRotation" Min="0" Max="90" Step="15">Label rotation: @($"{_options.XAxisLabelRotation}°")</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSelect T="Position" Label="Legend Position" Variant="Variant.Outlined" Dense="true" @bind-Value="_legendPosition">
+            <MudSelectItem Value="Position.Bottom">Bottom</MudSelectItem>
+            <MudSelectItem Value="Position.Top">Top</MudSelectItem>
+            <MudSelectItem Value="Position.Left">Left</MudSelectItem>
+            <MudSelectItem Value="Position.Right">Right</MudSelectItem>
+            <MudSelectItem Value="Position.Start">Start</MudSelectItem>
+            <MudSelectItem Value="Position.End">End</MudSelectItem>
+        </MudSelect>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+    private bool _matchBoundsToSize;
+    private Position _legendPosition = Position.Bottom;
+
+    private readonly StackedBarChartOptions _options = new()
+    {
+        BarWidthRatio = 0.5,
+        XAxisTitle = "Month",
+        YAxisTitle = "Sales ($k)",
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "North America", Data = new double[] { 40, 32, 35, 38, 46, 52, 48, 54, 44 } },
+        new() { Name = "Europe", Data = new double[] { 19, 24, 30, 21, 28, 25, 23, 26, 31 } },
+        new() { Name = "Asia-Pacific", Data = new double[] { 8, 12, 11, 13, 14, 16, 15, 18, 17 } },
+    ];
+
+    private readonly string[] _xAxisLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
+}

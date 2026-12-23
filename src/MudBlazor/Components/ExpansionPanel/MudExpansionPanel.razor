@@ -1,7 +1,7 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" class="@Classname" style="@Style">
+<div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
     <div class="@HeaderClassname" role="button" aria-expanded="@(_expandedState.Value ? "true" : "false")" aria-controls="@_contentId" aria-disabled="@(Disabled ? "true" : null)" @onclick="ToggleExpansionAsync" tabindex="@(Disabled ? null : "0")" @onkeydown="HandleKeyDownAsync">
         <div class="mud-expand-panel-text">
             @if (TitleContent is not null)

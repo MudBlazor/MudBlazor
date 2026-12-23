@@ -17,9 +17,9 @@ internal static class MudInputCssHelper
     public static string GetClassname<T>(MudBaseInput<T> baseInput, Func<bool> shrinkWhen) =>
         new CssBuilder("mud-input")
             .AddClass($"mud-input-{baseInput.Variant.ToStringFast(true)}")
-            .AddClass($"mud-input-{baseInput.Variant.ToStringFast(true)}-with-label", !string.IsNullOrEmpty(baseInput.Label))
-            .AddClass($"mud-input-adorned-{baseInput.Adornment.ToStringFast(true)}", baseInput.Adornment != Adornment.None)
-            .AddClass($"mud-input-margin-{baseInput.Margin.ToStringFast(true)}", baseInput.Margin != Margin.None)
+            .AddClass(!string.IsNullOrEmpty(baseInput.Label), $"mud-input-{baseInput.Variant.ToStringFast(true)}-with-label")
+            .AddClass(baseInput.Adornment != Adornment.None, $"mud-input-adorned-{baseInput.Adornment.ToStringFast(true)}")
+            .AddClass(baseInput.Margin != Margin.None, $"mud-input-margin-{baseInput.Margin.ToStringFast(true)}")
             .AddClass("mud-input-underline", baseInput.Underline && baseInput.Variant != Variant.Outlined)
             .AddClass("mud-shrink", shrinkWhen)
             .AddClass("mud-disabled", baseInput.Disabled)
@@ -38,8 +38,8 @@ internal static class MudInputCssHelper
         new CssBuilder("mud-input-slot")
             .AddClass("mud-input-root")
             .AddClass($"mud-input-root-{baseInput.Variant.ToStringFast(true)}")
-            .AddClass($"mud-input-root-adorned-{baseInput.Adornment.ToStringFast(true)}", baseInput.Adornment != Adornment.None)
-            .AddClass($"mud-input-root-margin-{baseInput.Margin.ToStringFast(true)}", baseInput.Margin != Margin.None)
+            .AddClass(baseInput.Adornment != Adornment.None, $"mud-input-root-adorned-{baseInput.Adornment.ToStringFast(true)}")
+            .AddClass(baseInput.Margin != Margin.None, $"mud-input-root-margin-{baseInput.Margin.ToStringFast(true)}")
             .AddClass("mud-ltr", baseInput.GetInputType() == InputType.Email || baseInput.GetInputType() == InputType.Telephone)
             .AddClass(baseInput.Class)
             .Build();
@@ -52,7 +52,7 @@ internal static class MudInputCssHelper
     /// <returns>A set of CSS classes.</returns>
     public static string GetAdornmentClassname<T>(MudBaseInput<T> baseInput) =>
         new CssBuilder()
-            .AddClass($"mud-input-adornment-{baseInput.Adornment.ToStringFast(true)}", baseInput.Adornment != Adornment.None)
+            .AddClass(baseInput.Adornment != Adornment.None, $"mud-input-adornment-{baseInput.Adornment.ToStringFast(true)}")
             .AddClass($"mud-text", !string.IsNullOrEmpty(baseInput.AdornmentText))
             .AddClass($"mud-input-root-filled-shrink", baseInput.Variant == Variant.Filled)
             .Build();

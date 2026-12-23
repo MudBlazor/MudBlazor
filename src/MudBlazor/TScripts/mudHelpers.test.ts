@@ -98,6 +98,21 @@ test("gives a size reported within the same millisecond as the last one a later 
     expect(sizes[1]!.timestamp).toBeGreaterThan(sizes[0]!.timestamp);
 });
 
+test("does not report an earlier size after a later one when the trailing notification is overdue", () => {
+    const invokeMethodAsync = mock(async (_method: string, _size: ElementSize) => { });
+    mudObserveElementSize({ invokeMethodAsync }, renderChart().chart);
+
+    resize(100);
+    jest.advanceTimersByTime(100);
+    resize(200);
+    // A busy main thread delivers the next resize before it runs the timer that is already due.
+    jest.setSystemTime(Date.now() + 150);
+    resize(300);
+    jest.advanceTimersByTime(200);
+
+    expect(invokeMethodAsync.mock.calls.map(call => call[1].width)).toEqual([100, 300]);
+});
+
 test("disconnects observers and cancels the trailing notification on ancestor removal", async () => {
     const disconnect = spyOn(MutationObserver.prototype, "disconnect");
     const invokeMethodAsync = mock(async (_method: string, _size: ElementSize) => { });

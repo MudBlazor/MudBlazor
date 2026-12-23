@@ -8,7 +8,7 @@
     <li aria-level="@(IsVirtualizedItem ? (int?)(CurrentItemContext!.Depth + 1) : null)"
         aria-posinset="@(IsVirtualizedItem ? (int?)CurrentItemContext!.PositionInSet : null)"
         aria-setsize="@(IsVirtualizedItem ? (int?)CurrentItemContext!.SetSize : null)"
-        @attributes="UserAttributes" class="@Classname" style="@Stylename">
+        @attributes="UserAttributesOrNull" class="@Classname" style="@Stylename">
         <div class="@ContentClassname" @onclick="OnItemClickedAsync" @onclick:stopPropagation="true" @ondblclick="OnItemDoubleClickedAsync" @ondblclick:stopPropagation="true">
             @if (Content != null)
             {

@@ -15,6 +15,7 @@ namespace MudBlazor;
 internal class MudPopoverHolder : IMudPopoverHolder
 {
     private readonly TimeProvider _timeProvider;
+    private DateTimeOffset? _activationTime;
 
     /// <inheritdoc />
     public Guid Id { get; }
@@ -41,7 +42,11 @@ internal class MudPopoverHolder : IMudPopoverHolder
     public bool ShowContent { get; private set; }
 
     /// <inheritdoc />
-    public DateTime? ActivationDate { get; private set; }
+    public DateTime? ActivationDate => _activationTime is { } time
+        ? TimeZoneInfo.ConvertTime(time, _timeProvider.LocalTimeZone).DateTime
+        : null;
+
+    internal long ActivationTicks => _activationTime?.UtcTicks ?? 0;
 
     /// <inheritdoc />
     public Dictionary<string, object?> UserAttributes { get; set; } = new();
@@ -92,14 +97,7 @@ internal class MudPopoverHolder : IMudPopoverHolder
     public MudPopoverHolder SetShowContent(bool showContent)
     {
         ShowContent = showContent;
-        if (showContent)
-        {
-            ActivationDate = _timeProvider.GetLocalNow().DateTime;
-        }
-        else
-        {
-            ActivationDate = null;
-        }
+        _activationTime = showContent ? _timeProvider.GetUtcNow() : null;
 
         return this;
     }

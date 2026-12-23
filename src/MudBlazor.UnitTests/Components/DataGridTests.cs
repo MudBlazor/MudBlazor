@@ -6817,6 +6817,25 @@ namespace MudBlazor.UnitTests.Components
             Assert.DoesNotThrow(() => comp.FindComponent<MudDatePicker>());
         }
 
+        /// <summary>
+        /// Selecting All in the boolean filter row clears the column's value (#13508).
+        /// </summary>
+        [Test]
+        public async Task BooleanFilterRow_AllClearsValue()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DataGridColumnFilterRowPropertyTest>();
+            var select = comp.FindComponent<MudSelect<bool?>>();
+            select.Instance.Value.Should().BeTrue();
+
+            await select.Find(".mud-input-control").MouseDownAsync();
+            var all = provider.Find(".mud-popover-open .mud-list-item");
+            all.TextContent.Trim().Should().Be("All");
+            await all.ClickAsync();
+
+            select.Instance.Value.Should().BeNull();
+        }
+
         [Test]
         public async Task DataGridColumnFilterRowPropertyClear()
         {
