@@ -114,7 +114,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var disconnect = Context.JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
             var service = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
-            var attributes = new Dictionary<string, object> { ["id"] = "first" };
+            var attributes = new Dictionary<string, object?> { ["id"] = "first" };
             var item = Context.Render<MudListItem<string>>(p => p.Add(x => x.UserAttributes, attributes));
             service.ObserversCount.Should().Be(1);
 
