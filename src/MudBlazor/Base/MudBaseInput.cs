@@ -16,9 +16,11 @@ namespace MudBlazor
         /// Prevents validation from occurring more than once during a validation cycle.
         /// </summary>
         /// <remarks>
-        /// This field is set to <c>true</c> to prevent validation from occurring more than once during a validation cycle.  Each change in the <see cref="Value"/> will reset this field to <c>false</c>.
+        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change or a user edit occurs.
         /// </remarks>
-        private bool _validated;
+        private protected bool _validated;
+        // Counts in-flight SetValueAndUpdateTextAsync calls so an overlapping blur (for example during an async @bind-Value:after) does not validate before the commit finishes.
+        private int _pendingValueCommits;
         protected bool _isFocused;
         protected bool _forceTextUpdate;
 
@@ -516,8 +518,11 @@ namespace MudBlazor
 
             if (!OnlyValidateIfDirty || _isDirty)
             {
+                var wasTouched = Touched;
                 Touched = true;
-                if (_validated)
+                // Clearing a pre-filled Required field to empty leaves Touched false during the change validation, so blur must revalidate once Touched becomes true.
+                var needsRequiredValidation = !wasTouched && Required && !HasValue(ReadValue);
+                if (_pendingValueCommits > 0 || (_validated && !needsRequiredValidation))
                 {
                     await OnBlur.InvokeAsync(obj);
                 }
@@ -558,34 +563,50 @@ namespace MudBlazor
             _isDirty = true;
             _validated = false;
             _conversionFallbackSent = ConversionError && ValueChanged.HasDelegate;
+            _pendingValueCommits++;
 
-            // Use ParameterState to set Value instead of direct assignment
-            // This ensures proper parameter lifecycle management
-            await _valueState.SetValueAsync(value);
-
-            // If force is true but value hasn't changed, ParameterState won't fire the callback
-            // so we need to manually invoke it to maintain backward compatibility
-            if (force && !valueChanged)
+            try
             {
-                await ValueChanged.InvokeAsync(value);
-            }
+                // Use ParameterState to set Value instead of direct assignment
+                // This ensures proper parameter lifecycle management
+                await _valueState.SetValueAsync(value);
 
-            if (updateText)
-            {
-                await UpdateTextPropertyAsync(false);
-            }
+                // If force is true but value hasn't changed, ParameterState won't fire the callback
+                // so we need to manually invoke it to maintain backward compatibility
+                if (force && !valueChanged)
+                {
+                    await ValueChanged.InvokeAsync(value);
+                }
 
-            // Only user interaction notifies the form; the validation below runs either way.
-            if (!_suppressInteractionEffects)
-            {
-                FieldChanged(value);
+                if (updateText)
+                {
+                    await UpdateTextPropertyAsync(false);
+                }
+
+                // Only user interaction notifies the form; the validation below runs either way.
+                if (!_suppressInteractionEffects)
+                {
+                    FieldChanged(value);
+                }
+
+                // Skip only when an external change already validated during the awaits above.
+                if (!_validated)
+                {
+                    await BeginValidateAsync();
+                }
             }
-            await BeginValidateAsync();
+            finally
+            {
+                _pendingValueCommits--;
+            }
         }
 
         private async Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T?> arg)
         {
-            _validated = false;
+            if (!arg.IsChildOriginatedChange)
+            {
+                _validated = false;
+            }
             var wasTouched = Touched;
             var hadConversionError = false;
             var isConversionFallbackReply = _conversionFallbackSent;
@@ -866,7 +887,11 @@ namespace MudBlazor
                 return;
             }
 
-            _validated = false;
+            // Keep the reset for unsuppressed updateValue:false calls (such as MudMask.UpdateAsync) while avoiding a reset on suppressed display-text formatting echoes.
+            if (updateValue || !_suppressInteractionEffects)
+            {
+                _validated = false;
+            }
 
             await _textState.SetValueAsync(text);
             if (updateValue)

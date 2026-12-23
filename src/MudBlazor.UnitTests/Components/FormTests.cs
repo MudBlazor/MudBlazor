@@ -166,6 +166,144 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// With Immediate=false and @bind-Value, editing and blurring a field invokes Validation once (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormValidationFuncRunsOnceOnChangeAndBlurWithNonImmediateBoundInput()
+        {
+            var comp = Context.Render<FormValidationOnBlurTest>();
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = "hello" });
+            await input.BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
+        }
+
+        /// <summary>
+        /// Clearing a pre-filled Required field and blurring still reports the required error (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormClearingPrefilledRequiredFieldShowsErrorOnBlur()
+        {
+            var comp = Context.Render<FormValidationOnBlurTest>(p => p
+                .Add(x => x.InitialText, "initial")
+                .Add(x => x.Required, true));
+            var field = comp.FindComponent<MudTextField<string>>().Instance;
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = string.Empty });
+            await input.BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() =>
+            {
+                field.Touched.Should().BeTrue();
+                field.HasErrors.Should().BeTrue();
+                comp.Instance.Form.IsValid.Should().BeFalse();
+            });
+        }
+
+        /// <summary>
+        /// Reformatting a committed MudNumericField value on change does not trigger a second validation on blur (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormValidationFuncRunsOnceOnReformattedNumericChangeAndBlur()
+        {
+            var comp = Context.Render<FormValidationOnBlurTest>(p => p
+                .Add(x => x.ShowNumericField, true));
+            var input = comp.Find("input");
+
+            await input.ChangeAsync(new ChangeEventArgs { Value = "5" });
+            await input.BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() =>
+            {
+                comp.FindComponent<MudNumericField<decimal?>>().Instance.ReadText.Should().Be("5.00");
+                comp.Instance.ValidationCount.Should().Be(1);
+            });
+        }
+
+        /// <summary>
+        /// Blurring while an async @bind-Value:after handler is still pending validates only once (#14444).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task FormValidationFuncRunsOnceWhenBlurringDuringAsyncBindAfter()
+        {
+            var afterStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseAfter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<FormValidationOnBlurTest>(p => p
+                .Add(x => x.AfterChangeTask, () =>
+                {
+                    afterStarted.TrySetResult();
+                    return releaseAfter.Task;
+                }));
+            var input = comp.Find("input");
+
+            var changeTask = input.ChangeAsync(new ChangeEventArgs { Value = "hello" });
+            await afterStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await input.BlurAsync(new FocusEventArgs());
+            releaseAfter.TrySetResult();
+            await changeTask.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
+        }
+
+        /// <summary>
+        /// Clearing a pre-filled Required field and blurring during an async @bind-Value:after validates once and reports the required error (#14444).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task FormClearingPrefilledRequiredFieldDuringAsyncBindAfterShowsErrorOnBlur()
+        {
+            var afterStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var releaseAfter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<FormValidationOnBlurTest>(p => p
+                .Add(x => x.InitialText, "initial")
+                .Add(x => x.Required, true)
+                .Add(x => x.AfterChangeTask, () =>
+                {
+                    afterStarted.TrySetResult();
+                    return releaseAfter.Task;
+                }));
+            var field = comp.FindComponent<MudTextField<string>>().Instance;
+            var input = comp.Find("input");
+
+            var changeTask = input.ChangeAsync(new ChangeEventArgs { Value = string.Empty });
+            await afterStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await input.BlurAsync(new FocusEventArgs());
+            releaseAfter.TrySetResult();
+            await changeTask.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await comp.WaitForAssertionAsync(() =>
+            {
+                field.Touched.Should().BeTrue();
+                field.HasErrors.Should().BeTrue();
+                comp.Instance.Form.IsValid.Should().BeFalse();
+                comp.Instance.ValidationCount.Should().Be(1);
+            });
+        }
+
+        /// <summary>
+        /// Blurring after typing in an Immediate @bind-Value field does not run Validation a second time (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormValidationFuncRunsOnceOnImmediateInputAndBlur()
+        {
+            var comp = Context.Render<FormValidationFuncOncePerKeystrokeTest>();
+            var input = comp.Find("input");
+
+            await input.InputAsync(new ChangeEventArgs { Value = "A" });
+            await input.BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
+        }
+
+        /// <summary>
         /// Regression test for https://github.com/MudBlazor/MudBlazor/issues/13246 and
         /// https://github.com/MudBlazor/MudBlazor/issues/13064.
         /// Inputs that receive a non-default value via @bind-Value / @bind-Text must NOT mark the form

@@ -2225,6 +2225,29 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Clearing SelectedValues from the parent on an already validated Required multi-select reports the required error on the next blur, also when T is not string.
+        /// </summary>
+        [Test]
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MultiSelect_Required_ExternalClearRevalidatesOnBlur(bool useMultiSelectionTextFunc)
+        {
+            var comp = Context.Render<MudSelect<int>>(p => p
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Required, true)
+                .Add(x => x.MultiSelectionTextFunc, useMultiSelectionTextFunc ? values => $"{values?.Count} selected" : null)
+                .Add(x => x.SelectedValues, new[] { 1 }));
+
+            await comp.Find("div.mud-select").FocusOutAsync(new FocusEventArgs());
+            comp.Instance.HasErrors.Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, Array.Empty<int>()));
+            await comp.Find("div.mud-select").FocusOutAsync(new FocusEventArgs());
+
+            comp.Instance.HasErrors.Should().BeTrue();
+        }
+
+        /// <summary>
         /// ClearAsync empties a required multi-select and reports the required error, while ResetAsync empties it and clears the error.
         /// </summary>
         [Test]

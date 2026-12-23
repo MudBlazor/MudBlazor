@@ -857,6 +857,13 @@ namespace MudBlazor
                 var wasTouched = Touched;
                 var value = arg.Value;
 
+                // An external selection change must be revalidated on the next blur. The suppressed text update below does not reset this,
+                // and multi-selection does not commit a Value unless T is string.
+                if (!arg.IsChildOriginatedChange)
+                {
+                    _validated = false;
+                }
+
                 // Update internal HashSet with new values - make a defensive copy to avoid shared references
                 // The HashSet uses the Comparer for equality checks and ensures uniqueness
                 _selectedValues = value != null ? new HashSet<T?>(value, Comparer) : new HashSet<T?>(Comparer);
