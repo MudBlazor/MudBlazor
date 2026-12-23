@@ -106,6 +106,9 @@ namespace MudBlazor
         /// <summary>
         /// Occurs when <see cref="DateRange"/> has changed.
         /// </summary>
+        /// <remarks>
+        /// Not raised when the parent assigns <see cref="DateRange"/>.
+        /// </remarks>
         [Parameter]
         public EventCallback<DateRange?> DateRangeChanged { get; set; }
 
@@ -170,24 +173,33 @@ namespace MudBlazor
                 _value = range?.End;
                 HighlightedDate = range?.Start;
 
+                var textChanged = false;
                 if (updateValue)
                 {
                     ResetConverterErrors();
                     if (_dateRange == null || (_dateRange.Start == null && _dateRange.End == null))
                     {
                         _rangeText = null;
-                        await SetTextAsync(null, false);
+                        textChanged = StoreText(null);
                     }
                     else
                     {
                         _rangeText = new Range<string>(
                             ConvertSet(_dateRange.Start),
                             ConvertSet(_dateRange.End));
-                        await SetTextAsync(_dateRange.ToString(GetConverter()), false);
+                        textChanged = StoreText(_dateRange.ToString(GetConverter()));
                     }
                 }
 
-                await DateRangeChanged.InvokeAsync(_dateRange);
+                // The parent already knows a range it assigned, so only changes made in the picker are reported back.
+                if (!suppressInteraction)
+                {
+                    await DateRangeChanged.InvokeAsync(_dateRange);
+                }
+                if (textChanged)
+                {
+                    await TextChanged.InvokeAsync(Text);
+                }
                 await BeginValidateAsync();
                 if (!suppressInteraction)
                 {
@@ -273,6 +285,13 @@ namespace MudBlazor
         protected override Task DateFormatChangedAsync(string? newFormat)
         {
             Touched = true;
+            return UpdateRangeTextAsync();
+        }
+
+        internal override Task FormatTextForCultureAsync() => UpdateRangeTextAsync();
+
+        private Task UpdateRangeTextAsync()
+        {
             _rangeText = null;
             if (_dateRange?.Start != null || _dateRange?.End != null)
             {
@@ -419,6 +438,36 @@ namespace MudBlazor
                 && compareEnd(end.Date, day);
         }
 
+        // As in the APG date picker dialog, a popup opened from the keyboard starts on the range's first day, or on today without one.
+        // The focus trap focuses the day carrying the marker, so it is only rendered while the popup holds focus.
+        private protected override DateTime? GetInitialFocusDay(DateTime today)
+        {
+            if (!PopupHoldsFocus)
+            {
+                return null;
+            }
+
+            if (_dateRange?.Start?.Date is { } start && !IsDayDisabled(start))
+            {
+                return start;
+            }
+
+            return IsDayDisabled(today) ? null : today;
+        }
+
+        private protected override bool IsDaySelected(DateTime day)
+        {
+            // While a range is being picked, the pending dates replace the committed range, as they do on screen.
+            if (_firstDate is { } first)
+            {
+                return _secondDate is { } second
+                    ? first.Date <= day && day <= second.Date
+                    : first.Date == day;
+            }
+
+            return _dateRange is { Start: { } start, End: { } end } && start.Date <= day && day <= end.Date;
+        }
+
         protected override string GetDayClasses(int month, DateTime day)
         {
             var today = TimeProvider.GetLocalNow().Date;
@@ -440,7 +489,7 @@ namespace MudBlazor
                 return b
                     .AddClass("mud-range")
                     .AddClass("mud-range-between")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 
@@ -483,7 +532,7 @@ namespace MudBlazor
                     .AddClass("mud-range-selection")
                     .AddClass("mud-range-selection-before", day < firstDate.Date)
                     .AddClass($"mud-range-selection-{Color.ToStringFast(true)}")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 
@@ -538,6 +587,9 @@ namespace MudBlazor
             return base.OnOpenedAsync();
         }
 
+        // The range calendar has no arrow-key navigation from the inputs, so a keyboard user works inside the popup.
+        private protected override bool FocusPopupOnKeyboardOpen => true;
+
         protected internal override async Task SubmitAsync()
         {
             if (GetReadOnlyState())
@@ -566,6 +618,10 @@ namespace MudBlazor
             _firstDate = _secondDate = null;
             await base.ClearAsync(close);
         }
+
+        // The range inputs show RangeText rather than Text, so emptying Text alone would leave both dates on screen.
+        // The range clear button closes nothing, so neither does this.
+        private protected override Task ClearFromKeyboardAsync() => ClearAsync(close: false);
 
         protected override string GetTitleDateString()
         {

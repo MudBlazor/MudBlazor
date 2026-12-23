@@ -36,29 +36,33 @@
 
     public async Task SimulateProgressAsync()
     {
-        _value = 0;
-        _doubleValue = 0;
-        do
+        while (!_disposed)
         {
-            if (_disposed)
+            _value = 0;
+            _doubleValue = 0;
+            do
             {
-                return;
-            }
+                if (_disposed)
+                {
+                    return;
+                }
 
-            _value += 4;
-            _doubleValue += 4.2d;
-            StateHasChanged();
-            await Task.Delay(500);
+                _value += 4;
+                _doubleValue += 4.2d;
+                StateHasChanged();
+                await Task.Delay(500);
 
-        } while (_value < 100);
-
-        await SimulateProgressAsync();
+            } while (_value < 100);
+        }
     }
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        await base.OnInitializedAsync();
-        await SimulateProgressAsync();
+        // Start once the page is interactive, because prerendering waits for OnInitializedAsync to finish.
+        if (firstRender)
+        {
+            await SimulateProgressAsync();
+        }
     }
 
     public void Dispose() => _disposed = true;

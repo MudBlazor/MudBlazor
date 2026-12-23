@@ -149,7 +149,7 @@ namespace MudBlazor
             builder.AddAttribute(3, "href", Href);
             builder.AddAttribute(4, "target", Target);
             builder.AddAttribute(5, "role", "menuitem");
-            builder.AddMultipleAttributes(6, UserAttributes!);
+            builder.AddMultipleAttributes(6, UserAttributesOrNull!);
             builder.AddAttribute(7, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickHandlerAsync));
             builder.AddAttribute(8, "tabindex", GetDisabled() ? "-1" : "0");
             builder.AddAttribute(9, "aria-disabled", GetDisabled() ? "true" : "false");
@@ -171,6 +171,9 @@ namespace MudBlazor
         /// </summary>
         [CascadingParameter(Name = "RightToLeft")]
         public bool RightToLeft { get; set; }
+
+        // Items render through the popover provider, which can sit outside the RightToLeft cascade, so the menu's direction wins.
+        private bool GetRightToLeft() => ParentMenu?.GetRightToLeft() ?? RightToLeft;
 
         /// <summary>
         /// The menu item is acting as the activator for a sub menu.

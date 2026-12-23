@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-table {
   color: var(--mud-palette-text-primary);
@@ -67,6 +67,24 @@
   align-items: center;
   flex-direction: inherit;
   justify-content: flex-start;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  vertical-align: baseline;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+
+    .mud-table-sort-label-icon {
+      opacity: 1;
+    }
+  }
 
   &.mud-table-sort-label-full-width {
     width: 100%;
@@ -140,7 +158,7 @@
 
   & > .mud-input-control {
     & > div.mud-input.mud-input-text {
-      color: var(--mud-theme-on-surface);
+      color: inherit;
       font-size: var(--mud-typography-body2-size);
       margin-top: -14px;
       margin-bottom: -8px;
@@ -150,7 +168,7 @@
   & > .mud-select {
     & > .mud-input-control {
       & > div.mud-input.mud-input-text {
-        color: var(--mud-theme-on-surface);
+        color: inherit;
         font-size: var(--mud-typography-body2-size);
         margin-top: -14px;
         margin-bottom: -8px;
@@ -468,7 +486,7 @@
 }
 
 .mud-table-pagination {
-  color: var(--mud-theme-on-surface);
+  color: inherit;
   overflow: auto;
   font-size: 0.875rem;
   display: initial;
@@ -540,7 +558,7 @@
     font-weight: 400;
     line-height: 1.43;
     letter-spacing: .01071em;
-    color: var(--mud-theme-on-surface)
+    color: inherit
   }
 }
 

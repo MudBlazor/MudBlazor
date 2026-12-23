@@ -113,6 +113,7 @@ namespace MudBlazor.Docs.Services
             .AddNavGroup("Buttons", false, new DocsComponents()
                 .AddItem("Button", typeof(MudButton))
                 .AddItem("Button Group", typeof(MudButtonGroup))
+                .AddItem("Split Button", typeof(MudSplitButton))
                 .AddItem("Icon Button", typeof(MudIconButton))
                 .AddItem("Toggle Icon Button", typeof(MudToggleIconButton))
                 .AddItem("Button FAB", typeof(MudFab))
@@ -296,23 +297,24 @@ namespace MudBlazor.Docs.Services
                     return _docsComponentsApi;
                 }
 
-                _docsComponentsApi = new DocsComponents();
+                var api = new DocsComponents();
                 foreach (var item in Components)
                 {
                     if (item.IsNavGroup)
                     {
                         foreach (var groupComponent in item.GroupComponents)
                         {
-                            _docsComponentsApi.AddItem(groupComponent.Name, groupComponent.Type);
+                            api.AddItem(groupComponent.Name, groupComponent.Type);
                         }
                     }
                     else
                     {
-                        _docsComponentsApi.AddItem(item.Name, item.Type);
+                        api.AddItem(item.Name, item.Type);
                     }
                 }
 
-                return _docsComponentsApi;
+                _docsComponentsApi = api;
+                return api;
             }
         }
 

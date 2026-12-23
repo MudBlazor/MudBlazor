@@ -16,6 +16,7 @@
                            Placement="@Adornment.Start"
                            Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
+                           Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />
     }
 
@@ -25,9 +26,9 @@
                   @ref="ElementReference"
                   rows="@Lines"
                   aria-describedby="@GetAriaDescribedByString()"
-                  aria-invalid="@HasErrors.ToString().ToLowerInvariant()"
-                  aria-required="@Required.ToString().ToLowerInvariant()"
-                  @attributes="UserAttributes"
+                  aria-invalid="@(HasErrors ? "true" : "false")"
+                  aria-required="@(Required ? "true" : "false")"
+                  @attributes="UserAttributesOrNull"
                   id="@InputElementId"
                   type="@InputTypeString"
                   placeholder="@Placeholder"
@@ -53,8 +54,8 @@
         <input class="@InputClassname"
                @ref="ElementReference"
                aria-describedby="@GetAriaDescribedByString()"
-               aria-invalid="@HasErrors.ToString().ToLowerInvariant()"
-               aria-required="@Required.ToString().ToLowerInvariant()"
+               aria-invalid="@(HasErrors ? "true" : "false")"
+               aria-required="@(Required ? "true" : "false")"
                @attributes="GetInputElementUserAttributes()"
                id="@InputElementId"
                type="@InputTypeString"
@@ -121,6 +122,7 @@
                            Placement="@Adornment.End"
                            Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
+                           Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />
     }
 

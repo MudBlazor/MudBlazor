@@ -14,7 +14,8 @@ namespace MudBlazor
     /// <seealso cref="MudRadio{T}"/>
     public partial class MudSwitch<T> : MudBooleanInput<T>
     {
-        private readonly string _ariaId = Identifier.Create("switch-aria-");
+        private string? _ariaId;
+        private string AriaId => _ariaId ??= Identifier.Create("switch-aria-");
         internal string ElementId { get; } = Identifier.Create("switch");
 
         [Inject]
@@ -32,10 +33,10 @@ namespace MudBlazor
 
         protected string SwitchClassname => new CssBuilder("mud-button-root mud-icon-button mud-switch-base")
             .AddClass($"mud-ripple mud-ripple-switch", Ripple && !GetReadOnlyState() && !GetDisabledState())
-            .AddClass($"mud-{Color.ToStringFast(true)}-text", !GetDisabledState() && BoolValue == true)
-            .AddClass($"mud-{UncheckedColor.ToStringFast(true)}-text", !GetDisabledState() && BoolValue == false)
-            .AddClass($"hover:mud-{Color.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && BoolValue == true)
-            .AddClass($"hover:mud-{UncheckedColor.ToStringFast(true)}-hover", !GetReadOnlyState() && !GetDisabledState() && BoolValue == false)
+            .AddClass(!GetDisabledState() && BoolValue == true, $"mud-{Color.ToStringFast(true)}-text")
+            .AddClass(!GetDisabledState() && BoolValue == false, $"mud-{UncheckedColor.ToStringFast(true)}-text")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && BoolValue == true, $"hover:mud-{Color.ToStringFast(true)}-hover")
+            .AddClass(!GetReadOnlyState() && !GetDisabledState() && BoolValue == false, $"hover:mud-{UncheckedColor.ToStringFast(true)}-hover")
             .AddClass($"mud-switch-disabled", GetDisabledState())
             .AddClass($"mud-readonly", GetReadOnlyState())
             .AddClass($"mud-checked", BoolValue)
@@ -43,8 +44,8 @@ namespace MudBlazor
             .Build();
 
         protected string TrackClassname => new CssBuilder("mud-switch-track")
-            .AddClass($"mud-{Color.ToStringFast(true)}", BoolValue == true)
-            .AddClass($"mud-{UncheckedColor.ToStringFast(true)}", BoolValue == false)
+            .AddClass(BoolValue == true, $"mud-{Color.ToStringFast(true)}")
+            .AddClass(BoolValue == false, $"mud-{UncheckedColor.ToStringFast(true)}")
             .Build();
 
         protected string ThumbClassname => new CssBuilder($"mud-switch-thumb-{Size.ToStringFast(true)}")
@@ -119,8 +120,12 @@ namespace MudBlazor
 
                 await KeyInterceptorService.SubscribeAsync(ElementId, options, keys => keys
                     .When(CanHandleKeys, builder => builder
-                        .OnKeyDownAnyLiteral(["ArrowLeft", "Delete"], () => SetBoolValueAsync(false, true))
-                        .OnKeyDownAnyLiteral(["ArrowRight", "Enter", "NumpadEnter"], () => SetBoolValueAsync(true, true))
+                        .OnKeyDownLiteral("Delete", () => SetBoolValueAsync(false, true))
+                        .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], () => SetBoolValueAsync(true, true))
+                        // The thumb is mirrored in RTL, so the arrow keys follow it instead of a fixed on/off side.
+                        // RightToLeft is read when the key is pressed because the subscription is only created once.
+                        .OnKeyDownLiteral("ArrowLeft", () => SetBoolValueAsync(RightToLeft, true))
+                        .OnKeyDownLiteral("ArrowRight", () => SetBoolValueAsync(!RightToLeft, true))
                         .OnKeyDownLiteral(" ", () => SetBoolValueAsync(!BoolValue, true))));
             }
 

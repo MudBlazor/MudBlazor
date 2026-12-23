@@ -202,7 +202,7 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll(".mud-chip")[0].TagName.Should().Be("DIV");
 
             //Should not throw an error because it won't click
-            await comp.FindAll("button.mud-chip-close-button")[0].ClickAsync();
+            await comp.FindAll(".mud-chip-close-button")[0].ClickAsync();
 
             chipset.Instance.SelectedValue.Should().Be(null);
         }
@@ -760,7 +760,7 @@ namespace MudBlazor.UnitTests.Components
                 chip.ClassList.Should().Contain("mud-chip-label");
                 chip.ClassList.Should().NotContain("mud-ripple");
             });
-            comp.FindAll("button.mud-chip-close-button").Count.Should().Be(3);
+            comp.FindAll(".mud-chip-close-button").Count.Should().Be(3);
         }
 
         /// <summary>

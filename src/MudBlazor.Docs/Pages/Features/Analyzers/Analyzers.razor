@@ -1,7 +1,7 @@
 ﻿@page "/features/analyzers"
 
 <DocsPage>
-    <DocsPageHeader Title="Analyzers">
+    <DocsPageHeader Title="Analyzers" MetaDescription="Configure MudBlazor Roslyn analyzers to detect component parameter mistakes at compile time.">
         <Description>
             MudBlazor includes a Roslyn analyzer to detect common MudBlazor issues at compile time.
         </Description>
@@ -56,6 +56,25 @@
                     </MudText>
                 </DocsPageSection>
             </SectionSubGroups>
+        </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="MUD0003">
+                <Description>
+                    Warns when a MudBlazor input or picker sets <CodeInline>Text</CodeInline> alongside its primary value parameter
+                    (<CodeInline>Value</CodeInline>, <CodeInline>SelectedValues</CodeInline>, <CodeInline>Date</CodeInline>, <CodeInline>DateRange</CodeInline>, or <CodeInline>Time</CodeInline>).
+                    Passing both creates competing sources of truth and can cause synchronization conflicts.
+                    Bind the primary value parameter instead, and use <CodeInline>TextChanged</CodeInline> if you only need to observe the displayed text.
+                </Description>
+            </SectionHeader>
+        </DocsPageSection>
+        <DocsPageSection>
+            <SectionHeader Title="MUD0004">
+                <Description>
+                    Warns when a child component uses a different generic type from its parent.
+                    For example, a <CodeInline>MudSelectItem</CodeInline> with <CodeInline>Value="1"</CodeInline> infers <CodeInline>int</CodeInline>.
+                    If the enclosing <CodeInline>MudSelect</CodeInline> uses <CodeInline>int?</CodeInline>, set <CodeInline>T="int?"</CodeInline> on the item too so it can register with the select.
+                </Description>
+            </SectionHeader>
         </DocsPageSection>
     </DocsPageContent>
 </DocsPage>

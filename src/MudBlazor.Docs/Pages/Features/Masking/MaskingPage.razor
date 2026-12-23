@@ -222,6 +222,20 @@
         </DocsPageSection>
         
         <DocsPageSection>
+            <SectionHeader Title="Using the same format in several inputs">
+                <Description>
+                    Create a separate mask instance for each input, even when they all use the same format.
+                    Masks such as <CodeInline>DateMask</CodeInline> and <CodeInline>RegexMask</CodeInline> keep the text and caret position of the input they are set on.
+                    When two inputs share an instance, typing in one continues from the text of the other.
+                    Creating the mask in the markup, as in <CodeInline>@("Mask=\"@(new DateMask(\"dd.MM.yyyy\"))\"")</CodeInline>, also gives each input its own.
+                </Description>
+            </SectionHeader>
+            <SectionContent FullWidth="true" Block="true" Outlined="true" Code="@nameof(MaskPerInputExample)">
+                <MaskPerInputExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Implement your own Mask">
                 <Description>
                     To write your own custom mask either derive your own from one of our masking algorithms or implement the 

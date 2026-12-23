@@ -4,7 +4,7 @@
 
 <div class="@Classname"
      style="@Style"
-     draggable="@((DropItem?.Disabled is false).ToString().ToLowerInvariant())"
+     draggable="@(DropItem?.Disabled is false ? "true" : "false")"
      @ondragstart="OnDragStartedAsync"
      @ondragstart:stopPropagation="true"
      @ondragend="OnDragEndedAsync"
@@ -15,6 +15,6 @@
      @ontouchmove:stopPropagation="true"
      @ontouchend="OnTouchEndedAsync"
      @ontouchend:stopPropagation="true"
-     @attributes="UserAttributes">
+     @attributes="UserAttributesOrNull">
     @ChildContent
 </div>

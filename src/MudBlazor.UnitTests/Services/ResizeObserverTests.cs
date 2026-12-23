@@ -297,6 +297,248 @@ namespace MudBlazor.UnitTests.Services
             _runtimeMock.Verify(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()), Times.Once);
         }
 
+        /// <summary>
+        /// Observing duplicate element references in one call deduplicates them before calling JavaScript.
+        /// </summary>
+        [Test]
+        public async Task Observe_DuplicateElementsInSingleCall_DeduplicatesAndCachesOnce()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(random);
+            List<ElementReference> connectedElements = [];
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).ReturnsAsync((string _, object[] args) =>
+            {
+                connectedElements = ((IEnumerable<ElementReference>)args[2]).ToList();
+                return connectedElements.Select(_ => rect).ToArray();
+            }).Verifiable();
+
+            var actual = (await _service.Observe([reference, reference])).ToList();
+
+            connectedElements.Should().HaveCount(1);
+            actual.Should().ContainSingle().Which.Should().BeEquivalentTo(rect);
+            _service.IsElementObserved(reference).Should().BeTrue();
+            _service.GetSizeInfo(reference).Should().BeEquivalentTo(rect);
+            _runtimeMock.Verify();
+        }
+
+        /// <summary>
+        /// Concurrent observe calls for the same element do not trigger duplicate JavaScript connections.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Observe_ConcurrentCallsForSameElement_SkipsSecondJsConnect()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(random);
+            var connectTcs = new TaskCompletionSource<BoundingClientRect[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).Returns(new ValueTask<BoundingClientRect[]>(connectTcs.Task));
+
+            var firstObserve = _service.Observe(reference);
+            var secondObserve = _service.Observe(reference);
+
+            connectTcs.SetResult([rect]);
+
+            var firstResult = await firstObserve.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            var secondResult = await secondObserve.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            firstResult.Should().BeEquivalentTo(rect);
+            secondResult.Should().BeNull();
+            _service.GetSizeInfo(reference).Should().BeEquivalentTo(rect);
+            _runtimeMock.Verify(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()), Times.Once);
+        }
+
+        /// <summary>
+        /// Receiving an early resize callback while observe is still awaiting JavaScript does not throw and keeps the newer bounds.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Observe_WhenOnSizeChangedArrivesBeforeConnectCompletes_PreservesNewerSize()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var initialRect = GetRandomRect(random);
+            var updatedRect = GetRandomRect(random);
+            var connectTcs = new TaskCompletionSource<BoundingClientRect[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var capturedElementId = Guid.Empty;
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).Returns((string _, object[] args) =>
+            {
+                capturedElementId = ((IEnumerable<Guid>)args[3]).Single();
+                return new ValueTask<BoundingClientRect[]>(connectTcs.Task);
+            });
+
+            var observeTask = _service.Observe(reference);
+
+            _service.OnSizeChanged([new SizeChangeUpdateInfo(capturedElementId, updatedRect)]);
+            connectTcs.SetResult([initialRect]);
+
+            await observeTask.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            _service.GetSizeInfo(reference).Should().BeEquivalentTo(updatedRect);
+        }
+
+        /// <summary>
+        /// Duplicate resize entries for the same element in a single batch apply the latest bounds without throwing.
+        /// </summary>
+        [Test]
+        public async Task OnSizeChanged_DuplicateElementInBatch_UsesLatestSize()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var initialRect = GetRandomRect(random);
+            var firstUpdate = GetRandomRect(random);
+            var secondUpdate = GetRandomRect(random);
+            var capturedElementId = Guid.Empty;
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).ReturnsAsync([initialRect]).Callback<string, object[]>((_, args) =>
+            {
+                capturedElementId = ((IEnumerable<Guid>)args[3]).Single();
+            });
+
+            await _service.Observe(reference);
+
+            IDictionary<ElementReference, BoundingClientRect> reportedChanges = null;
+            _service.OnResized += changes => reportedChanges = changes;
+
+            _service.OnSizeChanged([
+                new SizeChangeUpdateInfo(capturedElementId, firstUpdate),
+                new SizeChangeUpdateInfo(capturedElementId, secondUpdate),
+            ]);
+
+            reportedChanges.Should().NotBeNull();
+            reportedChanges.Should().ContainKey(reference);
+            reportedChanges[reference].Should().BeEquivalentTo(secondUpdate);
+            _service.GetSizeInfo(reference).Should().BeEquivalentTo(secondUpdate);
+        }
+
+        /// <summary>
+        /// Failed JavaScript connections roll back pending element identifiers so a later observe call can succeed.
+        /// </summary>
+        [Test]
+        public async Task Observe_WhenJsConnectFails_AllowsSubsequentObserve()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(random);
+            var attempt = 0;
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).Returns(() =>
+            {
+                attempt++;
+                if (attempt == 1)
+                {
+                    return ValueTask.FromException<BoundingClientRect[]>(new JSDisconnectedException("disconnected"));
+                }
+
+                return ValueTask.FromResult<BoundingClientRect[]>([rect]);
+            });
+
+            var firstResult = await _service.Observe(reference);
+            // Strict mock has no disconnect setup, so Unobserve would throw if the failed id leaked.
+            await _service.Unobserve(reference);
+            var secondResult = await _service.Observe(reference);
+
+            firstResult.Should().BeNull();
+            secondResult.Should().BeEquivalentTo(rect);
+            _service.IsElementObserved(reference).Should().BeTrue();
+            _service.GetSizeInfo(reference).Should().BeEquivalentTo(rect);
+        }
+
+        /// <summary>
+        /// Disposing the observer while an observe call is in flight discards the late result and skips subsequent calls.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Observe_WhenDisposedWhileInFlight_DoesNotCacheAndSkipsSubsequentCalls()
+        {
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(random);
+            var connectTcs = new TaskCompletionSource<BoundingClientRect[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).Returns(new ValueTask<BoundingClientRect[]>(connectTcs.Task));
+            _runtimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>(
+                "mudResizeObserver.cancelListener",
+                It.IsAny<object[]>()
+            )).ReturnsAsync(Mock.Of<IJSVoidResult>()).Verifiable();
+
+            var observeTask = _service.Observe(reference);
+
+            await _service.DisposeAsync();
+            connectTcs.SetResult([rect]);
+
+            var result = await observeTask.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            var afterDisposeResult = await _service.Observe(reference);
+            await _service.Unobserve(reference);
+
+            result.Should().BeNull();
+            afterDisposeResult.Should().BeNull();
+            _service.IsElementObserved(reference).Should().BeFalse();
+            _runtimeMock.Verify(x => x.InvokeAsync<BoundingClientRect[]>("mudResizeObserver.connect", It.IsAny<object[]>()), Times.Once);
+            _runtimeMock.Verify();
+        }
+
+        /// <summary>
+        /// Unobserving an element while observe is still awaiting JavaScript prevents caching the late result.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Observe_WhenUnobservedWhileInFlight_DoesNotCacheElement()
+        {
+            var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var random = new Random(Seed);
+            var reference = new ElementReference(Guid.NewGuid().ToString(), new PseudoElementReferenceContext());
+            var rect = GetRandomRect(random);
+            var connectTcs = new TaskCompletionSource<BoundingClientRect[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var capturedElementId = Guid.Empty;
+
+            _runtimeMock.Setup(x => x.InvokeAsync<BoundingClientRect[]>(
+                "mudResizeObserver.connect",
+                It.IsAny<object[]>()
+            )).Returns((string _, object[] args) =>
+            {
+                capturedElementId = ((IEnumerable<Guid>)args[3]).Single();
+                return new ValueTask<BoundingClientRect[]>(connectTcs.Task);
+            });
+            _runtimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>(
+                "mudResizeObserver.disconnect",
+                It.Is<object[]>(z => (Guid)z[1] == capturedElementId)
+            )).ReturnsAsync(Mock.Of<IJSVoidResult>()).Verifiable();
+
+            var observeTask = _service.Observe(reference);
+
+            await _service.Unobserve(reference);
+            connectTcs.SetResult([rect]);
+
+            await observeTask.WaitAsync(ct);
+
+            _service.IsElementObserved(reference).Should().BeFalse();
+            _service.GetSizeInfo(reference).Should().BeNull();
+            _runtimeMock.Verify();
+        }
+
         private static BoundingClientRect GetRandomRect(Random random)
         {
             return new BoundingClientRect

@@ -25,4 +25,9 @@ public partial class MudPickerContent : MudComponentBase
     [Parameter]
     [Category(CategoryTypes.Picker.Behavior)]
     public RenderFragment? ChildContent { get; set; }
+
+    // Popup content renders under MudPopoverProvider, which can sit outside the RightToLeft cascade the picker sees.
+    // Read here, the cascade matches the direction the content is drawn in.
+    [CascadingParameter(Name = "RightToLeft")]
+    internal bool RightToLeft { get; set; }
 }

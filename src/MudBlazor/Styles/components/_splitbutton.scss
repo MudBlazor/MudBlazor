@@ -1,0 +1,17 @@
+.mud-split-button.mud-button-group-root {
+  // The menu centers itself by default, which leaves the arrow shorter than the primary button.
+  > .mud-split-button-menu {
+    align-self: stretch;
+  }
+
+  // The arrow only holds an icon, so it is narrower than a regular group segment at every size.
+  > .mud-split-button-menu .mud-button-root.mud-icon-button {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  // Extra width goes to the primary button, so a split button stretched by FullWidth or its container keeps the arrow at its size.
+  > .mud-split-button-primary {
+    flex: 1 1 auto;
+  }
+}

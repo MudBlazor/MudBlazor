@@ -2,7 +2,7 @@
 @inherits MudRadialChartBase<T, RadarChartOptions>
 @typeparam T
 
-<div @attributes="UserAttributes" class="@Classname">
+<div @attributes="UserAttributesOrNull" class="@Classname">
     <BaseRadialChart T="T"
                      TChartOptions="RadarChartOptions"
                      ElementRefChanged="SetElementReference"

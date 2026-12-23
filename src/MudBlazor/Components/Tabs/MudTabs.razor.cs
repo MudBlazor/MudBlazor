@@ -829,7 +829,7 @@ namespace MudBlazor
             new CssBuilder("mud-tabs")
                 .AddClass($"mud-tabs-rounded", ApplyEffectsToContainer && Rounded)
                 .AddClass($"mud-paper-outlined", ApplyEffectsToContainer && Outlined)
-                .AddClass($"mud-elevation-{Elevation}", ApplyEffectsToContainer && Elevation != 0)
+                .AddClass(ApplyEffectsToContainer && Elevation != 0, $"mud-elevation-{Elevation}")
                 .AddClass($"mud-tabs-reverse", Position == Position.Bottom)
                 .AddClass($"mud-tabs-vertical", _isVerticalTabs)
                 .AddClass($"mud-tabs-vertical-reverse", (Position == Position.Right && !RightToLeft) || ((Position == Position.Left) && RightToLeft) || Position == Position.End)
@@ -841,10 +841,10 @@ namespace MudBlazor
             new CssBuilder("mud-tabs-tabbar")
                 .AddClass($"mud-tabs-rounded", !ApplyEffectsToContainer && Rounded)
                 .AddClass($"mud-tabs-vertical", _isVerticalTabs)
-                .AddClass($"mud-tabs-tabbar-{Color.ToStringFast(true)}", Color != Color.Default)
-                .AddClass($"mud-tabs-border-{ConvertPosition(Position).ToStringFast(true)}", Border)
+                .AddClass(Color != Color.Default, $"mud-tabs-tabbar-{Color.ToStringFast(true)}")
+                .AddClass(Border, $"mud-tabs-border-{ConvertPosition(Position).ToStringFast(true)}")
                 .AddClass($"mud-paper-outlined", !ApplyEffectsToContainer && Outlined)
-                .AddClass($"mud-elevation-{Elevation}", !ApplyEffectsToContainer && Elevation != 0)
+                .AddClass(!ApplyEffectsToContainer && Elevation != 0, $"mud-elevation-{Elevation}")
                 .AddClass(TabHeaderClass)
                 .Build();
 
@@ -872,7 +872,7 @@ namespace MudBlazor
 
         protected string SliderClass =>
             new CssBuilder("mud-tab-slider")
-                .AddClass($"mud-{SliderColor.ToStringFast(true)}", SliderColor != Color.Inherit)
+                .AddClass(SliderColor != Color.Inherit, $"mud-{SliderColor.ToStringFast(true)}")
                 .AddClass($"mud-tab-slider-horizontal", Position is Position.Top or Position.Bottom)
                 .AddClass($"mud-tab-slider-vertical", _isVerticalTabs)
                 .AddClass($"mud-tab-slider-horizontal-reverse", Position == Position.Bottom)
@@ -1313,17 +1313,12 @@ namespace MudBlazor
                     await ActivatePanelClickAsync(panel, args);
                     break;
 
-                case "ArrowLeft":
+                case "ArrowLeft" or "ArrowRight":
                     if (!_isVerticalTabs)
                     {
-                        await MoveFocusToPreviousTab(panel);
-                    }
-                    break;
-
-                case "ArrowRight":
-                    if (!_isVerticalTabs)
-                    {
-                        await MoveFocusToNextTab(panel);
+                        // The tab bar runs right to left in RTL layouts, so the next tab is the one to the left.
+                        var towardNextTab = RightToLeft ? "ArrowLeft" : "ArrowRight";
+                        await (e.Key == towardNextTab ? MoveFocusToNextTab(panel) : MoveFocusToPreviousTab(panel));
                     }
                     break;
 
@@ -1357,7 +1352,8 @@ namespace MudBlazor
         /// </summary>
         private async Task MoveFocusToPreviousTab(MudTabPanel currentPanel)
         {
-            var enabledPanels = _panels.Where(p => !IsPanelDisabled(p)).ToList();
+            // The current tab keeps its place even when it's disabled or hidden, so focus moves to its neighbor.
+            var enabledPanels = _panels.Where(p => p == currentPanel || (p.Visible && !IsPanelDisabled(p))).ToList();
             if (enabledPanels.Count <= 1) return;
 
             var currentIndex = enabledPanels.IndexOf(currentPanel);
@@ -1372,7 +1368,8 @@ namespace MudBlazor
         /// </summary>
         private async Task MoveFocusToNextTab(MudTabPanel currentPanel)
         {
-            var enabledPanels = _panels.Where(p => !IsPanelDisabled(p)).ToList();
+            // The current tab keeps its place even when it's disabled or hidden, so focus moves to its neighbor.
+            var enabledPanels = _panels.Where(p => p == currentPanel || (p.Visible && !IsPanelDisabled(p))).ToList();
             if (enabledPanels.Count <= 1) return;
 
             var currentIndex = enabledPanels.IndexOf(currentPanel);

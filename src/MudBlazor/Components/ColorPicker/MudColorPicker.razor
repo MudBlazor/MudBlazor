@@ -62,7 +62,7 @@
                                          id="@_id"
                                          @onpointerdown="OnColorOverlayClick"
                                          @onpointerup="OnColorOverlayClick"
-                                         @onpointermove="@(DragEffect ? EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync) : default)"
+                                         @onpointermove="@(DragEffect ? PointerMoveCallback : default)"
                                          @onpointerleave="OnPointerLeaveAsync">
                                         <svg class="mud-picker-color-selector"
                                              height="26"
@@ -130,6 +130,7 @@
                                                        Step="1"
                                                        Min="0"
                                                        Max="360"
+                                                       Disabled="@GetReadOnlyState()"
                                                        aria-label="@Localizer[LanguageResource.MudColorPicker_HueSlider]" />
                                         }
                                         @if (_alphaState.Value)
@@ -142,6 +143,7 @@
                                                        Max="255"
                                                        Step="1"
                                                        Style="@AlphaSliderStyle"
+                                                       Disabled="@GetReadOnlyState()"
                                                        aria-label="@Localizer[LanguageResource.MudColorPicker_AlphaSlider]" />
                                         }
                                     </div>
@@ -177,6 +179,7 @@
                                                              Max="255"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             <MudNumericField T="int"
                                                              Value="ReadGreen"
@@ -188,6 +191,7 @@
                                                              Max="255"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             <MudNumericField T="int"
                                                              Value="ReadBlue"
@@ -199,6 +203,7 @@
                                                              Max="255"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             break;
                                         case ColorPickerMode.HSL:
@@ -213,6 +218,7 @@
                                                              Max="360"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             <MudNumericField T="double"
                                                              Value="@ReadSaturation"
@@ -225,6 +231,7 @@
                                                              Max="100"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             <MudNumericField T="double"
                                                              Value="ReadLightness"
@@ -237,6 +244,7 @@
                                                              Max="100"
                                                              Variant="Variant.Outlined"
                                                              HideSpinButtons="true"
+                                                             ReadOnly="@GetReadOnlyState()"
                                                              Required="@Required" />
                                             break;
                                         case ColorPickerMode.HEX:
@@ -249,6 +257,7 @@
                                                           MaxLength="@GetHexColorInputMaxLength()"
                                                           HelperText="HEX"
                                                           aria-label="@Localizer[LanguageResource.MudColorPicker_Hex]"
+                                                          ReadOnly="@GetReadOnlyState()"
                                                           Required="@Required" />
                                             break;
                                     }
@@ -266,6 +275,7 @@
                                                          Step="0.01"
                                                          Variant="Variant.Outlined"
                                                          HideSpinButtons="true"
+                                                         ReadOnly="@GetReadOnlyState()"
                                                          Required="@Required" />
                                     }
                                 </div>

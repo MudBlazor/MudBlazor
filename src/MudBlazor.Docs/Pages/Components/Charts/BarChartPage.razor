@@ -7,29 +7,48 @@
 
     <DocsPageContent>
         <DocsPageSection>
-            <SectionHeader>
-                <Description></Description>
+            <SectionHeader Title="Basic bar chart">
+                <Description>
+                    Set <CodeInline>ChartType="ChartType.Bar"</CodeInline> to compare discrete categories across one or more series.
+                    Configure axis titles, palettes, and tooltips through <CodeInline>BarChartOptions</CodeInline> or shared <MudLink Href="/components/options">Chart Options</MudLink>.
+                </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(BarExample1)">
+            <SectionContent Code="@nameof(BarExample1)" Block="true">
                 <BarExample1 />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Value Labels">
-                <Description>Set <CodeInline>ShowValues</CodeInline> in <CodeInline>BarChartOptions</CodeInline> to display the value above each bar.</Description>
+            <SectionHeader Title="Value labels">
+                <Description>
+                    Set <CodeInline>ShowValues</CodeInline> in <CodeInline>BarChartOptions</CodeInline> to display formatted values directly above each bar.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(BarValueLabelsExample)">
+            <SectionContent Code="@nameof(BarValueLabelsExample)" ShowCode="false" Block="true">
                 <BarValueLabelsExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Custom SVG Content" />
-            <SectionContent Code="@nameof(BarCustomGraphicsExample)">
+            <SectionHeader Title="Custom SVG content">
+                <Description>
+                    Use the <CodeInline>CustomGraphics</CodeInline> render fragment to overlay annotations, threshold lines, or SVG labels directly onto the chart canvas.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(BarCustomGraphicsExample)" ShowCode="false" Block="true">
                 <BarCustomGraphicsExample />
             </SectionContent>
         </DocsPageSection>
 
+        <DocsPageSection>
+            <SectionHeader Title="Interactive sizing and selection">
+                <Description>
+                    Bind <CodeInline>SelectedIndex</CodeInline> to respond to bar clicks, and adjust <CodeInline>MatchBoundsToSize</CodeInline>, <CodeInline>Height</CodeInline>, or <CodeInline>XAxisLabelRotation</CodeInline> to fit dense layouts.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(BarInteractiveExample)" ShowCode="false" Block="true">
+                <BarInteractiveExample />
+            </SectionContent>
+        </DocsPageSection>
     </DocsPageContent>
 </DocsPage>

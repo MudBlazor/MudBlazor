@@ -3,33 +3,53 @@
 @page "/components/chart-types/donutchart"
 
 <DocsPage>
-    <DocsPageHeader Title="Donut Chart" Component="@nameof(MudBlazor.Charts.Donut<>)"/>
+    <DocsPageHeader Title="Donut Chart" Component="@nameof(MudBlazor.Charts.Donut<>)" />
     <DocsPageContent>
+
         <DocsPageSection>
-            <SectionHeader Title="Basic Donut">
-                <Description></Description>
+            <SectionHeader Title="Basic donut chart">
+                <Description>
+                    Set <CodeInline>ChartType="ChartType.Donut"</CodeInline> to display proportional shares around an open center.
+                    Pass values through <CodeInline>ChartSeries</CodeInline> and category names through <CodeInline>ChartLabels</CodeInline>.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(DonutExample1)" ShowCode="false" Block="true">
-                <DonutExample1/>
+            <SectionContent Code="@nameof(DonutExample1)" Block="true">
+                <DonutExample1 />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Legend Position">
-                <Description></Description>
+            <SectionHeader Title="Custom SVG content">
+                <Description>
+                    Use <CodeInline>CustomGraphics</CodeInline> to place summary metrics or labels inside the open center of the donut ring.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(DonutCustomGraphicsExample)" ShowCode="false" Block="true">
+                <DonutCustomGraphicsExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Legend position">
+                <Description>
+                    Control where the chart legend renders using the <CodeInline>LegendPosition</CodeInline> parameter (<CodeInline>Top</CodeInline>, <CodeInline>Bottom</CodeInline>, <CodeInline>Left</CodeInline>, <CodeInline>Right</CodeInline>, <CodeInline>Start</CodeInline>, or <CodeInline>End</CodeInline>).
+                </Description>
             </SectionHeader>
             <SectionContent Code="@nameof(DonutExample2)" ShowCode="false" Block="true">
-                <DonutExample2/>
+                <DonutExample2 />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Custom SVG Content">
-                <Description></Description>
+            <SectionHeader Title="Selection, ring thickness, and dynamic data">
+                <Description>
+                    Bind <CodeInline>SelectedIndex</CodeInline> to handle segment selection, and adjust <CodeInline>DonutChartOptions.DonutRingRatio</CodeInline> or mutate the dataset at runtime.
+                </Description>
             </SectionHeader>
-            <SectionContent Code="@nameof(DonutCustomGraphicsExample)" Block="true">
-                <DonutCustomGraphicsExample/>
+            <SectionContent Code="@nameof(DonutInteractiveExample)" ShowCode="false" Block="true">
+                <DonutInteractiveExample />
             </SectionContent>
         </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>

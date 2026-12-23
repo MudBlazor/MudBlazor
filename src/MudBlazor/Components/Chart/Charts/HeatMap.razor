@@ -1,5 +1,6 @@
 ﻿@namespace MudBlazor.Charts
 @using System.Globalization
+@using System.Net
 
 @inherits MudChartBase<T, HeatMapChartOptions>
 
@@ -11,7 +12,7 @@
     var series = _series.Where(x => x.Visible).ToList();
 }
 
-<svg @ref="_elementReference" @attributes="UserAttributes" class="mud-chart-heat mud-ltr" 
+<svg @ref="_elementReference" @attributes="UserAttributesOrNull" class="mud-chart-heat mud-ltr"
      width="@(MatchBoundsToSize ? "100%" : Width)" height="@Height" 
      viewBox="0 0 @_boundWidth.ToStr() @_boundHeight.ToStr()"
      style="@HoveredStylename">
@@ -188,13 +189,13 @@
         if (_options?.YAxisLabelPosition == YAxisLabelPosition.Left)
         {
             <g transform="translate(@((_horizontalStartSpace - CellPadding).ToStr()), @((y + _cellDimension.Height / 2).ToStr()))">
-                @((MarkupString)$"<text class='mud-charts-yaxis' x='{(-AxisLabelsPadding).ToString(CultureInfo.InvariantCulture)}' y='0' dominant-baseline='middle' text-anchor='end' font-size='{_dynamicFontSize.ToStr()}'>{rowLabel}</text>")
+                @((MarkupString)$"<text class='mud-charts-yaxis' x='{(-AxisLabelsPadding).ToString(CultureInfo.InvariantCulture)}' y='0' dominant-baseline='middle' text-anchor='end' font-size='{_dynamicFontSize.ToStr()}'>{WebUtility.HtmlEncode(rowLabel)}</text>")
             </g>
         }
         else if (_options?.YAxisLabelPosition == YAxisLabelPosition.Right)
         {
             <g transform="translate(@((_horizontalStartSpace + HeatmapWidth + CellPadding).ToStr()), @((y + _cellDimension.Height / 2).ToStr()))">
-                @((MarkupString)$"<text class='mud-charts-yaxis' x='{AxisLabelsPadding}' y='0' dominant-baseline='middle' text-anchor='start' font-size='{_dynamicFontSize.ToStr()}'>{rowLabel}</text>")
+                @((MarkupString)$"<text class='mud-charts-yaxis' x='{AxisLabelsPadding}' y='0' dominant-baseline='middle' text-anchor='start' font-size='{_dynamicFontSize.ToStr()}'>{WebUtility.HtmlEncode(rowLabel)}</text>")
             </g>
         }
     }
@@ -251,7 +252,7 @@
                                       y2="@y2.ToStr()"
                                       stroke-width="1"/>
                                 var y3 = y2 + (_legendPosition == Position.Top ? -LegendLineLength : LegendLineLength);
-                                @((MarkupString)@$"<text x='0' y='{y3.ToStr()}' dominant-baseline='middle' text-anchor='start' font-size='{labelFontSize}'>{FormatValueForDisplay(_legends[i].value)}</text>")
+                                @((MarkupString)@$"<text x='0' y='{y3.ToStr()}' dominant-baseline='middle' text-anchor='start' font-size='{labelFontSize}'>{WebUtility.HtmlEncode(FormatValueForDisplay(_legends[i].value))}</text>")
                             }
                         </g>
                     }
@@ -313,7 +314,7 @@
                                       y2="@y2.ToStr()"
                                       stroke-width="1"/>
 
-                                @((MarkupString)@$"<text x='{x3.ToStr()}' y='0' dominant-baseline='middle' text-anchor='{(_legendPosition == Position.Right ? "start" : "end")}' font-size='{labelFontSize}'>{FormatValueForDisplay(_legends[i].value)}</text>")
+                                @((MarkupString)@$"<text x='{x3.ToStr()}' y='0' dominant-baseline='middle' text-anchor='{(_legendPosition == Position.Right ? "start" : "end")}' font-size='{labelFontSize}'>{WebUtility.HtmlEncode(FormatValueForDisplay(_legends[i].value))}</text>")
                             }
                         </g>
                     }
@@ -333,7 +334,8 @@
     }
 
     <!-- Tooltip applied to the group -->
-    @if (_options is { ShowToolTips: true } && _hoveredCell is not null)
+    @* A mouseover that was on its way when the cells changed can still set a cell whose row is gone. *@
+    @if (_options is { ShowToolTips: true } && _hoveredCell is not null && _hoveredCell.Row < _series.Count)
     {
         var color = GetColorForValue(_hoveredCell.Value);
         var colOffset = _hoveredCell.Column * (_cellDimension.Width + _cellDimension.Padding);
@@ -362,7 +364,7 @@
         }
         else
         {
-            var hoveredSeries = ChartSeries[_hoveredCell.Row];
+            var hoveredSeries = _series[_hoveredCell.Row];
             var tooltipTitleFormat = hoveredSeries.TooltipTitleFormat ?? ChartOptions!.TooltipTitleFormat;
             var tooltipSubtitleFormat = hoveredSeries.TooltipSubtitleFormat ?? ChartOptions!.TooltipSubtitleFormat;
 

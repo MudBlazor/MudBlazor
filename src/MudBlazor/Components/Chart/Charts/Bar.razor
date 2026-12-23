@@ -6,7 +6,7 @@
 
 @if (!IsOverlayChart)
 {
-    <div @attributes="UserAttributes" class="@Classname">
+    <div @attributes="UserAttributesOrNull" class="@Classname">
         <BaseAxisChart T="T" 
                        TChartOptions="BarChartOptions"
                        AxisChanged="AxisChanged"
@@ -90,7 +90,8 @@
 
     private RenderFragment RenderTooltip() => builder =>
     {
-        if (_hoveredBar is null)
+        // A mouseover that was on its way when the bars changed can still set a bar whose series is gone.
+        if (_hoveredBar is null || _hoveredBar.Index >= Series.Count)
             return;
 
         var seq = 0;

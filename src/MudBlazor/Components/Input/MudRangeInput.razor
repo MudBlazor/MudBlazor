@@ -16,6 +16,7 @@
                            Placement="@Adornment.Start"
                            Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
+                           Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />
     }
 
@@ -27,10 +28,10 @@
     }
 
     <input @ref="_elementReferenceStart"
-           aria-required="@Required.ToString().ToLowerInvariant()"
+           aria-required="@(Required ? "true" : "false")"
            aria-invalid="@(HasErrors ? "true" : null)"
            aria-describedby="@GetAriaDescribedByString()"
-           @attributes="UserAttributes"
+           @attributes="UserAttributesOrNull"
            id="@(string.IsNullOrEmpty(InputElementId) ? null : $"{InputElementId}-start")"
            type="@InputTypeString"
            class="@InputClassname"
@@ -48,10 +49,10 @@
            aria-label="@(StartInputAriaLabel ?? Localizer[LanguageResource.MudRangeInput_Start])" />
     <MudIcon Class="mud-range-input-separator mud-flip-x-rtl" Icon="@SeparatorIcon" Color="@Color.Default" />
     <input @ref="_elementReferenceEnd"
-           aria-required="@Required.ToString().ToLowerInvariant()"
+           aria-required="@(Required ? "true" : "false")"
            aria-invalid="@(HasErrors ? "true" : null)"
            aria-describedby="@GetAriaDescribedByString()"
-           @attributes="UserAttributes"
+           @attributes="UserAttributesOrNull"
            id="@(string.IsNullOrEmpty(InputElementId) ? null : $"{InputElementId}-end")"
            type="@InputTypeString"
            class="@InputClassname"
@@ -89,6 +90,7 @@
                            Placement="@Adornment.End"
                            Disabled="@GetDisabledState()"
                            AdornmentClick="@OnAdornmentClick"
+                           Tooltip="@AdornmentTooltip"
                            AriaLabel="@AdornmentAriaLabel" />
     }
 

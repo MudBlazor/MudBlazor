@@ -13,7 +13,7 @@ public partial class MudFabMenu : MudFab
 {
     private new string Classname => new CssBuilder("mud-fab-menu-container")
         .AddClass("fixed", Fixed)
-        .AddClass($"mud-fab-anchor-{Anchor.ToStringFast(true)}", Fixed)
+        .AddClass(Fixed, $"mud-fab-anchor-{Anchor.ToStringFast(true)}")
         .AddClass($"align-{AlignItems.ToStringFast(true)}")
         .AddClass(Class)
         .Build();
@@ -23,7 +23,7 @@ public partial class MudFabMenu : MudFab
         .AddClass("mud-fab-menu-dampen", DampenItemsBackgroundColor)
         .AddClass($"mud-fab-menu-direction-{Direction.ToStringFast(true)}")
         .AddClass($"align-{AlignItems.ToStringFast(true)}")
-        .AddClass($"mud-fab-menu-{Size.ToString().ToLower()}", !string.IsNullOrEmpty(Label))
+        .AddClass(!string.IsNullOrEmpty(Label), $"mud-fab-menu-{Size.ToString().ToLower()}")
         .AddClass(MenuClass)
         .Build();
 
@@ -49,6 +49,7 @@ public partial class MudFabMenu : MudFab
     /// <summary>
     /// The CSS style applied to the menu button.
     /// </summary>
+    [Obsolete("Prefer the ButtonClass property with CSS https://github.com/MudBlazor/MudBlazor/issues/12047")]
     [Parameter, Category(CategoryTypes.Button.Appearance)]
     public string? ButtonStyle { get; set; }
 
@@ -62,8 +63,9 @@ public partial class MudFabMenu : MudFab
     public string? MenuClass { get; set; }
 
     /// <summary>
-    /// The CSS style applied to the  item list.
+    /// The CSS style applied to the item list.
     /// </summary>
+    [Obsolete("Prefer the MenuClass property with CSS https://github.com/MudBlazor/MudBlazor/issues/12047")]
     [Parameter, Category(CategoryTypes.Button.Appearance)]
     public string? MenuStyle { get; set; }
 

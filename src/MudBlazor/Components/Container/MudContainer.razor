@@ -2,7 +2,7 @@
 @using MudBlazor.Utilities
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" class="@Classname" style="@Style">
+<div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
     @ChildContent
 </div>
 
@@ -10,7 +10,7 @@
     protected string Classname =>
         new CssBuilder("mud-container")
             .AddClass($"mud-container-fixed", Fixed)
-            .AddClass($"mud-container-maxwidth-{MaxWidth.ToStringFast(true)}", !Fixed)
+            .AddClass(!Fixed, $"mud-container-maxwidth-{MaxWidth.ToStringFast(true)}")
             .AddClass($"mud-container--gutters", Gutters)
             .AddClass(Class)
             .Build();

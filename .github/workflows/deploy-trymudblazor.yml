@@ -2,30 +2,108 @@ name: deploy-trymudblazor
 
 on:
   workflow_dispatch:
+    inputs:
+      version:
+        description: 'Exact MudBlazor version to deploy (leave blank for latest stable release, e.g. 9.17.0)'
+        required: false
+        default: ''
+        type: string
   push:
-    tags: 
+    tags:
       - "v9.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
 
 jobs:
   wait-for-nuget:
     name: Wait for nuget
+    if: ${{ github.repository == 'MudBlazor/MudBlazor' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 95
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
     steps:
-    - name: Wait for nuget
-      if: ${{ github.ref_type == 'tag' }}
-      run: sleep 600s
+      - name: Resolve version and wait for NuGet
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANUAL_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
 
+          check_not_stale() {
+            local latest
+            latest="$(gh api repos/MudBlazor/MudBlazor/releases/latest --jq '.tag_name')"
+            latest="${latest#v}"
+            if [[ ! "$latest" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+              echo "::error::Could not parse latest release tag '$latest'."
+              exit 1
+            fi
+            if [[ "$VERSION" != "$latest" ]] && printf '%s\n%s\n' "$VERSION" "$latest" | sort -VC; then
+              echo "::error::Tag v${VERSION} is older than latest release v${latest}. Use workflow_dispatch with version=${VERSION} for a manual rollback."
+              exit 1
+            fi
+          }
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            TARGET="$GITHUB_REF_NAME"
+          else
+            TARGET="${MANUAL_VERSION#"${MANUAL_VERSION%%[![:space:]]*}"}"
+            TARGET="${TARGET%"${TARGET##*[![:space:]]}"}"
+            if [[ -z "$TARGET" ]]; then
+              TARGET="$(gh api repos/MudBlazor/MudBlazor/releases/latest --jq '.tag_name')"
+            fi
+          fi
+
+          VERSION="${TARGET#v}"
+          if [[ ! "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Expected a stable X.Y.Z version (got '${TARGET}')."
+            exit 1
+          fi
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            check_not_stale
+          fi
+
+          INDEX_URL="https://api.nuget.org/v3-flatcontainer/mudblazor/index.json"
+          NUPKG_URL="https://api.nuget.org/v3-flatcontainer/mudblazor/${VERSION}/mudblazor.${VERSION}.nupkg"
+          DEADLINE=$(( $(date +%s) + 5400 ))
+
+          while true; do
+            if curl -fsS --max-time 20 "$INDEX_URL" | jq -e --arg v "$VERSION" '.versions | index($v) != null' >/dev/null 2>&1 \
+              && curl -fsI --max-time 20 "$NUPKG_URL" >/dev/null 2>&1; then
+              echo "MudBlazor ${VERSION} is available on NuGet."
+              break
+            fi
+            if (( $(date +%s) >= DEADLINE )); then
+              echo "::error::Timed out after 90 minutes waiting for MudBlazor ${VERSION} on NuGet."
+              exit 1
+            fi
+            echo "Waiting for MudBlazor ${VERSION} on NuGet..."
+            sleep 30
+          done
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            check_not_stale
+          fi
+
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
   deploy-web-app:
     name: Deploy web app to try.mudblazor.com
     needs: wait-for-nuget
-    if: ${{ github.repository_owner == 'MudBlazor' }}
+    if: ${{ needs.wait-for-nuget.outputs.version != '' }}
+    concurrency:
+      group: trymudblazor-production
+      cancel-in-progress: false
     uses: MudBlazor/Workflows/.github/workflows/template-deploy-web-app.yml@main
     with:
+      mudblazor-version: ${{ needs.wait-for-nuget.outputs.version }}
       checkout-repository: MudBlazor/TryMudBlazor
       checkout-ref: main
       web-app-name: trymudblazor
-      web-app-slot-name:  'staging'
+      web-app-slot-name: 'staging'
       swap-slots: true
       project-directory: './src/TryMudBlazor.Server'
       second-project-directory: './src/TryMudBlazor.Client'

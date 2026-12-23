@@ -1,5 +1,6 @@
 ﻿using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
@@ -142,6 +143,40 @@ namespace MudBlazor.UnitTests.Components
             await item.TouchMoveAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 5, ClientY = 5 }] });
 
             Context.JSInterop.VerifyInvoke("mudDragAndDrop.moveItemByDifference").Arguments[0].Should().Be("custom-item");
+        }
+
+        [TestCase(-1, false)]
+        [TestCase(0, true)]
+        public async Task TouchStart_IgnoresPlaceholderAndDisabledItem(int index, bool disabled)
+        {
+            var container = Context.Render<MudDropContainer<string>>(p => p
+                .AddChildContent<MudDynamicDropItem<string>>(child => child
+                    .Add(x => x.Item, "Item A")
+                    .Add(x => x.Index, index)
+                    .Add(x => x.Disabled, disabled)));
+            var item = container.FindComponent<MudDynamicDropItem<string>>();
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+
+            await item.InvokeAsync(() => item.Instance.TouchStartedAsync(touch));
+
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            Context.JSInterop.VerifyNotInvoke("mudDragAndDrop.makeDropZonesNotRelative");
+        }
+
+        [Test]
+        public async Task TouchEnd_OverValidZone_CompletesDrop()
+        {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("Zone");
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>().Instance;
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+
+            await comp.Find(".mud-drop-item").TouchStartAsync(touch);
+            container.TransactionInProgress().Should().BeTrue();
+            await comp.Find(".mud-drop-item").TouchEndAsync(touch);
+
+            container.TransactionInProgress().Should().BeFalse();
+            Context.JSInterop.VerifyInvoke("mudDragAndDrop.resetItem");
         }
 
         /// <summary>
@@ -820,6 +855,99 @@ namespace MudBlazor.UnitTests.Components
             //items should have been rendered
             secondDropZone.Children.Should().HaveCount(1);
         }
+
+        /// <summary>
+        /// Refreshing in the handler that replaces <c>Items</c>, before the container receives the new list, shows the new list in its own order (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropContainer_RefreshBeforeItemsReplaced_ShowsNewItems()
+        {
+            var comp = RenderReplaceableItems(["Beta", "Alpha"]);
+
+            await comp.InvokeAsync(comp.Instance.Refresh);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, ["Gamma", "Beta", "Alpha"]));
+
+            comp.FindAll(".name").Select(x => x.TextContent).Should().Equal("Gamma", "Beta", "Alpha");
+        }
+
+        /// <summary>
+        /// A refresh isn't repeated for a zone that already shows the items of the new <c>Items</c> instance (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropContainer_RefreshBeforeSameItemsInNewInstance_RendersZonesOnce()
+        {
+            var comp = RenderReplaceableItems(["Beta", "Alpha"]);
+            var zone = comp.FindComponent<MudDropZone<string>>();
+
+            await comp.InvokeAsync(comp.Instance.Refresh);
+            var renders = zone.RenderCount;
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, ["Beta", "Alpha"]));
+
+            zone.RenderCount.Should().Be(renders);
+        }
+
+        /// <summary>
+        /// Replacing <c>Items</c> after a refresh doesn't ask <c>ItemsSelector</c> about an <c>OnlyZone</c> or a zone that the same render removes (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropContainer_ItemsAndZonesReplacedAfterRefresh_AsksOnlyForShownZones()
+        {
+            string[] zones = ["a", "b"];
+            var comp = Context.Render<MudDropContainer<string>>(p => p
+                .Add(x => x.Items, ["Alpha"])
+                .Add(x => x.ItemsSelector, (_, zone) => zones.Single(x => x == zone) == "a")
+                .Add(x => x.ItemRenderer, item => $"<span class=\"name\">{item}</span>")
+                .Add(x => x.ChildContent, RenderZones));
+            await comp.InvokeAsync(comp.Instance.Refresh);
+
+            zones = ["a"];
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, ["Beta"]).Add(x => x.ChildContent, RenderZones));
+
+            comp.FindAll(".mud-drop-zone").Should().HaveCount(2);
+            comp.FindAll(".name").Select(x => x.TextContent).Should().Equal("Beta");
+
+            void RenderZones(RenderTreeBuilder builder)
+            {
+                foreach (var zone in zones.Append("trash"))
+                {
+                    builder.OpenComponent<MudDropZone<string>>(0);
+                    builder.SetKey(zone);
+                    builder.AddComponentParameter(1, nameof(MudDropZone<string>.Identifier), zone);
+                    builder.AddComponentParameter(2, nameof(MudDropZone<string>.OnlyZone), zone == "trash");
+                    builder.CloseComponent();
+                }
+            }
+        }
+
+        /// <summary>
+        /// A dropped order survives parent renders that pass a new <c>Items</c> instance, even when the container was refreshed before the drop (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropContainer_ItemsReplacedAfterDrop_KeepsDroppedOrder([Values] bool refreshFirst)
+        {
+            var comp = RenderReplaceableItems(["Alpha", "Beta", "Gamma"]);
+            if (refreshFirst)
+            {
+                await comp.InvokeAsync(comp.Instance.Refresh);
+            }
+
+            await comp.FindAll(".mud-drop-item:not(.mud-drop-item-preview-start)")[0].DragStartAsync(new DragEventArgs());
+            await comp.FindAll(".mud-drop-item:not(.mud-drop-item-preview-start)")[1].DragEnterAsync(new DragEventArgs());
+            await comp.Find(".mud-drop-zone").DropAsync(new DragEventArgs());
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, ["Alpha", "Beta", "Gamma"]));
+
+            comp.FindAll(".name").Select(x => x.TextContent).Should().Equal("Beta", "Alpha", "Gamma");
+        }
+
+        /// <summary>
+        /// Renders a container with one reorderable zone that has only string and bool parameters, so Blazor skips the zone when the container's parameters change.
+        /// </summary>
+        private IRenderedComponent<MudDropContainer<string>> RenderReplaceableItems(string[] items)
+            => Context.Render<MudDropContainer<string>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ItemsSelector, (_, _) => true)
+                .Add(x => x.ItemRenderer, item => $"<span class=\"name\">{item}</span>")
+                .AddChildContent<MudDropZone<string>>(z => z.Add(x => x.Identifier, "zone").Add(x => x.AllowReorder, true)));
 
         [Test]
         public async Task DropZone_OnlyZone()

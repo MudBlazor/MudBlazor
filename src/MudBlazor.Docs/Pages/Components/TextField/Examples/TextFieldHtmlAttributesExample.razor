@@ -1,0 +1,11 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudTextField @bind-Value="_username" Label="Username" Variant="Variant.Outlined"
+              autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" />
+<MudTextField @bind-Value="_partNumbers" Label="Part numbers" Variant="Variant.Outlined" Lines="3"
+              autocapitalize="characters" autocorrect="off" spellcheck="false" />
+
+@code {
+    private string _username;
+    private string _partNumbers;
+}

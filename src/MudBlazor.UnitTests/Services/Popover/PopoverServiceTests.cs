@@ -245,6 +245,7 @@ public class PopoverServiceTests
         var jsRuntimeMock = Mock.Of<IJSRuntime>();
         var timeProvider = new FakeTimeProvider();
         timeProvider.SetUtcNow(new DateTime(2024, 4, 5, 6, 7, 8, DateTimeKind.Utc));
+        timeProvider.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("Test", TimeSpan.FromHours(5.5), "Test", "Test"));
         var popover = new PopoverMock { Open = true };
         var options = new PopoverOptions { CheckForPopoverProvider = false };
         var service = CreateService(jsRuntimeMock, options, timeProvider);
@@ -253,7 +254,16 @@ public class PopoverServiceTests
         await service.CreatePopoverAsync(popover);
 
         // Assert
-        service.ActivePopovers.Single().ActivationDate.Should().Be(timeProvider.GetLocalNow().DateTime);
+        var holder = (MudPopoverHolder)service.ActivePopovers.Single();
+        timeProvider.Advance(TimeSpan.FromHours(1));
+        holder.ActivationDate.Should().Be(new DateTime(2024, 4, 5, 11, 37, 8));
+        holder.ActivationTicks.Should().Be(new DateTime(2024, 4, 5, 6, 7, 8, DateTimeKind.Utc).Ticks);
+
+        popover.Open = false;
+        await service.UpdatePopoverAsync(popover);
+
+        holder.ActivationDate.Should().BeNull();
+        holder.ActivationTicks.Should().Be(0);
     }
 
     [Test]
@@ -614,17 +624,17 @@ public class PopoverServiceTests
             .Callback(() => batchCompletion.TrySetResult());
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.initialize", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 4 && y[0] is string)))
+                It.Is<object[]>(y => y.Length == 3)))
             .ReturnsAsync(Mock.Of<IJSVoidResult>())
             .Verifiable();
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.connect", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 2 && y[0] is string && (Guid)y[1] == popover.Id)))
+                It.Is<object[]>(y => y.Length == 1 && (Guid)y[0] == popover.Id)))
             .ReturnsAsync(Mock.Of<IJSVoidResult>())
             .Verifiable();
 
         jsRuntimeMock.Setup(x => x.InvokeAsync<IJSVoidResult>("mudPopover.disconnect", It.IsAny<CancellationToken>(),
-                It.Is<object[]>(y => y.Length == 2 && y[0] is string && (Guid)y[1] == popover.Id)))
+                It.Is<object[]>(y => y.Length == 1 && (Guid)y[0] == popover.Id)))
             .Returns(new ValueTask<IJSVoidResult>())
             .Verifiable();
 

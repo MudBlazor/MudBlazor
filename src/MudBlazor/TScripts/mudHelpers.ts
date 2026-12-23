@@ -13,7 +13,7 @@ import type { DotNet } from "@microsoft/dotnet-js-interop";
  * Returns tabbable descendants used by focus-management helpers.
  */
 export function getTabbableElements(element: ParentNode) {
-    return element.querySelectorAll<HTMLElement>(
+    const candidates = element.querySelectorAll<HTMLElement>(
         "a[href]:not([tabindex='-1'])," +
         "area[href]:not([tabindex='-1'])," +
         "button:not([disabled]):not([tabindex='-1'])," +
@@ -25,6 +25,11 @@ export function getTabbableElements(element: ParentNode) {
         "[tabindex]:not([tabindex='-1'])," +
         "[contentEditable=true]:not([tabindex='-1'])"
     );
+
+    // The browser won't focus a hidden element, so a focus trap that picked one would leave focus on its invisible guard.
+    // checkVisibilityCSS is the older name of visibilityProperty, and a browser without checkVisibility keeps every candidate.
+    return Array.from(candidates).filter(candidate =>
+        candidate.checkVisibility?.({ visibilityProperty: true, checkVisibilityCSS: true }) ?? true);
 }
 
 /**
@@ -182,15 +187,19 @@ export function mudObserveElementSize(dotNetReference: DotNet.DotNetObject, elem
     const throttledNotify = (width: number, height: number) => {
         const timestamp = Date.now();
         const timeSinceLast = timestamp - lastNotifiedTime;
+
+        // Every size replaces a scheduled one, whose timer can be overdue and would otherwise report the earlier size last.
+        if (scheduledCall !== null) {
+            clearTimeout(scheduledCall);
+            scheduledCall = null;
+        }
+
         if (timeSinceLast >= debounceMillis) {
             // Enough time has passed, notify immediately.
             lastNotifiedTime = timestamp;
             notify(width, height, timestamp);
         } else {
             // Otherwise, schedule a notification after the remaining delay.
-            if (scheduledCall !== null) {
-                clearTimeout(scheduledCall);
-            }
             scheduledCall = setTimeout(() => {
                 lastNotifiedTime = Date.now();
                 scheduledCall = null;

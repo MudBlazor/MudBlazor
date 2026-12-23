@@ -2,6 +2,7 @@
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using MudBlazor.UnitTests.TestComponents.MessageBox;
 using NUnit.Framework;
 
 namespace MudBlazor.UnitTests.Components
@@ -53,6 +54,27 @@ namespace MudBlazor.UnitTests.Components
             await comp.FindAll(".mud-dialog-actions button")[clickButtonIndex].ClickAsync();
             comp.Markup.Trim().Should().BeEmpty();
             yesNoCancel.Result.Should().Be(expectedResult);
+        }
+
+        /// <summary>
+        /// The focus trap around the message box buttons is marked like the dialog's own, so Tab leaves the buttons for the close button in the title bar (#9465).
+        /// </summary>
+        [Test, CancelAfter(3000)]
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task MessageBox_ButtonFocusTrap_ShouldIncludeCloseButton(bool reverseButtonOrder)
+        {
+            var comp = Context.Render<MudDialogProvider>(parameters => parameters.Add(p => p.ReverseMessageBoxButtonOrder, reverseButtonOrder));
+            var service = Context.Services.GetService<IDialogService>();
+            var options = new MessageBoxOptions { Title = "Delete", Message = "Delete this file?", CancelText = "Cancel" };
+
+            Task<bool?> result = null;
+            await comp.InvokeAsync(() => { result = service.ShowMessageBoxAsync(options, new DialogOptions { CloseButton = true }); });
+
+            comp.FindAll(".mud-dialog-actions .mud-focus-trap[data-mud-trap-close-button]").Should().ContainSingle();
+
+            await comp.Find(".mud-button-close").ClickAsync();
+            (await result.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken)).Should().BeNull();
         }
 
         [Test, CancelAfter(3000)]
@@ -427,6 +449,71 @@ namespace MudBlazor.UnitTests.Components
 
             await provider.Find(".mud-message-box__yes-button").ClickAsync();
             (await messageBoxTask).Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Closing an inline message box resets its bound Visible once, so the next click opens it again.
+        /// </summary>
+        [Test]
+        [TestCase(".mud-message-box__yes-button")]
+        [TestCase(".mud-message-box__no-button")]
+        [TestCase(".mud-message-box__cancel-button")]
+        [TestCase(".mud-overlay-dialog")]
+        public async Task InlineMessageBox_Should_OpenAgain_WhenVisibleIsBound(string closeSelector)
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var comp = Context.Render<MessageBoxBindVisibleTest>();
+
+            for (var openCount = 1; openCount <= 2; openCount++)
+            {
+                await comp.Find(".open-button").ClickAsync();
+                provider.FindAll(".mud-message-box").Should().ContainSingle();
+
+                await provider.Find(closeSelector).ClickAsync();
+                provider.FindAll(".mud-message-box").Should().BeEmpty();
+                comp.Instance.VisibleChanges.Should().Be(openCount);
+            }
+        }
+
+        /// <summary>
+        /// Setting Visible to false closes an inline message box without raising VisibleChanged.
+        /// </summary>
+        [Test, CancelAfter(3000)]
+        public async Task InlineMessageBox_Should_Close_WhenVisibleIsSetToFalse()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var visibleChanges = new List<bool>();
+            var inlineMessageBox = Context.Render<MudMessageBox>(parameters => parameters
+                .Add(p => p.VisibleChanged, (bool visible) => visibleChanges.Add(visible)));
+
+            var opened = inlineMessageBox.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Visible, true));
+            provider.FindAll(".mud-message-box").Should().ContainSingle();
+
+            await inlineMessageBox.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Visible, false));
+            await opened.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            provider.FindAll(".mud-message-box").Should().BeEmpty();
+            visibleChanges.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Answering the message box opened by Visible leaves a newer one from ShowAsync open.
+        /// </summary>
+        [Test, CancelAfter(3000)]
+        public async Task InlineMessageBox_Should_StayOpen_WhenOlderOneCloses()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var comp = Context.Render<MessageBoxBindVisibleTest>();
+            var inlineMessageBox = comp.FindComponent<MudMessageBox>();
+
+            await comp.Find(".open-button").ClickAsync();
+            Task<bool?> newer = null!;
+            await inlineMessageBox.InvokeAsync(() => { newer = inlineMessageBox.Instance.ShowAsync(); });
+            await provider.FindAll(".mud-message-box__yes-button")[0].ClickAsync();
+
+            provider.FindAll(".mud-message-box").Should().ContainSingle();
+            await provider.Find(".mud-message-box__yes-button").ClickAsync();
+            (await newer.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken)).Should().BeTrue();
         }
     }
 }

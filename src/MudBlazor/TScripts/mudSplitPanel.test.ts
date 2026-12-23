@@ -40,8 +40,12 @@ function build(firstPanelInitialSize: number | null = 300, horizontal = false) {
 
 function drag(divider: HTMLElement, from: number, to: number) {
     divider.dispatchEvent(new MouseEvent("mousedown", { clientX: from, clientY: from, cancelable: true }));
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: to, clientY: to }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: to, clientY: to, buttons: 1 }));
     document.dispatchEvent(new MouseEvent("mouseup"));
+}
+
+function touchAt(type: string, x: number) {
+    return Object.assign(new Event(type, { cancelable: true }), { touches: [{ clientX: x, clientY: 0 }] });
 }
 
 function key(divider: HTMLElement, name: string) {
@@ -93,27 +97,62 @@ test("dragging moves the divider within the minimum sizes and restores the body 
     divider.dispatchEvent(new MouseEvent("mousedown", { clientX: 300, cancelable: true }));
     expect(document.body.style.cursor).toBe("ew-resize");
     expect(document.body.style.userSelect).toBe("none");
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 450 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 450, buttons: 1 }));
     expect(first.style.width).toBe("450px");
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 1000 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 1000, buttons: 1 }));
     expect(first.style.width).toBe("450px");
     document.dispatchEvent(new MouseEvent("mouseup"));
 
     expect(document.body.style.cursor).toBe("");
     expect(document.body.style.userSelect).toBe("");
-    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 500 }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 500, buttons: 1 }));
     expect(first.style.width).toBe("450px");
 });
 
 test("touch dragging uses the first touch point", () => {
     const { first, divider } = build();
-    const touchAt = (type: string, x: number) => Object.assign(new Event(type, { cancelable: true }), { touches: [{ clientX: x, clientY: 0 }] });
 
     divider.dispatchEvent(touchAt("touchstart", 300));
     document.dispatchEvent(touchAt("touchmove", 380));
     document.dispatchEvent(new Event("touchend"));
 
     expect(first.style.width).toBe("380px");
+});
+
+test("dragging ends when the mouse comes back without a button pressed", () => {
+    const { first, divider } = build();
+
+    divider.dispatchEvent(new MouseEvent("mousedown", { clientX: 300, cancelable: true }));
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 400, buttons: 1 }));
+    // An iframe in a panel got the mouseup, so the next event here is a move with no button pressed.
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 600 }));
+
+    expect(first.style.width).toBe("400px");
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
+});
+
+test("a cancelled touch ends the drag", () => {
+    const { first, divider } = build();
+
+    divider.dispatchEvent(touchAt("touchstart", 300));
+    document.dispatchEvent(touchAt("touchmove", 380));
+    document.dispatchEvent(new Event("touchcancel"));
+    document.dispatchEvent(touchAt("touchmove", 700));
+
+    expect(first.style.width).toBe("380px");
+    expect(document.body.style.cursor).toBe("");
+    expect(document.body.style.userSelect).toBe("");
+});
+
+test.each([["middle", 1, 4], ["right", 2, 2]])("the %s mouse button does not drag", (_name, button, buttons) => {
+    const { first, divider } = build();
+
+    divider.dispatchEvent(new MouseEvent("mousedown", { clientX: 300, button, buttons, cancelable: true }));
+    expect(document.body.style.userSelect).toBe("");
+    document.dispatchEvent(new MouseEvent("mousemove", { clientX: 600, buttons }));
+
+    expect(first.style.width).toBe("300px");
 });
 
 test("arrow keys step the divider and Home/End jump to the limits", () => {
@@ -133,6 +172,30 @@ test("arrow keys step the divider and Home/End jump to the limits", () => {
     expect(first.style.width).toBe("100px");
 
     expect(key(divider, "Enter").defaultPrevented).toBe(false);
+});
+
+test("in a right-to-left layout dragging and arrow keys follow the mirrored panels", () => {
+    const { first, divider } = build();
+    document.getElementById("split")!.style.direction = "rtl";
+
+    drag(divider, 700, 600);
+    expect(first.style.width).toBe("400px");
+
+    key(divider, "ArrowLeft");
+    expect(first.style.width).toBe("410px");
+    key(divider, "ArrowRight");
+    key(divider, "ArrowRight");
+    expect(first.style.width).toBe("390px");
+});
+
+test("a horizontal divider ignores a right-to-left layout", () => {
+    const { first, divider } = build(200, true);
+    document.getElementById("split")!.style.direction = "rtl";
+
+    drag(divider, 200, 250);
+    expect(first.style.height).toBe("250px");
+    key(divider, "ArrowDown");
+    expect(first.style.height).toBe("260px");
 });
 
 test("a horizontal divider steps with the up and down arrows", () => {

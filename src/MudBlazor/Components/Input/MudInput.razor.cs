@@ -22,6 +22,8 @@ namespace MudBlazor
         private bool _shouldUpdateSizingParams;
         private bool _shouldAdjustSizingAfterRender;
         private bool _disposed;
+        private bool _isClearing;
+        private bool _clearButtonPressed;
         private ElementReference _elementReference1;
         private readonly Lazy<DotNetObjectReference<MudInput<T>>> _dotNetReferenceLazy;
 
@@ -60,7 +62,13 @@ namespace MudBlazor
 
         protected string InputTypeString => InputType.ToStringFast(true);
 
-        internal bool IsClearing { get; set; }
+        internal bool IsClearing
+        {
+            get => _isClearing || _clearButtonPressed;
+            set => _isClearing = value;
+        }
+
+        internal bool IsClearButtonPressed => _clearButtonPressed;
 
         /// <summary>
         /// The type of input collected by this component.
@@ -267,8 +275,8 @@ namespace MudBlazor
                 attributes.TryAdd("aria-describedby", describedBy);
             }
 
-            attributes.TryAdd("aria-invalid", HasErrors.ToString().ToLowerInvariant());
-            attributes.TryAdd("aria-required", Required.ToString().ToLowerInvariant());
+            attributes.TryAdd("aria-invalid", HasErrors ? "true" : "false");
+            attributes.TryAdd("aria-required", Required ? "true" : "false");
 
             // The presenter is a div, so the native disabled attribute on the hidden input no longer
             // conveys the disabled state to assistive tech; mirror it as aria-disabled.
@@ -291,20 +299,26 @@ namespace MudBlazor
         /// It is still the element that posts the value in a native form, so it needs <c>name</c> and <c>form</c>.
         /// The explicit <c>id</c> attribute after the splat takes precedence, so keeping <c>id</c> here only preserves the previous attribute set.
         /// </remarks>
-        private Dictionary<string, object?> GetInputElementUserAttributes()
+        private Dictionary<string, object?>? GetInputElementUserAttributes()
         {
             if (InputType != InputType.Hidden || ChildContent is null)
             {
-                return UserAttributes;
+                return UserAttributesOrNull;
             }
 
-            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            if (UserAttributesOrNull is null)
+            {
+                return null;
+            }
+
+            Dictionary<string, object?>? attributes = null;
             foreach (var (key, value) in UserAttributes)
             {
                 if (string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(key, "name", StringComparison.OrdinalIgnoreCase)
                     || string.Equals(key, "form", StringComparison.OrdinalIgnoreCase))
                 {
+                    attributes ??= new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                     attributes[key] = value;
                 }
             }
@@ -347,6 +361,7 @@ namespace MudBlazor
         protected virtual async Task HandleClearButtonAsync(MouseEventArgs e)
         {
             IsClearing = true;
+            _clearButtonPressed = false;
             try
             {
                 await SetTextAndUpdateValueAsync(string.Empty, updateValue: true);
@@ -372,12 +387,12 @@ namespace MudBlazor
 
         protected virtual async Task HandleClearMouseDownAsync(MouseEventArgs e)
         {
-            IsClearing = true;
+            _clearButtonPressed = true;
         }
 
         protected virtual async Task HandleClearMouseLeaveAsync(MouseEventArgs e)
         {
-            IsClearing = false;
+            _clearButtonPressed = false;
         }
 
         protected virtual async Task HandleSpinButtonPointerDownAsync()
@@ -461,6 +476,12 @@ namespace MudBlazor
 
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
+            if (_clearButtonPressed && !ShowClearButton())
+            {
+                // Pressing the button blurs the input, and a host that empties the text on blur removes the button before its click or mouseleave can end the press.
+                _clearButtonPressed = false;
+            }
+
             if (Sizing != InputSizing.Fixed)
             {
                 if (firstRender || _shouldInitSizing)

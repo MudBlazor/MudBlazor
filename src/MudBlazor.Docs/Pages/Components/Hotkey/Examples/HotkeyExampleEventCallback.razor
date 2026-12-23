@@ -1,36 +1,23 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
 @using MudBlazor.Utilities
-@inject ISnackbar SnackbarService
+@inject ISnackbar Snackbar
 
-<MudStack>
-    <MudStack Row="true">
-        <MudSelect T="JsKey" Label="Key" @bind-Value="@_selectedKey" Style="width: 200px;">
-            @foreach (var key in Enum.GetValues<JsKey>())
-            {
-                <MudSelectItem T="JsKey" Value="@key">@Enum.GetName(typeof(JsKey), key)</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect T="JsKeyModifier" Label="Modifier" @bind-SelectedValues="@_selectedKeyModifiers" MultiSelection="true" Style="min-width: 200px;">
-            @foreach (var keyModifier in Enum.GetValues<JsKeyModifier>())
-            {
-                <MudSelectItem T="JsKeyModifier" Value="@keyModifier">@Enum.GetName(typeof(JsKeyModifier), keyModifier)</MudSelectItem>
-            }
-        </MudSelect>
-    </MudStack>
-    <MudAlert Severity="Severity.Info">Press the selected key-combination to show the snackbar.</MudAlert>
+<MudStack Spacing="1">
+    <MudText Typo="Typo.body2">Press <b>Alt + S</b> to save or <b>Alt + N</b> to create a new draft.</MudText>
+    <MudText Typo="Typo.caption" Color="Color.Secondary">Last triggered: @_lastTriggered</MudText>
 </MudStack>
 
-<MudHotkey Key="@_selectedKey" KeyModifiers="@_selectedKeyModifiers" OnHotkeyPressed="OnHotKey" />
+<MudHotkey Key="JsKey.KeyS" KeyModifiers="@(new[] { JsKeyModifier.Alt })" OnHotkeyPressed="OnHotkeyPressed" />
+<MudHotkey Key="JsKey.KeyN" KeyModifiers="@(new[] { JsKeyModifier.Alt })" OnHotkeyPressed="OnHotkeyPressed" />
 
 @code {
-    private JsKey _selectedKey = JsKey.KeyB;
-    private IReadOnlyCollection<JsKeyModifier> _selectedKeyModifiers = [JsKeyModifier.ControlLeft];
+    private string _lastTriggered = "None";
 
-    private void OnHotKey(HotkeyEventArgs args)
+    private void OnHotkeyPressed(HotkeyEventArgs args)
     {
-        var modifiers = string.Join(" + ", args.KeyModifiers);
-        var combination = string.IsNullOrEmpty(modifiers) ? $"{args.Key}" : $"{modifiers} + {args.Key}";
-        SnackbarService.Add($"Hotkey pressed: {combination}", Severity.Success);
+        var action = args.Key == JsKey.KeyS ? "Draft saved" : "New draft created";
+        _lastTriggered = $"{string.Join(" + ", args.KeyModifiers)} + {args.Key} ({action})";
+        Snackbar.Add(action, Severity.Info);
     }
 }

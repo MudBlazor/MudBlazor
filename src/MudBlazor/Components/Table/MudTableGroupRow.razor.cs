@@ -16,20 +16,19 @@ namespace MudBlazor
     public partial class MudTableGroupRow<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicParameterlessConstructor)] T> : MudComponentBase, IDisposable
     {
         private bool? _checked = false;
-        private IGrouping<object, T>? _items = null;
         private IEnumerable<IGrouping<object, T>>? _innerGroupItems = null;
 
         protected string HeaderClassname => new CssBuilder("mud-table-row")
             .AddClass(HeaderClass)
             .AddClass(GroupDefinition?.GroupHeaderClass)
-            .AddClass($"mud-table-row-group-indented-{GroupDefinition?.Level - 1}",
-                (GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1)
+            .AddClass((GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1,
+                $"mud-table-row-group-indented-{GroupDefinition?.Level - 1}")
             .Build();
 
         protected string FooterClassname => new CssBuilder("mud-table-row")
             .AddClass(FooterClass)
-            .AddClass($"mud-table-row-group-indented-{GroupDefinition?.Level - 1}",
-                (GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1)
+            .AddClass((GroupDefinition?.Indentation ?? false) && GroupDefinition?.Level > 1,
+                $"mud-table-row-group-indented-{GroupDefinition?.Level - 1}")
             .Build();
 
         protected string ActionsStylename => new StyleBuilder()
@@ -54,15 +53,7 @@ namespace MudBlazor
         /// The groups and items within this grouping.
         /// </summary>
         [Parameter]
-        public IGrouping<object, T>? Items
-        {
-            get => _items;
-            set
-            {
-                _items = value;
-                SyncInnerGroupItems();
-            }
-        }
+        public IGrouping<object, T>? Items { get; set; }
 
         /// <summary>
         /// The custom content for this group's header.
@@ -192,17 +183,21 @@ namespace MudBlazor
                         _checked = context.GetGroupCheckedState(Items);
                     }
                 }
-                SyncInnerGroupItems();
             }
             return base.OnInitializedAsync();
         }
 
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+            SyncInnerGroupItems();
+        }
+
         private void SyncInnerGroupItems()
         {
-            if (GroupDefinition?.InnerGroup != null)
-            {
-                _innerGroupItems = Table?.GetItemsOfGroup(GroupDefinition.InnerGroup, Items);
-            }
+            _innerGroupItems = GroupDefinition?.InnerGroup is not null
+                ? Table?.GetItemsOfGroup(GroupDefinition.InnerGroup, Items)
+                : null;
         }
 
         /// <summary>

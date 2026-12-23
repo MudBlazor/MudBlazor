@@ -18,7 +18,7 @@
      @ondragover:stopPropagation
      @ondragleave:stopPropagation
      @ondragstart:stopPropagation
-     @attributes="UserAttributes">
+     @attributes="UserAttributesOrNull">
 
     @ChildContent
 
@@ -26,7 +26,7 @@
     {
         int index = 0;
         var transactionIndex = Container?.GetTransactionIndex() ?? -1;
-        var items = GetItems();
+        var items = _renderedItems = GetItems();
 
         @if (AllowReorder)
         {

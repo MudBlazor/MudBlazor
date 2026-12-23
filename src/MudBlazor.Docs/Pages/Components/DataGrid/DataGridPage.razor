@@ -107,11 +107,29 @@
                     Editable cells use a matching input by default. Use an <CodeInline Tag>EditTemplate</CodeInline> for custom editors. In cell mode, standard columns commit automatically, but controls inside an <CodeInline Tag>EditTemplate</CodeInline> must handle commits in their value-changed callback, as the Position select in this example does.
                     <br /><br />
 
+                    Only <CodeInline>string</CodeInline> and number columns have a default input. For other types, see <MudLink Href="/components/datagrid#editors-for-other-types">Editors for Other Types</MudLink>.
+                    <br /><br />
+
                     To add and edit a new row programmatically, call <CodeInline>SetEditingItemAsync</CodeInline> with a new <CodeInline>T</CodeInline> instance in form mode. In cell mode, add the new item directly to <CodeInline>Items</CodeInline>.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditingExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridEditingExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Editors for Other Types">
+                <Description>
+                    The default inputs are a text field for <CodeInline>string</CodeInline> columns and a numeric field for number columns except <CodeInline>BigInteger</CodeInline>.
+                    A column of any other type, such as <CodeInline>DateTime</CodeInline>, <CodeInline>bool</CodeInline> or an enum, can only be edited with an <CodeInline Tag>EditTemplate</CodeInline>.
+                    Without one, its cells stay read-only in cell and inline mode, and the dialog in form mode has no field for it.
+                    <br /><br />
+                    The controls in this example bind to the item directly. To also raise <CodeInline>CommittedItemChanges</CodeInline> in cell mode, handle the commit in their value-changed callback.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridEditOtherTypesExample)" Block="true" FullWidth="true">
+                <DataGridEditOtherTypesExample />
             </SectionContent>
         </DocsPageSection>
 
@@ -281,7 +299,7 @@
                     To match any of several values in one column, give the column a <CodeInline>FilterTemplate</CodeInline> that sets a custom <CodeInline>FilterFunction</CodeInline> on its filter definition, as the Category column does in <MudLink Href="/components/datagrid#filtering-simple-filtertemplate">Simple FilterTemplate</MudLink>.
                     With <CodeInline>ServerData</CodeInline> or <CodeInline>VirtualizeServerData</CodeInline>, your function receives the filter definitions and decides how to combine them.
                     <br><br>
-                    For backend data scenarios, see <MudLink Href="/components/datagrid#server-side-filtering-sorting-and-pagination">Server Side Filtering, Sorting and Pagination</MudLink>.
+                    For backend data scenarios, see <MudLink Href="/components/datagrid#server-side-filtering,-sorting-and-pagination">Server Side Filtering, Sorting and Pagination</MudLink>.
                     <br /><br/>
                     QuickFilter is shown in <MudLink Href="/components/datagrid#advanced-data-grid">Advanced Data Grid</MudLink>.
                 </Description>
@@ -348,6 +366,19 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Scroll to Top on Page Change">
+                <Description>
+                    When the rows scroll inside the grid, for instance with a <CodeInline>Height</CodeInline>, the scroll position stays where it was when another page is shown.
+                    Set <CodeInline>ScrollToTopOnPageChange</CodeInline> to <CodeInline>true</CodeInline> to start each page from its first row.
+                    The rows are also scrolled back when <CodeInline>RowsPerPage</CodeInline> changes.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridScrollToTopExample)" Block="true" FullWidth="true">
+                <DataGridScrollToTopExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Row Selection">
                 <Description>
                     The <CodeInline>&lt;MudDataGrid></CodeInline> component supports both single and multi-row selection.<br><br>
@@ -392,6 +423,20 @@
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowClickHighlightExample)" ShowCode="false" Block="true" FullWidth="true">
                 <DataGridRowClickHighlightExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Buttons and Links in Rows">
+                <Description>
+                    Clicking a <CodeInline>MudButton</CodeInline> in a row doesn't raise <CodeInline>RowClick</CodeInline>, because the button keeps the click from reaching the row.
+                    With <CodeInline>Href</CodeInline> set, the button renders a link, and clicking it opens the link and also raises <CodeInline>RowClick</CodeInline>, or <CodeInline>CellClick</CodeInline> if that is set.
+                    The same goes for <CodeInline>MudLink</CodeInline>.
+                    To only open the link, wrap it in an element with <CodeInline>@("@onclick:stopPropagation")</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(DataGridRowLinkExample)" ShowCode="true" Block="true" FullWidth="true">
+                <DataGridRowLinkExample />
             </SectionContent>
         </DocsPageSection>
 

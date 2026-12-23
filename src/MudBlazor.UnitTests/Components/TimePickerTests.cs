@@ -165,6 +165,24 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("value").Should().Be(expected);
         }
 
+        /// <summary>
+        /// A parent assigning Time shows the new time without raising TimeChanged (#10834).
+        /// </summary>
+        [Test]
+        public async Task TimeChanged_NotRaised_WhenParentSetsTime()
+        {
+            var changedCount = 0;
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Add(x => x.TimeChanged, (TimeSpan? _) => changedCount++)
+                .Add(x => x.Time, new TimeSpan(9, 15, 0)));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Time, new TimeSpan(17, 45, 0)));
+
+            comp.Find("input").GetAttribute("value").Should().Be("17:45");
+            changedCount.Should().Be(0);
+        }
+
         [Test]
         [TestCase(OpenTo.Hours, "minute")]
         [TestCase(OpenTo.Minutes, "hour")]
@@ -369,6 +387,26 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Delete clears a closed, non-editable Clearable time picker, since its clear button is not a tab stop (#10568).
+        /// </summary>
+        [Test]
+        public async Task TimePicker_DeleteKey_ClearsClosedClearablePicker()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var timeChanges = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Clearable, true)
+                .Add(x => x.Time, new TimeSpan(14, 30, 0))
+                .Add(x => x.TimeChanged, time => timeChanges.Add(time)));
+
+            await comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Delete", Type = "keydown" }));
+
+            comp.Instance.Time.Should().BeNull();
+            timeChanges.Should().ContainSingle().Which.Should().BeNull();
+            comp.Find("input").GetAttribute("value").Should().BeNullOrEmpty();
+        }
+
+        /// <summary>
         /// Regression test for the PR #13328 review: the Time parameter setter is suppressed so a
         /// parameter-driven value does not touch the picker, but a genuine user submit (Enter) must still
         /// mark the picker Touched and fire MudForm.FieldChanged.
@@ -394,6 +432,24 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => timePicker.Touched.Should().BeTrue());
             comp.Instance.FormFieldChangedEventArgs.Should().NotBeNull();
+        }
+
+        /// <summary>
+        /// An editable time picker opens on Alt+ArrowDown, as in the APG combobox pattern, instead of turning its hour back.
+        /// </summary>
+        [Test]
+        public async Task Editable_AltArrowDown_OpensWithoutChangingHour()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Editable, true)
+                .Add(x => x.Time, new TimeSpan(10, 0, 0)));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowDown", AltKey = true, Type = "keydown" }));
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(10, 0, 0));
         }
 
         /// <summary>
@@ -467,6 +523,31 @@ namespace MudBlazor.UnitTests.Components
             var contextMenu = async () => await clock.ContextMenuAsync(new MouseEventArgs { Button = 2 });
 
             await contextMenu.Should().NotThrowAsync();
+        }
+
+        /// <summary>
+        /// The clock numbers render as plain elements with the classes and transform a MudText gave them, so no text component renders per number.
+        /// </summary>
+        [Test]
+        public void StaticClock_RendersNumbersWithoutTextComponents()
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.Time, new TimeSpan(14, 25, 0)));
+
+            comp.FindComponents<MudText>().Select(text => text.Instance.Class ?? string.Empty).Should().NotContain(c => c.Contains("mud-clock-number"));
+
+            var numbers = comp.FindAll(".mud-clock-number");
+            numbers.Should().HaveCount(36);
+            numbers.Should().AllSatisfy(number =>
+            {
+                number.TagName.Should().Be("P");
+                number.GetAttribute("style").Should().StartWith("transform: translate(");
+            });
+            numbers.Single(n => n.TextContent == "14").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number mud-theme-primary");
+            numbers.Single(n => n.TextContent == "13").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
+            numbers.Single(n => n.TextContent == "02").ClassName.Should().Be("mud-typography mud-typography-body2 mud-clock-number");
+            numbers.Single(n => n.TextContent == "25").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
         }
 
         [Test]
@@ -558,6 +639,31 @@ namespace MudBlazor.UnitTests.Components
                 picker.Time.Should().Be(new TimeSpan(9, 0, 0));
                 comp.FindAll("div.mud-picker-open").Count.Should().Be(0);
             });
+        }
+
+        /// <summary>
+        /// A clock pick reaches the bound Time and the input when the parent also handles TextChanged: https://github.com/MudBlazor/MudBlazor/issues/14423.
+        /// </summary>
+        [Test]
+        public async Task OnStickClick_KeepsPickedTime_WhenParentHandlesTextChanged()
+        {
+            var comp = Context.Render<TimePickerTextChangedTest>(parameters => parameters
+                .Add(x => x.ClosingDelay, 0));
+            var picker = comp.FindComponent<MudTimePicker>();
+            await comp.Find("input").ClickAsync();
+
+            // The clock reports picks through JS interop rather than a DOM event, so no render batch holds back the parent's TextChanged re-render.
+            // It runs at once, before TimeChanged has updated the Time it hands back.
+            await comp.InvokeAsync(() => picker.Instance.SelectTimeFromStick(9, false));
+            await comp.InvokeAsync(() => picker.Instance.OnStickClick(9));
+            await comp.InvokeAsync(() => picker.Instance.SelectTimeFromStick(20, false));
+            await comp.InvokeAsync(() => picker.Instance.OnStickClick(20));
+
+            var input = comp.Instance.Inputs[0];
+            input.Time.Should().Be(new TimeSpan(9, 20, 0));
+            input.HasText.Should().BeTrue();
+            picker.Instance.Text.Should().Be("09:20");
+            comp.Find("input").GetAttribute("value").Should().Be("09:20");
         }
 
         [Test]
@@ -725,6 +831,205 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("input").GetAttribute("value").Should().Be("00:45");
         }
 
+        /// <summary>
+        /// Closing without accepting drops the picked time, so the picker opens on the saved time and accepting keeps it.
+        /// </summary>
+        [Test]
+        [TestCase("Cancel")]
+        [TestCase("Outside")]
+        [TestCase("Alt+ArrowUp")]
+        public async Task CloseWithoutAccepting_ReopensOnSavedTime(string closeWith)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<AutoCompleteTimePickerTest>();
+            var picker = comp.Instance.Picker;
+            var savedTime = new TimeSpan(0, 45, 0);
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            comp.Find("button.mud-timepicker-button").TextContent.Should().Be("05");
+
+            switch (closeWith)
+            {
+                case "Cancel":
+                    await comp.FindAll("div.mud-picker-actions button")[1].ClickAsync();
+                    break;
+                case "Outside":
+                    await comp.Find("div.mud-overlay").ClickAsync();
+                    break;
+                case "Alt+ArrowUp":
+                    await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowUp", AltKey = true, Type = "keydown" }));
+                    break;
+            }
+
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-picker-open").Count.Should().Be(0));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowDown", Type = "keydown" }));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("button.mud-timepicker-button").TextContent.Should().Be("00"));
+            picker.TimeIntermediate.Should().Be(savedTime);
+
+            await comp.Find("#theCloseButton").ClickAsync();
+
+            picker.Time.Should().Be(savedTime);
+        }
+
+        /// <summary>
+        /// Escape drops the picked time without saving, even when AutoClose saves each pick next to custom actions.
+        /// Saving the time again would cut off its seconds.
+        /// </summary>
+        [Test]
+        public async Task Escape_WithAutoCloseAndActions_DoesNotSave()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var changes = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Time, new TimeSpan(10, 20, 45))
+                .Add(x => x.TimeChanged, changes.Add)
+                .Add(x => x.AutoClose, true)
+                .Add(x => x.PickerActions, _ => builder => builder.AddContent(0, "Cancel")));
+
+            await PressAsync(comp, keys, "Enter");
+            await PressAsync(comp, keys, "Escape");
+
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// ArrowUp and ArrowDown in the text box of a closed editable picker don't change a time the user can't see.
+        /// The next close would save it, and AutoClose with custom actions saved it at once.
+        /// </summary>
+        [TestCase("ArrowUp", false, false)]
+        [TestCase("ArrowDown", false, false)]
+        [TestCase("ArrowDown", true, false)]
+        [TestCase("ArrowUp", false, true)]
+        public async Task Editable_ArrowKeyWhileClosed_KeepsTime(string key, bool shift, bool autoCloseWithActions)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.Editable, true)
+                .Add(x => x.Time, new TimeSpan(10, 20, 0))
+                .Add(x => x.TimeChanged, changes.Add)
+                .Add(x => x.AutoClose, autoCloseWithActions)
+                .Add(x => x.PickerActions, autoCloseWithActions ? _ => builder => builder.AddContent(0, "Cancel") : null));
+
+            await PressAsync(comp, keys, key, shift: shift);
+
+            provider.FindAll("div.mud-popover-open").Should().BeEmpty();
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(10, 20, 0));
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Opening and closing the clock from the keyboard raises PickerOpened and PickerClosed once each, whichever keys do it.
+        /// </summary>
+        [TestCase("ArrowDown", "Escape")]
+        [TestCase("ArrowUp", "Alt+ArrowUp")]
+        [TestCase("Enter", "Escape")]
+        [TestCase("Enter", "Tab")]
+        public async Task OpenAndCloseFromKeyboard_RaisesEachEventOnce(string openWith, string closeWith)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var events = new List<string>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.PickerOpened, () => events.Add("opened"))
+                .Add(x => x.PickerClosed, () => events.Add("closed")));
+
+            await PressAsync(comp, keys, openWith);
+            await PressAsync(comp, keys, closeWith.Replace("Alt+", ""), alt: closeWith.StartsWith("Alt+"));
+
+            events.Should().Equal("opened", "closed");
+        }
+
+        /// <summary>
+        /// Opening with an arrow key shows the OpenTo view, as opening with a click does, not the view left from the last time.
+        /// </summary>
+        [Test]
+        public async Task ReopenWithArrowKey_StartsOnOpenToView()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(p => p.Add(x => x.Time, new TimeSpan(10, 20, 0)));
+
+            await PressAsync(comp, keys, "ArrowDown");
+            // ArrowRight moves to the minutes.
+            await PressAsync(comp, keys, "ArrowRight");
+            provider.Find(".mud-time-picker-hour").ClassList.Should().Contain("mud-time-picker-dial-hidden");
+            await PressAsync(comp, keys, "Escape");
+            await PressAsync(comp, keys, "ArrowDown");
+
+            provider.Find(".mud-time-picker-hour").ClassList.Should().NotContain("mud-time-picker-dial-hidden");
+        }
+
+        private static Task PressAsync(IRenderedComponent<MudTimePicker> comp, KeyInterceptorService keys, string key, bool shift = false, bool alt = false) =>
+            comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, AltKey = alt, Type = "keydown" }));
+
+        /// <summary>
+        /// Escape on a picker without a time also resets the clock, so the arrow keys don't step from the dropped hour.
+        /// </summary>
+        [Test]
+        public async Task Escape_WithoutTime_ResetsClock()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MudTimePicker>();
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "Escape", Type = "keydown" }));
+            picker.TimeIntermediate.Should().BeNull();
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(picker.ElementId, new KeyboardEventArgs { Key = "ArrowUp", Type = "keydown" }));
+
+            picker.TimeIntermediate.Should().Be(new TimeSpan(1, 0, 0));
+        }
+
+        /// <summary>
+        /// A close that is still saving when the picker opens again leaves the new pick alone.
+        /// </summary>
+        [Test]
+        public async Task Close_WhileSaving_KeepsPickMadeAfterReopening()
+        {
+            var save = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.TimeChanged, _ => save.Task));
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(5, false));
+            var closing = comp.InvokeAsync(() => picker.CloseAsync());
+            picker.Time.Should().Be(new TimeSpan(5, 0, 0));
+
+            await comp.InvokeAsync(() => picker.OpenAsync());
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(8, false));
+            save.SetResult();
+            await closing;
+
+            picker.TimeIntermediate.Should().Be(new TimeSpan(8, 0, 0));
+        }
+
+        /// <summary>
+        /// Closing a static picker without submitting keeps the picked time on the clock.
+        /// </summary>
+        [Test]
+        public async Task Static_CloseWithoutSubmit_KeepsPickedTime()
+        {
+            RenderFragment<MudPicker<TimeSpan?>> actions = _ => _ => { };
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.PickerActions, actions)
+                .Add(x => x.Time, new TimeSpan(0, 45, 0)));
+
+            await comp.InvokeAsync(() => comp.Instance.SelectTimeFromStick(5, false));
+            await comp.InvokeAsync(() => comp.Instance.CloseAsync(false));
+
+            comp.Instance.TimeIntermediate.Should().Be(new TimeSpan(5, 45, 0));
+            comp.Instance.Time.Should().Be(new TimeSpan(0, 45, 0));
+        }
+
         [Test]
         public async Task OnClick_Callback_FiresWhenInputClicked()
         {
@@ -802,6 +1107,91 @@ namespace MudBlazor.UnitTests.Components
                 .Arguments[2];
 
             return options.Keys.Single(x => x.Key == " ");
+        }
+
+        /// <summary>
+        /// A culture assigned after the time, or changed later, re-formats the text.
+        /// </summary>
+        [Test]
+        public async Task Culture_AfterTime_FormatsText()
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.AmPm, true)
+                .Add(x => x.Time, new TimeSpan(15, 30, 0))
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("ja-JP")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("03:30 午後");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US")));
+
+            comp.Find("input").GetAttribute("value").Should().Be("03:30 PM");
+        }
+
+        /// <summary>
+        /// MinuteSelectionStep handles multiples of 60 without dividing by zero and wraps rounded values at or above 60 to 0.
+        /// </summary>
+        [Test]
+        [TestCase(60, 30, 0)]
+        [TestCase(120, 30, 0)]
+        [TestCase(35, 55, 0)]
+        [TestCase(35, 20, 35)]
+        public async Task MinuteSelectionStep_HandlesSixtyAndStepOverflow(int step, int rawMinute, int expectedMinute)
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.OpenTo, OpenTo.Minutes)
+                .Add(x => x.Time, new TimeSpan(3, 0, 0))
+                .Add(x => x.MinuteSelectionStep, step));
+            var picker = comp.Instance;
+
+            await comp.InvokeAsync(() => picker.SelectTimeFromStick(rawMinute, false));
+
+            picker.Time.Should().Be(new TimeSpan(3, expectedMinute, 0));
+        }
+
+        /// <summary>
+        /// Clicking the PM toolbar button preserves 12:xx PM instead of flipping to midnight while still converting AM hours to PM.
+        /// </summary>
+        [Test]
+        [TestCase(12, 30, 12, 30)]
+        [TestCase(11, 30, 23, 30)]
+        [TestCase(0, 30, 12, 30)]
+        [TestCase(13, 30, 13, 30)]
+        public async Task Toolbar_PmButton_PreservesNoonAndConvertsAmHours(int startHour, int startMinute, int expectedHour, int expectedMinute)
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.PickerVariant, PickerVariant.Static)
+                .Add(x => x.AmPm, true)
+                .Add(x => x.Time, new TimeSpan(startHour, startMinute, 0)));
+            var picker = comp.Instance;
+
+            // Toolbar buttons are [0]=hours [1]=minutes [2]=AM [3]=PM.
+            await comp.FindAll("button.mud-timepicker-button")[3].ClickAsync();
+
+            picker.Time.Should().Be(new TimeSpan(expectedHour, expectedMinute, 0));
+        }
+
+        /// <summary>
+        /// Pressing Shift+ArrowRight advances the hour when the minute is 55 and keeps the hour when the minute is 54.
+        /// </summary>
+        [Test]
+        [TestCase(3, 55, 4, 0)]
+        [TestCase(3, 54, 3, 59)]
+        [TestCase(23, 55, 0, 0)]
+        public async Task KeyboardNavigation_ShiftArrowRight_AdvancesHourAtMinute55(int startHour, int startMinute, int expectedHour, int expectedMinute)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(x => x.Time, new TimeSpan(startHour, startMinute, 0)));
+            var timePicker = comp.Instance;
+
+            await comp.InvokeAsync(() => timePicker.OpenAsync());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(1));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(timePicker.ElementId, new KeyboardEventArgs { Key = "ArrowRight", ShiftKey = true, Type = "keydown" }));
+
+            timePicker.TimeIntermediate.Should().Be(new TimeSpan(expectedHour, expectedMinute, 0));
         }
 
         private IEnumerable<KeyOptions> GetUpdatedSpaceKeyOptions(string elementId)

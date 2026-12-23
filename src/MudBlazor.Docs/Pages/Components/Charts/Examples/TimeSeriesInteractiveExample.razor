@@ -1,0 +1,82 @@
+@using MudBlazor.Charts
+
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Timeseries" ChartSeries="@_series" ChartOptions="@_options"
+          @bind-SelectedIndex="_index" MatchBoundsToSize="@_matchBoundsToSize" CanHideSeries="true"
+          Width="100%" Height="320px" />
+
+<MudGrid Class="mt-4" Spacing="2">
+    <MudItem xs="12" Class="d-flex align-center">
+        <MudText Typo="Typo.body2">Selected series: @(_index < 0 ? "None" : _series[_index].Name)</MudText>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_options.TimeLabelSpacingRounding" Color="Color.Primary" Label="TimeLabelSpacing rounding" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_options.TimeLabelSpacingRoundingPadSeries" Color="Color.Primary" Label="Pad series when rounding" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_options.ShowDataMarkers" Color="Color.Primary" Label="Show data markers" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_matchBoundsToSize" Color="Color.Primary" Label="MatchBoundsToSize" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_options.LineStrokeWidth" Min="1" Max="6">Line width: @_options.LineStrokeWidth</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_options.XAxisLabelRotation" Min="0" Max="90" Step="15">Label rotation: @($"{_options.XAxisLabelRotation}°")</MudSlider>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+    private bool _matchBoundsToSize;
+
+    private readonly TimeSeriesChartOptions _options = new()
+    {
+        YAxisRequireZeroPoint = true,
+        LineStrokeWidth = 2,
+        ShowDataMarkers = false,
+        TooltipTimeLabelFormat = "yyyy MMM dd HH:mm",
+        TimeLabelSpacing = TimeSpan.FromMinutes(10),
+        XAxisTitle = "Time",
+        YAxisTitle = "Events / min",
+    };
+
+    private List<ChartSeries<double>> _series = [];
+
+    protected override void OnInitialized()
+    {
+        var start = new DateTime(2025, 6, 15, 10, 3, 0);
+        double[] ingest = [1100, 1220, 1340, 1290, 1450, 1580, 1620, 1540, 1490, 1610, 1730, 1680, 1590, 1520, 1460, 1510, 1640, 1720];
+        double[] processed = [720, 790, 860, 840, 930, 1010, 1060, 990, 950, 1040, 1120, 1090, 1020, 980, 940, 970, 1050, 1110];
+        double[] queued = [280, 310, 360, 330, 390, 440, 410, 370, 340, 380, 420, 395];
+
+        var ingestSeries = new ChartSeries<double>
+        {
+            Name = "Ingested",
+            Data = ingest.Select((v, i) => new TimeValue<double>(start.AddMinutes(i * 3), v)).ToArray(),
+        };
+
+        var processedSeries = new ChartSeries<double>
+        {
+            Name = "Processed",
+            Data = processed.Select((v, i) => new TimeValue<double>(start.AddMinutes(i * 3), v)).ToArray(),
+        };
+
+        var queuedSeries = new ChartSeries<double>
+        {
+            Name = "Queued",
+            Data = queued.Select((v, i) => new TimeValue<double>(start.AddMinutes(i * 4 + 6), v)).ToArray(),
+        };
+
+        _options.SeriesDisplayOverrides = new Dictionary<IChartSeries, SeriesDisplayOverride>
+        {
+            [processedSeries] = new SeriesDisplayOverride { LineDisplayType = LineDisplayType.Area },
+        };
+
+        _series = [ingestSeries, processedSeries, queuedSeries];
+    }
+}

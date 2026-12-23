@@ -145,6 +145,25 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A DateTimeOffset field without a Format accepts an edit to the text it displays instead of showing a conversion error.
+        /// </summary>
+        [Test]
+        public async Task TextField_DateTimeOffset_WithoutFormat_AcceptsEditedText()
+        {
+            var bound = new DateTimeOffset(2025, 11, 30, 13, 45, 12, TimeSpan.FromHours(2));
+            var comp = Context.Render<MudTextField<DateTimeOffset>>(parameters => parameters
+                .Add(x => x.Culture, CultureInfo.InvariantCulture)
+                .Bind(x => x.Value, bound, v => bound = v));
+
+            comp.Find("input").GetAttribute("value").Should().Be("11/30/2025 13:45:12 +02:00");
+            await comp.Find("input").ChangeAsync("11/30/2025 14:50:12 +02:00");
+            await comp.Find("input").BlurAsync();
+
+            comp.Instance.ConversionError.Should().BeFalse();
+            bound.Should().BeExactly(new DateTimeOffset(2025, 11, 30, 14, 50, 12, TimeSpan.FromHours(2)));
+        }
+
+        /// <summary>
         /// After ResetValidationAsync, blurring an empty required field must re-run validation and show the required error again (#11503).
         /// </summary>
         [Test]
@@ -1571,6 +1590,94 @@ namespace MudBlazor.UnitTests.Components
             blurCount.Should().Be(1);
         }
 
+        /// <summary>
+        /// A keystroke does not change what the text field shows, so it does not render the text field; typing still does.
+        /// </summary>
+        /// <remarks>
+        /// A handler on OnKeyDown or OnKeyUp renders its own component, which renders the text field as before.
+        /// </remarks>
+        [Test]
+        public async Task TextField_KeyStrokes_DoNotRenderTheTextField()
+        {
+            // RenderCount of bUnit also counts the renders of the inner input, which handles the keystroke itself
+            var comp = Context.Render<RenderCountingTextField>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            comp.Instance.OwnRenders.Should().Be(renders);
+
+            await comp.Find("input").ChangeAsync("a");
+            comp.Instance.ReadText.Should().Be("a");
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        /// <summary>
+        /// A text field with a mask still renders on keystrokes.
+        /// </summary>
+        /// <remarks>
+        /// MudMask sets the caret on each render, so arrow, Home and End keys keep behaving as before.
+        /// </remarks>
+        [Test]
+        public async Task TextFieldWithMask_KeyStrokes_StillRenderTheTextField()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<RenderCountingTextField>(parameters => parameters
+                .Add(p => p.Mask, new PatternMask("(000) 000-0000")));
+            var mask = comp.FindComponent<MudMask>();
+            var renders = comp.Instance.OwnRenders;
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(mask.Instance.ElementId, new KeyboardEventArgs { Key = "ArrowLeft" }));
+            await comp.WaitForAssertionAsync(() => comp.Instance.OwnRenders.Should().BeGreaterThan(renders));
+
+            renders = comp.Instance.OwnRenders;
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "ArrowLeft", Type = "keyup" });
+            comp.Instance.OwnRenders.Should().BeGreaterThan(renders);
+        }
+
+        private sealed class RenderCountingTextField : MudTextField<string>
+        {
+            public int OwnRenders { get; private set; }
+
+            protected override void OnAfterRender(bool firstRender)
+            {
+                OwnRenders++;
+                base.OnAfterRender(firstRender);
+            }
+        }
+
+        /// <summary>
+        /// OnKeyDown and OnKeyUp still receive every keystroke.
+        /// </summary>
+        [Test]
+        public async Task TextField_KeyStrokes_ReachOnKeyDownAndOnKeyUp()
+        {
+            var keys = new List<string>();
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.OnKeyDown, (KeyboardEventArgs e) => keys.Add("down " + e.Key))
+                .Add(p => p.OnKeyUp, (KeyboardEventArgs e) => keys.Add("up " + e.Key)));
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "a", Type = "keyup" });
+
+            keys.Should().Equal("down a", "up a");
+        }
+
+        /// <summary>
+        /// A parent that changes its state in OnKeyDown still renders the text field, because the handler's component renders.
+        /// </summary>
+        [Test]
+        public async Task TextField_OnKeyDownHandler_StillRendersTheTextFieldThroughItsComponent()
+        {
+            var comp = Context.Render<TextFieldKeyDownStateTest>();
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 0");
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "a", Type = "keydown" });
+
+            comp.Find(".mud-input-helper-text").TextContent.Should().Contain("keys 1");
+        }
+
         [Test]
         public async Task OnKeyDownErrorContentCaughtException()
         {
@@ -1690,14 +1797,213 @@ namespace MudBlazor.UnitTests.Components
             // while typing after the format change, the uncommitted text is retained
             textField.ReadText.Should().Be(currentText);
 
-            // once the final debounce occurs, both value and text are reset because the typed text
-            // defines an invalid DateTime, now rendered with the new Format
+            // once the final debounce occurs, the value resets to default because the typed text defines an invalid DateTime,
+            // while the unparsable text stays visible alongside the conversion error (#7518)
             timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
             comp.WaitForAssertion(() =>
             {
                 textField.ReadValue.Should().Be(expectedFinalDateTime);
-                textField.ReadText.Should().Be(expectedFinalDateTime.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
+                textField.ConversionError.Should().BeTrue();
+                textField.ReadText.Should().Be(currentText);
             });
+
+            // entering a valid date in the updated format clears the conversion error and formats with the new Format
+            var validDate = new DateTime(2024, 8, 15);
+            var validTimers = timeProvider.TimersCreated;
+            // The previous commit can still be re-rendering off the test thread, which replaces the input's event handler.
+            // Looking up the input and dispatching on the renderer makes the two atomic.
+            await comp.InvokeAsync(() => comp.Find("input").InputAsync(new ChangeEventArgs { Value = validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture) }));
+            await timeProvider.WaitForTimerAsync(validTimers);
+            timeProvider.Advance(TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
+            comp.WaitForAssertion(() =>
+            {
+                textField.ConversionError.Should().BeFalse();
+                textField.ReadValue.Should().Be(validDate);
+                textField.ReadText.Should().Be(validDate.ToString(comp.Instance.Format, CultureInfo.InvariantCulture));
+            });
+        }
+
+        /// <summary>
+        /// Advances the fake clock with no ambient synchronization context so InvokeAsync enqueues behind the active dispatcher turn.
+        /// </summary>
+        private static void AdvanceOffSynchronizationContext(TimerTrackingFakeTimeProvider timeProvider, TimeSpan delta)
+        {
+            var syncContext = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                timeProvider.Advance(delta);
+            }
+            finally
+            {
+                SynchronizationContext.SetSynchronizationContext(syncContext);
+            }
+        }
+
+        /// <summary>
+        /// When a busy Interactive Server circuit runs blur after the debounce timer elapses but before the queued commit runs on the dispatcher, blur flushes the pending text instead of validating stale Value and clearing the input (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        public async Task DebouncedTextField_BlurBeforeQueuedCommitRuns_PreservesTypedTextAndValidates()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+
+            var comp = Context.Render<DebouncedTextFieldRerenderTest>();
+            var textField = comp.FindComponent<MudTextField<string>>().Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("user@example.com");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                // Hold the renderer synchronization context while the debounce interval expires off-context.
+                // This queues OnDebouncedUpdateAsync behind this turn, matching a busy Interactive Server circuit.
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(comp.Instance.DebounceInterval));
+
+                return comp.Find("input").BlurAsync();
+            });
+
+            // Drain any stale queued OnDebouncedUpdateAsync work item so its generation guard runs before assertions.
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            await comp.WaitForAssertionAsync(() =>
+            {
+                comp.Find("input").GetAttribute("value").Should().Be("user@example.com");
+                comp.Find("input").GetAttribute("aria-invalid").Should().Be("false");
+                textField.HasErrors.Should().BeFalse();
+                comp.Instance.Value.Should().Be("user@example.com");
+            });
+        }
+
+        /// <summary>
+        /// When a parent re-render runs on a busy circuit after the debounce timer elapses but before the queued commit executes on the dispatcher, the pending text is preserved until the queued commit runs (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        [CancelAfter(5000)]
+        public async Task DebouncedTextField_RerenderBeforeQueuedCommitRuns_PreservesTypedTextAndCommits()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Value, null)
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.Label, "Initial")
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("user@example.com");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+
+                // Force SetParametersAsync with unchanged Value while the queued commit is still waiting on the dispatcher.
+                return comp.SetParametersAndRenderAsync(parameters => parameters
+                    .Add(p => p.Value, null)
+                    .Add(p => p.Label, "Updated"));
+            });
+
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadText.Should().Be("user@example.com");
+            textField.ReadValue.Should().Be("user@example.com");
+            elapsedTexts.Should().Equal("user@example.com");
+        }
+
+        /// <summary>
+        /// A new keystroke arriving before an already-queued debounce commit runs on the dispatcher supersedes the stale commit without clearing the new pending debounce state (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        [CancelAfter(5000)]
+        public async Task DebouncedTextField_NewInputBeforeQueuedCommitRuns_IgnoresStaleQueuedCommit()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+            var elapsed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text =>
+                {
+                    elapsedTexts.Add(text);
+                    elapsed.TrySetResult();
+                })));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("first");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            var nextTimers = timeProvider.TimersCreated;
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+                return comp.Find("input").InputAsync("second");
+            });
+            await timeProvider.WaitForTimerAsync(nextTimers);
+
+            // Allow any stale queued InvokeAsync work item from "first" to drain on the dispatcher.
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            textField.ReadValue.Should().BeNull();
+            textField.ReadText.Should().Be("second");
+            elapsedTexts.Should().BeEmpty();
+
+            timeProvider.Advance(TimeSpan.FromMilliseconds(300));
+            // The elapsed callback runs after the commit's last render, so a render wait could miss it.
+            await elapsed.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            textField.ReadValue.Should().Be("second");
+            elapsedTexts.Should().Equal("second");
+        }
+
+        /// <summary>
+        /// Disabling DebounceInterval before an already-queued debounce commit runs commits the pending text immediately and suppresses the stale elapsed callback (#14077).
+        /// </summary>
+        [Test]
+        // Off-context debounce dispatch can race NUnit's blocked async worker thread under parallel CPU load, so this runs serially.
+        [NonParallelizable]
+        public async Task DebouncedTextField_DisableDebounceBeforeQueuedCommitRuns_CommitsPendingText()
+        {
+            var timeProvider = Context.AddFakeTimeProvider();
+            var elapsedTexts = new List<string>();
+
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.DebounceInterval, 300)
+                .Add(p => p.OnDebounceIntervalElapsed, EventCallback.Factory.Create<string>(this, text => elapsedTexts.Add(text))));
+            var textField = comp.Instance;
+
+            var timers = timeProvider.TimersCreated;
+            await comp.Find("input").InputAsync("pending");
+            await timeProvider.WaitForTimerAsync(timers);
+
+            await comp.InvokeAsync(() =>
+            {
+                AdvanceOffSynchronizationContext(timeProvider, TimeSpan.FromMilliseconds(300));
+                return comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.DebounceInterval, 0));
+            });
+
+            await comp.InvokeAsync(() => Task.CompletedTask);
+
+            textField.ReadValue.Should().Be("pending");
+            textField.ReadText.Should().Be("pending");
+            elapsedTexts.Should().BeEmpty();
         }
 
         /// <summary>
@@ -2191,6 +2497,237 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.Mask, mask));
 
             comp.Find(".mud-input-adornment-icon").Attributes.GetNamedItem("aria-label")!.Value.Should().Be(ariaLabel);
+        }
+
+        /// <summary>
+        /// Verifies that adornment tooltips are rendered for every text field input mode.
+        /// </summary>
+        [TestCase(Adornment.Start, false, false)]
+        [TestCase(Adornment.Start, false, true)]
+        [TestCase(Adornment.Start, true, false)]
+        [TestCase(Adornment.Start, true, true)]
+        [TestCase(Adornment.End, false, false)]
+        [TestCase(Adornment.End, false, true)]
+        [TestCase(Adornment.End, true, false)]
+        [TestCase(Adornment.End, true, true)]
+        public void Should_render_tooltip_for_adornment_if_provided(Adornment adornment, bool withMultipleLines, bool withMask)
+        {
+            const string tooltip = "the tooltip";
+            const string ariaLabel = "the aria label";
+            var lines = withMultipleLines ? 5 : 1;
+            var mask = withMask ? new PatternMask("0000") : null;
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, adornment)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentAriaLabel, ariaLabel)
+                .Add(p => p.AdornmentTooltip, tooltip)
+                .Add(p => p.Lines, lines)
+                .Add(p => p.Mask, mask));
+
+            comp.FindComponent<MudTooltip>().Instance.Text.Should().Be(tooltip);
+            comp.Find(".mud-input-adornment [role=group]").GetAttribute("aria-label").Should().Be(ariaLabel);
+            comp.Find(".mud-input-adornment-icon").GetAttribute("aria-hidden").Should().Be("true");
+        }
+
+        /// <summary>
+        /// Tooltip adornments expose one keyboard target with a persistent description.
+        /// </summary>
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        [TestCase(false, true)]
+        public async Task AdornmentTooltipProvidesAccessibleKeyboardTarget(bool clickable, bool disabled)
+        {
+            var clickCount = 0;
+            var comp = Context.Render<MudTextField<string>>(parameters =>
+            {
+                parameters.Add(p => p.Adornment, Adornment.End)
+                    .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                    .Add(p => p.AdornmentTooltip, "Explanation")
+                    .Add(p => p.AdornmentAriaLabel, "Details")
+                    .Add(p => p.Disabled, disabled);
+                if (clickable)
+                    parameters.Add(p => p.OnAdornmentClick, _ => { clickCount++; });
+            });
+
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            var id = trigger.GetAttribute("aria-describedby");
+            id.Should().NotBeNullOrEmpty();
+            comp.Find($"#{id}").TextContent.Should().Be("Explanation");
+            comp.FindAll(".mud-input-adornment [tabindex='0']").Count.Should().Be(1);
+            if (clickable && !disabled)
+                trigger.TagName.Should().Be("BUTTON");
+            else
+                trigger.GetAttribute("role").Should().Be("group");
+            comp.Find($"#{id}").HasAttribute("hidden").Should().BeTrue();
+            if (disabled && clickable)
+            {
+                trigger.TagName.Should().Be("DIV");
+                trigger.GetAttribute("aria-disabled").Should().Be("true");
+                trigger.QuerySelectorAll("button").Should().BeEmpty();
+                trigger.GetAttribute("aria-label").Should().Be("Details");
+                await trigger.PointerUpAsync(new PointerEventArgs());
+                clickCount.Should().Be(0);
+            }
+        }
+
+        /// <summary>
+        /// Only the tooltip group exposes the name of a passive or disabled icon.
+        /// </summary>
+        [TestCase(false, false)]
+        [TestCase(false, true)]
+        [TestCase(true, true)]
+        public void TooltipGroupOwnsIconAccessibleName(bool clickable, bool disabled)
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters =>
+            {
+                parameters.Add(p => p.Adornment, Adornment.End)
+                    .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                    .Add(p => p.AdornmentTooltip, "Explanation")
+                    .Add(p => p.AdornmentAriaLabel, "Details")
+                    .Add(p => p.Disabled, disabled);
+                if (clickable)
+                    parameters.Add(p => p.OnAdornmentClick, _ => { });
+            });
+
+            var group = comp.Find(".mud-input-adornment [role=group]");
+            group.GetAttribute("aria-label").Should().Be("Details");
+            var icon = group.QuerySelector(".mud-input-adornment-icon")!;
+            icon.GetAttribute("aria-hidden").Should().Be("true");
+            icon.HasAttribute("aria-label").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Without a tooltip the passive icon retains its accessible label.
+        /// </summary>
+        [Test]
+        public void IconWithoutTooltipRetainsAccessibleName()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentAriaLabel, "Details"));
+
+            var icon = comp.Find(".mud-input-adornment-icon");
+            icon.GetAttribute("aria-label").Should().Be("Details");
+            icon.GetAttribute("aria-hidden").Should().NotBe("true");
+        }
+
+        [Test]
+        public void DisabledTooltipAdornment_IgnoresCustomColor()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentTooltip, "Explanation")
+                .Add(p => p.AdornmentColor, Color.Error)
+                .Add(p => p.Disabled, true)
+                .Add(p => p.OnAdornmentClick, _ => { }));
+
+            comp.Find(".mud-input-adornment-icon").ClassList.Should().NotContain("mud-error-text");
+        }
+
+        /// <summary>
+        /// An adornment tooltip supplies a fallback accessible name and is omitted when no adornment content exists.
+        /// </summary>
+        [Test]
+        public void AdornmentTooltipProvidesFallbackNameWithoutEmptyTrigger()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                .Add(p => p.AdornmentTooltip, "More information"));
+
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("aria-label").Should().Be("More information");
+            trigger.HasAttribute("aria-describedby").Should().BeFalse();
+
+            foreach (var clickable in new[] { false, true })
+            {
+                var fallback = Context.Render<MudTextField<string>>(parameters =>
+                {
+                    parameters.Add(p => p.Adornment, Adornment.End)
+                        .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility)
+                        .Add(p => p.AdornmentTooltip, "More information");
+                    if (clickable)
+                        parameters.Add(p => p.OnAdornmentClick, _ => { });
+                });
+
+                var fallbackTrigger = fallback.Find(".mud-input-adornment [tabindex='0']");
+                fallbackTrigger.GetAttribute("aria-label").Should().Be("More information");
+                fallbackTrigger.HasAttribute("aria-describedby").Should().BeFalse();
+                fallback.FindAll(".mud-input-adornment .mud-sr-only").Should().BeEmpty();
+                if (clickable)
+                    fallbackTrigger.TagName.Should().Be("BUTTON");
+                else
+                    fallbackTrigger.GetAttribute("role").Should().Be("group");
+            }
+
+            var empty = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentTooltip, "No content"));
+            empty.FindComponents<MudTooltip>().Should().BeEmpty();
+            empty.FindAll(".mud-input-adornment [tabindex='0']").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Text adornment labels take precedence when determining the tooltip description.
+        /// </summary>
+        [TestCase("Price in dollars", true)]
+        [TestCase("Currency", false)]
+        [TestCase("$", true)]
+        public void TextAdornmentTooltipUsesSuppliedAccessibleName(string tooltip, bool described)
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentText, "$")
+                .Add(p => p.AdornmentAriaLabel, "Currency")
+                .Add(p => p.AdornmentTooltip, tooltip));
+
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("aria-label").Should().Be("Currency");
+            trigger.HasAttribute("aria-describedby").Should().Be(described);
+            if (described)
+            {
+                var description = comp.Find($"#{trigger.GetAttribute("aria-describedby")}");
+                description.TextContent.Should().Be(tooltip);
+                description.HasAttribute("hidden").Should().BeTrue();
+            }
+            else
+                comp.FindAll(".mud-input-adornment .mud-sr-only").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Passive text provides the name while the distinct tooltip provides the description.
+        /// </summary>
+        [Test]
+        public void TextAdornmentTooltipNamesPassiveGroupFromText()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentText, "$")
+                .Add(p => p.AdornmentTooltip, "Price in dollars"));
+            var trigger = comp.Find(".mud-input-adornment [tabindex='0']");
+            trigger.GetAttribute("role").Should().Be("group");
+            trigger.GetAttribute("aria-label").Should().Be("$");
+            var descriptionId = trigger.GetAttribute("aria-describedby");
+            descriptionId.Should().NotBeNullOrWhiteSpace();
+            var description = comp.Find($"#{descriptionId}");
+            description.TextContent.Should().Be("Price in dollars");
+            description.HasAttribute("hidden").Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Verifies that an unset adornment tooltip preserves the existing adornment markup.
+        /// </summary>
+        [Test]
+        public void Should_not_render_tooltip_for_adornment_if_not_provided()
+        {
+            var comp = Context.Render<MudTextField<string>>(parameters => parameters
+                .Add(p => p.Adornment, Adornment.End)
+                .Add(p => p.AdornmentIcon, Icons.Material.Filled.Accessibility));
+
+            comp.FindComponents<MudTooltip>().Should().BeEmpty();
         }
 
         /// <summary>

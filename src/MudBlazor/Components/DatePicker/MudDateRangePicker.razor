@@ -13,7 +13,7 @@
                           @onclick="async () => { if (!Editable) await ToggleStateAsync(); }" ForId="@FieldId">
                <InputContent>
                    <MudRangeInput @ref="_rangeInput"
-                                  @attributes="UserAttributes"
+                                  @attributes="GetInputUserAttributes()"
                                   InputType="@InputType.Text"
                                   Class="@PickerInputClassname"
                                   Style="@Style"
@@ -34,6 +34,7 @@
                                   ErrorText="@ErrorTextState.Value"
                                   Margin="@Margin"
                                   AdornmentAriaLabel="@AdornmentAriaLabel"
+                                  AdornmentTooltip="@AdornmentTooltip"
                                   PlaceholderStart="@PlaceholderStart"
                                   PlaceholderEnd="@PlaceholderEnd"
                                   StartInputAriaLabel="@(Localizer[LanguageResource.MudDateRangePicker_Start])"

@@ -2,7 +2,7 @@
 @inherits MudComponentBase
 
 <div id="@FieldId"
-     @attributes="UserAttributes"
+     @attributes="UserAttributesOrNull"
      class="@Classname"
      style="@Style"
      @onpointerenter="@PointerEnterAsync"
@@ -26,7 +26,7 @@
                  tabindex="0"
                  role="button"
                  aria-haspopup="menu"
-                 aria-expanded="@_openState.Value.ToString().ToLowerInvariant()"
+                 aria-expanded="@(_openState.Value ? "true" : "false")"
                  aria-controls="@GetAriaControls()">
                 @ActivatorContent(_menuContext)
             </div>
@@ -40,7 +40,7 @@
                          AutoClose="false"
                          HideSubMenuArrow="true"
                          aria-haspopup="menu"
-                         aria-expanded="@_openState.Value.ToString().ToLowerInvariant()"
+                         aria-expanded="@(_openState.Value ? "true" : "false")"
                          aria-controls="@GetAriaControls()"
                          aria-label="@AriaLabel">
                 @ActivatorContent(_menuContext)
@@ -63,8 +63,9 @@
                        Ripple="@Ripple"
                        DropShadow="@DropShadow"
                        OnClick="@ToggleMenuAsync"
+                       tabindex="@GetActivatorTabIndex()"
                        aria-haspopup="menu"
-                       aria-expanded="@_openState.Value.ToString().ToLowerInvariant()"
+                       aria-expanded="@(_openState.Value ? "true" : "false")"
                        aria-controls="@GetAriaControls()"
                        aria-label="@AriaLabel">
                 @Label
@@ -81,7 +82,7 @@
                          AutoClose="false"
                          Label="@Label"
                          aria-haspopup="menu"
-                         aria-expanded="@_openState.Value.ToString().ToLowerInvariant()"
+                         aria-expanded="@(_openState.Value ? "true" : "false")"
                          aria-controls="@GetAriaControls()"
                          aria-label="@AriaLabel">
                 @Label
@@ -100,8 +101,9 @@
                        Ripple="@Ripple"
                        DropShadow="@DropShadow"
                        OnClick="@ToggleMenuAsync"
+                       tabindex="@GetActivatorTabIndex()"
                        aria-haspopup="menu"
-                       aria-expanded="@_openState.Value.ToString().ToLowerInvariant()"
+                       aria-expanded="@(_openState.Value ? "true" : "false")"
                        aria-controls="@GetAriaControls()"
                        aria-label="@AriaLabel" />
     }

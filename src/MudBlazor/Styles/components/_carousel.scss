@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 .mud-carousel {
   display: flex !important;
@@ -22,6 +22,15 @@
   &:focus-visible {
     outline: auto;
   }
+}
+
+.mud-carousel .mud-carousel-control {
+  z-index: 3;
+  opacity: 0.75;
+}
+
+.mud-carousel .mud-carousel-controls {
+  z-index: 3;
 }
 
 .mud-carousel-item {

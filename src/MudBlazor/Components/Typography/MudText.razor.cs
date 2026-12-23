@@ -13,9 +13,9 @@ public partial class MudText : MudComponentBase
     protected string Classname =>
         new CssBuilder("mud-typography")
             .AddClass($"mud-typography-{Typo.ToStringFast(true)}")
-            .AddClass($"mud-{Color.ToStringFast(true)}-text", Color != Color.Default && Color != Color.Inherit)
+            .AddClass(Color != Color.Default && Color != Color.Inherit, $"mud-{Color.ToStringFast(true)}-text")
             .AddClass("mud-typography-gutterbottom", GutterBottom)
-            .AddClass($"mud-typography-align-{ConvertAlign(Align).ToStringFast(true)}", Align != Align.Inherit)
+            .AddClass(Align != Align.Inherit, $"mud-typography-align-{ConvertAlign(Align).ToStringFast(true)}")
             .AddClass("d-inline", Inline)
             .AddClass("mud-typography-nowrap", Truncate)
             .AddClass(Class)
@@ -112,7 +112,7 @@ public partial class MudText : MudComponentBase
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         builder.OpenElement(0, GetActualTag());
-        builder.AddMultipleAttributes(1, UserAttributes!);
+        builder.AddMultipleAttributes(1, UserAttributesOrNull!);
         builder.AddAttribute(2, "class", Classname);
         builder.AddAttribute(3, "style", Style);
         builder.AddContent(4, ChildContent);

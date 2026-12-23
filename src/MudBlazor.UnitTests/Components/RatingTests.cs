@@ -268,6 +268,55 @@ namespace MudBlazor.UnitTests.Components
             RatingItemsSpans()[2].ClassName.Should().NotContain("mud-rating-item-active");
         }
 
+        /// <summary>
+        /// A rating that stops accepting votes after a click shows its value instead of the hovered stars.
+        /// </summary>
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task Rating_ReadOnlyOrDisabledAfterClick_ClearsHover(bool readOnly, bool disabled)
+        {
+            var hoveredValues = new List<int?>();
+            IRenderedComponent<MudRating> comp = null!;
+            comp = Context.Render<MudRating>(parameters => parameters
+                .Add(p => p.HoveredValueChanged, value => hoveredValues.Add(value))
+                .Add(p => p.SelectedValueChanged, _ => comp.SetParametersAndRenderAsync(rated => rated
+                    .Add(p => p.SelectedValue, 2)
+                    .Add(p => p.ReadOnly, readOnly)
+                    .Add(p => p.Disabled, disabled))));
+            IElement FifthStar() => comp.FindAll("span.mud-rating-item")[4];
+            int FullStars() => comp.FindComponents<MudRatingItem>().Count(item => item.Instance.ItemIcon == Icons.Material.Filled.Star);
+
+            await FifthStar().PointerOverAsync(new PointerEventArgs());
+            FullStars().Should().Be(5);
+
+            await FifthStar().ClickAsync();
+            FullStars().Should().Be(2);
+            hoveredValues.Should().Equal(5, null);
+
+            await FifthStar().PointerOutAsync(new PointerEventArgs());
+            FullStars().Should().Be(2);
+            hoveredValues.Should().Equal(5, null);
+        }
+
+        /// <summary>
+        /// A hovered star shrinks back when the rating stops accepting votes without a click.
+        /// </summary>
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        public async Task Rating_ReadOnlyOrDisabledWhileHovered_DeactivatesItem(bool readOnly, bool disabled)
+        {
+            var comp = Context.Render<MudRating>();
+            IElement FifthStar() => comp.FindAll("span.mud-rating-item")[4];
+
+            await FifthStar().PointerOverAsync(new PointerEventArgs());
+            FifthStar().ClassName.Should().Contain("mud-rating-item-active");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ReadOnly, readOnly)
+                .Add(p => p.Disabled, disabled));
+            FifthStar().ClassName.Should().NotContain("mud-rating-item-active");
+        }
+
         [Test]
         public async Task Rating_KeyboardNavigation()
         {
@@ -313,6 +362,28 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.InvokeAsync(() => item.Instance.HandlePointerOutAsync(new PointerEventArgs()));
             await comp.InvokeAsync(() => item.Instance.HandlePointerOverAsync(new PointerEventArgs()));
+        }
+
+        /// <summary>
+        /// The arrow key pointing toward the higher stars raises the rating, which in RTL is ArrowLeft.
+        /// </summary>
+        [TestCase(false, "ArrowRight", false, 3)]
+        [TestCase(false, "ArrowLeft", false, 1)]
+        [TestCase(false, "ArrowRight", true, 5)]
+        [TestCase(false, "ArrowLeft", true, 0)]
+        [TestCase(true, "ArrowRight", false, 1)]
+        [TestCase(true, "ArrowLeft", false, 3)]
+        [TestCase(true, "ArrowRight", true, 0)]
+        [TestCase(true, "ArrowLeft", true, 5)]
+        public async Task Rating_ArrowKeys_FollowLayoutDirection(bool rightToLeft, string key, bool shift, int expectedValue)
+        {
+            var comp = Context.Render<MudRating>(parameters => parameters
+                .AddCascadingValue("RightToLeft", rightToLeft)
+                .Add(x => x.SelectedValue, 2));
+
+            await comp.Find("span[role=radiogroup]").KeyDownAsync(new KeyboardEventArgs { Key = key, ShiftKey = shift });
+
+            comp.Instance.GetState(x => x.SelectedValue).Should().Be(expectedValue);
         }
 
         /// <summary>
