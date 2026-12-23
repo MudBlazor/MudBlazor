@@ -31,7 +31,7 @@
             <div class="mud-picker-time-container">
                 <div class="mud-picker-time-clock">
                     <div tabindex="-1" class="mud-picker-time-clock-mask" @ref="ClockElementReference" @oncontextmenu="SuppressContextMenuHandler" @oncontextmenu:preventDefault>
-                        @* The numbers are plain markup rather than MudText, because the clock re-renders them on every pointer down, drag step and release. *@
+                        @* Use plain markup to avoid rendering a component for each number on every drag step. *@
                         <div class="@GetClockPinColor()"></div>
                         <div class="@GetClockPointerColor()" style="height: @GetPointerHeight(); transform: @GetPointerRotation()">
                             <div class="@GetClockPointerThumbColor()"></div>
