@@ -1881,6 +1881,57 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task Menu_ClosedByParameter_RemovesKeySubscription()
+        {
+            var service = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var menu = Context.Render<MudMenu>(p => p.Add(x => x.Open, false));
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(1));
+
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, false));
+
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(0));
+        }
+
+        /// <summary>
+        /// A menu removed while open, for example by navigating away, drops its key subscription so the service no longer holds the menu (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpen_RemovesKeySubscription()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            await comp.Find("button.mud-button-root").ClickAsync();
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-popover-open").Count.Should().Be(1));
+            keyInterceptorService.ObserversCount.Should().Be(1);
+
+            await Context.DisposeComponentsAsync();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A menu disposed after it starts opening but before it subscribes to keys never subscribes (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpening_DoesNotSubscribe()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.InvokeAsync(async () =>
+            {
+                var opening = menu.OpenMenuAsync(EventArgs.Empty);
+                menu.Dispose();
+                await opening;
+            });
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
         public async Task FocusItemAsync_AfterDispose_DoesNotInvokeFocusInterop()
         {
             // https://github.com/MudBlazor/MudBlazor/issues/12184

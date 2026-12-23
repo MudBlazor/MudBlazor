@@ -30,6 +30,7 @@ namespace MudBlazor
         private CancellationTokenSource? _leaveCts;
         private int _focusedIndex = -1;
         private bool _disposed;
+        private bool _keyInterceptorSubscribed;
         private MudButton? _buttonActivator;
         private MudMenuItem? _menuItemActivator;
         private MudIconButton? _iconButtonActivator;
@@ -546,8 +547,9 @@ namespace MudBlazor
             _registeredItems.Clear();
             await Task.Yield();
 
-            if (_openState.Value)
+            if (_keyInterceptorSubscribed)
             {
+                _keyInterceptorSubscribed = false;
                 try
                 {
                     await KeyInterceptorService.UnsubscribeAsync(_elementId);
@@ -625,6 +627,13 @@ namespace MudBlazor
             // Wait for rendering to finish so the element with the ID is in the DOM
             await Task.Yield();
 
+            // The menu can close or be removed while waiting for the render.
+            if (_disposed || !_openState.Value)
+            {
+                return;
+            }
+
+            _keyInterceptorSubscribed = true;
             await SubscribeToMenuKeyInterceptorAsync();
         }
 
@@ -862,6 +871,12 @@ namespace MudBlazor
                 _leaveCts?.Dispose();
 
                 ParentMenu?.UnregisterChild(this);
+
+                // A menu removed while open, such as by navigating away, never runs CloseMenuAsync.
+                if (_keyInterceptorSubscribed)
+                {
+                    _ = KeyInterceptorService.UnsubscribeAsync(_elementId);
+                }
             }
         }
 

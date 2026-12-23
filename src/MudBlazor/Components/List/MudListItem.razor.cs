@@ -21,6 +21,7 @@ namespace MudBlazor
         private bool MultiSelection => MudList?.SelectionMode == SelectionMode.MultiSelection;
         private ElementReference _elementReference = new();
         private string? _subscribedElementId;
+        private bool _disposed;
         internal string ElementId { get; } = Identifier.Create("list-item");
 
         private readonly ParameterState<bool> _expandedState;
@@ -333,8 +334,14 @@ namespace MudBlazor
             {
                 if (!string.IsNullOrEmpty(_subscribedElementId))
                 {
-                    await KeyInterceptorService.UnsubscribeAsync(_subscribedElementId);
+                    var previousId = _subscribedElementId;
                     _subscribedElementId = null;
+                    await KeyInterceptorService.UnsubscribeAsync(previousId);
+                    // A later render or disposal may have superseded this ID change.
+                    if (_disposed || _subscribedElementId is not null || !KeyboardEnabled)
+                    {
+                        return;
+                    }
                 }
 
                 if (effectiveElementId is not null)
@@ -353,6 +360,8 @@ namespace MudBlazor
                             new("NumpadEnter", preventDown: "key+none")
                         ]);
 
+                    // Disposal can run while the JS connection is pending.
+                    _subscribedElementId = effectiveElementId;
                     await KeyInterceptorService.SubscribeAsync(effectiveElementId, options, keys => keys
                         .When(CanHandleKeys, builder => builder
                             .OnKeyDownLiteral("ArrowDown", HandleArrowDownAsync)
@@ -361,8 +370,6 @@ namespace MudBlazor
                             .OnKeyDownLiteral("End", HandleEndAsync)
                             .OnKeyDownLiteral(" ", HandleSpaceAsync)
                             .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], HandleEnterAsync)));
-
-                    _subscribedElementId = effectiveElementId;
                 }
             }
 
@@ -644,6 +651,7 @@ namespace MudBlazor
 
         public void Dispose()
         {
+            _disposed = true;
             try
             {
                 MudList?.Unregister(this);

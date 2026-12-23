@@ -110,6 +110,46 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task ListItem_DisposedDuringIdChange_DoesNotSubscribeToNewId()
+        {
+            var disconnect = Context.JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
+            var service = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            var attributes = new Dictionary<string, object?> { ["id"] = "first" };
+            var item = Context.Render<MudListItem<string>>(p => p.Add(x => x.UserAttributes, attributes));
+            service.ObserversCount.Should().Be(1);
+
+            await item.InvokeAsync(async () =>
+            {
+                // Hold the after-render task so the assertion runs after the ID change resumes.
+                attributes["id"] = "second";
+                var changing = ((IHandleAfterRender)item.Instance).OnAfterRenderAsync();
+                service.ObserversCount.Should().Be(0);
+                item.Instance.Dispose();
+                disconnect.SetVoidResult();
+                await changing;
+            });
+
+            service.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A list item removed while its key subscribe is still connecting leaves no subscription behind (#13855).
+        /// </summary>
+        [Test]
+        public async Task ListItem_DisposedWhileSubscribing_RemovesKeySubscription()
+        {
+            var connect = Context.JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
+            var keyInterceptorService = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            Context.Render<MudListItem<string>>();
+
+            keyInterceptorService.ObserversCount.Should().Be(1);
+            await Context.DisposeComponentsAsync();
+            connect.SetVoidResult();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
         public async Task ListItem_RendersText_AndSecondaryText()
         {
             var comp = Context.Render<MudList<string>>(builder => builder
