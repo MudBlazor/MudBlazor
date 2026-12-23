@@ -1655,6 +1655,32 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public void AddingAPanelThatSortsFirst_KeepsTheActivePanel()
+        {
+            var comp = Context.Render<TabsAddPanelSortTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+
+            comp.Find("button.add-tab-a").Click();
+
+            comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[0].InnerHtml.Should().Be("A");
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+        }
+
+        [Test]
+        public void PanelsDeclaredOutOfSortOrder_SelectTheConfiguredIndexAfterSorting()
+        {
+            var comp = Context.Render<TabsDeclaredOutOfSortOrderTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            // Descending sort puts D first, so the default index of 0 has to select D, not the panel declared first.
+            comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[0].InnerHtml.Should().Be("D");
+            comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[1].InnerHtml.Should().Be("B");
+            tabs.Instance.ActivePanel!.Text.Should().Be("D");
+        }
+
+        [Test]
         public void LabelSorting_SpecifiedDirectionWithoutKeysOrComparer()
         {
             /* ***

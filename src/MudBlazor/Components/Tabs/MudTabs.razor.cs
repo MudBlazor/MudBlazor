@@ -627,11 +627,15 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
+            // While the panels are still registering on the first render there is no selection to preserve yet, so the
+            // configured index is left to resolve against the final sorted order. From the first render on, a new panel
+            // keeps the panel that is already active selected.
+            var activePanel = HasRendered ? ActivePanel : null;
+
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
-            var activePanel = ActivePanel;
 
             if (activeIndex == -1)
             {
