@@ -153,6 +153,9 @@
   <data name="MudDataGrid_RefreshData" xml:space="preserve">
     <value>Refresh data</value>
   </data>
+  <data name="MudDataGrid_All" xml:space="preserve">
+    <value>All</value>
+  </data>
   <data name="MudDataGrid_True" xml:space="preserve">
     <value>true</value>
   </data>
