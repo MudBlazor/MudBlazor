@@ -5,8 +5,6 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.JSInterop.Infrastructure;
-using Moq;
 using MudBlazor.UnitTests.TestComponents;
 using MudBlazor.UnitTests.TestComponents.List;
 using NUnit.Framework;
@@ -117,12 +115,13 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task ListItem_DisposedWhileSubscribing_RemovesKeySubscription()
         {
-            var connect = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var keyInterceptorService = Context.AddKeyInterceptorService(connect.Task);
+            var connect = Context.JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
+            var keyInterceptorService = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
             Context.Render<MudListItem<string>>();
 
+            keyInterceptorService.ObserversCount.Should().Be(1);
             await Context.DisposeComponentsAsync();
-            connect.SetResult(Mock.Of<IJSVoidResult>());
+            connect.SetVoidResult();
 
             keyInterceptorService.ObserversCount.Should().Be(0);
         }

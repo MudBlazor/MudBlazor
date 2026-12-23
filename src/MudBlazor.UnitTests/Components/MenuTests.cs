@@ -1887,11 +1887,11 @@ namespace MudBlazor.UnitTests.Components
             Context.Render<MudPopoverProvider>();
             var menu = Context.Render<MudMenu>(p => p.Add(x => x.Open, false));
             await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
-            service.ObserversCount.Should().Be(1);
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(1));
 
             await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, false));
 
-            service.ObserversCount.Should().Be(0);
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(0));
         }
 
         /// <summary>

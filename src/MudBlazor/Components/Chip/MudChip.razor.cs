@@ -475,8 +475,8 @@ public partial class MudChip<T> : MudComponentBase, IAsyncDisposable
         }
         else if (!needsKeyInterceptor && _hasKeyInterceptorSubscription)
         {
-            await KeyInterceptorService.UnsubscribeAsync(_chipContainerId);
             _hasKeyInterceptorSubscription = false;
+            await KeyInterceptorService.UnsubscribeAsync(_chipContainerId);
         }
     }
 
