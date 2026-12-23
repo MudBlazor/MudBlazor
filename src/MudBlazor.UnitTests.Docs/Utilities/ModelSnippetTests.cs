@@ -19,6 +19,8 @@ public class ModelSnippetTests
     {
         var snippet = Snippets.GetCode(modelType.Name);
 
+        // TryMud compiles without nullable enabled, so a snippet that does not opt in shows a CS8632 warning for each annotation.
+        snippet.Should().StartWith("#nullable enable\n");
         snippet.Should().Contain($"class {modelType.Name}");
 
         foreach (var property in modelType.GetProperties(BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly))

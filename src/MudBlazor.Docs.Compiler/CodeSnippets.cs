@@ -109,7 +109,8 @@ namespace MudBlazor.Docs.Compiler
         private static string EscapeModelSource(string path)
         {
             var source = File.ReadAllText(path, Encoding.UTF8);
-            return source.Replace("\"", "\"\"").Trim();
+            // The models annotate reference types, but TryMud compiles them without nullable enabled.
+            return "#nullable enable\n" + source.Replace("\"", "\"\"").Trim();
         }
 
         [GeneratedRegex("@(namespace|layout|page) .+?\n")]
