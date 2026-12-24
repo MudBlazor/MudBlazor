@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web.Virtualization;
 using Microsoft.JSInterop;
 using MudBlazor.Extensions;
 using MudBlazor.Utilities;
@@ -34,8 +35,14 @@ namespace MudBlazor
         [MemberNotNullWhen(true, nameof(_preEditSort))]
         private bool HasPreEditSort => _preEditSort is not null;
 
-        [MemberNotNullWhen(true, nameof(ServerData))]
-        internal override bool HasServerData => ServerData is not null;
+        internal override bool HasServerData => ServerData is not null || VirtualizeServerData is not null;
+
+        internal MudVirtualize<IndexBag<T>>? _mudVirtualize;
+
+        /// <summary>
+        /// The items provider passed to the virtualized row container when <see cref="VirtualizeServerData"/> is set.
+        /// </summary>
+        internal ItemsProviderDelegate<IndexBag<T>>? VirtualItemsProvider { get; private set; }
 
         /// <summary>
         /// Determines if the table is currently operating with active virtualization.
@@ -154,8 +161,44 @@ namespace MudBlazor
             }
         }
 
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+            if (VirtualizeServerData != null && Items != null)
+            {
+                throw new InvalidOperationException(
+                    $"{GetType()} can only accept one item source from its parameters. " +
+                    $"Do not supply both '{nameof(Items)}' and '{nameof(VirtualizeServerData)}'.");
+            }
+
+            if (VirtualizeServerData != null && ServerData != null)
+            {
+                throw new InvalidOperationException(
+                    $"{GetType()} can only accept one item source from its parameters. " +
+                    $"Do not supply both '{nameof(VirtualizeServerData)}' and '{nameof(ServerData)}'.");
+            }
+
+            VirtualItemsProviderInitialize();
+        }
+
         protected override void OnInitialized()
         {
+            // Parameters are already set here; validate again in OnParametersSet for later parameter changes.
+            if (VirtualizeServerData != null && Items != null)
+            {
+                throw new InvalidOperationException(
+                    $"{GetType()} can only accept one item source from its parameters. " +
+                    $"Do not supply both '{nameof(Items)}' and '{nameof(VirtualizeServerData)}'.");
+            }
+
+            if (VirtualizeServerData != null && ServerData != null)
+            {
+                throw new InvalidOperationException(
+                    $"{GetType()} can only accept one item source from its parameters. " +
+                    $"Do not supply both '{nameof(VirtualizeServerData)}' and '{nameof(ServerData)}'.");
+            }
+
+            VirtualItemsProviderInitialize();
             if (HasServerData)
             {
                 Loading = true;
@@ -218,7 +261,7 @@ namespace MudBlazor
         /// The data to display.
         /// </summary>
         /// <remarks>
-        /// When set, <see cref="ServerData"/> should not be set.  Use that property to get data from a back end.
+        /// When set, <see cref="ServerData"/> and <see cref="VirtualizeServerData"/> should not be set.  Use those properties to get data from a back end.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Table.Data)]
@@ -876,6 +919,62 @@ namespace MudBlazor
         [Category(CategoryTypes.Table.Data)]
         public Func<TableState, CancellationToken, Task<TableData<T>>>? ServerData { get; set; }
 
+        /// <summary>
+        /// Gets the sorted data for the virtualized table from a back end, one window of rows at a time.
+        /// </summary>
+        /// <remarks>
+        /// Use the provided <see cref="TableStateVirtualize"/> to request items for a specific start index, count, sort column, and sort order.<br />
+        /// Return a <see cref="TableData{T}"/> which contains the requested window of items and the total number of items.<br />
+        /// Forward the <see cref="CancellationToken"/> to methods which support it such as <c>HttpClient</c> and <c>DbContext</c> to cancel ongoing requests.<br />
+        /// Set <see cref="MudTableBase.Virtualize"/> to <c>true</c> and <see cref="MudTableBase.Height"/> so only the rows in view are rendered and fetched as the user scrolls.<br />
+        /// When this parameter is set, <see cref="Items"/>, <see cref="ServerData"/>, <see cref="Filter"/>, and <see cref="GroupBy"/> should not be set.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.Table.Data)]
+        public Func<TableStateVirtualize, CancellationToken, Task<TableData<T>>>? VirtualizeServerData { get; set; }
+
+        private void VirtualItemsProviderInitialize()
+        {
+            if (VirtualItemsProvider != null || VirtualizeServerData == null)
+            {
+                return;
+            }
+
+            var lastRequest = 0;
+            var storedRequest = 0;
+
+            VirtualItemsProvider = async request =>
+            {
+                var currentRequest = ++lastRequest;
+                var label = Context.CurrentSortLabel;
+                var state = new TableStateVirtualize
+                {
+                    StartIndex = request.StartIndex,
+                    Count = request.Count,
+                    SortDirection = Context.SortDirection,
+                    SortLabel = label?.SortLabel
+                };
+
+                var serverData = await VirtualizeServerData(state, request.CancellationToken);
+
+                // Requests can finish out of order, so an older request must not replace the rows of a newer one.
+                if (currentRequest > storedRequest)
+                {
+                    _serverData = serverData;
+                    storedRequest = currentRequest;
+                }
+
+                if (!request.CancellationToken.IsCancellationRequested)
+                {
+                    _currentRenderFilteredItemsCached = false;
+                }
+
+                return new ItemsProviderResult<IndexBag<T>>(
+                    (serverData.Items ?? []).Select((item, index) => new IndexBag<T>(request.StartIndex + index, item)),
+                    serverData.TotalItems);
+            };
+        }
+
         private CancellationToken CancelToken()
         {
             // Swap in a fresh source before cancelling so the next load never observes the cancelled one.
@@ -911,6 +1010,52 @@ namespace MudBlazor
                 return;
             }
 
+            if (VirtualizeServerData != null)
+            {
+                VirtualItemsProviderInitialize();
+                if (_mudVirtualize != null)
+                {
+                    CancelToken();
+                    await _mudVirtualize.RefreshDataAsync();
+                }
+                else
+                {
+                    Loading = true;
+                    await InvokeAsync(StateHasChanged);
+                    var virtualLabel = Context.CurrentSortLabel;
+                    var virtualState = new TableStateVirtualize
+                    {
+                        StartIndex = 0,
+                        Count = 1,
+                        SortDirection = Context.SortDirection,
+                        SortLabel = virtualLabel?.SortLabel
+                    };
+                    var virtualToken = CancelToken();
+                    TableData<T> virtualData;
+                    try
+                    {
+                        virtualData = await VirtualizeServerData(virtualState, virtualToken);
+                    }
+                    catch (Exception) when (virtualToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    if (virtualToken.IsCancellationRequested)
+                    {
+                        return;
+                    }
+
+                    _serverData = virtualData;
+                    _currentRenderFilteredItemsCached = false;
+                    Loading = false;
+                    await InvokeAsync(StateHasChanged);
+                    Context?.PagerStateHasChanged?.Invoke();
+                }
+
+                return;
+            }
+
             Loading = true;
             await InvokeAsync(StateHasChanged);
             var label = Context.CurrentSortLabel;
@@ -930,7 +1075,7 @@ namespace MudBlazor
             TableData<T> serverData;
             try
             {
-                serverData = await ServerData(state, token);
+                serverData = await ServerData!(state, token);
             }
             catch (Exception) when (token.IsCancellationRequested)
             {
