@@ -2252,6 +2252,65 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Adding ServerData after the first render is rejected when VirtualizeServerData is already set.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_AddingServerDataLater_Throws()
+        {
+            var virtualizeServerDataFunc =
+                new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var serverDataFunc =
+                new Func<TableState, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc));
+            var exception = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await comp.SetParametersAndRenderAsync(parameters => parameters
+                    .Add(p => p.ServerData, serverDataFunc)
+                    .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc)));
+            exception!.Message.Should().Contain("Do not supply both 'VirtualizeServerData' and 'ServerData'.");
+        }
+
+        /// <summary>
+        /// Reloading before the virtualized container exists still loads the total from the server.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_ReloadWithoutContainer_LoadsTotal()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            var requestsBeforeReload = comp.Instance.Requests.Count;
+
+            // Simulate a reload that arrives before the first render created the container.
+            table.Instance._mudVirtualize = null;
+            await comp.InvokeAsync(table.Instance.ReloadServerData);
+
+            comp.Instance.Requests.Count.Should().BeGreaterThan(requestsBeforeReload);
+            comp.Instance.Requests[^1].StartIndex.Should().Be(0);
+            comp.Instance.Requests[^1].Count.Should().Be(1);
+            table.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A provider request with an already cancelled token still returns its window.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_ProviderWithCancelledToken_ReturnsWindow()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            var provider = table.Instance.VirtualItemsProvider!;
+
+            var newer = await provider(new ItemsProviderRequest(10, 2, CancellationToken.None));
+            newer.Items.Select(bag => bag.Item).Should().Equal(10, 11);
+
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            var older = await provider(new ItemsProviderRequest(0, 2, cancelled.Token));
+            older.Items.Select(bag => bag.Item).Should().Equal(0, 1);
+            older.TotalItemCount.Should().Be(1000);
+        }
+
+        /// <summary>
         /// Ensures that multiple calls to reload the table properly flag the CancellationToken.
         /// </summary>
         /// <returns>A <see cref="Task"/> object.</returns>
