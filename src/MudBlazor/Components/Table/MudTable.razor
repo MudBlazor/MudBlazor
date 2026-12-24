@@ -8,7 +8,7 @@
 @(ClearFilterCache()) @*Clear filtered items cache for this render*@
 
 <div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
-    @if (Items != null || ServerData != null)
+    @if (Items != null || ServerData != null || VirtualizeServerData != null)
     {
         <CascadingValue Value="TableContext" IsFixed="true">
             @if (ToolBarContent != null)
@@ -98,9 +98,9 @@
                         }
                         else
                         {
-                            if (CurrentPageItems != null && CurrentPageItems.Any())
+                            if (VirtualizeServerData != null || (CurrentPageItems != null && CurrentPageItems.Any()))
                             {
-                                <MudVirtualize Enabled="@Virtualize" Items="@ToIndexBags(CurrentPageItems)" OverscanCount="@OverscanCount" ItemSize="@ItemSize" Context="bag">
+                                <MudVirtualize @ref="_mudVirtualize" Enabled="@(Virtualize || VirtualizeServerData != null)" Items="@ToIndexBags(CurrentPageItems)" ItemsProvider="@VirtualItemsProvider" OverscanCount="@OverscanCount" ItemSize="@ItemSize" SpacerElement="tr" Context="bag">
                                     @{
                                         var item = bag.Item;
                                         var itemIndex = GetFilteredItemIndex(item);
@@ -148,7 +148,7 @@
                                 </MudVirtualize>
                             }
                         }
-                        @if (!(CurrentPageItems is not null && CurrentPageItems.Any()))
+                        @if (VirtualizeServerData == null && !(CurrentPageItems is not null && CurrentPageItems.Any()))
                         {
                             if (Loading && LoadingContentBody != null)
                             {

@@ -1,0 +1,29 @@
+<MudTable T="int" Virtualize="true" VirtualizeServerData="ServerReload" Height="400px" FixedHeader="true">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="No." T="int">Nr</MudTableSortLabel></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Nr">@context</MudTd>
+    </RowTemplate>
+</MudTable>
+
+@code {
+    public static string __description__ = "The table should fetch only the virtualized window of rows from the server.";
+
+    public List<TableStateVirtualize> Requests { get; } = [];
+
+    private readonly List<int> _items = Enumerable.Range(0, 1000).ToList();
+
+    private Task<TableData<int>> ServerReload(TableStateVirtualize state, CancellationToken token)
+    {
+        Requests.Add(state);
+        var data = state.SortDirection == SortDirection.Descending
+            ? _items.OrderByDescending(x => x)
+            : _items.AsEnumerable();
+        return Task.FromResult(new TableData<int>
+        {
+            TotalItems = _items.Count,
+            Items = data.Skip(state.StartIndex).Take(state.Count).ToList()
+        });
+    }
+}

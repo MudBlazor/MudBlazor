@@ -296,6 +296,19 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Table Virtualization with Server Data">
+                <Description>
+                    With <CodeInline>VirtualizeServerData</CodeInline>, only the rows in view are fetched from the server as the user scrolls,
+                    instead of loading every row into the browser first. The callback receives the start index and count of the requested
+                    window, plus the current sort label and direction, and returns that window with the total number of items.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(TableVirtualizeServerDataExample)" ShowCode="false" Block="true" FullWidth="true">
+                <TableVirtualizeServerDataExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Programmatic Scroll & Focus">
                 <Description>
                     The MudTable component provides methods to programmatically control scrolling to specific items and focusing on individual cells. <br /> 

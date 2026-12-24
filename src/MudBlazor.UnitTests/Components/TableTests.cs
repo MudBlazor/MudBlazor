@@ -2155,6 +2155,27 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.NoRecordsHasRendered.Should().BeFalse();
         }
 
+        [Test]
+        public void TableVirtualizeServerData_FetchesWindowFromServer()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            comp.Instance.Requests.Should().NotBeEmpty();
+            comp.Instance.Requests[0].StartIndex.Should().Be(0);
+            comp.FindAll("tbody tr.mud-table-row").Should().NotBeEmpty();
+            comp.Find("tbody").TextContent.Should().Contain("0");
+        }
+
+        [Test]
+        public void TableVirtualizeServerData_WithItems_Throws()
+        {
+            var virtualizeServerDataFunc =
+                new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var exception = Assert.Throws<InvalidOperationException>(() => Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Items, new[] { 1, 2, 3 })
+                .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc)));
+            exception!.Message.Should().Contain("Do not supply both 'Items' and 'VirtualizeServerData'.");
+        }
+
         /// <summary>
         /// Ensures that multiple calls to reload the table properly flag the CancellationToken.
         /// </summary>

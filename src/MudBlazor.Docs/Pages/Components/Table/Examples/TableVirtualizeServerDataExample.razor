@@ -1,0 +1,30 @@
+@using System.Threading
+@namespace MudBlazor.Docs.Examples
+
+<MudTable T="int" VirtualizeServerData="ServerDataFunc" Virtualize="true" FixedHeader Height="400px" ItemSize="52.68f">
+    <HeaderContent>
+        <MudTh><MudTableSortLabel SortLabel="No." T="int">Number</MudTableSortLabel></MudTh>
+    </HeaderContent>
+    <RowTemplate>
+        <MudTd DataLabel="Number">@context</MudTd>
+    </RowTemplate>
+</MudTable>
+
+@code {
+    private readonly List<int> _items = Enumerable.Range(0, 10000).ToList();
+
+    private async Task<TableData<int>> ServerDataFunc(TableStateVirtualize state, CancellationToken token)
+    {
+        await Task.Delay(200, token);
+
+        var data = state.SortDirection == SortDirection.Descending
+            ? _items.OrderByDescending(x => x)
+            : _items.AsEnumerable();
+
+        return new TableData<int>
+        {
+            TotalItems = _items.Count,
+            Items = data.Skip(state.StartIndex).Take(state.Count).ToList()
+        };
+    }
+}
