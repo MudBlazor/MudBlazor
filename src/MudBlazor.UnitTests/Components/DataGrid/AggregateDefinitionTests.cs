@@ -386,5 +386,18 @@ namespace MudBlazor.UnitTests.Components
             AggregateDefinition<MeasurementModel>.SimpleMax("0.############################", culture).GetValue(length, items).Should().Be("Max 0.7");
             AggregateDefinition<MeasurementModel>.SimpleSum("0.############################", culture).GetValue(width, items).Should().Be("Sum 0.8");
         }
+
+        /// <summary>
+        /// A property that already has the requested type is not wrapped in a conversion (#14600).
+        /// </summary>
+        [Test]
+        public void ChangeExpressionReturnType_SameType_KeepsBody()
+        {
+            Expression<Func<AccountingNullableModel, decimal?>> propertyExpression = model => model.Salary;
+
+            var changed = propertyExpression.ChangeExpressionReturnType<AccountingNullableModel, decimal?>();
+
+            changed.Body.Should().BeSameAs(propertyExpression.Body);
+        }
     }
 }
