@@ -4,6 +4,7 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
+using Microsoft.AspNetCore.Components.Web.Virtualization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.JSInterop;
 using Microsoft.JSInterop.Infrastructure;
@@ -2174,6 +2175,80 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.Items, new[] { 1, 2, 3 })
                 .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc)));
             exception!.Message.Should().Contain("Do not supply both 'Items' and 'VirtualizeServerData'.");
+        }
+
+        /// <summary>
+        /// Supplying both ServerData and VirtualizeServerData is rejected.
+        /// </summary>
+        [Test]
+        public void TableVirtualizeServerData_WithServerData_Throws()
+        {
+            var virtualizeServerDataFunc =
+                new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var serverDataFunc =
+                new Func<TableState, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var exception = Assert.Throws<InvalidOperationException>(() => Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.ServerData, serverDataFunc)
+                .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc)));
+            exception!.Message.Should().Contain("Do not supply both 'VirtualizeServerData' and 'ServerData'.");
+        }
+
+        /// <summary>
+        /// Adding Items after the first render is rejected when VirtualizeServerData is already set.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_AddingItemsLater_Throws()
+        {
+            var virtualizeServerDataFunc =
+                new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>((x, c) => Task.FromResult(new TableData<int>()));
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc));
+            var exception = Assert.ThrowsAsync<InvalidOperationException>(async () =>
+                await comp.SetParametersAndRenderAsync(parameters => parameters
+                    .Add(p => p.Items, new[] { 1, 2, 3 })
+                    .Add(p => p.VirtualizeServerData, virtualizeServerDataFunc)));
+            exception!.Message.Should().Contain("Do not supply both 'Items' and 'VirtualizeServerData'.");
+        }
+
+        /// <summary>
+        /// Reloading and sorting a virtualized server table fetches fresh windows with the sort applied.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_ReloadAndSort_FetchesSortedWindow()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            var requestsBeforeReload = comp.Instance.Requests.Count;
+
+            await comp.InvokeAsync(table.Instance.ReloadServerData);
+            comp.Instance.Requests.Count.Should().BeGreaterThan(requestsBeforeReload);
+
+            // First click sorts ascending, second descending, so the window should start at the largest item.
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
+            comp.WaitForAssertion(() =>
+            {
+                comp.Instance.Requests[^1].SortDirection.Should().Be(SortDirection.Descending);
+                comp.Instance.Requests[^1].SortLabel.Should().Be("No.");
+                comp.Find("tbody").TextContent.Should().Contain("999");
+            });
+        }
+
+        /// <summary>
+        /// The items provider returns the requested window with its indexes and the total count.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_ProviderReturnsRequestedWindow()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+
+            var result = await table.Instance.VirtualItemsProvider!(
+                new ItemsProviderRequest(500, 3, CancellationToken.None));
+
+            result.TotalItemCount.Should().Be(1000);
+            result.Items.Select(bag => bag.Item).Should().Equal(500, 501, 502);
+            result.Items.Select(bag => bag.Index).Should().Equal(500, 501, 502);
         }
 
         /// <summary>
