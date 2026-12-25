@@ -19,15 +19,27 @@ namespace MudBlazor.Docs.Services
 
     public class RenderQueueService : IRenderQueueService
     {
+        public const int DefaultCapacity = 3;
+
         private TaskCompletionSource _tcs;
         private readonly Queue<QueuedContent> _queue = new();
+        private int _configuredCapacity = DefaultCapacity;
+        private bool _initialHydrationActive;
 
-        public int Capacity { get; init; }
+        public int Capacity
+        {
+            get => _initialHydrationActive ? int.MaxValue : _configuredCapacity;
+            init => _configuredCapacity = value;
+        }
 
         public RenderQueueService()
         {
-            Capacity = 3;
+            _configuredCapacity = DefaultCapacity;
         }
+
+        public void BeginInitialHydration() => _initialHydrationActive = true;
+
+        public void CompleteInitialHydration() => _initialHydrationActive = false;
 
         public void Clear()
         {

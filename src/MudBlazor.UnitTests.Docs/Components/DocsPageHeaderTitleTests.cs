@@ -115,6 +115,38 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
         page.Find($"#where-to-ask {expectedTag}.mud-typography-h5").TextContent.Trim().Should().Be("Where to ask");
     }
 
+    [TestCase(false, int.MaxValue)]
+    [TestCase(true, RenderQueueService.DefaultCapacity)]
+    [TestCase(true, int.MaxValue)]
+    public void NestedSectionAnchor_IncludesParentTitleOnFirstRender(bool isInteractive, int queueCapacity)
+    {
+        RegisterDocsPageServices();
+        Context.Services.AddSingleton<IRenderQueueService>(new RenderQueueService { Capacity = queueCapacity });
+        Context.SetRendererInfo(new RendererInfo(isInteractive ? "WebAssembly" : "Static", isInteractive));
+
+        var page = Context.Render<DocsPage>(p => p.AddChildContent<DocsPageSection>(parent => parent
+            .AddChildContent<SectionHeader>(header => header.Add(x => x.Title, "Customized Buttons"))
+            .AddChildContent<DocsPageSection>(child => child
+                .AddChildContent<SectionHeader>(header => header.Add(x => x.Title, "Loading Button")))));
+
+        page.Find("#customized-buttons-loading-button").TextContent.Should().Contain("Loading Button");
+    }
+
+    [Test]
+    public void MissingApiType_IsNotIndexedOrServedAsASuccessfulPage()
+    {
+        RegisterDocsPageServices();
+        var notifier = new Mock<IDocsNotFoundNotifier>();
+        Context.Services.AddSingleton(notifier.Object);
+        Context.SetRendererInfo(new RendererInfo("Static", isInteractive: false));
+        var head = Context.Render<HeadOutlet>();
+
+        Context.Render<MudBlazor.Docs.Pages.Api.Api>(p => p.Add(x => x.TypeName, "MissingComponent"));
+
+        notifier.Verify(x => x.NotifyNotFound(), Times.Once);
+        head.Find("meta[name='robots']").GetAttribute("content").Should().Be("noindex");
+    }
+
     /// <summary>
     /// Registers the services required to render <see cref="DocsPage"/> and <see cref="DocsPageHeader"/> in unit tests.
     /// </summary>

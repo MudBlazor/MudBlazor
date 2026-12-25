@@ -1,5 +1,7 @@
 ﻿@page "/mud/project/team"
 @inject GitHubApiClient _gitHubApiClient;
+@inject PersistentComponentState PageState
+@implements IDisposable
 
 <PageTitle>Meet the Team - MudBlazor</PageTitle>
 <HeadContent>
@@ -98,9 +100,13 @@
             {
                 <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
             }
+            else if (_githubContributors.Length == 0)
+            {
+                <MudLink Href="https://github.com/MudBlazor/MudBlazor/graphs/contributors">View contributors on GitHub</MudLink>
+            }
             else
             {
-                @foreach (var contributor in _githubContributors.OrderByDescending(x => x.Contributions))
+                @foreach (var contributor in _githubContributors)
                 {
                     <MudItem xs="12" md="6">
                         <MudContributor Firstname="@contributor.Login" AvatarLink="@contributor.AvatarUrl" GitHubLink="@contributor.HtmlUrl" />
@@ -118,10 +124,34 @@
 
 @code
 {
-    private GithubContributors[] _githubContributors;
+    private sealed record Contributor(string Login, string AvatarUrl, string HtmlUrl);
+
+    private Contributor[] _githubContributors;
+    private PersistingComponentStateSubscription? _subscription;
+
     protected override async Task OnInitializedAsync()
     {
-        _githubContributors = await _gitHubApiClient.GetContributorsAsync();
-        StateHasChanged();
+        if (PageState.TryTakeFromJson(nameof(TeamPage), out _githubContributors))
+        {
+            return;
+        }
+
+        var contributors = await _gitHubApiClient.GetContributorsAsync(RendererInfo.IsInteractive);
+        _githubContributors = contributors
+            .OrderByDescending(x => x.Contributions)
+            .Select(x => new Contributor(x.Login, x.AvatarUrl, x.HtmlUrl))
+            .ToArray();
+        if (!RendererInfo.IsInteractive && _githubContributors.Length > 0)
+        {
+            _subscription = PageState.RegisterOnPersisting(PersistContributors);
+        }
     }
+
+    private Task PersistContributors()
+    {
+        PageState.PersistAsJson(nameof(TeamPage), _githubContributors);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _subscription?.Dispose();
 }

@@ -4,6 +4,7 @@
           Elevation="0" Class="ma-0 mud-width-full" RowsPerPage="25" Hover="true" Dense="true" AllowUnsorted="false">
     <ToolBarContent>
         <MudTextField T="string"
+                      Disabled="@(!RendererInfo.IsInteractive)"
                       Value="Keyword"
                       ValueChanged="OnKeywordChanged"
                       Adornment="Adornment.Start"

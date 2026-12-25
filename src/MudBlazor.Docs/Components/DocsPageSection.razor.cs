@@ -25,11 +25,13 @@ public partial class DocsPageSection
 
     public int Level { get; private set; }
 
+    internal string HeaderTitle { get; set; }
+
     protected override void OnInitialized()
     {
         base.OnInitialized();
         var count = DocsPage.IncrementSectionCount();
-        _renderImmediately = count < QueueService.Capacity;
+        _renderImmediately = count < QueueService.Capacity || ParentSection?._renderImmediately == true;
 
         Level = (ParentSection?.Level ?? -1) + 1;
     }
