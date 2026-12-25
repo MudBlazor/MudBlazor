@@ -312,14 +312,19 @@ namespace MudBlazor
 
         protected override bool HasValue(DateTime? value) => value is not null;
 
+        /// <summary>
+        /// The date the user picked first while a new range is being selected, or <c>null</c> when no selection is waiting for an end date.
+        /// </summary>
+        protected DateTime? PendingStartDate => _secondDate is null ? _firstDate : null;
+
         protected override bool IsDayDisabled(DateTime date)
         {
-            if (_firstDate is null || _secondDate is not null)
+            if (PendingStartDate is not { } startDate)
             {
                 return base.IsDayDisabled(date);
             }
 
-            return base.IsDayDisabled(date) || !IsWithinValidSpan(date.Date, _firstDate.Value.Date);
+            return base.IsDayDisabled(date) || !IsWithinValidSpan(date.Date, startDate.Date);
         }
 
         private bool IsWithinValidSpan(DateTime date, DateTime firstDate)
@@ -411,7 +416,7 @@ namespace MudBlazor
 
         internal override void OnDateLimitsChanged() => RecalculateValidDays();
 
-        internal override bool IsRangeSelectionPending => _firstDate is not null && _secondDate is null;
+        internal override bool IsRangeSelectionPending => PendingStartDate is not null;
 
         private DateRange? ParseDateRangeValue(string? value)
         {
