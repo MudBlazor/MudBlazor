@@ -2352,6 +2352,221 @@ namespace MudBlazor.UnitTests.Components
             changedRanges.Should().Equal(null, initialRange);
         }
 
+        /// <summary>
+        /// Opening the picker leaves <see cref="MudDateRangePicker.PendingStartDate"/> null until the first day is clicked (#13927).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task PendingStartDate_OnOpeningAndFirstClick(bool withRange)
+        {
+            Context.AddFakeTimeProvider();
+            var initialRange = withRange ? new DateRange(new DateTime(2025, 1, 10), new DateTime(2025, 1, 12)) : null;
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1))
+                .Add(p => p.DateRange, initialRange));
+            var picker = comp.Instance;
+
+            picker.SelectionStart.Should().BeNull();
+
+            await comp.InvokeAsync(picker.OpenAsync);
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Should().ContainSingle());
+            picker.SelectionStart.Should().BeNull();
+
+            await provider.SelectDateAsync("15");
+
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 15));
+            picker.DateRange.Should().Be(initialRange);
+        }
+
+        /// <summary>
+        /// Automatic range submission clears <see cref="MudDateRangePicker.PendingStartDate"/> regardless of click order (#13927).
+        /// </summary>
+        [TestCase(10, false)]
+        [TestCase(20, false)]
+        [TestCase(10, true)]
+        [TestCase(20, true)]
+        public async Task PendingStartDate_ClearedByAutomaticSubmission(int secondDay, bool withPickerActions)
+        {
+            Context.AddFakeTimeProvider();
+            RenderFragment<MudPicker<DateTime?>> pickerActions = withPickerActions ? _ => builder => builder.AddContent(0, "OK") : null;
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1))
+                .Add(p => p.PickerActions, pickerActions)
+                .Add(p => p.AutoClose, withPickerActions));
+            var picker = comp.Instance;
+
+            await comp.SelectDateAsync("15");
+
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 15));
+
+            await comp.SelectDateAsync(secondDay.ToString(CultureInfo.InvariantCulture));
+
+            picker.DateRange.Should().Be(new DateRange(new DateTime(2025, 1, Math.Min(15, secondDay)), new DateTime(2025, 1, Math.Max(15, secondDay))));
+            picker.SelectionStart.Should().BeNull();
+        }
+
+        /// <summary>
+        /// With action buttons enabled, <see cref="MudDateRangePicker.PendingStartDate"/> is set only while waiting for an end date (#13927).
+        /// </summary>
+        [Test]
+        public async Task PendingStartDate_WithPickerActions_TracksOnlyIncompleteSelection()
+        {
+            Context.AddFakeTimeProvider();
+            RenderFragment<MudPicker<DateTime?>> pickerActions = _ => builder => builder.AddContent(0, "OK");
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1))
+                .Add(p => p.PickerActions, pickerActions)
+                .Add(p => p.AutoClose, false));
+            var picker = comp.Instance;
+
+            await comp.SelectDateAsync("10");
+
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 10));
+
+            await comp.SelectDateAsync("15");
+
+            picker.SelectionStart.Should().BeNull();
+            picker.DateRange.Should().BeNull();
+
+            await comp.SelectDateAsync("20");
+
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 20));
+            picker.DateRange.Should().BeNull();
+
+            await comp.SelectDateAsync("25");
+
+            picker.SelectionStart.Should().BeNull();
+            picker.DateRange.Should().BeNull();
+
+            await comp.InvokeAsync(picker.Submit);
+
+            picker.DateRange.Should().Be(new DateRange(new DateTime(2025, 1, 20), new DateTime(2025, 1, 25)));
+            picker.SelectionStart.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Closing the picker clears <see cref="MudDateRangePicker.PendingStartDate"/> and reopening keeps it null (#13927).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task PendingStartDate_ClearedByClosing(bool submit)
+        {
+            Context.AddFakeTimeProvider();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1)));
+            var picker = comp.Instance;
+            await comp.InvokeAsync(picker.OpenAsync);
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Should().ContainSingle());
+            await provider.SelectDateAsync("15");
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 15));
+
+            await comp.InvokeAsync(() => picker.CloseAsync(submit));
+
+            picker.SelectionStart.Should().BeNull();
+            picker.DateRange.Should().BeNull();
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Should().BeEmpty());
+
+            await comp.InvokeAsync(picker.OpenAsync);
+            await provider.WaitForAssertionAsync(() => provider.FindAll(".mud-popover-open").Should().ContainSingle());
+
+            picker.SelectionStart.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Clearing or resetting the picker clears <see cref="MudDateRangePicker.PendingStartDate"/> (#13927).
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task PendingStartDate_ClearedByClearOrReset(bool reset)
+        {
+            Context.AddFakeTimeProvider();
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1)));
+            var picker = comp.Instance;
+            await comp.SelectDateAsync("15");
+            picker.SelectionStart.Should().Be(new DateTime(2025, 1, 15));
+
+            if (reset)
+            {
+                await comp.InvokeAsync(picker.ResetAsync);
+            }
+            else
+            {
+                await comp.InvokeAsync(() => picker.ClearAsync(close: false));
+            }
+
+            picker.SelectionStart.Should().BeNull();
+            picker.DateRange.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Clicking a day while read-only does not set <see cref="MudDateRangePicker.PendingStartDate"/> (#13927).
+        /// </summary>
+        [Test]
+        public async Task PendingStartDate_ReadOnlyClickDoesNotStartSelection()
+        {
+            Context.AddFakeTimeProvider();
+            var comp = Context.Render<DateRangePickerImpl>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1)));
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ReadOnly, true));
+
+            await comp.SelectDateAsync("15");
+
+            comp.Instance.SelectionStart.Should().BeNull();
+            comp.Instance.DateRange.Should().BeNull();
+        }
+
+        /// <summary>
+        /// A subclass overriding <see cref="MudDateRangePicker.IsDayDisabled"/> can use <see cref="MudDateRangePicker.PendingStartDate"/> to cap only the first click (#13927).
+        /// </summary>
+        [TestCase(12, 18)]
+        [TestCase(15, 20)]
+        public async Task PendingStartDate_AllowsSubclassToRestrictOnlyFirstClick(int startDay, int endDay)
+        {
+            Context.AddFakeTimeProvider();
+            var comp = Context.Render<BookingRangePicker>(parameters => parameters
+                .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.StartMonth, new DateTime(2025, 1, 1))
+                .Add(p => p.MaxDays, 7)
+                .Add(p => p.MaxDate, new DateTime(2025, 1, 20)));
+
+            IElement Day(int day) => comp.FindAll("button.mud-picker-calendar-day:not(.mud-hidden)")
+                .First(x => x.TrimmedText().Equals(day.ToString(CultureInfo.InvariantCulture)));
+
+            Day(startDay).HasAttribute("disabled").Should().BeFalse();
+            Day(15).HasAttribute("disabled").Should().BeFalse();
+            Day(16).HasAttribute("disabled").Should().BeTrue();
+            Day(endDay).HasAttribute("disabled").Should().BeTrue();
+
+            await Day(startDay).ClickAsync();
+
+            Day(16).HasAttribute("disabled").Should().BeFalse();
+            Day(endDay).HasAttribute("disabled").Should().BeFalse();
+            // January 19 exceeds MaxDays for a January 12 start; January 21 exceeds MaxDate for a January 15 start.
+            Day(endDay + 1).HasAttribute("disabled").Should().BeTrue();
+
+            await Day(endDay).ClickAsync();
+
+            comp.Instance.DateRange.Should().Be(new DateRange(new DateTime(2025, 1, startDay), new DateTime(2025, 1, endDay)));
+            Day(15).HasAttribute("disabled").Should().BeFalse();
+            Day(16).HasAttribute("disabled").Should().BeTrue();
+            Day(endDay).HasAttribute("disabled").Should().BeTrue();
+        }
+
         [Test]
         public async Task StaticReadOnly_ShouldNotChangeDateRange()
         {
@@ -2490,11 +2705,20 @@ namespace MudBlazor.UnitTests.Components
 
         private sealed class DateRangePickerImpl : MudDateRangePicker
         {
+            public DateTime? SelectionStart => PendingStartDate;
+
             public DateTime StartOfMonth() => GetCalendarStartOfMonth();
 
             public Task ClickDayAsync(DateTime date) => OnDayClickedAsync(date);
 
             public Task Submit() => SubmitAsync();
+        }
+
+        private sealed class BookingRangePicker : MudDateRangePicker
+        {
+            private DateTime LatestStart { get; } = new(2025, 1, 15);
+
+            protected override bool IsDayDisabled(DateTime date) => base.IsDayDisabled(date) || (PendingStartDate is null && date > LatestStart);
         }
 
         /// <summary>
