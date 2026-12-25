@@ -116,6 +116,11 @@ namespace MudBlazor
             }
 
             _filterDefinition.Operator = value;
+
+            if (_dataGrid.FilterDefinitions.Any(x => x.Id == _filterDefinition.Id))
+            {
+                _dataGrid.InvalidateFilteredItemsCache();
+            }
         }
 
         internal Task StringValueChangedAsync(string value)
@@ -262,6 +267,7 @@ namespace MudBlazor
                 return Task.CompletedTask;
             }
 
+            _dataGrid.InvalidateFilteredItemsCache();
             _dataGrid.GroupItems();
             return _dataGrid.FilterMode == DataGridFilterMode.Simple
                 ? _dataGrid.NotifyFilterChangedAsync()

@@ -563,6 +563,7 @@ namespace MudBlazor
                 {
                     filterDefinitionToFocus = filterDefinition.Clone();
                     DataGrid.FilterDefinitions.Add(filterDefinitionToFocus);
+                    DataGrid.InvalidateFilteredItemsCache();
                 }
 
                 DataGrid.SetFiltersMenuPosition(args.PageY, args.PageX);
@@ -608,6 +609,7 @@ namespace MudBlazor
             {
                 DataGrid.FilterDefinitions.Add(Column.FilterContext.FilterDefinition);
             }
+            DataGrid.InvalidateFilteredItemsCache();
             if (DataGrid.HasServerData)
             {
                 await DataGrid.ReloadServerData();
@@ -628,6 +630,7 @@ namespace MudBlazor
             {
                 DataGrid.FilterDefinitions.Add(filterDefinition);
             }
+            DataGrid.InvalidateFilteredItemsCache();
             if (DataGrid.HasServerData)
             {
                 await DataGrid.ReloadServerData();
@@ -646,6 +649,7 @@ namespace MudBlazor
             Debug.Assert(DataGrid is not null);
             var filterDefinitionsToApply = filterDefinitions.Where(x => DataGrid.FilterDefinitions.All(y => y.Id != x.Id)).ToArray();
             DataGrid.FilterDefinitions.AddRange(filterDefinitionsToApply);
+            DataGrid.InvalidateFilteredItemsCache();
             if (DataGrid.HasServerData)
             {
                 await DataGrid.ReloadServerData();
@@ -686,6 +690,7 @@ namespace MudBlazor
         {
             Debug.Assert(DataGrid is not null);
             DataGrid.FilterDefinitions.RemoveAll(x => filterDefinitions.Any(y => y.Id == x.Id));
+            DataGrid.InvalidateFilteredItemsCache();
             if (DataGrid.HasServerData)
             {
                 await DataGrid.ReloadServerData();

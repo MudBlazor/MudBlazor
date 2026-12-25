@@ -7663,14 +7663,560 @@ namespace MudBlazor.UnitTests.Components
             dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 7);
             await comp.InvokeAsync(() => headerCell.Instance.AddFilter(new MouseEventArgs()));
             dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 8);
+            // Opening the existing filter panel does not change the applied filters.
             await comp.InvokeAsync(() => headerCell.Instance.OpenFilters(new MouseEventArgs()));
-            dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 9);
+            dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 8);
 
             await dataGrid.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.SortMode, SortMode.None));
-            dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 10);
+            dataGrid.Instance.FilteringRunCount.Should().Be(initialFilterCount + 9);
             // Since Sortable is now false, the click handler (and element holding it) should no longer exist.
             dataGrid.Instance.DropContainerHasChanged();
             dataGrid.FindAll(".column-header .sortable-column-header").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Row selection and pagination reuse the quick filter results (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheAcrossSelectionAndPaging()
+        {
+            var items = Enumerable.Range(1, 5).Select(id => new TestDataItem { Id = id, Name = $"Row {id}" }).ToList();
+            var calls = 0;
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, item =>
+                {
+                    calls++;
+                    return item.Id <= 4;
+                })
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.RowsPerPage, 2)
+                .Add(p => p.Columns, SelectColumnNoFunc)
+                .Add(p => p.PagerContent, builder =>
+                {
+                    builder.OpenComponent<MudDataGridPager<TestDataItem>>(0);
+                    builder.CloseComponent();
+                }));
+
+            var initialCalls = calls;
+            initialCalls.Should().BeGreaterThan(0);
+            comp.FindAll("tbody tr").Should().HaveCount(2);
+
+            await comp.FindAll("tbody tr")[0].ClickAsync();
+            comp.Instance.Selection.Should().ContainSingle().Which.Should().Be(items[0]);
+            calls.Should().Be(initialCalls);
+
+            await comp.FindAll("tbody input.mud-checkbox-input")[1].ChangeAsync(true);
+            comp.Instance.Selection.Should().BeEquivalentTo(items.Take(2));
+            calls.Should().Be(initialCalls);
+
+            await comp.InvokeAsync(() => comp.Instance.NavigateTo(Page.Next));
+            comp.FindAll("tbody tr td:last-child").Select(x => x.TextContent.Trim()).Should().Equal("3", "4");
+            calls.Should().Be(initialCalls);
+
+            await comp.InvokeAsync(() => comp.Instance.SetRowsPerPageAsync(3));
+            comp.FindAll("tbody tr td:last-child").Select(x => x.TextContent.Trim()).Should().Equal("1", "2", "3");
+            calls.Should().Be(initialCalls);
+        }
+
+        /// <summary>
+        /// Cache hits for an iterator do not enumerate the source even to obtain its count (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheDoesNotEnumerateIterator()
+        {
+            var enumerations = 0;
+            IEnumerable<TestDataItem> Items()
+            {
+                enumerations++;
+                yield return new TestDataItem { Id = 1, Name = "Espresso" };
+                yield return new TestDataItem { Id = 2, Name = "Latte" };
+            }
+
+            var calls = 0;
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, Items())
+                .Add(p => p.Columns, NamePropertyColumn)
+                .Add(p => p.QuickFilter, _ =>
+                {
+                    calls++;
+                    return true;
+                }));
+
+            var initialEnumerations = enumerations;
+            var initialCalls = calls;
+            initialEnumerations.Should().BeGreaterThan(0);
+            initialCalls.Should().BeGreaterThan(0);
+            await comp.FindAll("tbody tr")[0].ClickAsync();
+            var filteredCount = await comp.InvokeAsync(() => comp.Instance.FilteredItems.Count());
+            filteredCount.Should().Be(2);
+            enumerations.Should().Be(initialEnumerations);
+            calls.Should().Be(initialCalls);
+        }
+
+        /// <summary>
+        /// A parent render applies changed search state and replacement collections even when the quick filter delegate is unchanged (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheRefreshesOnParameterUpdates()
+        {
+            var items = new List<TestDataItem>
+            {
+                new() { Name = "Espresso" },
+                new() { Name = "Latte" }
+            };
+            var search = "Espresso";
+            Func<TestDataItem, bool> quickFilter = item => item.Name == search;
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, quickFilter)
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Espresso");
+            var runs = comp.Instance.FilteringRunCount;
+
+            search = "Latte";
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, quickFilter));
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Latte");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+            var replacement = new List<TestDataItem> { new() { Name = "Latte" }, new() { Name = "Latte" } };
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Items, replacement));
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Latte", "Latte");
+            comp.Instance.FilteredItems.Should().Equal(replacement);
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.Items, (IEnumerable<TestDataItem>)null));
+            comp.Instance.FilteredItems.Should().BeEmpty();
+            comp.FindAll("tbody td").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// In-place additions and removals refresh the cache on collection notifications or the next grid interaction (#9494).
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task DataGridQuickFilterCacheRefreshesOnCollectionChanges(bool observable)
+        {
+            IList<TestDataItem> items = observable ? new ObservableCollection<TestDataItem>() : new List<TestDataItem>();
+            items.Add(new TestDataItem { Name = "Espresso" });
+            items.Add(new TestDataItem { Name = "Latte" });
+
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, item => item.Name != "Latte")
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Espresso");
+            var runs = comp.Instance.FilteringRunCount;
+
+            await comp.InvokeAsync(() => items.Add(new TestDataItem { Name = "Mocha" }));
+            if (!observable)
+                await comp.Find("tbody tr").ClickAsync();
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Espresso", "Mocha");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+            await comp.InvokeAsync(() => items.RemoveAt(0));
+            if (!observable)
+                await comp.FindAll("tbody tr")[1].ClickAsync();
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Mocha");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 2);
+
+            if (observable)
+            {
+                // Replacing an item at the same count also invalidates the cache through the collection notification.
+                await comp.InvokeAsync(() => items[1] = new TestDataItem { Name = "Cappuccino" });
+                comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Cappuccino");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 3);
+            }
+        }
+
+        /// <summary>
+        /// Reloading local data refreshes the quick filter after an external edit to an existing item (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheRefreshesOnReload()
+        {
+            var items = new List<TestDataItem>
+            {
+                new() { Name = "Espresso" },
+                new() { Name = "Latte" }
+            };
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, item => item.Name != "Hidden")
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Espresso", "Latte");
+            var runs = comp.Instance.FilteringRunCount;
+
+            items[0].Name = "Hidden";
+            await comp.InvokeAsync(() => comp.Instance.ReloadServerData());
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Latte");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+        }
+
+        /// <summary>
+        /// Server reloads replace cached rows with the newly returned server items (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridFilteredItemsCacheRefreshesOnServerReload()
+        {
+            var items = new[] { new TestDataItem { Name = "Espresso" } };
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.ServerData, (_, _) => Task.FromResult(new GridData<TestDataItem> { Items = items, TotalItems = items.Length }))
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Espresso");
+            comp.Instance.FilteredItems.Should().Equal(items);
+
+            items = [new TestDataItem { Name = "Latte" }];
+            await comp.InvokeAsync(() => comp.Instance.ReloadServerData());
+
+            comp.FindAll("tbody td").Select(x => x.TextContent.Trim()).Should().Equal("Latte");
+            comp.Instance.FilteredItems.Should().Equal(items);
+        }
+
+        /// <summary>
+        /// Applying, editing and clearing a column filter refreshes quick-filtered rows in every filter mode (#9494).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        [TestCase(DataGridFilterMode.ColumnFilterRow)]
+        public async Task DataGridQuickFilterCacheRefreshesOnColumnFilters(DataGridFilterMode mode)
+        {
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, [new TestDataItem { Name = "Espresso" }, new TestDataItem { Name = "Latte" }, new TestDataItem { Name = "Mocha" }])
+                .Add(p => p.QuickFilter, item => item.Name != "Mocha")
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody td").Select(x => x.TextContent.Trim());
+            VisibleNames().Should().Equal("Espresso", "Latte");
+
+            if (mode == DataGridFilterMode.Simple)
+            {
+                await comp.InvokeAsync(() => comp.Instance.AddFilter());
+                var runs = comp.Instance.FilteringRunCount;
+                await popoverProvider.Find(".filter-input input").InputAsync("Espresso");
+                VisibleNames().Should().Equal("Espresso");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+                await popoverProvider.Find(".filter-input input").InputAsync("Latte");
+                VisibleNames().Should().Equal("Latte");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 2);
+
+                await popoverProvider.Find(".remove-filter-button").ClickAsync();
+            }
+            else if (mode == DataGridFilterMode.ColumnFilterMenu)
+            {
+                await comp.Find(".filter-button").ClickAsync();
+                var runs = comp.Instance.FilteringRunCount;
+                await popoverProvider.Find(".filter-input input").InputAsync("Espresso");
+                VisibleNames().Should().Equal("Espresso", "Latte");
+                comp.Instance.FilteringRunCount.Should().Be(runs);
+
+                await popoverProvider.Find(".apply-filter-button").ClickAsync();
+                VisibleNames().Should().Equal("Espresso");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+                await comp.Find(".filter-button").ClickAsync();
+                await popoverProvider.Find(".filter-input input").InputAsync("Latte");
+                await popoverProvider.Find(".apply-filter-button").ClickAsync();
+                VisibleNames().Should().Equal("Latte");
+
+                await comp.Find(".filter-button").ClickAsync();
+                await popoverProvider.Find(".clear-filter-button").ClickAsync();
+            }
+            else
+            {
+                var runs = comp.Instance.FilteringRunCount;
+                await comp.Find("th.filter-header-cell input").InputAsync("Espresso");
+                VisibleNames().Should().Equal("Espresso");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+                await comp.Find("th.filter-header-cell input").InputAsync("Latte");
+                VisibleNames().Should().Equal("Latte");
+                comp.Instance.FilteringRunCount.Should().Be(runs + 2);
+
+                await comp.Find("th.filter-header-cell .filter-button.clear").ClickAsync();
+            }
+
+            VisibleNames().Should().Equal("Espresso", "Latte");
+        }
+
+        /// <summary>
+        /// Custom filter actions refresh cached rows when applying and clearing single or multiple definitions (#9494).
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu)]
+        public async Task DataGridQuickFilterCacheRefreshesOnCustomFilterActions(DataGridFilterMode mode)
+        {
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, [new TestDataItem { Name = "Espresso" }, new TestDataItem { Name = "Latte" }, new TestDataItem { Name = "Mocha" }])
+                .Add(p => p.QuickFilter, item => item.Name != "Mocha")
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, mode)
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            var grid = comp.Instance;
+            var column = grid.RenderedColumns.Single();
+            var definition = new FilterDefinition<TestDataItem>
+            {
+                Column = column,
+                Operator = FilterOperator.String.Equal,
+                Value = "Espresso"
+            };
+            var actions = mode == DataGridFilterMode.Simple
+                ? await comp.InvokeAsync(() => grid.CreateFilterContext(column, definition).Actions)
+                : column.FilterContext.Actions;
+
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody td").Select(x => x.TextContent.Trim());
+            VisibleNames().Should().Equal("Espresso", "Latte");
+
+            await comp.InvokeAsync(() => actions.ApplyFilterAsync(definition));
+            VisibleNames().Should().Equal("Espresso");
+
+            definition.Value = "Latte";
+            await comp.InvokeAsync(() => actions.ApplyFiltersAsync([definition]));
+            VisibleNames().Should().Equal("Latte");
+
+            await comp.InvokeAsync(() => actions.ClearFiltersAsync([definition]));
+            VisibleNames().Should().Equal("Espresso", "Latte");
+
+            definition.Value = "Espresso";
+            await comp.InvokeAsync(() => grid.AddFilterAsync(definition));
+            VisibleNames().Should().Equal("Espresso");
+
+            await comp.InvokeAsync(() => grid.ClearFiltersAsync());
+            await comp.InvokeAsync(() => ((IMudStateHasChanged)grid).StateHasChanged());
+            VisibleNames().Should().Equal("Espresso", "Latte");
+        }
+
+        /// <summary>
+        /// Sorting and removing sort definitions refresh the cached quick-filtered order (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheRefreshesOnSorting()
+        {
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, [new TestDataItem { Id = 3, Name = "Mocha" }, new TestDataItem { Id = 1, Name = "Espresso" }, new TestDataItem { Id = 2, Name = "Latte" }, new TestDataItem { Id = 4, Name = "Hidden" }])
+                .Add(p => p.QuickFilter, item => item.Name != "Hidden")
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody td").Select(x => x.TextContent.Trim());
+            VisibleNames().Should().Equal("Mocha", "Espresso", "Latte");
+            var runs = comp.Instance.FilteringRunCount;
+
+            await comp.InvokeAsync(() => comp.Instance.SetSortAsync(nameof(TestDataItem.Name), SortDirection.Ascending, item => item.Name));
+            VisibleNames().Should().Equal("Espresso", "Latte", "Mocha");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+
+            await comp.InvokeAsync(() => comp.Instance.ExtendSortAsync(nameof(TestDataItem.Name), SortDirection.Descending, item => item.Name));
+            VisibleNames().Should().Equal("Mocha", "Latte", "Espresso");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 2);
+
+            await comp.InvokeAsync(() => comp.Instance.RemoveSortAsync(nameof(TestDataItem.Name)));
+            VisibleNames().Should().Equal("Mocha", "Espresso", "Latte");
+            comp.Instance.FilteringRunCount.Should().Be(runs + 3);
+        }
+
+        /// <summary>
+        /// Committing an edited value refreshes the quick filter in all edit modes (#9494).
+        /// </summary>
+        [TestCase(DataGridEditMode.Cell)]
+        [TestCase(DataGridEditMode.Form)]
+        [TestCase(DataGridEditMode.Inline)]
+        public async Task DataGridQuickFilterCacheRefreshesOnEditCommit(DataGridEditMode mode)
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var items = new List<TestDataItem> { new() { Name = "Espresso" }, new() { Name = "Latte" } };
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, item => item.Name != "Hidden")
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, mode)
+                .Add(p => p.EditTrigger, DataGridEditTrigger.OnRowClick)
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            comp.FindAll("tbody tr").Should().HaveCount(2);
+            var runs = comp.Instance.FilteringRunCount;
+
+            if (mode == DataGridEditMode.Form)
+            {
+                await comp.FindAll("tbody tr")[0].ClickAsync();
+                await dialogProvider.Find("div.mud-dialog input").ChangeAsync("Hidden");
+                await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+            }
+            else
+            {
+                if (mode == DataGridEditMode.Inline)
+                    await comp.FindAll("tbody tr")[0].ClickAsync();
+
+                await comp.Find("tbody input").ChangeAsync("Hidden");
+                if (mode == DataGridEditMode.Inline)
+                {
+                    await comp.InvokeAsync(() => comp.Instance.CommitInlineEditAsync());
+                    await comp.InvokeAsync(() => ((IMudStateHasChanged)comp.Instance).StateHasChanged());
+                }
+            }
+
+            items[0].Name.Should().Be("Hidden");
+            comp.FindAll("tbody tr").Should().ContainSingle();
+            comp.Instance.FilteredItems.Should().ContainSingle().Which.Should().Be(items[1]);
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+            if (mode == DataGridEditMode.Cell)
+                comp.Find("tbody input").GetAttribute("value").Should().Be("Latte");
+            else
+                comp.Find("tbody td").TextContent.Trim().Should().Be("Latte");
+        }
+
+        /// <summary>
+        /// A KeepOpen commit callback that updates source data refreshes the quick filter in every edit mode (#9494).
+        /// </summary>
+        [TestCase(DataGridEditMode.Cell)]
+        [TestCase(DataGridEditMode.Form)]
+        [TestCase(DataGridEditMode.Inline)]
+        public async Task DataGridQuickFilterCacheRefreshesOnKeepOpen(DataGridEditMode mode)
+        {
+            var dialogProvider = Context.Render<MudDialogProvider>();
+            var items = new List<TestDataItem> { new() { Name = "Espresso" }, new() { Name = "Latte" } };
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.QuickFilter, item => item.Name != "Hidden")
+                .Add(p => p.ReadOnly, false)
+                .Add(p => p.EditMode, mode)
+                .Add(p => p.EditTrigger, DataGridEditTrigger.OnRowClick)
+                .Add(p => p.CommittedItemChanges, _ =>
+                {
+                    items[1].Name = "Hidden";
+                    return Task.FromResult(DataGridEditFormAction.KeepOpen);
+                })
+                .Add(p => p.Columns, NamePropertyColumn));
+
+            await comp.FindAll("tbody tr")[0].ClickAsync();
+            comp.FindAll("tbody tr").Should().HaveCount(2);
+            var runs = comp.Instance.FilteringRunCount;
+
+            if (mode == DataGridEditMode.Form)
+            {
+                await dialogProvider.Find(".mud-dialog-actions .mud-button-filled-primary").ClickAsync();
+                dialogProvider.Find("div.mud-dialog input").GetAttribute("value").Should().Be("Espresso");
+            }
+            else if (mode == DataGridEditMode.Inline)
+            {
+                await comp.InvokeAsync(() => comp.Instance.CommitInlineEditAsync());
+                await comp.InvokeAsync(() => ((IMudStateHasChanged)comp.Instance).StateHasChanged());
+                (await comp.InvokeAsync(() => comp.Instance.IsEditingItem(items[0]))).Should().BeTrue();
+                comp.Find("tbody input").GetAttribute("value").Should().Be("Espresso");
+            }
+            else
+            {
+                await comp.Find("tbody input").ChangeAsync("Cappuccino");
+                comp.Find("tbody input").GetAttribute("value").Should().Be("Cappuccino");
+            }
+
+            items[1].Name.Should().Be("Hidden");
+            comp.FindAll("tbody tr").Should().ContainSingle();
+            comp.Instance.FilteredItems.Should().ContainSingle().Which.Should().Be(items[0]);
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+        }
+
+        /// <summary>
+        /// Select-all uses freshly filtered rows after external item changes and reuses those results in the ensuing render (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheRefreshesOnSelectAll()
+        {
+            var items = new List<TestDataItem> { new() { Id = 1, Name = "Espresso" }, new() { Id = 2, Name = "Latte" } };
+            var calls = 0;
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.QuickFilter, item =>
+                {
+                    calls++;
+                    return item.Name != "Hidden";
+                })
+                .Add(p => p.Columns, SelectColumnNoFunc));
+
+            comp.FindAll("tbody tr").Should().HaveCount(2);
+            var runs = comp.Instance.FilteringRunCount;
+            var initialCalls = calls;
+
+            items[1].Name = "Hidden";
+            await comp.Find("thead input.mud-checkbox-input").ChangeAsync(true);
+
+            comp.Instance.Selection.Should().ContainSingle().Which.Should().Be(items[0]);
+            comp.FindAll("tbody tr td:last-child").Select(x => x.TextContent.Trim()).Should().Equal("1");
+            comp.Find("thead input.mud-checkbox-input").IsChecked().Should().BeTrue();
+            comp.Instance.FilteringRunCount.Should().Be(runs + 1);
+            // The existing sort path checks Any() before materializing the filtered rows.
+            calls.Should().Be(initialCalls + items.Count + 1);
+        }
+
+        /// <summary>
+        /// Changing the operator in the column filter menu refreshes cached rows once the filter is applied, while leaving unapplied menu edits cached (#9494).
+        /// </summary>
+        [Test]
+        public async Task DataGridQuickFilterCacheRefreshesOnAppliedMenuOperatorChange()
+        {
+            var popoverProvider = Context.Render<MudPopoverProvider>();
+            var items = new List<TestDataItem>
+            {
+                new() { Id = 1, Name = "Espresso" },
+                new() { Id = 2, Name = "Latte" },
+                new() { Id = 3, Name = "Hidden" }
+            };
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(parameters => parameters
+                .Add(p => p.Items, items)
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.Filterable, true)
+                .Add(p => p.FilterMode, DataGridFilterMode.ColumnFilterMenu)
+                .Add(p => p.QuickFilter, item => item.Name != "Hidden")
+                .Add(p => p.Columns, builder =>
+                {
+                    builder.OpenComponent<SelectColumn<TestDataItem>>(0);
+                    builder.CloseComponent();
+                    builder.OpenComponent<PropertyColumn<TestDataItem, string>>(1);
+                    builder.AddComponentParameter(2, nameof(PropertyColumn<TestDataItem, string>.Property), (Expression<Func<TestDataItem, string>>)(x => x.Name));
+                    builder.CloseComponent();
+                }));
+
+            IEnumerable<string> VisibleNames() => comp.FindAll("tbody tr td:last-child").Select(x => x.TextContent.Trim());
+            VisibleNames().Should().Equal("Espresso", "Latte");
+
+            // Switching operators on an unapplied menu filter does not invalidate the cache.
+            await comp.Find(".filter-button").ClickAsync();
+            var runsBeforeUnappliedSwitch = comp.Instance.FilteringRunCount;
+            var operatorSelect = popoverProvider.FindComponents<MudSelect<string>>().Single(x => x.Instance.Class == "filter-operator");
+            await popoverProvider.InvokeAsync(() => operatorSelect.Instance.ValueChanged.InvokeAsync(FilterOperator.String.NotContains));
+            comp.Instance.FilteringRunCount.Should().Be(runsBeforeUnappliedSwitch);
+            await popoverProvider.InvokeAsync(() => operatorSelect.Instance.ValueChanged.InvokeAsync(FilterOperator.String.Contains));
+
+            await popoverProvider.Find(".filter-input input").InputAsync("Espresso");
+            await popoverProvider.Find(".apply-filter-button").ClickAsync();
+            VisibleNames().Should().Equal("Espresso");
+
+            // Once applied, changing the operator updates the grid rows immediately and stays consistent with select-all.
+            await comp.Find(".filter-button").ClickAsync();
+            var runsBeforeAppliedSwitch = comp.Instance.FilteringRunCount;
+            var appliedOperatorSelect = popoverProvider.FindComponents<MudSelect<string>>().Single(x => x.Instance.Class == "filter-operator");
+            await popoverProvider.InvokeAsync(() => appliedOperatorSelect.Instance.ValueChanged.InvokeAsync(FilterOperator.String.NotContains));
+            await popoverProvider.Find(".column-filter-popup-content").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+
+            comp.Instance.FilteringRunCount.Should().BeGreaterThan(runsBeforeAppliedSwitch);
+            VisibleNames().Should().Equal("Latte");
+
+            await comp.Find("thead input.mud-checkbox-input").ChangeAsync(true);
+            comp.Instance.Selection.Should().ContainSingle().Which.Should().Be(items[1]);
         }
 
         [Test]
