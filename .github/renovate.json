@@ -18,7 +18,7 @@
         "enabled": true
     },
     "constraints": {
-        "bun": "1.4.5"
+        "bun": "1.5.0"
     },
     "vulnerabilityAlerts": {
         "enabled": true,
