@@ -30,6 +30,7 @@ namespace MudBlazor
         private TableGroupDefinition<T>? _groupBy;
         private bool _currentRenderFilteredItemsCached;
         private CancellationTokenSource? _cancellationTokenSrc;
+        private int _virtualProviderGeneration;
         private TableData<T> _serverData = new() { TotalItems = 0, Items = [] };
 
         [MemberNotNullWhen(true, nameof(_preEditSort))]
@@ -178,7 +179,7 @@ namespace MudBlazor
                     $"Do not supply both '{nameof(VirtualizeServerData)}' and '{nameof(ServerData)}'.");
             }
 
-            VirtualItemsProviderInitialize();
+            VirtualItemsProviderSync();
         }
 
         protected override void OnInitialized()
@@ -933,6 +934,33 @@ namespace MudBlazor
         [Category(CategoryTypes.Table.Data)]
         public Func<TableStateVirtualize, CancellationToken, Task<TableData<T>>>? VirtualizeServerData { get; set; }
 
+        private void VirtualItemsProviderSync()
+        {
+            if (VirtualizeServerData == null)
+            {
+                VirtualItemsProviderDetach();
+                return;
+            }
+
+            VirtualItemsProviderInitialize();
+        }
+
+        private void VirtualItemsProviderDetach()
+        {
+            if (VirtualItemsProvider == null)
+            {
+                return;
+            }
+
+            // The item source changed away from VirtualizeServerData, so the provider and its rows must not linger.
+            VirtualItemsProvider = null;
+            _virtualProviderGeneration++;
+            _serverData = new() { TotalItems = 0, Items = [] };
+            _currentRenderFilteredItemsCached = false;
+            Loading = ServerData != null;
+            CancelToken();
+        }
+
         private void VirtualItemsProviderInitialize()
         {
             if (VirtualItemsProvider != null || VirtualizeServerData == null)
@@ -940,11 +968,18 @@ namespace MudBlazor
                 return;
             }
 
+            var generation = ++_virtualProviderGeneration;
             var lastRequest = 0;
             var storedRequest = 0;
 
             VirtualItemsProvider = async request =>
             {
+                var func = VirtualizeServerData;
+                if (func == null)
+                {
+                    return new ItemsProviderResult<IndexBag<T>>([], 0);
+                }
+
                 var currentRequest = ++lastRequest;
                 var label = Context.CurrentSortLabel;
                 var state = new TableStateVirtualize
@@ -955,18 +990,25 @@ namespace MudBlazor
                     SortLabel = label?.SortLabel
                 };
 
-                var serverData = await VirtualizeServerData(state, request.CancellationToken);
+                var serverData = await func(state, request.CancellationToken);
 
-                // Requests can finish out of order, so an older request must not replace the rows of a newer one.
-                if (currentRequest > storedRequest)
+                // A cancelled request, or one from a provider that has since been detached, must not
+                // replace the current rows or end the loading state even if the callback ignored its token.
+                // Requests can also finish out of order, so an older request must not replace a newer one's rows.
+                if (!request.CancellationToken.IsCancellationRequested && generation == _virtualProviderGeneration)
                 {
-                    _serverData = serverData;
-                    storedRequest = currentRequest;
-                }
+                    if (currentRequest > storedRequest)
+                    {
+                        _serverData = serverData;
+                        storedRequest = currentRequest;
+                    }
 
-                if (!request.CancellationToken.IsCancellationRequested)
-                {
                     _currentRenderFilteredItemsCached = false;
+                    if (Loading)
+                    {
+                        Loading = false;
+                        await InvokeAsync(StateHasChanged);
+                    }
                 }
 
                 return new ItemsProviderResult<IndexBag<T>>(
@@ -1015,8 +1057,15 @@ namespace MudBlazor
                 VirtualItemsProviderInitialize();
                 if (_mudVirtualize != null)
                 {
-                    CancelToken();
+                    var refreshToken = CancelToken();
                     await _mudVirtualize.RefreshDataAsync();
+
+                    // A cancelled refresh is owned by its replacement, which ends the loading state when it succeeds.
+                    if (!refreshToken.IsCancellationRequested && VirtualizeServerData != null && Loading)
+                    {
+                        Loading = false;
+                        await InvokeAsync(StateHasChanged);
+                    }
                 }
                 else
                 {
@@ -1041,7 +1090,7 @@ namespace MudBlazor
                         return;
                     }
 
-                    if (virtualToken.IsCancellationRequested)
+                    if (virtualToken.IsCancellationRequested || VirtualizeServerData == null)
                     {
                         return;
                     }

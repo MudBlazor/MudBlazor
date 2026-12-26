@@ -98,9 +98,9 @@
                         }
                         else
                         {
-                            if (VirtualizeServerData != null || (CurrentPageItems != null && CurrentPageItems.Any()))
+                            if ((VirtualizeServerData != null && (Loading || _serverData.TotalItems > 0)) || (CurrentPageItems != null && CurrentPageItems.Any()))
                             {
-                                <MudVirtualize @ref="_mudVirtualize" Enabled="@(Virtualize || VirtualizeServerData != null)" Items="@ToIndexBags(CurrentPageItems)" ItemsProvider="@VirtualItemsProvider" OverscanCount="@OverscanCount" ItemSize="@ItemSize" SpacerElement="tr" Context="bag">
+                                <MudVirtualize @key="@(VirtualizeServerData != null)" @ref="_mudVirtualize" Enabled="@(Virtualize || VirtualizeServerData != null)" Items="@ToIndexBags(CurrentPageItems)" ItemsProvider="@VirtualItemsProvider" OverscanCount="@OverscanCount" ItemSize="@ItemSize" SpacerElement="tr" Context="bag">
                                     @{
                                         var item = bag.Item;
                                         var itemIndex = GetFilteredItemIndex(item);
@@ -148,7 +148,7 @@
                                 </MudVirtualize>
                             }
                         }
-                        @if (VirtualizeServerData == null && !(CurrentPageItems is not null && CurrentPageItems.Any()))
+                        @if (!(CurrentPageItems is not null && CurrentPageItems.Any()) && (VirtualizeServerData == null || (!Loading && _serverData.TotalItems == 0)))
                         {
                             if (Loading && LoadingContentBody != null)
                             {

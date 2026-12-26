@@ -2311,6 +2311,123 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Loading clears after a virtualized server fetch and after a reload.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_LoadingClearsAfterFetchAndReload()
+        {
+            var comp = Context.Render<TableVirtualizeServerDataTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+
+            comp.WaitForAssertion(() => table.Instance.Loading.Should().BeFalse());
+
+            await comp.InvokeAsync(table.Instance.ReloadServerData);
+            comp.WaitForAssertion(() => table.Instance.Loading.Should().BeFalse());
+        }
+
+        /// <summary>
+        /// A cancelled provider request that ignores its token does not replace the current rows or clear loading,
+        /// and the successful replacement that follows clears loading.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_CancelledProviderRequest_DoesNotUpdateRows()
+        {
+            var initialLoad = new TaskCompletionSource<TableData<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var gateInitialLoad = true;
+            var serverData = new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>((state, _) =>
+            {
+                // The initial fetches stay pending so the table is still loading when the cancelled request returns.
+                return gateInitialLoad
+                    ? initialLoad.Task
+                    : Task.FromResult(new TableData<int>
+                    {
+                        TotalItems = 1000,
+                        Items = Enumerable.Range(state.StartIndex, state.Count).ToList()
+                    });
+            });
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.VirtualizeServerData, serverData)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>"));
+            var provider = comp.Instance.VirtualItemsProvider!;
+            comp.Instance.Loading.Should().BeTrue();
+            gateInitialLoad = false;
+
+            using var cancelled = new CancellationTokenSource();
+            await cancelled.CancelAsync();
+            var older = await provider(new ItemsProviderRequest(0, 2, cancelled.Token));
+            older.Items.Select(bag => bag.Item).Should().Equal(0, 1);
+            comp.Instance.FilteredItems.Should().BeEmpty();
+            comp.Instance.Loading.Should().BeTrue();
+
+            await provider(new ItemsProviderRequest(20, 2, CancellationToken.None));
+            comp.Instance.FilteredItems.Should().Equal(20, 21);
+            comp.Instance.Loading.Should().BeFalse();
+
+            initialLoad.SetResult(new TableData<int> { TotalItems = 1000, Items = [0, 1] });
+            comp.WaitForAssertion(() => comp.Instance.FilteredItems.Should().Equal(20, 21));
+        }
+
+        /// <summary>
+        /// An empty virtualized server result shows the NoRecordsContent.
+        /// </summary>
+        [Test]
+        public void TableVirtualizeServerData_EmptyResult_ShowsNoRecordsContent()
+        {
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.VirtualizeServerData, new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>(
+                    (_, _) => Task.FromResult(new TableData<int> { TotalItems = 0, Items = [] })))
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>")
+                .Add(p => p.NoRecordsContent, builder => builder.AddContent(0, "No records found")));
+
+            comp.WaitForAssertion(() =>
+            {
+                comp.Instance.Loading.Should().BeFalse();
+                comp.Find("tbody").TextContent.Should().Contain("No records found");
+            });
+        }
+
+        /// <summary>
+        /// Switching from VirtualizeServerData to Items detaches the provider and shows the items instead of stale server rows.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_SwitchingToItems_ShowsItems()
+        {
+            var serverData = new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>(
+                (state, _) => Task.FromResult(new TableData<int>
+                {
+                    TotalItems = 3,
+                    Items = Enumerable.Range(100 + state.StartIndex, Math.Min(state.Count, 3 - state.StartIndex)).ToList()
+                }));
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.VirtualizeServerData, serverData)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>"));
+
+            comp.WaitForAssertion(() => comp.Find("tbody").TextContent.Should().Contain("100"));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.Items, new[] { 7, 8 })
+                .Add(p => p.VirtualizeServerData, (Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>)null)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>"));
+
+            comp.WaitForAssertion(() =>
+            {
+                comp.Instance.VirtualItemsProvider.Should().BeNull();
+                comp.Instance.Loading.Should().BeFalse();
+                comp.Find("tbody").TextContent.Should().Contain("7");
+                comp.Find("tbody").TextContent.Should().Contain("8");
+                comp.Find("tbody").TextContent.Should().NotContain("100");
+            });
+        }
+
+        /// <summary>
         /// Ensures that multiple calls to reload the table properly flag the CancellationToken.
         /// </summary>
         /// <returns>A <see cref="Task"/> object.</returns>
