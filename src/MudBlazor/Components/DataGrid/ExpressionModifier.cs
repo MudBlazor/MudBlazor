@@ -143,7 +143,7 @@ namespace MudBlazor
             var parameterIdentifier = new ExpressionParameterIdentifier();
             var parameter = (ParameterExpression)parameterIdentifier.Identify(expression);
 
-            if (body.Type == typeof(U))
+            if (body.Type is U)
             {
                 // Expression already has the right type.
                 return Expression.Lambda<Func<T, U>>(body, parameter);
