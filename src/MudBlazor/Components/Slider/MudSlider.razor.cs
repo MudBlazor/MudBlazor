@@ -14,6 +14,7 @@ namespace MudBlazor
     public partial class MudSlider<T> : MudComponentBase where T : struct, INumber<T>
     {
         private int _tickMarkCount = 0;
+        private string? _tickMarksStyle;
         private bool _nullableValueResetToDefault = false;
         private readonly ParameterState<T> _valueState;
         private readonly ParameterState<T?> _nullableValueState;
@@ -260,8 +261,23 @@ namespace MudBlazor
                 var step = Num.ToDecimal(Step);
 
                 _tickMarkCount = 1 + (int)((max - min) / step);
+                _tickMarksStyle = HasUnevenTickMarkLabels() ? $"--mud-slider-tick-gaps:{(_tickMarkCount - 1).ToString(CultureInfo.InvariantCulture)};" : null;
             }
             base.OnParametersSet();
+        }
+
+        /// <summary>
+        /// Whether the displayed labels wrap to different line counts, which lets a long word reach the first line of its neighbor.
+        /// </summary>
+        private bool HasUnevenTickMarkLabels()
+        {
+            return TickMarkLabels is not null
+                && TickMarkLabels
+                    .Take(_tickMarkCount)
+                    .Where(label => !string.IsNullOrWhiteSpace(label))
+                    .Select(label => label.Split([' ', '-'], StringSplitOptions.RemoveEmptyEntries).Length)
+                    .Distinct()
+                    .Count() > 1;
         }
 
         private double CalculatePosition()

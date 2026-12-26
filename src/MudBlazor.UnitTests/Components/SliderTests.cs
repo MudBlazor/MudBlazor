@@ -238,6 +238,23 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        [TestCase(new[] { "Off", "30 min", "Unlimited" }, "--mud-slider-tick-gaps:2;")]
+        [TestCase(new[] { "0", "50", "100" }, null)]
+        [TestCase(new[] { "0 ms", "50 ms", "100 ms" }, null)]
+        [TestCase(new[] { "0", "50", "100", "Not shown" }, null)]
+        public void TickMarkLabels_LimitWidthOnlyWhenLineCountsDiffer(string[] labels, string? expectedStyle)
+        {
+            var comp = Context.Render<MudSlider<int>>(x =>
+            {
+                x.Add(p => p.Step, 50);
+                x.Add(p => p.TickMarks, true);
+                x.Add(p => p.TickMarkLabels, labels);
+            });
+
+            comp.Find(".mud-slider-tickmarks").GetAttribute("style").Should().Be(expectedStyle);
+        }
+
+        [Test]
         public void TickMarksEnabled_ButLabels()
         {
             var labels = new[] { "red", "green", "yellow", "blue", "black" };

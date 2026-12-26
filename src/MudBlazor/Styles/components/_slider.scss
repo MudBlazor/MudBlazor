@@ -208,6 +208,7 @@
     display: flex;
     justify-content: space-between;
     flex-grow: 1;
+    container-type: inline-size;
   }
 
   .mud-slider-track-tick {
@@ -220,5 +221,9 @@
     top: 0;
     left: 50%;
     text-align: center;
+    width: min-content;
+    // The variable is only set when labels wrap to different line counts. A word wider than the space between ticks then breaks instead of covering its neighbor.
+    max-width: calc(100cqw / var(--mud-slider-tick-gaps));
+    overflow-wrap: break-word;
   }
 }

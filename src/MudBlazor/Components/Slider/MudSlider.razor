@@ -18,7 +18,7 @@
         @if (TickMarks)
         {
             <div class="mud-slider-inner-container">
-                <div class="mud-slider-tickmarks">
+                <div class="mud-slider-tickmarks" style="@_tickMarksStyle">
                     @for (int i = 0; i < _tickMarkCount; i++)
                     {
                         int current = i;
