@@ -2548,7 +2548,12 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.RowsPerPage, 2)
                 .Add(p => p.MultiSelection, true)
                 .Add(p => p.HeaderContent, "<th>Item</th>")
-                .Add(p => p.RowTemplate, item => builder => builder.AddContent(0, item))
+                .Add(p => p.RowTemplate, item => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, nameof(MudTd.ChildContent), (RenderFragment)(content => content.AddContent(0, item)));
+                    builder.CloseComponent();
+                })
                 .Add(p => p.FooterContent, "<td>Footer</td>")
                 .Add(p => p.PagerContent, builder =>
                 {
