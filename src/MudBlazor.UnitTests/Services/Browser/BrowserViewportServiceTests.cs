@@ -1020,12 +1020,17 @@ public class BrowserViewportServiceTests
         var ct = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
         var jsRuntimeMock = new Mock<IJSRuntime>();
         var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var nextListenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var cancelled = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         jsRuntimeMock
             .SetupSequence(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
             .Returns(new ValueTask<IJSVoidResult>(listenRelease.Task))
-            .ReturnsAsync(Mock.Of<IJSVoidResult>());
+            .Returns(new ValueTask<IJSVoidResult>(nextListenRelease.Task));
+
+        jsRuntimeMock
+            .Setup(x => x.InvokeAsync<BrowserWindowSize>("mudResizeListener.getBrowserWindowSize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+            .ReturnsAsync(new BrowserWindowSize { Width = 1300 });
 
         jsRuntimeMock
             .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
@@ -1040,20 +1045,25 @@ public class BrowserViewportServiceTests
         await service.UnsubscribeAsync(observer).WaitAsync(ct);
         service.GetInternalSubscription(observer).Should().BeNull();
 
-        await service.SubscribeAsync(nextObserver, fireImmediately: false).WaitAsync(ct);
+        var nextSubscribe = service.SubscribeAsync(nextObserver, fireImmediately: true);
         var newId = service.GetInternalSubscription(nextObserver)!.JavaScriptListenerId;
         newId.Should().NotBe(oldId);
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 400 }, Breakpoint.Xs, oldId);
+        nextListenRelease.SetResult(Mock.Of<IJSVoidResult>());
+        await nextSubscribe.WaitAsync(ct);
         cancelled.Task.IsCompleted.Should().BeFalse();
 
         listenRelease.SetResult(Mock.Of<IJSVoidResult>());
         await subscribeTask.WaitAsync(ct);
         (await cancelled.Task.WaitAsync(ct)).Should().Be(oldId);
 
+        nextObserver.Notifications.Should().ContainSingle().Which.Breakpoint.Should().Be(Breakpoint.Lg);
         await service.RaiseOnResized(new BrowserWindowSize { Width = 600 }, Breakpoint.Sm, oldId);
-        await service.RaiseOnResized(new BrowserWindowSize { Width = 1280 }, Breakpoint.Lg, newId);
+        (await service.GetCurrentBreakpointAsync()).Should().Be(Breakpoint.Lg);
+        await service.RaiseOnResized(new BrowserWindowSize { Width = 400 }, Breakpoint.Xs, newId);
         service.ObserversCount.Should().Be(1);
         observer.Notifications.Should().BeEmpty();
-        nextObserver.Notifications.Should().ContainSingle().Which.Breakpoint.Should().Be(Breakpoint.Lg);
+        nextObserver.Notifications.Select(x => x.Breakpoint).Should().Equal(Breakpoint.Lg, Breakpoint.Xs);
         jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Exactly(2));
         jsRuntimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Once);
     }

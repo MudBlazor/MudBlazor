@@ -75,6 +75,12 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     [JSInvokable]
     public Task RaiseOnResized(BrowserWindowSize browserWindowSize, Breakpoint breakpoint, Guid javaScriptListenerId)
     {
+        // A listener awaiting cancellation can still report the previous page's size.
+        if (!_listenersByOptions.Any(pair => pair.Value.Id == javaScriptListenerId))
+        {
+            return Task.CompletedTask;
+        }
+
         _latestWindowSize = browserWindowSize;
         _latestBreakpoint = breakpoint;
 
