@@ -806,6 +806,8 @@ namespace MudBlazor
 
         internal abstract bool HasServerData { get; }
 
+        internal virtual bool IsServerPageEmpty => false;
+
         internal abstract Task InvokeServerLoadFunc();
 
         internal abstract bool HasRowLinks { get; }

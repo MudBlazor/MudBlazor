@@ -2484,6 +2484,85 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Server-data header and footer checkboxes select the loaded page and preserve selection on other pages (#11128).
+        /// </summary>
+        [Test]
+        public async Task ServerDataHeaderAndFooterSelectOnlyTheLoadedPage()
+        {
+            var table = RenderServerSelectionTable((state, _) => Task.FromResult(new TableData<int>
+            {
+                Items = Enumerable.Range(1 + (state.Page * 2), 2).ToArray(),
+                TotalItems = 4
+            }));
+
+            table.Find("thead input[type=checkbox]").Change(true);
+            table.Instance.SelectedItems.Should().BeEquivalentTo([1, 2]);
+            table.FindComponent<MudTHeadRow>().Instance.Checked.Should().BeTrue();
+            table.FindComponent<MudTFootRow>().Instance.Checked.Should().BeTrue();
+
+            await table.InvokeAsync(() => table.Instance.NavigateTo(Page.Next));
+            table.WaitForAssertion(() => table.Find("tbody").TextContent.Should().Contain("3"));
+            table.FindComponent<MudTHeadRow>().Instance.Checked.Should().BeFalse();
+            table.FindComponent<MudTFootRow>().Instance.Checked.Should().BeFalse();
+
+            table.Find("tbody input[type=checkbox]").Change(true);
+            table.FindComponent<MudTHeadRow>().Instance.Checked.Should().BeNull();
+            table.FindComponent<MudTFootRow>().Instance.Checked.Should().BeNull();
+            table.Find("tfoot input[type=checkbox]").Change(true);
+            table.Instance.SelectedItems.Should().BeEquivalentTo([1, 2, 3, 4]);
+
+            table.Find("thead input[type=checkbox]").Change(false);
+            table.Instance.SelectedItems.Should().BeEquivalentTo([1, 2]);
+        }
+
+        /// <summary>
+        /// An empty server result disables bulk selection and a subsequent load restores it (#11128).
+        /// </summary>
+        [Test]
+        public async Task ServerDataHeaderAndFooterDisableSelectionWhenPageIsEmpty()
+        {
+            var hasRows = false;
+            var table = RenderServerSelectionTable((_, _) => Task.FromResult(new TableData<int>
+            {
+                Items = hasRows ? [1, 2] : [],
+                TotalItems = hasRows ? 2 : 0
+            }));
+
+            table.Find("thead input[type=checkbox]").HasAttribute("disabled").Should().BeTrue();
+            table.Find("tfoot input[type=checkbox]").HasAttribute("disabled").Should().BeTrue();
+            hasRows = true;
+            await table.InvokeAsync(() => table.Instance.ReloadServerData());
+            table.Find("thead input[type=checkbox]").HasAttribute("disabled").Should().BeFalse();
+            table.Find("tfoot input[type=checkbox]").HasAttribute("disabled").Should().BeFalse();
+            table.Find("thead input[type=checkbox]").Change(true);
+            table.Instance.SelectedItems.Should().BeEquivalentTo([1, 2]);
+        }
+
+        /// <summary>
+        /// Renders a paged server-data table with selection checkboxes in its header and footer.
+        /// </summary>
+        private IRenderedComponent<MudTable<int>> RenderServerSelectionTable(Func<TableState, CancellationToken, Task<TableData<int>>> load)
+        {
+            return Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.ServerData, load)
+                .Add(p => p.RowsPerPage, 2)
+                .Add(p => p.MultiSelection, true)
+                .Add(p => p.HeaderContent, "<th>Item</th>")
+                .Add(p => p.RowTemplate, item => builder =>
+                {
+                    builder.OpenComponent<MudTd>(0);
+                    builder.AddAttribute(1, nameof(MudTd.ChildContent), (RenderFragment)(content => content.AddContent(0, item)));
+                    builder.CloseComponent();
+                })
+                .Add(p => p.FooterContent, "<td>Footer</td>")
+                .Add(p => p.PagerContent, builder =>
+                {
+                    builder.OpenComponent<MudTablePager>(0);
+                    builder.CloseComponent();
+                }));
+        }
+
+        /// <summary>
         /// Renders a string table with a pager and an empty message whose rows come from <paramref name="serverData"/>.
         /// </summary>
         private IRenderedComponent<MudTable<string>> RenderServerDataTable(Func<TableState, CancellationToken, Task<TableData<string>>> serverData)

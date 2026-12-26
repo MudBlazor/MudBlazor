@@ -174,11 +174,7 @@ namespace MudBlazor
             {
                 if (HeaderRows.Count > 0 || FooterRows.Count > 0)
                 {
-                    var itemsCount = Table.GetFilteredItemsCount();
-                    var selectAll = Selection.Count == itemsCount;
-                    var indeterminate = !selectAll && Selection.Count > 0;
-                    var isChecked = selectAll && itemsCount != 0;
-                    var state = indeterminate ? (bool?)null : isChecked;
+                    var state = GetHeaderFooterCheckedState(Table);
 
                     // Update header checkbox
                     foreach (var headerRow in HeaderRows)
@@ -193,6 +189,29 @@ namespace MudBlazor
                     }
                 }
             }
+        }
+
+        private bool? GetHeaderFooterCheckedState(MudTableBase table)
+        {
+            if (table is MudTable<T> { HasServerData: true } serverTable)
+            {
+                var count = 0;
+                var selectedCount = 0;
+                foreach (var item in serverTable.ServerPageItems)
+                {
+                    count++;
+                    if (Selection.Contains(item))
+                    {
+                        selectedCount++;
+                    }
+                }
+
+                return selectedCount == 0 ? false : selectedCount == count ? true : null;
+            }
+
+            var itemsCount = table.GetFilteredItemsCount();
+            var selectAll = Selection.Count == itemsCount;
+            return !selectAll && Selection.Count > 0 ? null : selectAll && itemsCount != 0;
         }
 
         /// <inheritdoc />
