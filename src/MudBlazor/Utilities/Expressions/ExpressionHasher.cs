@@ -106,7 +106,8 @@ internal static class ExpressionHasher
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
-            UpdateHash(node.Method);
+            // The method's name and declaring type don't tell OfType<int>() from OfType<long>().
+            _hashCode.Add(node.Method);
             return base.VisitMethodCall(node);
         }
 
@@ -134,10 +135,7 @@ internal static class ExpressionHasher
             _hashCode.Add(node.Type);
 
             // The same conversion can also use different methods, such as Num.ToDecimal and the (decimal?) cast.
-            if (node.Method is not null)
-            {
-                UpdateHash(node.Method);
-            }
+            _hashCode.Add(node.Method);
 
             return base.VisitUnary(node);
         }

@@ -69,6 +69,35 @@ namespace MudBlazor.UnitTests.Components
             secondValue.Should().Be(castColumnFirst ? expectedPlain : expectedCast);
         }
 
+        /// <summary>
+        /// A definition shared by columns that call the same method name with different type arguments keeps each column's own total.
+        /// </summary>
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsTypeArguments(bool count, bool intColumnFirst)
+        {
+            var items = new[] { new MixedValuesModel([1, 5, 10L, 8L, 12L, 10L]) };
+            Expression<Func<MixedValuesModel, int>> intSum = model => model.Values.OfType<int>().Sum();
+            Expression<Func<MixedValuesModel, long>> longSum = model => model.Values.OfType<long>().Sum();
+            Expression<Func<MixedValuesModel, int>> intCount = model => model.Values.OfType<int>().Count();
+            Expression<Func<MixedValuesModel, int>> longCount = model => model.Values.OfType<long>().Count();
+            LambdaExpression ints = count ? intCount : intSum;
+            LambdaExpression longs = count ? longCount : longSum;
+            var definition = new AggregateDefinition<MixedValuesModel> { Type = AggregateType.Sum };
+
+            var firstValue = definition.GetValue(intColumnFirst ? ints : longs, items);
+            var secondValue = definition.GetValue(intColumnFirst ? longs : ints, items);
+
+            var expectedInts = count ? "2" : "6";
+            var expectedLongs = count ? "4" : "40";
+            firstValue.Should().Be(intColumnFirst ? expectedInts : expectedLongs);
+            secondValue.Should().Be(intColumnFirst ? expectedLongs : expectedInts);
+        }
+
+        private sealed record MixedValuesModel(object[] Values);
+
         [Test]
         public void ChangeExpressionReturnType_SameType_KeepsTheBody()
         {
