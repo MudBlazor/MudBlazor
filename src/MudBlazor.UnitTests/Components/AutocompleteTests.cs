@@ -497,8 +497,7 @@ namespace MudBlazor.UnitTests.Components
             {
                 parameters.Add(a => a.CoerceValue, false);
                 parameters.Add(a => a.CoerceText, false);
-                parameters.Add(a => a.Immediate, false);
-                parameters.Add(a => a.DebounceInterval, 0);
+                parameters.Add(a => a.Immediate, false);                parameters.Add(a => a.DebounceInterval, 0);
             });
 
             await comp.Find("input").InputAsync("ABC");
@@ -997,7 +996,6 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.OnBlur, _ => calls++));
 
             await comp.Find("input").BlurAsync();
-
             calls.Should().Be(1);
         }
 
@@ -1497,8 +1495,7 @@ namespace MudBlazor.UnitTests.Components
             }
             else
             {
-                await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = key });
-            }
+                await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = key });            }
 
             comp.Instance.Open.Should().BeTrue();
             comp.Instance.ReadValue.Should().BeNull();
@@ -1755,7 +1752,7 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Autocomplete_Should_IndicateExternalLoadingInsidePopover_WithoutShowProgressIndicator()
         {
-            Context.Render<MudPopoverProvider>();
+            var provider = Context.Render<MudPopoverProvider>();
             var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
                 .Add(x => x.Loading, true)
                 .Add(x => x.ShowProgressIndicator, false)
@@ -1764,13 +1761,13 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync());
 
-            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").TextContent.Should().Contain("Refreshing suggestions..."));
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").TextContent.Should().Contain("Refreshing suggestions..."));
             comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
             comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress");
 
             await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
 
-            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").TextContent.Should().NotContain("Refreshing suggestions..."));
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").TextContent.Should().NotContain("Refreshing suggestions..."));
         }
 
         /// <summary>
@@ -1997,8 +1994,7 @@ namespace MudBlazor.UnitTests.Components
             var releaseFirstCount = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var countReports = 0;
             var provider = Context.Render<MudPopoverProvider>();
-            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
-                .Add(x => x.DebounceInterval, 100)
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters                .Add(x => x.DebounceInterval, 100)
                 .Add(x => x.SearchFunc, (_, _) =>
                 {
                     var search = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -2497,8 +2493,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// With Strict off, reopening the menu lists results around the selected value and highlights only that value, whether it is formatted by ToStringFunc or ToString.
-        /// </summary>
+        /// With Strict off, reopening the menu lists results around the selected value and highlights only that value, whether it is formatted by ToStringFunc or ToString.        /// </summary>
         [TestCase(0, TestName = "AutocompleteStrictFalse(ToStringFunc)")]
         [TestCase(1, TestName = "AutocompleteStrictFalse(ToString)")]
         public async Task AutocompleteStrictFalse(int index)
@@ -2997,7 +2992,6 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().NotContain("mud-popover-open"));
         }
-
         /// <summary>
         /// A read-only autocomplete opens neither on focus nor on click.
         /// </summary>
@@ -3497,8 +3491,7 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Autocomplete_Should_Remain_Closed_On_Enter_ClearButton_Activation()
         {
-            var comp = Context.Render<AutocompleteHandleClearButtonAsyncTest>(parameters => parameters
-                .Add(x => x.DebounceInterval, 0));
+            var comp = Context.Render<AutocompleteHandleClearButtonAsyncTest>(parameters => parameters                .Add(x => x.DebounceInterval, 0));
             var input = comp.Find("input");
 
             // Enter on the focused clear button: the click fires on keydown with no mousedown,
