@@ -132,6 +132,13 @@ internal static class ExpressionHasher
         {
             // Conversions of the same member can differ only by target type, such as (int)x.Price and (decimal?)x.Price.
             _hashCode.Add(node.Type);
+
+            // The same conversion can also use different methods, such as Num.ToDecimal and the (decimal?) cast.
+            if (node.Method is not null)
+            {
+                UpdateHash(node.Method);
+            }
+
             return base.VisitUnary(node);
         }
 

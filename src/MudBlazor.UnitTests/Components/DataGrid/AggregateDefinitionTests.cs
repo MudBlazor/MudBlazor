@@ -39,6 +39,36 @@ namespace MudBlazor.UnitTests.Components
             new AccountingNullableModel(67898330, 30, 1_00_000.00M),
         };
 
+        /// <summary>
+        /// A definition shared by columns that convert the same member differently keeps each column's own conversion.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsConversion(bool castColumnFirst)
+        {
+            // From .NET 11 on, the (decimal?) cast keeps the exact binary value of 0.1, while the plain column shows 0.1.
+            var items = new[] { new MeasurementModel(0, 0, 0.1) };
+            Expression<Func<MeasurementModel, double?>> plain = model => model.Width;
+            Expression<Func<MeasurementModel, decimal?>> cast = model => (decimal?)model.Width;
+            var cache = new AggregateDefinition<MeasurementModel>.AggregateDefinitionExpressionCache();
+            var definition = new AggregateDefinition<MeasurementModel> { Type = AggregateType.Sum };
+            var plainConverted = ((Expression)plain).ChangeExpressionReturnType<MeasurementModel, decimal?>();
+            var castConverted = ((Expression)cast).ChangeExpressionReturnType<MeasurementModel, decimal?>();
+            LambdaExpression first = castColumnFirst ? cast : plain;
+            LambdaExpression second = castColumnFirst ? plain : cast;
+
+            var firstCompiled = cache.CachedCompile(castColumnFirst ? castConverted : plainConverted);
+            var secondCompiled = cache.CachedCompile(castColumnFirst ? plainConverted : castConverted);
+            var firstValue = definition.GetValue(first, items);
+            var secondValue = definition.GetValue(second, items);
+
+            secondCompiled.Should().NotBeSameAs(firstCompiled);
+            var expectedCast = ((decimal)items[0].Width!.Value).ToString((IFormatProvider?)null);
+            var expectedPlain = 0.1m.ToString((IFormatProvider?)null);
+            firstValue.Should().Be(castColumnFirst ? expectedCast : expectedPlain);
+            secondValue.Should().Be(castColumnFirst ? expectedPlain : expectedCast);
+        }
+
         [Test]
         public void ChangeExpressionReturnType_SameType_KeepsTheBody()
         {
