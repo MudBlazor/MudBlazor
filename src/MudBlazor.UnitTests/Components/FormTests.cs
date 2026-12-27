@@ -224,11 +224,11 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Blurring while an async @bind-Value:after handler is still pending validates only once (#14444).
+        /// Blurring while an async @bind-Value:after handler is still pending, or after it, validates only once (#14444).
         /// </summary>
         [Test]
         [CancelAfter(5000)]
-        public async Task FormValidationFuncRunsOnceWhenBlurringDuringAsyncBindAfter()
+        public async Task FormValidationFuncRunsOnceWithAsyncBindAfter([Values] bool blurWhilePending)
         {
             var afterStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var releaseAfter = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -244,9 +244,18 @@ namespace MudBlazor.UnitTests.Components
             var changeTask = input.ChangeAsync(new ChangeEventArgs { Value = "hello" });
             await afterStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
 
-            await input.BlurAsync(new FocusEventArgs());
+            if (blurWhilePending)
+            {
+                await input.BlurAsync(new FocusEventArgs());
+            }
+
             releaseAfter.TrySetResult();
             await changeTask.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            if (!blurWhilePending)
+            {
+                await input.BlurAsync(new FocusEventArgs());
+            }
 
             await comp.WaitForAssertionAsync(() => comp.Instance.ValidationCount.Should().Be(1));
         }
@@ -434,6 +443,29 @@ namespace MudBlazor.UnitTests.Components
                 builder.AddComponentParameter(4, nameof(MudTextField<string>.Validation), validation);
                 builder.CloseComponent();
             };
+        }
+
+        /// <summary>
+        /// An async FieldChanged lookup that finishes before the blur is seen by the same Validation function on blur (#14444).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task FormFieldChangedLookupIsValidatedOnBlur([Values] bool immediate)
+        {
+            var cancellationToken = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var lookup = new TaskCompletionSource();
+            var comp = Context.Render<FormFieldChangedLookupTest>(p => p
+                .Add(x => x.Immediate, immediate)
+                .Add(x => x.Lookup, () => lookup.Task));
+
+            var args = new ChangeEventArgs { Value = "alex" };
+            await (immediate ? comp.Find("input").InputAsync(args) : comp.Find("input").ChangeAsync(args)).WaitAsync(cancellationToken);
+            comp.Instance.Form.IsValid.Should().BeTrue();
+
+            await comp.InvokeAsync(lookup.SetResult);
+            await comp.Find("input").BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() => comp.Instance.Form.IsValid.Should().BeFalse());
         }
 
         private sealed class FormChangeModel

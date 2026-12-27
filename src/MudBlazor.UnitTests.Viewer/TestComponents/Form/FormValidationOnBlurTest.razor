@@ -13,6 +13,7 @@
         <MudTextField @bind-Value="_text" Required="Required" Validation="@(new Func<string?, bool>(ValidateText))" />
     }
 </MudForm>
+<MudText>Validations: @ValidationCount</MudText>
 
 @code {
     public static string __description__ =
@@ -47,12 +48,14 @@
     private bool ValidateText(string? value)
     {
         ValidationCount++;
+        StateHasChanged();
         return true;
     }
 
     private bool ValidateNumber(decimal? value)
     {
         ValidationCount++;
+        StateHasChanged();
         return true;
     }
 }

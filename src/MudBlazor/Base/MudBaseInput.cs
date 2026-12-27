@@ -16,11 +16,14 @@ namespace MudBlazor
         /// Prevents validation from occurring more than once during a validation cycle.
         /// </summary>
         /// <remarks>
-        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change, a new <see cref="MudFormComponent{T, U}.Validation"/> or a user edit occurs.
+        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change, a user edit, or a later render of the parent before the next blur occurs.
         /// </remarks>
         private protected bool _validated;
         // Counts in-flight SetValueAndUpdateTextAsync calls so an overlapping blur (for example during an async @bind-Value:after) does not validate before the commit finishes.
         private int _pendingValueCommits;
+        // A commit makes the parent render once. Until the next blur, any later parent render can mean that something the validation depends on has changed.
+        private bool _committedSinceBlur;
+        private bool _commitRenderPending;
         protected bool _isFocused;
         protected bool _forceTextUpdate;
 
@@ -499,6 +502,7 @@ namespace MudBlazor
         protected internal virtual async Task OnBlurredAsync(FocusEventArgs obj)
         {
             _isFocused = false;
+            _committedSinceBlur = false;
 
             if (ReadOnly)
             {
@@ -553,6 +557,8 @@ namespace MudBlazor
             _validated = false;
             _conversionFallbackSent = ConversionError && ValueChanged.HasDelegate;
             _pendingValueCommits++;
+            _committedSinceBlur = true;
+            _commitRenderPending = true;
 
             try
             {
@@ -577,13 +583,13 @@ namespace MudBlazor
                 {
                     FieldChanged(value);
                 }
-
-                await BeginValidateAsync();
             }
             finally
             {
                 _pendingValueCommits--;
             }
+
+            await BeginValidateAsync();
         }
 
         private async Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T?> arg)
@@ -690,8 +696,10 @@ namespace MudBlazor
         {
             if (SubscribeToParentForm)
             {
+                var validation = base.ValidateValue();
+                // Set after the start: a Validation function that renders the parent, for example to show progress, is no reason to validate again.
                 _validated = true;
-                await base.ValidateValue();
+                await validation;
             }
         }
 
@@ -737,11 +745,12 @@ namespace MudBlazor
             var hasValue = parameters.Contains<T>(nameof(Value));
             var currentValue = ReadValue;
 
-            // The value was not validated with the new Validation yet, so the next blur must do it.
-            if (parameters.TryGetValue<object?>(nameof(Validation), out var validation) && !Equals(validation, Validation))
+            if (_committedSinceBlur && !_commitRenderPending)
             {
                 _validated = false;
             }
+
+            _commitRenderPending = false;
 
             await base.SetParametersAsync(parameters);
 
@@ -768,6 +777,9 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
+            // Any render of the parent caused by a commit is done by now.
+            _commitRenderPending = false;
+
             //Only focus automatically after the first render cycle!
             if (firstRender && AutoFocus)
             {
