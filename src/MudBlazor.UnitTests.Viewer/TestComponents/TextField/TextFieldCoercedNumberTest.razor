@@ -1,0 +1,8 @@
+﻿<MudTextField T="int" Value="_value" ValueChanged="OnChanged" />
+
+@code {
+    private int _value;
+
+    // Anything outside 1 to 100 is answered with 100, including the fallback value of a failed conversion.
+    private void OnChanged(int number) => _value = number is > 0 and <= 100 ? number : 100;
+}

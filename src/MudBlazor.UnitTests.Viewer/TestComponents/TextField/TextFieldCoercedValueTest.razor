@@ -1,10 +1,13 @@
-﻿<MudTextField T="string" Label="Name" Value="_value" ValueChanged="OnChanged" Immediate="Immediate" />
+﻿<MudTextField T="string" Label="Name" Value="_value" ValueChanged="OnChanged" Immediate="Immediate" DebounceInterval="DebounceInterval" />
 
 @code {
     private string _value = string.Empty;
 
     [Parameter]
     public bool Immediate { get; set; }
+
+    [Parameter]
+    public double DebounceInterval { get; set; }
 
     /// <summary>
     /// When set, a value without a 1 is stored only after this gate completes.
@@ -19,9 +22,10 @@
             return;
         }
 
-        if (Gate is not null)
+        // Read the gate before awaiting, so overlapping calls can each wait on their own.
+        if (Gate is { } gate)
         {
-            await Gate.Task;
+            await gate.Task;
         }
 
         _value = text;
