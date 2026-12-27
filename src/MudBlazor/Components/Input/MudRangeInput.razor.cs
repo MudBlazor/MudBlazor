@@ -137,6 +137,20 @@ namespace MudBlazor
         /// </summary>
         public ValueTask FocusStartAsync() => _elementReferenceStart.FocusAsync();
 
+        /// <summary>
+        /// Moves the cursor to the starting input.
+        /// </summary>
+        public override ValueTask FocusAsync() => FocusAsync(preventScroll: false);
+
+        /// <inheritdoc />
+        internal override ValueTask FocusAsync(bool preventScroll) => _elementReferenceStart.FocusAsync(preventScroll);
+
+        /// <inheritdoc />
+        public override ValueTask SelectAsync() => SelectStartAsync();
+
+        /// <inheritdoc />
+        public override ValueTask SelectRangeAsync(int pos1, int pos2) => SelectRangeStartAsync(pos1, pos2);
+
         public override async ValueTask BlurAsync()
         {
             await _elementReferenceStart.MudBlurAsync();

@@ -17,6 +17,34 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DateRangePickerTests : BunitTest
     {
+        /// <summary>
+        /// FocusAsync, SelectAsync and SelectRangeAsync act on the start input.
+        /// </summary>
+        [Test]
+        public async Task FocusAndSelect_ActOnStartInput()
+        {
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.InvokeAsync(async () => await comp.Instance.FocusAsync());
+            await comp.InvokeAsync(async () => await comp.Instance.SelectAsync());
+            await comp.InvokeAsync(async () => await comp.Instance.SelectRangeAsync(0, 2));
+
+            Context.JSInterop.VerifyInvoke("Blazor._internal.domWrapper.focus", 1);
+            Context.JSInterop.VerifyInvoke("mudElementRef.select", 1);
+            Context.JSInterop.VerifyInvoke("mudElementRef.selectRange", 1);
+        }
+
+        /// <summary>
+        /// AutoFocus on a range input focuses the start input.
+        /// </summary>
+        [Test]
+        public void RangeInput_AutoFocus_FocusesStartInput()
+        {
+            Context.Render<MudRangeInput<string>>(parameters => parameters.Add(x => x.AutoFocus, true));
+
+            Context.JSInterop.VerifyInvoke("Blazor._internal.domWrapper.focus", 1);
+        }
+
         [Test]
         public void Default()
         {
