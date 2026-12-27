@@ -405,6 +405,37 @@ namespace MudBlazor.UnitTests.Components
             }
         }
 
+        /// <summary>
+        /// Replacing Validation after the value was validated makes the next blur validate with the new function (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormReplacedValidationIsUsedOnBlur([Values] bool immediate)
+        {
+            var text = string.Empty;
+            var comp = Context.Render<MudForm>(p => p
+                .Add(x => x.ValidationDelay, 0)
+                .Add(x => x.ChildContent, CreateField(_ => true)));
+            var args = new ChangeEventArgs { Value = "alex" };
+            await (immediate ? comp.Find("input").InputAsync(args) : comp.Find("input").ChangeAsync(args));
+            comp.Instance.IsValid.Should().BeTrue();
+
+            // For example, an async FieldChanged lookup finds that the name is taken.
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ChildContent, CreateField(value => value != "alex")));
+            await comp.Find("input").BlurAsync(new FocusEventArgs());
+
+            await comp.WaitForAssertionAsync(() => comp.Instance.IsValid.Should().BeFalse());
+
+            RenderFragment CreateField(Func<string, bool> validation) => builder =>
+            {
+                builder.OpenComponent<MudTextField<string>>(0);
+                builder.AddComponentParameter(1, nameof(MudTextField<string>.Value), text);
+                builder.AddComponentParameter(2, nameof(MudTextField<string>.ValueChanged), EventCallback.Factory.Create<string>(this, value => text = value));
+                builder.AddComponentParameter(3, nameof(MudTextField<string>.Immediate), immediate);
+                builder.AddComponentParameter(4, nameof(MudTextField<string>.Validation), validation);
+                builder.CloseComponent();
+            };
+        }
+
         private sealed class FormChangeModel
         {
             public string Text { get; set; } = string.Empty;

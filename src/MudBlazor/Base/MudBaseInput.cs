@@ -16,7 +16,7 @@ namespace MudBlazor
         /// Prevents validation from occurring more than once during a validation cycle.
         /// </summary>
         /// <remarks>
-        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change or a user edit occurs.
+        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change, a new <see cref="MudFormComponent{T, U}.Validation"/> or a user edit occurs.
         /// </remarks>
         private protected bool _validated;
         // Counts in-flight SetValueAndUpdateTextAsync calls so an overlapping blur (for example during an async @bind-Value:after) does not validate before the commit finishes.
@@ -736,6 +736,13 @@ namespace MudBlazor
             var hasText = parameters.Contains<string>(nameof(Text));
             var hasValue = parameters.Contains<T>(nameof(Value));
             var currentValue = ReadValue;
+
+            // The value was not validated with the new Validation yet, so the next blur must do it.
+            if (parameters.TryGetValue<object?>(nameof(Validation), out var validation) && !Equals(validation, Validation))
+            {
+                _validated = false;
+            }
+
             await base.SetParametersAsync(parameters);
 
             // Refresh Text from Value if Value is present but Text is not
