@@ -40,6 +40,16 @@ namespace MudBlazor.UnitTests.Components
         };
 
         [Test]
+        public void ChangeExpressionReturnType_SameType_KeepsTheBody()
+        {
+            Expression<Func<AccountingNullableModel, decimal?>> property = model => model.Salary;
+
+            var changed = ((Expression)property).ChangeExpressionReturnType<AccountingNullableModel, decimal?>();
+
+            changed.Body.NodeType.Should().Be(ExpressionType.MemberAccess);
+        }
+
+        [Test]
         public void AggregateDefinition_Cache_Returns_SameObject()
         {
             Expression<Func<AccountingModel, decimal?>> propertyExpression1 = model => model.Salary;
