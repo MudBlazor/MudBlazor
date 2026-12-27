@@ -968,6 +968,10 @@ namespace MudBlazor
                 return;
             }
 
+            // A fresh provider has no rows yet, so the table is loading until its first fetch returns.
+            // Without this, switching back from Items leaves TotalItems at 0, the virtualized container
+            // never mounts, and no request is ever made.
+            Loading = true;
             var generation = ++_virtualProviderGeneration;
             var lastRequest = 0;
             var storedRequest = 0;
@@ -1061,7 +1065,9 @@ namespace MudBlazor
                     await _mudVirtualize.RefreshDataAsync();
 
                     // A cancelled refresh is owned by its replacement, which ends the loading state when it succeeds.
-                    if (!refreshToken.IsCancellationRequested && VirtualizeServerData != null && Loading)
+                    // Render either way once the refresh lands, so a reload without a parent render
+                    // still replaces the visible rows with the refreshed ones.
+                    if (!refreshToken.IsCancellationRequested && VirtualizeServerData != null)
                     {
                         Loading = false;
                         await InvokeAsync(StateHasChanged);

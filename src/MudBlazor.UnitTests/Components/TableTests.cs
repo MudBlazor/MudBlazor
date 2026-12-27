@@ -2428,6 +2428,96 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Switching from VirtualizeServerData to Items and back fetches from the server again instead of showing NoRecordsContent.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_SwitchingToItemsAndBack_FetchesAgain()
+        {
+            var requests = 0;
+            var serverData = new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>(
+                (state, _) =>
+                {
+                    requests++;
+                    return Task.FromResult(new TableData<int>
+                    {
+                        TotalItems = 3,
+                        Items = Enumerable.Range(100 + state.StartIndex, Math.Min(state.Count, 3 - state.StartIndex)).ToList()
+                    });
+                });
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.VirtualizeServerData, serverData)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>")
+                .Add(p => p.NoRecordsContent, builder => builder.AddContent(0, "No records found")));
+
+            comp.WaitForAssertion(() => comp.Find("tbody").TextContent.Should().Contain("100"));
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.Items, new[] { 7, 8 })
+                .Add(p => p.VirtualizeServerData, (Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>)null)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>")
+                .Add(p => p.NoRecordsContent, builder => builder.AddContent(0, "No records found")));
+
+            comp.WaitForAssertion(() => comp.Find("tbody").TextContent.Should().Contain("7"));
+            var requestsBeforeSwitchBack = requests;
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.Items, (IEnumerable<int>)null)
+                .Add(p => p.VirtualizeServerData, serverData)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>")
+                .Add(p => p.NoRecordsContent, builder => builder.AddContent(0, "No records found")));
+
+            comp.WaitForAssertion(() =>
+            {
+                requests.Should().BeGreaterThan(requestsBeforeSwitchBack);
+                comp.Instance.Loading.Should().BeFalse();
+                comp.Find("tbody").TextContent.Should().Contain("100");
+                comp.Find("tbody").TextContent.Should().NotContain("No records found");
+            });
+
+            var requestsBeforeReload = requests;
+            await comp.InvokeAsync(comp.Instance.ReloadServerData);
+            comp.WaitForAssertion(() => requests.Should().BeGreaterThan(requestsBeforeReload));
+        }
+
+        /// <summary>
+        /// Reloading without a parent render shows the new rows instead of leaving the previous ones visible.
+        /// </summary>
+        [Test]
+        public async Task TableVirtualizeServerData_ReloadWithoutParentRender_UpdatesRows()
+        {
+            var offset = 100;
+            var serverData = new Func<TableStateVirtualize, CancellationToken, Task<TableData<int>>>(
+                (state, _) => Task.FromResult(new TableData<int>
+                {
+                    TotalItems = 3,
+                    Items = Enumerable.Range(offset + state.StartIndex, Math.Min(state.Count, 3 - state.StartIndex)).ToList()
+                }));
+            var comp = Context.Render<MudTable<int>>(parameters => parameters
+                .Add(p => p.Virtualize, true)
+                .Add(p => p.Height, "400px")
+                .Add(p => p.VirtualizeServerData, serverData)
+                .Add(p => p.RowTemplate, item => $"<td>{item}</td>"));
+
+            comp.WaitForAssertion(() => comp.Find("tbody").TextContent.Should().Contain("100"));
+
+            offset = 200;
+            await comp.InvokeAsync(comp.Instance.ReloadServerData);
+
+            comp.WaitForAssertion(() =>
+            {
+                comp.Instance.FilteredItems.Should().Contain(200);
+                comp.Find("tbody").TextContent.Should().Contain("200");
+                comp.Find("tbody").TextContent.Should().NotContain("100");
+            });
+        }
+
+        /// <summary>
         /// Ensures that multiple calls to reload the table properly flag the CancellationToken.
         /// </summary>
         /// <returns>A <see cref="Task"/> object.</returns>
