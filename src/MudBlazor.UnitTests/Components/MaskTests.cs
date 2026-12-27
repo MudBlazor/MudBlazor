@@ -194,6 +194,21 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => maskField.Instance.Mask.CaretPos.Should().Be(0));
         }
 
+        /// <summary>
+        /// BlurAsync() removes the focus from a masked field, both on MudMask and through MudTextField.
+        /// </summary>
+        [Test]
+        public async Task Mask_BlurAsync_BlursTheInput()
+        {
+            var mask = Context.Render<MudMask>(parameters => parameters.Add(x => x.Mask, new PatternMask("0000")));
+            await mask.InvokeAsync(async () => await mask.Instance.BlurAsync());
+            Context.JSInterop.VerifyInvoke("mudElementRef.blur", 1);
+
+            var textField = Context.Render<MudTextField<string>>(parameters => parameters.Add(x => x.Mask, new PatternMask("0000")));
+            await textField.InvokeAsync(async () => await textField.Instance.BlurAsync());
+            Context.JSInterop.VerifyInvoke("mudElementRef.blur", 2);
+        }
+
         [Test]
         public async Task Mask_Fundamentals2()
         {

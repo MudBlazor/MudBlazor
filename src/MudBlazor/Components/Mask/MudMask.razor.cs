@@ -390,6 +390,12 @@ namespace MudBlazor
             return _elementReference.FocusAsync(preventScroll);
         }
 
+        /// <inheritdoc />
+        public override ValueTask BlurAsync()
+        {
+            return _elementReference.MudBlurAsync();
+        }
+
         /// <summary>
         /// Selects the text in this input.
         /// </summary>
