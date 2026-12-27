@@ -177,8 +177,10 @@ public sealed partial class DocsPageHeader
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        if (IsApi && DocumentedType != null && SitemapGenerator.GetApiRoute(DocumentedType) is { } apiRoute)
+        if (IsApi && DocumentedType != null)
         {
+            // A lowercase name can resolve to another type. The trailing slash keeps the host from treating a qualified name as a file.
+            var apiRoute = SitemapGenerator.GetApiRoute(DocumentedType) ?? $"/api/{Uri.EscapeDataString(DocumentedType.Key)}/";
             return $"https://mudblazor.com{apiRoute}";
         }
 
@@ -186,6 +188,13 @@ public sealed partial class DocsPageHeader
         if (string.IsNullOrEmpty(relativePath))
         {
             return "https://mudblazor.com/";
+        }
+
+        // Announcement IDs are case-sensitive.
+        const string Announcements = "mud/announcements/";
+        if (relativePath.StartsWith(Announcements, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"https://mudblazor.com/{Announcements}{relativePath[Announcements.Length..]}";
         }
 
         var normalizedPath = string.Join('/', relativePath
