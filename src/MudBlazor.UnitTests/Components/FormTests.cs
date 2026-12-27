@@ -377,6 +377,34 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.HasErrors.Should().BeFalse();
         }
 
+        /// <summary>
+        /// Blurring validates after OnBlur even when the value was already validated, so changes made by OnBlur are seen (#14444).
+        /// </summary>
+        [Test]
+        public async Task FormOnBlurChangesAreValidatedAfterCompletedValueChange([Values] bool immediate)
+        {
+            var text = string.Empty;
+            var taken = false;
+            var comp = Context.Render<MudTextField<string>>(p => p
+                .Bind(x => x.Value, text, value => text = value)
+                .Add(x => x.Immediate, immediate)
+                .Add(x => x.OnBlur, _ => taken = text == "alex")
+                .Add(x => x.Validation, new Func<string, bool>(_ => !taken)));
+
+            await EnterAndBlurAsync("alex");
+            comp.Instance.HasErrors.Should().BeTrue();
+
+            await EnterAndBlurAsync("bob");
+            comp.Instance.HasErrors.Should().BeFalse();
+
+            async Task EnterAndBlurAsync(string value)
+            {
+                var args = new ChangeEventArgs { Value = value };
+                await (immediate ? comp.Find("input").InputAsync(args) : comp.Find("input").ChangeAsync(args));
+                await comp.Find("input").BlurAsync(new FocusEventArgs());
+            }
+        }
+
         private sealed class FormChangeModel
         {
             public string Text { get; set; } = string.Empty;

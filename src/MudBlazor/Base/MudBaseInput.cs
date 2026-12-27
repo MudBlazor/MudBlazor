@@ -514,22 +514,12 @@ namespace MudBlazor
                 Touched = true;
                 // Clearing a pre-filled Required field to empty leaves Touched false during the change validation, so blur must revalidate once Touched becomes true.
                 var needsRequiredValidation = !wasTouched && Required && !HasValue(ReadValue);
-                var commitPending = _pendingValueCommits > 0;
-                if (commitPending || (_validated && !needsRequiredValidation))
+                if (OnBlur.HasDelegate)
                 {
-                    await OnBlur.InvokeAsync(obj);
-
-                    // The pending commit validates when it finishes, unless it finished before OnBlur did.
-                    if (commitPending && _pendingValueCommits == 0)
-                    {
-                        await ValidateValue();
-                    }
-                }
-                else if (OnBlur.HasDelegate)
-                {
+                    // OnBlur can change what the validation depends on, so always validate after it.
                     await BeginValidationAfterAsync(OnBlur.InvokeAsync(obj));
                 }
-                else
+                else if (_pendingValueCommits == 0 && (!_validated || needsRequiredValidation))
                 {
                     await ValidateValue();
                 }
