@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
+using MudBlazor.Docs.Utilities;
 
 namespace MudBlazor.Docs.Components;
 
@@ -176,6 +177,21 @@ public sealed partial class DocsPageHeader
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        return "https://mudblazor.com/" + NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0];
+        if (IsApi && DocumentedType != null && SitemapGenerator.GetApiRoute(DocumentedType) is { } apiRoute)
+        {
+            return $"https://mudblazor.com{apiRoute}";
+        }
+
+        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0].Trim('/');
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return "https://mudblazor.com/";
+        }
+
+        var normalizedPath = string.Join('/', relativePath
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(segment => Uri.EscapeDataString(Uri.UnescapeDataString(segment).ToLowerInvariant())));
+
+        return $"https://mudblazor.com/{normalizedPath}";
     }
 }
