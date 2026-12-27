@@ -210,10 +210,10 @@ namespace MudBlazor
         public bool ShowProgressIndicator { get; set; }
 
         /// <summary>
-        /// Displays the progress indicator while work started outside the component is in progress.
+        /// Displays the progress indicator while an external operation is in progress.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>false</c>.  Set this to <c>true</c> to show the indicator for an operation the component does not know about, such as a search queued elsewhere.  The indicator also shows while a search runs, and in both cases it requires <see cref="ShowProgressIndicator"/> to be <c>true</c>.
+        /// Defaults to <c>false</c>.  Set this to <c>true</c> to show progress for work not represented by the <see cref="SearchFunc"/> task, such as refreshing cached suggestions or loading context needed before the next search.  The field's progress indicator is only shown when <see cref="ShowProgressIndicator"/> is <c>true</c>.  The <see cref="ProgressIndicatorInPopoverTemplate"/> is displayed whenever loading is active, regardless of <see cref="ShowProgressIndicator"/>.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
@@ -390,10 +390,10 @@ namespace MudBlazor
         public RenderFragment? ProgressIndicatorTemplate { get; set; }
 
         /// <summary>
-        /// The custom template used for the progress indicator inside the popover when <see cref="ShowProgressIndicator"/> is <c>true</c>.
+        /// The custom template used for the progress indicator inside the popover while loading.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>null</c>.  Use the <see cref="ProgressIndicatorTemplate"/> property to control content displayed for the progress indicator.
+        /// Defaults to <c>null</c>.  Unlike <see cref="ProgressIndicatorTemplate"/>, this template is displayed whenever loading is active and does not require <see cref="ShowProgressIndicator"/>.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.ListBehavior)]
