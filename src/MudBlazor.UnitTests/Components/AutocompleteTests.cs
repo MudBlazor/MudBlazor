@@ -497,7 +497,8 @@ namespace MudBlazor.UnitTests.Components
             {
                 parameters.Add(a => a.CoerceValue, false);
                 parameters.Add(a => a.CoerceText, false);
-                parameters.Add(a => a.Immediate, false);                parameters.Add(a => a.DebounceInterval, 0);
+                parameters.Add(a => a.Immediate, false);
+                parameters.Add(a => a.DebounceInterval, 0);
             });
 
             await comp.Find("input").InputAsync("ABC");
@@ -1495,7 +1496,8 @@ namespace MudBlazor.UnitTests.Components
             }
             else
             {
-                await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = key });            }
+                await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = key });
+            }
 
             comp.Instance.Open.Should().BeTrue();
             comp.Instance.ReadValue.Should().BeNull();
@@ -1994,7 +1996,8 @@ namespace MudBlazor.UnitTests.Components
             var releaseFirstCount = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             var countReports = 0;
             var provider = Context.Render<MudPopoverProvider>();
-            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters                .Add(x => x.DebounceInterval, 100)
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.DebounceInterval, 100)
                 .Add(x => x.SearchFunc, (_, _) =>
                 {
                     var search = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -3491,7 +3494,8 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Autocomplete_Should_Remain_Closed_On_Enter_ClearButton_Activation()
         {
-            var comp = Context.Render<AutocompleteHandleClearButtonAsyncTest>(parameters => parameters                .Add(x => x.DebounceInterval, 0));
+            var comp = Context.Render<AutocompleteHandleClearButtonAsyncTest>(parameters => parameters
+                .Add(x => x.DebounceInterval, 0));
             var input = comp.Find("input");
 
             // Enter on the focused clear button: the click fires on keydown with no mousedown,
