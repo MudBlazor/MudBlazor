@@ -142,16 +142,82 @@ test("cancelling the last element removes the global listeners", () => {
     expect(pointerEventsNone.pointerUpHandlerRef).toBeNull();
 });
 
-test("dispose clears every subscription and the .NET reference", () => {
+test("dispose without an owner clears every subscription", () => {
     pointerEventsNone.listenForPointerEvents(dotnet, "overlay-top", both);
-    stubElementsFromPoint("overlay-top");
+    pointerEventsNone.listenForPointerEvents(dotnet, "overlay-bottom", both, "server");
+    stubElementsFromPoint("overlay-top", "overlay-bottom");
 
     pointerEventsNone.dispose();
     pointer("pointerdown");
 
     expect(invokeMethodAsync).not.toHaveBeenCalled();
-    expect(pointerEventsNone.dotnet).toBeNull();
     expect(pointerEventsNone.pointerDownMap.size).toBe(0);
+    expect(pointerEventsNone.pointerDownHandlerRef).toBeNull();
+    expect(pointerEventsNone.pointerUpHandlerRef).toBeNull();
+});
+
+// Blazor wraps the .NET reference in a new object for every interop call, so the same service never passes the same object twice.
+function newReference(invoke: typeof invokeMethodAsync = invokeMethodAsync) {
+    return { invokeMethodAsync: invoke } as unknown as DotNet.DotNetObject;
+}
+
+test("reports stacked elements of one owner in a single call", () => {
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-top", both, "server");
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-bottom", both, "server");
+    stubElementsFromPoint("overlay-top", "overlay-bottom");
+
+    pointer("pointerdown");
+
+    expect(invokeMethodAsync.mock.calls).toEqual([["RaiseOnPointerDown", ["overlay-top", "overlay-bottom"]]]);
+});
+
+test("reports each element to the owner that registered it, even when another owner's reference is dead", () => {
+    // Handled here because bun fails a test on an unhandled rejection.
+    const rejection = Promise.reject(new Error("There is no tracked object with id '1'"));
+    rejection.catch(() => { });
+    const deadInvoke = mock((_method: string, _ids: string[]) => rejection);
+    pointerEventsNone.listenForPointerEvents(newReference(deadInvoke), "overlay-top", both, "old circuit");
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-bottom", both, "new circuit");
+    stubElementsFromPoint("overlay-top", "overlay-bottom");
+
+    pointer("pointerdown");
+    pointer("pointerup");
+
+    expect(deadInvoke.mock.calls).toEqual([["RaiseOnPointerDown", ["overlay-top"]], ["RaiseOnPointerUp", ["overlay-top"]]]);
+    expect(invokeMethodAsync.mock.calls).toEqual([["RaiseOnPointerDown", ["overlay-bottom"]], ["RaiseOnPointerUp", ["overlay-bottom"]]]);
+});
+
+test("reports to every owner when the first one cancels registrations during the call", () => {
+    // WebAssembly runs the .NET handler synchronously, and closing a popover cancels its registration.
+    const cancelAll = mock(async (_method: string, _ids: string[]) => {
+        pointerEventsNone.cancelListener("overlay-top");
+        pointerEventsNone.cancelListener("overlay-bottom");
+    });
+    pointerEventsNone.listenForPointerEvents(newReference(cancelAll), "overlay-top", both, "webassembly");
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-bottom", both, "server");
+    stubElementsFromPoint("overlay-top", "overlay-bottom");
+
+    pointer("pointerdown");
+
+    expect(cancelAll).toHaveBeenCalledTimes(1);
+    expect(invokeMethodAsync.mock.calls).toEqual([["RaiseOnPointerDown", ["overlay-bottom"]]]);
+});
+
+test("dispose keeps the elements of other owners", () => {
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-top", { ...both, subscribeDown: false }, "server");
+    pointerEventsNone.listenForPointerEvents(newReference(), "overlay-bottom", both, "webassembly");
+
+    pointerEventsNone.dispose("server");
+
+    expect([...pointerEventsNone.pointerDownMap.keys()]).toEqual(["overlay-bottom"]);
+    expect([...pointerEventsNone.pointerUpMap.keys()]).toEqual(["overlay-bottom"]);
+    stubElementsFromPoint("overlay-bottom");
+    pointer("pointerdown");
+    expect(invokeMethodAsync.mock.calls).toEqual([["RaiseOnPointerDown", ["overlay-bottom"]]]);
+
+    pointerEventsNone.dispose("webassembly");
+    expect(pointerEventsNone.pointerDownHandlerRef).toBeNull();
+    expect(pointerEventsNone.pointerUpHandlerRef).toBeNull();
 });
 
 test("logs with a prefix only when logging is enabled", () => {

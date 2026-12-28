@@ -12,7 +12,7 @@ namespace MudBlazor
             .AddClass("mud-input-label")
             .AddClass("mud-input-label-animated")
             .AddClass($"mud-input-label-{Variant.ToStringFast(true)}")
-            .AddClass($"mud-input-label-margin-{Margin.ToStringFast(true)}", Margin != Margin.None)
+            .AddClass(Margin != Margin.None, $"mud-input-label-margin-{Margin.ToStringFast(true)}")
             .AddClass("mud-disabled", Disabled)
             .AddClass("mud-input-error", Error)
             .AddClass(Class)

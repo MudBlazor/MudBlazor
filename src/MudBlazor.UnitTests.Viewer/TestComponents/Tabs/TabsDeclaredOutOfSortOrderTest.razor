@@ -1,0 +1,14 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs @ref="_tabs" SortDirection="SortDirection.Descending">
+    <MudTabPanel Text="B">
+        <MudText>Content of B</MudText>
+    </MudTabPanel>
+    <MudTabPanel Text="D">
+        <MudText>Content of D</MudText>
+    </MudTabPanel>
+</MudTabs>
+
+@code {
+    private MudTabs? _tabs;
+}

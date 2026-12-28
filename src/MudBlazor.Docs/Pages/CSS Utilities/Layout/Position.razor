@@ -5,8 +5,33 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Class Reference" HideTitle="true" />
+            <SectionHeader Title="Class reference" HideTitle="true" />
             <DocsAutoGen_Layout_Position/>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Basic usage" />
+            <SectionSubGroups>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Relative and absolute">
+                        <Description>Apply <CodeInline>relative</CodeInline> to a parent container so <CodeInline>absolute</CodeInline> children position themselves against that container instead of the viewport.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(PositionRelativeAbsoluteExample)" HighLight="relative,absolute">
+                        <PositionRelativeAbsoluteExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Sticky">
+                        <Description>Use <CodeInline>sticky</CodeInline> to keep section headers pinned to the top of a scrolling container until the next section replaces them.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(PositionStickyExample)" HighLight="sticky" ShowCode="false">
+                        <PositionStickyExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+            </SectionSubGroups>
         </DocsPageSection>
 
     </DocsPageContent>

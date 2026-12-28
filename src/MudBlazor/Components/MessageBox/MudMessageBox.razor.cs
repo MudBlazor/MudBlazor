@@ -173,7 +173,7 @@ namespace MudBlazor
         /// Shows this message box.
         /// </summary>
         /// <remarks>
-        /// Can be bound via <c>@bind-Visible</c> to show and hide an inlined MessageBox.  Has no effect on previously opened message boxes.
+        /// Can be bound via <c>@bind-Visible</c> to show and hide an inlined MessageBox.  Set back to <c>false</c> when the message box closes.
         /// </remarks>
         [Parameter, ParameterState]
         [Category(CategoryTypes.MessageBox.Behavior)]
@@ -258,6 +258,12 @@ namespace MudBlazor
                 if (arg.Value)
                 {
                     await ShowAsync();
+
+                    // Resetting closes the current message box, so skip it while a newer one from ShowAsync is still open.
+                    if (_reference is { Result.IsCompleted: true })
+                    {
+                        await InvokeAsync(() => _visibleState.SetValueAsync(false));
+                    }
                 }
                 else
                 {

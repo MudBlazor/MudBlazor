@@ -128,6 +128,13 @@ internal static class ExpressionHasher
             return base.VisitParameter(node);
         }
 
+        protected override Expression VisitUnary(UnaryExpression node)
+        {
+            // Conversions of the same member can differ only by target type, such as (int)x.Price and (decimal?)x.Price.
+            _hashCode.Add(node.Type);
+            return base.VisitUnary(node);
+        }
+
         protected override Expression VisitTypeBinary(TypeBinaryExpression node)
         {
             UpdateHash(node.Type);

@@ -123,14 +123,16 @@
             hashCode.Add(EnableLogging);
             hashCode.Add(SuppressInitEvent);
             hashCode.Add(NotifyOnBreakpointOnly);
-            hashCode.Add(ReportRate);
             if (BreakpointDefinitions is not null)
             {
+                var definitionsHash = 0;
                 foreach (var pair in BreakpointDefinitions)
                 {
-                    hashCode.Add(pair.Key);
-                    hashCode.Add(pair.Value);
+                    definitionsHash ^= HashCode.Combine(pair.Key, pair.Value);
                 }
+
+                hashCode.Add(BreakpointDefinitions.Count);
+                hashCode.Add(definitionsHash);
             }
             // ReSharper restore NonReadonlyMemberInGetHashCode
 

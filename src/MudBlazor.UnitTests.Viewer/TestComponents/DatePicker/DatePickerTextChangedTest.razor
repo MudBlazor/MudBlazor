@@ -1,0 +1,33 @@
+﻿@* Repro for #14423: pickers bound to loop items, as in a MudDataGrid, lost every calendar pick once the parent also handled TextChanged.
+   Binding to a loop item hands the picker a new DateChanged on every parent render, so each of those renders reapplies the parent's Date. *@
+<MudPopoverProvider />
+
+@foreach (var input in Inputs)
+{
+    <MudDatePicker @key="input.Id"
+                   @bind-Date="input.Date"
+                   TextChanged="input.OnTextChanged"
+                   ClosingDelay="ClosingDelay"
+                   DateFormat="MM'/'dd'/'yyyy"
+                   Editable="true"
+                   Required="true" />
+    <MudText>Has text: @input.HasText</MudText>
+}
+
+@code {
+    [Parameter]
+    public int ClosingDelay { get; set; } = 100;
+
+    public List<DateInput> Inputs { get; } = [new(0)];
+
+    public class DateInput(int id)
+    {
+        public int Id { get; } = id;
+
+        public DateTime? Date { get; set; }
+
+        public bool HasText { get; private set; }
+
+        public void OnTextChanged(string? text) => HasText = !string.IsNullOrWhiteSpace(text);
+    }
+}

@@ -221,17 +221,28 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
         var scrollbar = new StringBuilder();
 
         scrollbar.AppendLine("<style>");
-        scrollbar.AppendLine("::-webkit-scrollbar {width: 8px;height: 8px;z-index: 1;}");
-        scrollbar.AppendLine("::-webkit-scrollbar-track {background: transparent;}");
-        scrollbar.AppendLine("::-webkit-scrollbar-thumb {background: #c4c4c4;border-radius: 1px;}");
-        scrollbar.AppendLine("::-webkit-scrollbar-thumb:hover {background: #a6a6a6;}");
+        foreach (var rule in ScrollbarRules)
+        {
+            scrollbar.AppendLine(rule);
+        }
 
-        //Firefox
-        scrollbar.AppendLine("html, body * {scrollbar-color: #c4c4c4 transparent;scrollbar-width: thin;}");
         scrollbar.AppendLine("</style>");
 
         return scrollbar.ToString();
     }
+
+    private static readonly string[] ScrollbarRules =
+    [
+        "::-webkit-scrollbar {width: 8px;height: 8px;z-index: 1;}",
+        "::-webkit-scrollbar-track {background: transparent;}",
+        "::-webkit-scrollbar-thumb {background: #c4c4c4;border-radius: 1px;}",
+        "::-webkit-scrollbar-thumb:hover {background: #a6a6a6;}",
+        // Firefox
+        "html, body * {scrollbar-color: #c4c4c4 transparent;scrollbar-width: thin;}",
+    ];
+
+    // The hovered class covers series whose mouse position is captured by a datapoint circle instead of the path itself.
+    private const string ChartRules = ".mud-chart-serie:hover, .mud-chart-serie-hovered {filter: url(#lighten);}";
 
     /// <summary>
     /// Generates the CSS styles for the specified theme.
@@ -242,9 +253,64 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
     /// </remarks>
     protected virtual void GenerateTheme(StringBuilder themeStringBuilder)
     {
-        var theme = GetTheme();
+        AppendThemeVariables(themeStringBuilder, GetTheme(), _isDarkModeState.Value);
+    }
 
-        var palette = _isDarkModeState.Value ? theme.PaletteDark : theme.PaletteLight;
+    /// <summary>
+    /// Builds a static stylesheet equivalent to what this provider renders for the specified theme.
+    /// </summary>
+    /// <param name="theme">The theme to convert.</param>
+    /// <returns>
+    /// CSS with the light palette under the <see cref="MudTheme.PseudoCss"/> scope, the dark palette overrides under a <c>prefers-color-scheme: dark</c> media query, and the scrollbar and chart rules.
+    /// </returns>
+    /// <remarks>
+    /// Used by the docs build to publish the default theme for apps that ship static CSS instead of rendering a <see cref="MudThemeProvider"/>.
+    /// </remarks>
+    internal static string BuildStaticStylesheet(MudTheme theme)
+    {
+        var light = new StringBuilder();
+        AppendThemeVariables(light, theme, isDarkMode: false);
+        var dark = new StringBuilder();
+        AppendThemeVariables(dark, theme, isDarkMode: true);
+
+        var lightLines = SplitLines(light.ToString());
+        var lightSet = new HashSet<string>(lightLines, StringComparer.Ordinal);
+        // Only the values that change between palettes go in the media query, so the dark block reads as a list of overrides.
+        var darkOverrides = SplitLines(dark.ToString()).Where(line => !lightSet.Contains(line));
+
+        var css = new StringBuilder();
+        css.Append(theme.PseudoCss.Scope).Append(" {\n");
+        foreach (var line in lightLines)
+        {
+            css.Append("    ").Append(line).Append('\n');
+        }
+
+        css.Append("}\n\n");
+        css.Append("@media (prefers-color-scheme: dark) {\n");
+        css.Append("    ").Append(theme.PseudoCss.Scope).Append(" {\n");
+        foreach (var line in darkOverrides)
+        {
+            css.Append("        ").Append(line).Append('\n');
+        }
+
+        css.Append("    }\n");
+        css.Append("}\n\n");
+        foreach (var rule in ScrollbarRules)
+        {
+            css.Append(rule).Append('\n');
+        }
+
+        css.Append('\n');
+        css.Append(ChartRules).Append('\n');
+
+        return css.ToString();
+
+        static string[] SplitLines(string value) => value.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
+    }
+
+    private static void AppendThemeVariables(StringBuilder themeStringBuilder, MudTheme theme, bool isDarkMode)
+    {
+        var palette = isDarkMode ? theme.PaletteDark : theme.PaletteLight;
 
         //Palette
         themeStringBuilder.AppendLine($"--{Palette}-black: {palette.Black};");
@@ -547,7 +613,7 @@ partial class MudThemeProvider : ComponentBaseWithState, IAsyncDisposable
         themeStringBuilder.AppendLine($"--{Zindex}-tooltip: {theme.ZIndex.Tooltip};");
 
         // Native HTML control light/dark mode
-        themeStringBuilder.AppendLine($"--mud-native-html-color-scheme: {(_isDarkModeState.Value ? "dark" : "light")};");
+        themeStringBuilder.AppendLine($"--mud-native-html-color-scheme: {(isDarkMode ? "dark" : "light")};");
     }
 
     protected MudTheme GetTheme() => Theme ?? _originalMudTheme;

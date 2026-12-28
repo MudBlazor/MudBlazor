@@ -1586,4 +1586,89 @@ public class RadarChartTests : BunitTest
         var act = () => radial.GetSeriesName(AggregationOption.None);
         act.Should().Throw<ArgumentOutOfRangeException>();
     }
+
+    /// <summary>
+    /// Verifies that the tooltip goes away when the hovered marker is removed, and doesn't return with the data.
+    /// </summary>
+    [TestCase(AggregationOption.GroupByDataSet)]
+    [TestCase(AggregationOption.GroupByLabel)]
+    public async Task HoveredMarkerRemoved_RemovesTooltip(AggregationOption aggregation)
+    {
+        var comp = RenderPlans(aggregation, CreatePlans());
+
+        await comp.FindAll("circle.mud-chart-series-point")[^1].MouseOverAsync();
+        comp.FindComponents<ChartTooltip>().Should().ContainSingle();
+
+        await comp.SetParametersAndRenderAsync(parameters => parameters
+            .Add(p => p.ChartSeries, new List<ChartSeries<double>>
+            {
+                new() { Name = "Basic", Data = new double[] { 10, 20 } },
+                new() { Name = "Team", Data = new double[] { 20, 30 } },
+            })
+            .Add(p => p.ChartLabels, new[] { "Storage", "Support" }));
+        comp.FindComponents<ChartTooltip>().Should().BeEmpty();
+
+        await comp.SetParametersAndRenderAsync(parameters => parameters
+            .Add(p => p.ChartSeries, CreatePlans())
+            .Add(p => p.ChartLabels, new[] { "Storage", "Support", "Speed" }));
+        comp.FindComponents<ChartTooltip>().Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies that the tooltip stays when new data still has the hovered marker.
+    /// </summary>
+    [TestCase(AggregationOption.GroupByDataSet)]
+    [TestCase(AggregationOption.GroupByLabel)]
+    public async Task HoveredMarkerStillDrawnAfterUpdate_KeepsTooltip(AggregationOption aggregation)
+    {
+        var comp = RenderPlans(aggregation, CreatePlans());
+
+        await comp.FindAll("circle.mud-chart-series-point")[^1].MouseOverAsync();
+        await comp.SetParametersAndRenderAsync(parameters => parameters.Add(p => p.ChartSeries, CreatePlans()));
+
+        comp.FindComponents<ChartTooltip>().Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// Verifies that markers grouped by label show the name of their own series when another series is hidden.
+    /// </summary>
+    [Test]
+    public async Task GroupByLabel_WithHiddenSeries_ShowsNameOfHoveredSeries()
+    {
+        var plans = CreatePlans();
+        plans[0].Visible = false;
+        var comp = RenderPlans(AggregationOption.GroupByLabel, plans);
+
+        await comp.FindAll("circle.mud-chart-series-point")[^1].MouseOverAsync();
+
+        comp.FindComponent<ChartTooltip>().Instance.Title.Should().Be("Business");
+    }
+
+    /// <summary>
+    /// Verifies that hovering a marker doesn't throw when its series was removed from the list and the chart hasn't updated yet.
+    /// </summary>
+    [Test]
+    public async Task GroupByLabel_SeriesRemovedInPlace_HoverDoesNotThrow()
+    {
+        var plans = CreatePlans();
+        var comp = RenderPlans(AggregationOption.GroupByLabel, plans);
+        plans.RemoveAt(2);
+
+        var hover = () => comp.FindAll("circle.mud-chart-series-point")[^1].MouseOverAsync();
+
+        await hover.Should().NotThrowAsync();
+    }
+
+    private static List<ChartSeries<double>> CreatePlans() =>
+    [
+        new() { Name = "Basic", Data = new double[] { 10, 20, 30 } },
+        new() { Name = "Team", Data = new double[] { 20, 30, 40 } },
+        new() { Name = "Business", Data = new double[] { 30, 40, 50 } },
+    ];
+
+    private IRenderedComponent<Radar<double>> RenderPlans(AggregationOption aggregation, List<ChartSeries<double>> plans) =>
+        Context.Render<Radar<double>>(parameters => parameters
+            .Add(p => p.ChartSeries, plans)
+            .Add(p => p.ChartLabels, new[] { "Storage", "Support", "Speed" })
+            .Add(p => p.ChartOptions, new RadarChartOptions { AggregationOption = aggregation, TooltipTitleFormat = "{{SERIES_NAME}}" }));
 }

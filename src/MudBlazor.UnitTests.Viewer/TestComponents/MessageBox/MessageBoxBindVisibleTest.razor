@@ -1,0 +1,10 @@
+<MudButton Class="open-button" OnClick="@(() => _visible = true)">Delete</MudButton>
+
+<MudMessageBox @bind-Visible="_visible" @bind-Visible:after="@(() => VisibleChanges++)"
+               Title="Delete file?" Message="The file will be moved to the trash." YesText="Delete" NoText="Archive" CancelText="Cancel" />
+
+@code {
+    private bool _visible;
+
+    public int VisibleChanges { get; private set; }
+}

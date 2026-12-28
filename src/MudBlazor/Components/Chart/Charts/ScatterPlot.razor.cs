@@ -137,9 +137,8 @@ partial class ScatterPlot<T> : MudAxisLineChartBase<T, ScatterPlotChartOptions> 
         }
     }
 
-    private T GetGridXUnits(T min, T max) => ChartOptions is { } options
-        ? GetGridUnits(options.XAxisTicks, options.MaxNumXAxisTicks, min, max)
-        : T.CreateSaturating(DefaultGridStep);
+    private T GetGridXUnits(T min, T max) =>
+        GetGridUnits(ChartOptions?.XAxisTicks ?? 0, ChartOptions?.MaxNumXAxisTicks ?? DefaultMaxGridLines, min, max);
 
     protected override string GetVerticalGridLineLabel(int index)
     {

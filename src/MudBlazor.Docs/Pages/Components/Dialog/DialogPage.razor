@@ -1,7 +1,7 @@
 ﻿@page "/components/dialog"
 
 <DocsPage>
-    <DocsPageHeader Title="Dialog" Component="@nameof(MudDialog)" />
+    <DocsPageHeader Title="Dialog" SubTitle="Display modal dialogs, confirmation prompts, and overlays." Component="@nameof(MudDialog)" />
     <DocsPageContent>
 
         <MudAlert Severity="Severity.Info">
@@ -10,12 +10,12 @@
         </MudAlert>
 
         <DocsPageSection>
-            <SectionHeader Title="Usage">
+            <SectionHeader Title="Usage" DescriptionTag="div">
                 <Description>
                     To use a dialog, define a <CodeInline>MudDialog</CodeInline> in a Razor component (e.g., <CodeInline Class="docs-code-tertiary">TermsOfServiceDialog.razor</CodeInline>).
                     Show it by calling:
                     <p>
-                        <CodeInline>DialogService.Show&lt;<CodeInline Class="docs-code-tertiary">TermsOfServiceDialog</CodeInline>&gt;("Terms");</CodeInline>
+                        <CodeInline>await DialogService.ShowAsync&lt;<CodeInline Class="docs-code-tertiary">TermsOfServiceDialog</CodeInline>&gt;("Terms");</CodeInline>
                     </p>
                     This approach lets you reuse dialogs throughout your app and pass parameters for customization.
                     <MudAlert Class="my-3" Severity="Severity.Info">
@@ -138,7 +138,7 @@
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Keyboard Accessibility">
+            <SectionHeader Title="Keyboard Accessibility" DescriptionTag="div">
                 <Description>
                     <MudText>MudDialog supports closing with the <CodeInline>Escape</CodeInline> key if <CodeInline>@(nameof(DialogOptions.CloseOnEscapeKey))</CodeInline> is enabled.</MudText>
                     <MudAlert Class="my-3" Severity="Severity.Info">When closed with Escape, the dialog returns <CodeInline>DialogResult.Cancel()</CodeInline>.</MudAlert>

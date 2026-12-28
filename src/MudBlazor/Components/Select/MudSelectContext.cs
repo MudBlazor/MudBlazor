@@ -116,7 +116,7 @@ internal sealed class MudSelectContext<T>
     public void UnregisterItem(MudSelectItem<T> item)
     {
         _items.Remove(item);
-        _valueLookup.Remove(item.Value);
+        RemoveIfOwned(_valueLookup, item.Value, item);
         // Note: Do NOT remove from _shadowLookup - that's managed by shadow items
     }
 
@@ -150,7 +150,7 @@ internal sealed class MudSelectContext<T>
             return;
         }
 
-        _shadowLookup.Remove(item.Value);
+        RemoveIfOwned(_shadowLookup, item.Value, item);
         _select.InvalidateFitContent();
     }
 
@@ -165,12 +165,7 @@ internal sealed class MudSelectContext<T>
     /// </remarks>
     public void OnItemValueChanged(MudSelectItem<T> item, T? oldValue, T? newValue)
     {
-        var oldKey = new NullableObject<T?>(oldValue);
-        if (_valueLookup.TryGetValue(oldKey, out var existing) && ReferenceEquals(existing, item))
-        {
-            _valueLookup.Remove(oldKey);
-        }
-
+        RemoveIfOwned(_valueLookup, oldValue, item);
         _valueLookup[newValue] = item;
     }
 
@@ -184,12 +179,7 @@ internal sealed class MudSelectContext<T>
     /// </remarks>
     public void OnShadowItemValueChanged(MudSelectItem<T> item, T? oldValue, T? newValue)
     {
-        var oldKey = new NullableObject<T?>(oldValue);
-        if (_shadowLookup.TryGetValue(oldKey, out var existing) && ReferenceEquals(existing, item))
-        {
-            _shadowLookup.Remove(oldKey);
-        }
-
+        RemoveIfOwned(_shadowLookup, oldValue, item);
         _shadowLookup[newValue] = item;
         _select.InvalidateFitContent();
 
@@ -203,6 +193,21 @@ internal sealed class MudSelectContext<T>
             {
                 ((IMudStateHasChanged)_select).StateHasChanged();
             }
+        }
+    }
+
+    /// <summary>
+    /// Removes the entry for a value, unless another item has already taken it over.
+    /// </summary>
+    /// <remarks>
+    /// Blazor disposes a removed item after the remaining items have their new values, so another item can already show the removed item's value.
+    /// This happens when an option is removed from a list without <c>@key</c>, or when a keyed list is reloaded with new keys for the same values.
+    /// </remarks>
+    private static void RemoveIfOwned(Dictionary<NullableObject<T?>, MudSelectItem<T>> lookup, T? value, MudSelectItem<T> item)
+    {
+        if (lookup.TryGetValue(value, out var existing) && ReferenceEquals(existing, item))
+        {
+            lookup.Remove(value);
         }
     }
 

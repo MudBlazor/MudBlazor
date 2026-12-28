@@ -3,14 +3,14 @@
 @inherits MudComponentBase
 
 <div role="progressbar"
-     aria-busy="@((Indeterminate || _valueState.Value < _maxState.Value).ToString().ToLowerInvariant())"
+     aria-busy="@(Indeterminate || _valueState.Value < _maxState.Value ? "true" : "false")"
      aria-valuenow="@_valueState.Value.ToInvariantString()"
      aria-valuemin="@_minState.Value.ToInvariantString()"
      aria-valuemax="@_maxState.Value.ToInvariantString()"
      aria-live="@((Indeterminate ? null : "polite"))"
      class="@Classname" 
      style="@Style" 
-     @attributes="UserAttributes">
+     @attributes="UserAttributesOrNull">
     <div class="@BarsClassname">
         @if (Indeterminate)
         {

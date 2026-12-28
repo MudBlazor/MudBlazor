@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class SwipeTest : BunitTest
+    public class SwipeTests : BunitTest
     {
         [Test]
         public async Task Swipe_1()
@@ -45,6 +45,57 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.Instance.SwipeDirection.Should().Be(SwipeDirection.TopToBottom));
             await comp.WaitForAssertionAsync(() => comp.Instance.SwipeDelta.Should().Be(-200));
+        }
+
+        /// <summary>
+        /// A swipe started while the handler of the previous swipe is still running raises <see cref="MudSwipeArea.OnSwipeEnd"/> too.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Swipe_StartedWhileHandlerIsRunning_RaisesOnSwipeEnd()
+        {
+            var handler = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var directions = new List<SwipeDirection>();
+            var comp = Context.Render<MudSwipeArea>(parameters => parameters
+                .Add(p => p.OnSwipeEnd, (SwipeEventArgs e) =>
+                {
+                    directions.Add(e.SwipeDirection);
+                    return handler.Task;
+                }));
+
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 200 });
+            var firstSwipe = comp.Find(".mud-swipearea").PointerUpAsync(new PointerEventArgs { ClientX = 0 });
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 0 });
+            handler.SetResult();
+            await firstSwipe.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            await comp.Find(".mud-swipearea").PointerUpAsync(new PointerEventArgs { ClientX = 200 });
+
+            directions.Should().Equal(SwipeDirection.RightToLeft, SwipeDirection.LeftToRight);
+        }
+
+        /// <summary>
+        /// Moving the pointer over a swipe area without a swipe in progress does not render the area, while a swipe still renders it and raises OnSwipeMove.
+        /// </summary>
+        [Test]
+        public async Task PointerMove_WithoutSwipe_DoesNotRenderArea()
+        {
+            var moves = 0;
+            var comp = Context.Render<MudSwipeArea>(parameters => parameters
+                .Add(p => p.OnSwipeMove, (MultiDimensionSwipeEventArgs _) => moves++)
+                .AddChildContent("<span>content</span>"));
+            var renders = comp.RenderCount;
+
+            await comp.Find(".mud-swipearea").PointerMoveAsync(new PointerEventArgs { ClientX = 10, ClientY = 10 });
+
+            comp.RenderCount.Should().Be(renders);
+            moves.Should().Be(0);
+
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 10, ClientY = 10 });
+            renders = comp.RenderCount;
+            await comp.Find(".mud-swipearea").PointerMoveAsync(new PointerEventArgs { ClientX = 40, ClientY = 10 });
+
+            moves.Should().Be(1);
+            comp.RenderCount.Should().BeGreaterThan(renders);
         }
 
         [Test]

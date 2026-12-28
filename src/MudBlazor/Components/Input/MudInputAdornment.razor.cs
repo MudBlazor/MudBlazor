@@ -2,6 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using MudBlazor.Utilities;
@@ -13,9 +14,18 @@ namespace MudBlazor.Internal;
 /// </summary>
 public partial class MudInputAdornment
 {
+    private readonly string _tooltipDescriptionId = $"mud-adornment-tooltip-{Guid.NewGuid():N}";
+    private bool HasTooltip => !string.IsNullOrWhiteSpace(Tooltip);
+    private bool HasAdornmentContent => !string.IsNullOrWhiteSpace(Icon) || !string.IsNullOrWhiteSpace(Text);
+    private string? AccessibleName => !string.IsNullOrWhiteSpace(AriaLabel) ? AriaLabel : !string.IsNullOrWhiteSpace(Text) ? Text : Tooltip;
+    private bool HasDistinctAccessibleName => !string.Equals(AccessibleName, Tooltip, StringComparison.Ordinal);
+    private bool IsDisabledAction => Disabled && !string.IsNullOrWhiteSpace(Icon) && string.IsNullOrWhiteSpace(Text) && AdornmentClick.HasDelegate;
+    private bool IsAction => !Disabled && !string.IsNullOrWhiteSpace(Icon) && string.IsNullOrWhiteSpace(Text) && AdornmentClick.HasDelegate;
+
     protected string Classname =>
         new CssBuilder("mud-input-adornment")
             .AddClass(Class)
+            .AddClass("mud-input-adornment-tooltip", HasTooltip)
             .Build();
 
     /// <summary>
@@ -74,6 +84,12 @@ public partial class MudInputAdornment
     /// </remarks>
     [Parameter]
     public string? AriaLabel { get; set; }
+
+    /// <summary>
+    /// The tooltip displayed for this adornment.
+    /// </summary>
+    [Parameter]
+    public string? Tooltip { get; set; }
 
     /// <summary>
     /// Occurs when this adornment is clicked.

@@ -2,7 +2,7 @@
 <div @ref="@SectionReference" id="@GetSectionId()" class="@Classname">
     @if (!String.IsNullOrWhiteSpace(Title) && HideTitle == false)
     {
-        <MudText Typo="@GetTitleTypo()">
+        <MudText Typo="@GetTitleTypo()" HtmlTag="@TitleTag">
             <b>@Title</b>
         </MudText>
     }
@@ -12,6 +12,6 @@
     }
     @if (Description != null)
     {
-        <MudText Class="mb-5">@Description</MudText>
+        <MudText HtmlTag="@DescriptionTag" Class="mb-5">@Description</MudText>
     }
 </div>

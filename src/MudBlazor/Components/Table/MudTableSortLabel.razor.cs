@@ -183,8 +183,7 @@ namespace MudBlazor
         protected override void OnInitialized()
         {
             base.OnInitialized();
-            Context?.SortLabels.Add(this);
-            Context?.InitializeSorting();
+            Context?.AddSortLabel(this);
         }
 
         /// <summary>
@@ -207,7 +206,7 @@ namespace MudBlazor
                 return;
             }
 
-            Context?.SortLabels.Remove(this);
+            Context?.RemoveSortLabel(this);
         }
 
         /// <summary>

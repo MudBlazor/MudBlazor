@@ -2,38 +2,46 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System;
 using System.Threading.Tasks;
-using BytexDigital.Blazor.Components.CookieConsent;
-using BytexDigital.Blazor.Components.CookieConsent.Dialogs.Prompt.Default;
 using Microsoft.AspNetCore.Components;
-using Microsoft.Extensions.Options;
+using MudBlazor.Docs.Services;
 
 namespace MudBlazor.Docs.Pages.Consent.Prompt;
 
 #nullable enable
-public partial class MudCookieConsentPrompt : BytexDigital.Blazor.Components.CookieConsent.Dialogs.Prompt.CookieConsentPromptComponentBase
+public partial class MudCookieConsentPrompt : ComponentBase, IDisposable
 {
     [Inject]
-    protected IOptions<CookieConsentOptions> Options { get; set; } = null!;
+    protected ICookieConsentService ConsentService { get; set; } = null!;
 
-    protected CookieConsentDefaultPromptVariant VariantOptions => (Options.Value.ConsentPromptVariant as CookieConsentDefaultPromptVariant)!;
-
-    [Inject]
-    protected CookieConsentService CookieConsentService { get; set; } = null!;
-
-    private async Task AcceptAsync(bool all)
+    protected override void OnInitialized()
     {
-        if (all)
-        {
-            await CookieConsentService.SavePreferencesAcceptAllAsync();
-        }
-        else
-        {
-            await CookieConsentService.SavePreferencesNecessaryOnlyAsync();
-        }
+        ConsentService.StateChanged += OnStateChanged;
+    }
 
-        await OnClosePrompt.InvokeAsync();
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await ConsentService.InitializeAsync();
+        }
+    }
 
-        StateHasChanged();
+    private Task AcceptAsync(bool all)
+    {
+        return all
+            ? ConsentService.AcceptAllAsync()
+            : ConsentService.AcceptNecessaryOnlyAsync();
+    }
+
+    private void OnStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ConsentService.StateChanged -= OnStateChanged;
     }
 }

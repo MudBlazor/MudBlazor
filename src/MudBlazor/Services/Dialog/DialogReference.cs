@@ -97,7 +97,7 @@ namespace MudBlazor
             var result = await Result;
             try
             {
-                return (T?)result?.Data;
+                return result?.Data is null ? default : (T?)result.Data;
             }
             catch (InvalidCastException)
             {

@@ -4,6 +4,7 @@
 
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Interfaces;
+using MudBlazor.Utilities;
 
 namespace MudBlazor
 {
@@ -17,15 +18,12 @@ namespace MudBlazor
     /// <seealso cref="MudThemeProvider"/>
     /// <seealso cref="MudDialogProvider"/>
     /// <seealso cref="MudSnackbarProvider"/>
-    public partial class MudPopoverProvider : IDisposable, IPopoverObserver
+    public partial class MudPopoverProvider : MudComponentBase, IDisposable, IPopoverObserver
     {
         private bool _isConnectedToService;
 
         [Inject]
         internal IPopoverService PopoverService { get; set; } = null!;
-
-        // A custom IPopoverService has no scope id, so the attribute is omitted and the scripts fall back to the container class.
-        internal string? ProviderId => (PopoverService as global::MudBlazor.PopoverService)?.ProviderId;
 
         /// <summary>
         /// Controls whether this provider is enabled.
@@ -38,6 +36,11 @@ namespace MudBlazor
         [CascadingParameter(Name = "UsePopoverProvider")]
         public bool Enabled { get; set; } = true;
 
+        protected string Classname =>
+            new CssBuilder(PopoverService.PopoverOptions.ContainerClass)
+                .AddClass(Class)
+                .Build();
+
         /// <summary>
         /// Releases resources used by this provider.
         /// </summary>
@@ -49,6 +52,8 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override void OnInitialized()
         {
+            base.OnInitialized();
+
             if (!Enabled)
             {
                 return;

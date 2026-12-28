@@ -1,4 +1,4 @@
-@import '../../abstracts/variables';
+@use '../../abstracts/variables' as *;
 
 @mixin flex-shrink ($breakpoint) {
   .flex-#{$breakpoint}shrink-0 {

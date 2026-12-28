@@ -1,0 +1,26 @@
+﻿@using System.Globalization
+@namespace MudBlazor.Docs.Examples
+
+<MudStack>
+    <MudText>FirstDay</MudText>
+    <MudDatePicker @bind-Date="_date" PickerVariant="PickerVariant.Static" ShowWeekNumbers="true" Culture="@_firstDay" />
+</MudStack>
+<MudStack>
+    <MudText>FirstFourDayWeek</MudText>
+    <MudDatePicker @bind-Date="_date" PickerVariant="PickerVariant.Static" ShowWeekNumbers="true" Culture="@_firstFourDayWeek" />
+</MudStack>
+
+@code {
+    private DateTime? _date = new DateTime(2027, 1, 15);
+    private readonly CultureInfo _firstDay = CreateCulture(CalendarWeekRule.FirstDay);
+    private readonly CultureInfo _firstFourDayWeek = CreateCulture(CalendarWeekRule.FirstFourDayWeek);
+
+    private static CultureInfo CreateCulture(CalendarWeekRule weekRule)
+    {
+        // Cultures from GetCultureInfo are read-only, so change a clone.
+        var culture = (CultureInfo)CultureInfo.GetCultureInfo("en-US").Clone();
+        culture.DateTimeFormat.CalendarWeekRule = weekRule;
+        culture.DateTimeFormat.FirstDayOfWeek = DayOfWeek.Monday;
+        return culture;
+    }
+}

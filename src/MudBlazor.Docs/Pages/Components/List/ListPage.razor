@@ -54,6 +54,11 @@
                         you set <CodeInline>Value</CodeInline> you can set a different display text with <CodeInline>Text</CodeInline>. The example below demonstrates this.
                     </p>
                     <p>
+                        If you create the items in a loop and they can change, for example when you filter or sort them, set <CodeInline>@@key</CodeInline> on each <CodeInline Tag>MudListItem</CodeInline>
+                        to a unique value such as its id. Otherwise, Blazor can reuse an item for a different value, and the wrong item can look selected. This also applies to multiselection.
+                        See the <MudLink Href="https://learn.microsoft.com/aspnet/core/blazor/components/element-component-model-relationships" Target="_blank">Blazor documentation</MudLink> for details.
+                    </p>
+                    <p>
                         You can customize the selected item color via the <CodeInline>Color</CodeInline> parameter. If <CodeInline>ReadOnly</CodeInline> is set, the list will display the selected value but 
                         you can't change it.
                     </p>

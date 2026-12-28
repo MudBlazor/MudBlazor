@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Models;
@@ -17,6 +18,12 @@ namespace MudBlazor.Docs.Components
     public partial class DocsPage : ComponentBase
     {
         [Parameter] public bool DisplayFooter { get; set; }
+
+        private static readonly string Commit = GetCommit(typeof(DocsPage).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion);
+
+        internal static string GetCommit(string version) =>
+            version?.Split('+') is [_, { Length: 40 } sha] && sha.All(char.IsAsciiHexDigit) ? sha : null;
 
         private Queue<DocsSectionLink> _bufferedSections = new();
         private MudPageContentNavigation _contentNavigation;

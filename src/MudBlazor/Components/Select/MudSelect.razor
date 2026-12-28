@@ -22,7 +22,7 @@
                          @onmousedown="@HandleMouseDown">
             <InputContent>
                 <MudInput @ref="_elementReference"
-                          InputType="@(CanRenderValue || (Strict && !IsValueInList) ? InputType.Hidden : InputType.Text)"
+                          InputType="@(UseHiddenInput ? InputType.Hidden : InputType.Text)"
                           Class="@InputClassname"
                           Margin="@Margin"
                           Placeholder="@Placeholder"
@@ -43,6 +43,7 @@
                           AdornmentColor="@AdornmentColor"
                           IconSize="@IconSize"
                           AdornmentAriaLabel="@AdornmentAriaLabel"
+                          AdornmentTooltip="@AdornmentTooltip"
                           OnAdornmentClick="@OnAdornmentClick"
                           Clearable="@(Clearable && !GetReadOnlyState() && HasClearableValue())"
                           ClearIcon="@ClearIcon"

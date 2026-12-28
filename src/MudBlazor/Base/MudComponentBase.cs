@@ -68,6 +68,12 @@ namespace MudBlazor
         public Dictionary<string, object?> UserAttributes { get; set; } = new Dictionary<string, object?>();
 
         /// <summary>
+        /// Returns <see cref="UserAttributes"/> when non-empty, or <c>null</c> so Blazor skips empty attribute-splat tracking.
+        /// </summary>
+        internal Dictionary<string, object?>? UserAttributesOrNull =>
+            UserAttributes is { Count: > 0 } ? UserAttributes : null;
+
+        /// <summary>
         /// Whether the component has executed OnAfterRender at least once.
         /// </summary>
         protected bool HasRendered { get; private set; }
@@ -83,7 +89,7 @@ namespace MudBlazor
         /// <summary>
         /// If the UserAttributes contain an ID make it accessible for WCAG labelling of input fields
         /// </summary>
-        public string FieldId => UserAttributes.TryGetValue("id", out var id) && id is not null
+        public string FieldId => UserAttributes is { Count: > 0 } && UserAttributes.TryGetValue("id", out var id) && id is not null
             ? id.ToString() ?? Id
             : Id;
 
@@ -100,7 +106,7 @@ namespace MudBlazor
         /// </remarks>
         protected string GetEffectiveElementId(string fallbackId)
         {
-            if (UserAttributes.TryGetValue("id", out var id) && id is not null)
+            if (UserAttributes is { Count: > 0 } && UserAttributes.TryGetValue("id", out var id) && id is not null)
             {
                 var userId = id.ToString();
                 if (!string.IsNullOrWhiteSpace(userId))

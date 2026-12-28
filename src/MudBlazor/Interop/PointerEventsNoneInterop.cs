@@ -12,6 +12,9 @@ internal class PointerEventsNoneInterop
 {
     private readonly IJSRuntime _jsRuntime;
 
+    // The script is shared by every service on the page, so it needs to know which elements belong to this one.
+    private readonly string _ownerId = Identifier.Create("pointereventsnone");
+
     public PointerEventsNoneInterop(IJSRuntime jsRuntime)
     {
         _jsRuntime = jsRuntime;
@@ -23,7 +26,7 @@ internal class PointerEventsNoneInterop
         PointerEventsNoneOptions options,
         CancellationToken cancellationToken = default) where T : class
     {
-        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPointerEventsNone.listenForPointerEvents", cancellationToken, dotNetObjectReference, elementId, options);
+        return _jsRuntime.InvokeVoidAsyncWithErrorHandling("mudPointerEventsNone.listenForPointerEvents", cancellationToken, dotNetObjectReference, elementId, options, _ownerId);
     }
 
     public ValueTask<bool> CancelListenerAsync(string elementId, CancellationToken cancellationToken = default)
@@ -33,6 +36,6 @@ internal class PointerEventsNoneInterop
 
     public ValueTask DisposeAsync(CancellationToken cancellationToken = default)
     {
-        return _jsRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerEventsNone.dispose", cancellationToken);
+        return _jsRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerEventsNone.dispose", cancellationToken, _ownerId);
     }
 }

@@ -1,23 +1,27 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudElement HtmlTag="@htmlTag"
-            Class="reset-style"
-            href="https://mudblazor.com"
-            value="@($"The underlying tag is '{htmlTag}'")">
-    The underlying tag is '@htmlTag'
-</MudElement>
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+    <MudElement HtmlTag="@_htmlTag"
+                Class="reset-style"
+                href="https://mudblazor.com"
+                value="@($"Rendered as <{_htmlTag}>")">
+        Rendered as &lt;@_htmlTag&gt;
+    </MudElement>
 
-<MudButton OnClick="ChangeTag" Variant="Variant.Filled" Color="Color.Secondary">Change tag</MudButton>
+    <MudButton OnClick="CycleTag" Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small">
+        Cycle tag
+    </MudButton>
+</MudStack>
 
-@code{
-    private string htmlTag = "a";
-    private string[] tags = new[] { "a", "button", "input" };
-    private int index = 0;
+@code {
+    private static readonly string[] Tags = ["a", "button", "input"];
+    private string _htmlTag = Tags[0];
+    private int _index;
 
-    private void ChangeTag()
+    private void CycleTag()
     {
-        index = (index + 1) % tags.Length;
-        htmlTag = tags[index];
+        _index = (_index + 1) % Tags.Length;
+        _htmlTag = Tags[_index];
     }
 }
 

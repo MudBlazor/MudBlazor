@@ -1,0 +1,19 @@
+@* Suppressed via #pragma warning disable — neither mapped nor literal-only usage should remain effective *@
+@{
+#pragma warning disable MUD0003
+}
+<MudTextField T="string" @bind-Value="_stringValue" Text="@_textValue" />
+<DerivedMudTextField Value="LiteralA" Text="LiteralB" />
+@{
+#pragma warning restore MUD0003
+}
+
+@* Unsuppressed after restore — mapped expression and distinct literal-only usages should all report *@
+<MudTextField T="string" @bind-Value="_stringValue" Text="@_textValue" />
+<DerivedMudTextField Value="Literal1" Text="Literal2" />
+<DerivedMudTextField Value="Literal3" Text="Literal4" />
+
+@code {
+    private string? _stringValue;
+    private string? _textValue = string.Empty;
+}

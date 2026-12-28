@@ -1,0 +1,28 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_labels"
+          ChartOptions="@_options" Width="100%" Height="300px" />
+
+@code {
+    private readonly LineChartOptions _options = new()
+    {
+        ChartPalette = ["#4F46E5", "#10B981"],
+        XAxisTitle = "Quarter",
+        YAxisTitle = "Annual Recurring Revenue",
+        YAxisFormat = "C0",
+        YAxisTicks = 25000,
+        XAxisLines = true,
+        ShowDataMarkers = true,
+        InterpolationOption = InterpolationOption.NaturalSpline,
+        TooltipTitleFormat = "{{Y_AXIS_VALUE}}",
+        TooltipSubtitleFormat = "{{X_VALUE}}",
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Actual", Data = new double[] { 42000, 58000, 74000, 96000 } },
+        new() { Name = "Forecast", Data = new double[] { 40000, 55000, 70000, 90000 } },
+    ];
+
+    private readonly string[] _labels = ["Q1", "Q2", "Q3", "Q4"];
+}

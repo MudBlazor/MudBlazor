@@ -82,4 +82,16 @@ public class MudThemeTests
         // Sanity: explicit value differs from what Primary would compute.
         deserializeMudTheme.PaletteLight.PrimaryDarken.Should().NotBe(new MudColor("#594AE2").ColorRgbDarken().ToString(MudColorOutputFormats.RGB));
     }
+
+    /// <summary>
+    /// The dark palette lightens a hovered table row, because the black tint it inherited is invisible on a dark surface.
+    /// </summary>
+    [Test]
+    public void PaletteDark_TableHover_LightensTheSurface()
+    {
+        var theme = new MudTheme();
+
+        theme.PaletteDark.TableHover.Should().Be(new MudColor("rgba(255,255,255, 0.04)"));
+        theme.PaletteLight.TableHover.Should().Be(new MudColor("rgba(0,0,0, 0.04)"));
+    }
 }

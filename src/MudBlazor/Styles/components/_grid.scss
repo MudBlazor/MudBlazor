@@ -1,4 +1,4 @@
-@import '../abstracts/variables';
+@use '../abstracts/variables' as *;
 
 $base-spacing: 4px; // Base unit for spacing in the grid. It's important to keep this in sync with the spacing values in the variables file.
 $max-spacing-steps: 20; // Maximum spacing steps.

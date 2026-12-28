@@ -14,7 +14,7 @@
                     <CascadingValue TValue="string" Name="RadioGroupName" Value="@Name">
                         <CascadingValue TValue="bool" Name="RadioGroupHasErrors" Value="@HasErrors">
                             <CascadingValue TValue="string" Name="RadioGroupErrorId" Value="@GetErrorId()">
-                                <div role="radiogroup" aria-required="@Required.ToString().ToLowerInvariant()" aria-invalid="@(HasErrors ? "true" : null)" aria-describedby="@(HasErrors ? ErrorIdState.Value : null)" @attributes="UserAttributes" class="@GetInputClass()" style="@InputStyle">
+                                <div role="radiogroup" aria-required="@(Required ? "true" : "false")" aria-invalid="@(HasErrors ? "true" : null)" aria-describedby="@(HasErrors ? ErrorIdState.Value : null)" @attributes="UserAttributesOrNull" class="@GetInputClass()" style="@InputStyle">
                                     @ChildContent
                                 </div>
                             </CascadingValue>

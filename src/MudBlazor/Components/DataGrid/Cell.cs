@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Text.Json;
 using MudBlazor.Utilities;
 
@@ -145,7 +146,11 @@ namespace MudBlazor
                 }
                 else if (_column.isNumber)
                 {
-                    _valueNumber = Convert.ToDouble(computedValue);
+                    // Widening a float with decimals shows digits it doesn't have, such as 1.100000023841858 for 1.1, so it is read from its text instead.
+                    // Columns with a format keep the widened number, because the other one can round differently.
+                    _valueNumber = computedValue is float number && !float.IsInteger(number) && _column.ContentFormat is null
+                        ? double.Parse(number.ToString(CultureInfo.InvariantCulture), CultureInfo.InvariantCulture)
+                        : Convert.ToDouble(computedValue);
                 }
             }
         }

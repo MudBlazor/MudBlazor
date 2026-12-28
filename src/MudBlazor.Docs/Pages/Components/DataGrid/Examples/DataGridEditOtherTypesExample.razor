@@ -1,0 +1,32 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudDataGrid T="Booking" Items="@_bookings" ReadOnly="false" EditMode="DataGridEditMode.Cell">
+    <Columns>
+        <PropertyColumn Property="x => x.Guest" />
+        <PropertyColumn Property="x => x.Arrival">
+            <EditTemplate>
+                <MudDatePicker @bind-Date="context.Item.Arrival" Margin="Margin.Dense" aria-label="Arrival" />
+            </EditTemplate>
+        </PropertyColumn>
+        <PropertyColumn Property="x => x.Paid">
+            <EditTemplate>
+                <MudCheckBox @bind-Value="context.Item.Paid" aria-label="Paid" />
+            </EditTemplate>
+        </PropertyColumn>
+    </Columns>
+</MudDataGrid>
+
+@code {
+    private readonly List<Booking> _bookings =
+    [
+        new() { Guest = "Ada", Arrival = new DateTime(2026, 3, 5), Paid = true },
+        new() { Guest = "Grace", Arrival = new DateTime(2026, 4, 1) }
+    ];
+
+    private class Booking
+    {
+        public string Guest { get; set; }
+        public DateTime? Arrival { get; set; }
+        public bool Paid { get; set; }
+    }
+}

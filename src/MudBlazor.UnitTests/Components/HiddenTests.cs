@@ -1,5 +1,7 @@
 ﻿using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
@@ -280,5 +282,80 @@ namespace MudBlazor.UnitTests.Components
             jsRuntimeMock.Verify();
         }
 
+        /// <summary>
+        /// Two MudBreakpointProviders that mount together, each with an async OnBreakpointChanged handler, both keep receiving breakpoint changes.
+        /// </summary>
+        [Test]
+        public async Task TwoBreakpointProviders_MountedTogetherWithAsyncHandlers_BothKeepReceivingBreakpoints()
+        {
+            var jsRuntimeMock = new Mock<IJSRuntime>();
+            var listenRelease = new TaskCompletionSource<IJSVoidResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var listenerIds = new List<Guid>();
+
+            // Holding listenForResize open, as real JS interop does, makes both providers subscribe before either listener exists.
+            jsRuntimeMock
+                .Setup(x => x.InvokeAsync<IJSVoidResult>("mudResizeListenerFactory.listenForResize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+                .Returns((string _, CancellationToken _, object[] args) =>
+                {
+                    listenerIds.Add((Guid)args[2]);
+                    return new ValueTask<IJSVoidResult>(listenRelease.Task);
+                });
+            jsRuntimeMock
+                .Setup(x => x.InvokeAsync<BrowserWindowSize>("mudResizeListener.getBrowserWindowSize", It.IsAny<CancellationToken>(), It.IsAny<object[]>()))
+                .ReturnsAsync(new BrowserWindowSize { Width = 400, Height = 800 });
+
+            var browserViewportService = new BrowserViewportService(NullLogger<BrowserViewportService>.Instance, jsRuntimeMock.Object);
+            Context.Services.AddSingleton<IBrowserViewportService>(browserViewportService);
+
+            var component = Context.Render<TwoAsyncBreakpointProvidersHost>();
+            listenRelease.SetResult(Mock.Of<IJSVoidResult>());
+
+            component.WaitForAssertion(() =>
+            {
+                component.Instance.FirstLog.Should().Equal(Breakpoint.Xs);
+                component.Instance.SecondLog.Should().Equal(Breakpoint.Xs);
+            });
+
+            foreach (var (breakpoint, width) in new[] { (Breakpoint.Md, 1000), (Breakpoint.Lg, 1400) })
+            {
+                foreach (var listenerId in listenerIds.Distinct().ToArray())
+                {
+                    await component.InvokeAsync(() => browserViewportService.RaiseOnResized(new BrowserWindowSize { Width = width, Height = 800 }, breakpoint, listenerId));
+                }
+            }
+
+            component.WaitForAssertion(() =>
+            {
+                component.Instance.FirstLog.Should().Equal(Breakpoint.Xs, Breakpoint.Md, Breakpoint.Lg);
+                component.Instance.SecondLog.Should().Equal(Breakpoint.Xs, Breakpoint.Md, Breakpoint.Lg);
+            });
+            browserViewportService.ObserversCount.Should().Be(2);
+        }
+
+        /// <summary>
+        /// Renders two MudBreakpointProviders whose OnBreakpointChanged handlers yield, such as handlers that persist the breakpoint.
+        /// </summary>
+        private sealed class TwoAsyncBreakpointProvidersHost : ComponentBase
+        {
+            public List<Breakpoint> FirstLog { get; } = [];
+
+            public List<Breakpoint> SecondLog { get; } = [];
+
+            protected override void BuildRenderTree(RenderTreeBuilder builder)
+            {
+                builder.OpenComponent<MudBreakpointProvider>(0);
+                builder.AddComponentParameter(1, nameof(MudBreakpointProvider.OnBreakpointChanged), EventCallback.Factory.Create<Breakpoint>(this, breakpoint => LogAsync(FirstLog, breakpoint)));
+                builder.CloseComponent();
+                builder.OpenComponent<MudBreakpointProvider>(2);
+                builder.AddComponentParameter(3, nameof(MudBreakpointProvider.OnBreakpointChanged), EventCallback.Factory.Create<Breakpoint>(this, breakpoint => LogAsync(SecondLog, breakpoint)));
+                builder.CloseComponent();
+            }
+
+            private static async Task LogAsync(List<Breakpoint> log, Breakpoint breakpoint)
+            {
+                log.Add(breakpoint);
+                await Task.Yield();
+            }
+        }
     }
 }

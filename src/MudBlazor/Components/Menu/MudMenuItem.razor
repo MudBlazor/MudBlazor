@@ -32,7 +32,7 @@
         @if (ActivatesSubMenu && !HideSubMenuArrow)
         {
             <MudIcon Class="mud-menu-submenu-icon"
-                     Icon="@(RightToLeft ? Icons.Material.Filled.ArrowLeft : Icons.Material.Filled.ArrowRight)"
+                     Icon="@(GetRightToLeft() ? Icons.Material.Filled.ArrowLeft : Icons.Material.Filled.ArrowRight)"
                      Disabled="GetDisabled()" />
         }
     }

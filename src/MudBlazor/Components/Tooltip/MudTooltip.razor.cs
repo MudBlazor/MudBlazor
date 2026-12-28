@@ -42,8 +42,8 @@ namespace MudBlazor
             .AddClass("mud-tooltip-default", Color == Color.Default)
             .AddClass($"mud-tooltip-{ConvertPlacement().ToStringFast(true)}")
             .AddClass("mud-tooltip-arrow", Arrow)
-            .AddClass($"mud-border-{Color.ToStringFast(true)}", Arrow && Color != Color.Default)
-            .AddClass($"mud-theme-{Color.ToStringFast(true)}", Color != Color.Default)
+            .AddClass(Arrow && Color != Color.Default, $"mud-border-{Color.ToStringFast(true)}")
+            .AddClass(Color != Color.Default, $"mud-theme-{Color.ToStringFast(true)}")
             .AddClass(Class)
             .Build();
 

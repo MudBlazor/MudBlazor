@@ -7,11 +7,25 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Basic Pie">
-                <Description></Description>
+            <SectionHeader Title="Basic pie chart">
+                <Description>
+                    Set <CodeInline>ChartType="ChartType.Pie"</CodeInline> to show how individual categories contribute to a whole.
+                    Supply slice values through <CodeInline>ChartSeries</CodeInline> and matching names through <CodeInline>ChartLabels</CodeInline>.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(PieExample1)" ShowCode="false" Block="true">
+            <SectionContent Code="@nameof(PieExample1)" Block="true">
                 <PieExample1 />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Selection and dynamic data">
+                <Description>
+                    Bind <CodeInline>SelectedIndex</CodeInline> to react when a user clicks a slice, and use <CodeInline>PieChartOptions.ShowValues</CodeInline> to render slice values inline as the dataset changes.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(PieInteractiveExample)" ShowCode="false" Block="true">
+                <PieInteractiveExample />
             </SectionContent>
         </DocsPageSection>
 

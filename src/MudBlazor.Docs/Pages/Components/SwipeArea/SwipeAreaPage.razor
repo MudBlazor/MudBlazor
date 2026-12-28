@@ -6,56 +6,90 @@
 
         <DocsPageSection>
             <SectionHeader Title="Swipe directions">
-                <Description>Swipe your finger in different directions to see how the component works (<CodeInline>LeftToRight</CodeInline>, <CodeInline>RightToLeft</CodeInline>, <CodeInline>TopToBottom</CodeInline>, <CodeInline>BottomToTop</CodeInline>).</Description>
+                <Description>
+                    Wrap any content in <CodeInline>MudSwipeArea</CodeInline> and handle <CodeInline>OnSwipeEnd</CodeInline> to detect directional gestures (<CodeInline>LeftToRight</CodeInline>, <CodeInline>RightToLeft</CodeInline>, <CodeInline>TopToBottom</CodeInline>, and <CodeInline>BottomToTop</CodeInline>).
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDirectionsExample)" ShowCode="false">
+            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDirectionsExample)" FullWidth="true">
                 <SwipeDirectionsExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Real Time Swipe">
-                <Description>You can control the process in real time with the <CodeInline>OnSwipeMove</CodeInline> event. This event uses the <CodeInline>MultiDimensionSwipeEventArgs</CodeInline> parameter instead of SwipeEventArgs for increased precision.</Description>
+            <SectionHeader Title="Scrolling">
+                <Description>
+                    On touch screens, <CodeInline>MudSwipeArea</CodeInline> sets CSS <CodeInline>touch-action: none</CodeInline> so touches starting inside it do not scroll the page.
+                    Override <CodeInline>touch-action</CodeInline> via <CodeInline>Style</CodeInline> (for example <CodeInline>pan-y</CodeInline> or <CodeInline>pan-x</CodeInline>) to handle swipes on one axis while allowing native scrolling on the other, which raises <CodeInline>OnSwipeCancel</CodeInline>.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(RealTimeSwipeExample)" ShowCode="false">
-                <RealTimeSwipeExample />
+            <SectionContent DarkenBackground="true" Code="@nameof(SwipeScrollExample)" ShowCode="false" FullWidth="true">
+                <SwipeScrollExample />
             </SectionContent>
         </DocsPageSection>
-        
+
         <DocsPageSection>
-            <SectionHeader Title="Prevent default browser behavior">
-                <Description>Browser will not scroll when <CodeInline>PreventDefault</CodeInline> is set to <CodeInline>true</CodeInline>.</Description>
+            <SectionHeader Title="Sensitivity and PreventDefault">
+                <Description>
+                    Configure <CodeInline>Sensitivity</CodeInline> to set the minimum drag distance (in pixels) required before a swipe registers, and use <CodeInline>PreventDefault</CodeInline> to suppress default browser drag or text-selection behavior.
+                    To control touch scrolling, configure <CodeInline>touch-action</CodeInline> as shown in <MudLink Href="/components/swipearea#scrolling">Scrolling</MudLink>.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDirectionsPreventDefaultExample)" ShowCode="false">
+            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDirectionsPreventDefaultExample)" ShowCode="false" FullWidth="true">
                 <SwipeDirectionsPreventDefaultExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Drawer Example">
-                <Description>Swipe <CodeInline>LeftToRight</CodeInline>/<CodeInline>RightToLeft</CodeInline> to open and close the drawer.</Description>
+            <SectionHeader Title="Real-time tracking">
+                <Description>
+                    Handle <CodeInline>OnSwipeMove</CodeInline> to receive continuous <CodeInline>MultiDimensionSwipeEventArgs</CodeInline> updates while a gesture is in progress, and use <CodeInline>OnSwipeLeave</CodeInline> to cancel or reset state if the pointer leaves the area.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDrawerExample)" ShowCode="false">
-                <SwipeDrawerExample />
+            <SectionContent DarkenBackground="true" Code="@nameof(RealTimeSwipeExample)" ShowCode="false" FullWidth="true">
+                <RealTimeSwipeExample />
             </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="DatePicker Example">
-                <Description>Swipe <CodeInline>LeftToRight</CodeInline>/<CodeInline>RightToLeft</CodeInline> to change months.</Description>
+            <SectionHeader Title="Common patterns">
+                <Description>
+                    Combine <CodeInline>MudSwipeArea</CodeInline> with navigation, calendar, or draggable controls to add natural gesture interactions.
+                </Description>
             </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(SwipeDatePickerExample)" ShowCode="false">
-                <SwipeDatePickerExample />
-            </SectionContent>
-        </DocsPageSection>
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Swipeable drawer">
+                        <Description>
+                            Swipe <CodeInline>LeftToRight</CodeInline> or <CodeInline>RightToLeft</CodeInline> to open and close a <MudLink Href="/components/drawer">MudDrawer</MudLink>.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent DarkenBackground="true" Code="@nameof(SwipeDrawerExample)" ShowCode="false" FullWidth="true">
+                        <SwipeDrawerExample />
+                    </SectionContent>
+                </DocsPageSection>
 
-        <DocsPageSection>
-            <SectionHeader Title="Swipe Box's Drag Example">
-                <Description>Try to drag this Swipe Box!</Description>
-            </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(SwipeBoxExample)" ShowCode="false">
-                <SwipeBoxExample />
-            </SectionContent>
+                <DocsPageSection>
+                    <SectionHeader Title="Swipeable date picker">
+                        <Description>
+                            Swipe horizontally across a static <MudLink Href="/components/datepicker">MudDatePicker</MudLink> to step between months.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent DarkenBackground="true" Code="@nameof(SwipeDatePickerExample)" ShowCode="false">
+                        <SwipeDatePickerExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Draggable surface">
+                        <Description>
+                            Use <CodeInline>OnSwipeMove</CodeInline> deltas to move an element freely inside a bounded container.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent DarkenBackground="true" Code="@nameof(SwipeBoxExample)" ShowCode="false">
+                        <SwipeBoxExample />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
         </DocsPageSection>
 
     </DocsPageContent>

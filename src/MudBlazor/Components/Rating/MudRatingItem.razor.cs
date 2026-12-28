@@ -22,7 +22,7 @@ namespace MudBlazor
         protected string ClassName =>
             new CssBuilder("mud-rating-item")
                 .AddClass("mud-ripple", Ripple && !ReadOnly)
-                .AddClass($"mud-{Color.ToStringFast(true)}-text", Color != Color.Default)
+                .AddClass(Color != Color.Default, $"mud-{Color.ToStringFast(true)}-text")
                 .AddClass("mud-rating-item-active", Active)
                 .AddClass("mud-disabled", Disabled)
                 .AddClass("mud-readonly", ReadOnly)
@@ -124,6 +124,12 @@ namespace MudBlazor
         protected override void OnParametersSet()
         {
             base.OnParametersSet();
+
+            if (Disabled || ReadOnly)
+            {
+                Active = false;
+            }
+
             ItemIcon = SelectIcon();
             ItemColor = SelectIconColor();
         }

@@ -19,8 +19,8 @@ function renderClock() {
     return { clock, hour: hour!, minute: minute!, unnumbered: unnumbered!, pin: pin!, invokeMethodAsync };
 }
 
-function pointer(target: Element, type: string, button = 0) {
-    const event = new PointerEvent(type, { button, pointerId: 1, bubbles: true, cancelable: true });
+function pointer(target: Element, type: string, button = 0, pointerId = 1) {
+    const event = new PointerEvent(type, { button, pointerId, bubbles: true, cancelable: true });
     target.dispatchEvent(event);
     return event;
 }
@@ -69,6 +69,33 @@ test("releasing on a stick reports a click and ends dragging", () => {
     expect(invokeMethodAsync.mock.calls).toEqual([
         ["SelectTimeFromStick", 3, false],
         ["OnStickClick", 45],
+    ]);
+});
+
+test("releasing outside the clock ends dragging", () => {
+    const { hour, minute, invokeMethodAsync } = renderClock();
+
+    pointer(hour, "pointerdown");
+    pointer(document.body, "pointerup");
+    pointer(minute, "pointerover");
+
+    expect(invokeMethodAsync.mock.calls).toEqual([["SelectTimeFromStick", 3, false]]);
+});
+
+test("dragging out of the clock and back keeps selecting until that pointer ends", () => {
+    const { hour, minute, invokeMethodAsync } = renderClock();
+
+    pointer(hour, "pointerdown");
+    pointer(document.body, "pointerover");
+    // A second finger tapping elsewhere is not the one dragging.
+    pointer(document.body, "pointerup", 0, 2);
+    pointer(minute, "pointerover");
+    pointer(document.body, "pointercancel");
+    pointer(hour, "pointerover");
+
+    expect(invokeMethodAsync.mock.calls).toEqual([
+        ["SelectTimeFromStick", 3, false],
+        ["SelectTimeFromStick", 45, true],
     ]);
 });
 

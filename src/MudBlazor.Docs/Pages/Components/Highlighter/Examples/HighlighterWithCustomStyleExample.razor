@@ -1,28 +1,13 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudPaper Elevation="0">
-    <MudList T="string">
-        <MudListSubheader>
-            <MudTextField @bind-Value="searchTerm" AdornmentIcon="@Icons.Material.Filled.Brush"
-                          Adornment="Adornment.End" Immediate="true" Variant="Variant.Outlined" />
-        </MudListSubheader>
-
-        @foreach (var sentence in sentences)
-        {
-            <MudListItem @key="sentence" Icon="@Icons.Material.Filled.Folder">
-                <MudHighlighter Class="mud-primary-text"
-                             Style="background-color:transparent;font-weight:bold"
-                             Text="@sentence"
-                             HighlightedText="@searchTerm" />
-            </MudListItem>
-        }
-    </MudList>
-</MudPaper>
-
-@code {
-    string searchTerm = "it";
-    IEnumerable<string> sentences = new List<string>
-    {
-        "This is the first item", "This is the second item", "This is the third item"
-    };
-}
+<MudStack Spacing="2">
+    <MudText>
+        <MudHighlighter Text="Quarterly billing report (Q3)" HighlightedText="billing" Class="mud-primary-text" Style="background-color: transparent; font-weight: 600;" />
+    </MudText>
+    <MudText>
+        <MudHighlighter Text="Automated billing alerts configured" HighlightedText="billing" Class="mud-theme-primary px-1 rounded" />
+    </MudText>
+    <MudText>
+        <MudHighlighter Text="Exported billing invoices to CSV" HighlightedText="billing" Class="mud-secondary-text" Style="background-color: transparent; text-decoration: underline;" />
+    </MudText>
+</MudStack>

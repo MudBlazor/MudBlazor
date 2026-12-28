@@ -33,6 +33,7 @@ namespace MudBlazor
         private string ResolvedElementId => GetEffectiveElementId(_id);
 
         private readonly Dictionary<T, int> _indices = new();
+        private T[] _renderedItems = [];
 
         [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
 
@@ -362,6 +363,24 @@ namespace MudBlazor
             InvokeAsync(StateHasChanged);
         }
 
+        private void Container_ItemsReplacedAfterRefresh(object? sender, EventArgs e)
+        {
+            // Rendering a zone can dispose one inside it that is still due to be notified.
+            if (OnlyZone || _disposedValue)
+            {
+                return;
+            }
+
+            _indices.Clear();
+
+            // Zones that already show the new items don't render again.
+            // The comparison is by reference, because an item that equals the rendered one can have other content.
+            if (!GetItems().Cast<object>().SequenceEqual(_renderedItems.Cast<object>(), ReferenceEqualityComparer.Instance))
+            {
+                StateHasChanged();
+            }
+        }
+
         #endregion
 
         #region handling event callbacks
@@ -477,6 +496,7 @@ namespace MudBlazor
                 Container.TransactionStarted += Container_TransactionStarted;
                 Container.TransactionEnded += Container_TransactionEnded;
                 Container.RefreshRequested += Container_RefreshRequested;
+                Container.ItemsReplacedAfterRefresh += Container_ItemsReplacedAfterRefresh;
                 Container.TransactionIndexChanged += Container_TransactionIndexChanged;
                 Container.RegisterDropZone(this);
             }
@@ -512,6 +532,7 @@ namespace MudBlazor
                         Container.TransactionStarted -= Container_TransactionStarted;
                         Container.TransactionEnded -= Container_TransactionEnded;
                         Container.RefreshRequested -= Container_RefreshRequested;
+                        Container.ItemsReplacedAfterRefresh -= Container_ItemsReplacedAfterRefresh;
                         Container.TransactionIndexChanged -= Container_TransactionIndexChanged;
                         Container.RemoveDropZone(Identifier);
                     }

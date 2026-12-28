@@ -225,13 +225,14 @@ public partial class BaseRadialChart<T, TChartOptions> : MudComponentBase
         switch (aggregation)
         {
             case AggregationOption.GroupByLabel:
+                // A marker's index counts hidden series too.
+                if (HoveredSegment is SvgPathPoint point)
+                    return ChartSeries.ElementAtOrDefault(point.PointIndex)?.Name ?? string.Empty;
+
                 var chartSeries = ChartSeries.Where(x => x.Visible).ToArray();
 
                 if (chartSeries.Length == 1)
                     return chartSeries[0].Name;
-
-                if (HoveredSegment is SvgPathPoint point)
-                    return chartSeries[point.PointIndex].Name;
 
                 return chartSeries.Length.ToString();
 
@@ -240,7 +241,7 @@ public partial class BaseRadialChart<T, TChartOptions> : MudComponentBase
                     return ChartLabels[0];
 
                 if (HoveredSegment is SvgPathPoint hoveredPoint)
-                    return ChartLabels[hoveredPoint.PointIndex];
+                    return ChartLabels.ElementAtOrDefault(hoveredPoint.PointIndex) ?? string.Empty;
 
                 return ChartLabels.Length.ToString();
 

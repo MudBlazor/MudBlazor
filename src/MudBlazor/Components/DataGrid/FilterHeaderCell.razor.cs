@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
@@ -74,13 +75,17 @@ namespace MudBlazor
         }
 
         private string? valueString => fieldType.IsString && Column.FilterContext.FilterDefinition?.Value is not null ? (string)Column.FilterContext.FilterDefinition.Value : default;
-        private double? valueNumber => fieldType.IsNumber ? (double?)Column.FilterContext.FilterDefinition?.Value : default;
+        private double? valueNumber => fieldType.IsNumber ? Filter<T>.ToNumberValue(Column.FilterContext.FilterDefinition?.Value) : default;
         private bool? valueBool => fieldType.IsBoolean && Column.FilterContext.FilterDefinition?.Value is not null ? (bool?)Column.FilterContext.FilterDefinition.Value : default;
         private Enum? valueEnum => fieldType.IsEnum && Column.FilterContext.FilterDefinition?.Value is not null ? (Enum)Column.FilterContext.FilterDefinition.Value : default;
         private IReadOnlyCollection<Enum?>? valueEnums => Filter<T>.ToEnumValues(Column.FilterContext.FilterDefinition?.Value);
         private DateTime? valueDateTimeForPicker => fieldType.IsDateTime ? (DateTime?)Column.FilterContext.FilterDefinition?.Value : default;
         private DateTime? valueDateOnlyForPicker => fieldType.IsDateOnly && Column.FilterContext.FilterDefinition?.Value != null ? ((DateOnly)Column.FilterContext.FilterDefinition.Value).ToDateTime(TimeOnly.MinValue) : null;
         private TimeSpan? valueTime => fieldType.IsDateTime && Column.FilterContext.FilterDefinition?.Value is not null ? ((DateTime?)Column.FilterContext.FilterDefinition.Value).Value.TimeOfDay : null;
+
+        private CultureInfo DatePickerCulture => Column.Culture ?? CultureInfo.CurrentCulture;
+        private CultureInfo TimePickerCulture => Column.Culture ?? CultureInfo.CurrentUICulture;
+
         private string? @operator => Column.FilterContext.FilterDefinition?.Operator ?? operators.FirstOrDefault();
 
         private string chosenOperatorStyle(string o)

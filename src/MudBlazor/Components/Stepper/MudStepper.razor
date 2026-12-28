@@ -5,7 +5,7 @@
 
 @inject InternalMudLocalizer Localizer
 
-<div @attributes="@UserAttributes" class="@Classname" style="@Style">
+<div @attributes="@UserAttributesOrNull" class="@Classname" style="@Style">
     <div class="@NavClassname" role="tablist">
         @foreach (var step in _steps)
         {
@@ -20,7 +20,7 @@
                 .AddClass("mud-step-skipped", step.SkippedState.Value)
                 .Build();
 
-            <button class="@stepClassname" role="tab" type="button" id="@GetStepButtonId(step)" aria-controls="@GetStepPanelIdIfRendered(step)" aria-selected="@(isActive.ToString().ToLowerInvariant())"
+            <button class="@stepClassname" role="tab" type="button" id="@GetStepButtonId(step)" aria-controls="@GetStepPanelIdIfRendered(step)" aria-selected="@(isActive ? "true" : "false")"
                     @onclick="@(async e => await OnStepClickAsync(step, e))" disabled="@step.DisabledState.Value">
                 @RenderStepLabel(step, isActive)
             </button>
@@ -163,7 +163,7 @@
 
     private RenderFragment StepContent(MudStep step) =>
         @<CascadingValue Value="@CreateStepContext(step)">
-            <div @attributes="@step.UserAttributes" id="@GetStepPanelId(step)" class="@step.Classname" style="@step.Styles" role="tabpanel" aria-labelledby="@GetStepButtonId(step)" tabindex="0">
+            <div @attributes="@step.UserAttributesOrNull" id="@GetStepPanelId(step)" class="@step.Classname" style="@step.Styles" role="tabpanel" aria-labelledby="@GetStepButtonId(step)" tabindex="0">
                 @if (step.ChildContent is not null)
                 {
                     if (Vertical)

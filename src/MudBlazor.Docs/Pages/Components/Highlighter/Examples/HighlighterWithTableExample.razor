@@ -1,13 +1,13 @@
 ﻿@using System.Net.Http.Json
 @using MudBlazor.Examples.Data.Models
 @namespace MudBlazor.Docs.Examples
-@inject HttpClient httpClient
+@inject HttpClient HttpClient
 
 <MudTable Items="@GetElements()">
     <ToolBarContent>
         <MudText Typo="Typo.h6">Periodic Elements</MudText>
         <MudSpacer />
-        <MudTextField @bind-Value="_searchTerm" Placeholder="Search" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true"></MudTextField>
+        <MudTextField @bind-Value="_searchTerm" Placeholder="Search" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" IconSize="Size.Medium" Class="mt-0" Immediate="true" />
     </ToolBarContent>
 
     <HeaderContent>
@@ -23,12 +23,14 @@
 
 @code {
     private string _searchTerm = "H";
-    private IEnumerable<Element> _elements = new List<Element>();
+    private IEnumerable<Element> _elements = [];
 
     protected override async Task OnInitializedAsync()
     {
-        _elements = await httpClient.GetFromJsonAsync<List<Element>>("webapi/periodictable");
+        _elements = await HttpClient.GetFromJsonAsync<List<Element>>("webapi/periodictable");
     }
 
-    private IEnumerable<Element> GetElements() => _elements.Where(e => e.Name.Contains(_searchTerm));
+    private IEnumerable<Element> GetElements() => string.IsNullOrWhiteSpace(_searchTerm)
+        ? _elements
+        : _elements.Where(e => e.Name.Contains(_searchTerm, StringComparison.OrdinalIgnoreCase));
 }

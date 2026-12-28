@@ -74,7 +74,7 @@ namespace MudBlazor
             builder.OpenElement(seq++, HtmlTag);
 
             // Splatted attributes.
-            builder.AddMultipleAttributes(seq++, UserAttributes!);
+            builder.AddMultipleAttributes(seq++, UserAttributesOrNull!);
 
             // Add class and style attributes.
             builder.AddAttribute(seq++, "class", Class);

@@ -1,7 +1,7 @@
 ﻿@namespace MudBlazor
 @inherits MudComponentBase
 
-<div @attributes="UserAttributes" style="@Stylename" class="@Classname">
+<div @attributes="UserAttributesOrNull" style="@Stylename" class="@Classname">
     <CascadingValue Value="this" IsFixed="true">
         @ChildContent
     </CascadingValue>

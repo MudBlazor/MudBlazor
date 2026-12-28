@@ -10,7 +10,7 @@ using NUnit.Framework;
 namespace MudBlazor.UnitTests.Components
 {
     [TestFixture]
-    public class Pagination : BunitTest
+    public class PaginationTests : BunitTest
     {
         /// <summary>
         /// Tests the clicking on control buttons

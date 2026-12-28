@@ -5,24 +5,27 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <MudText Typo="Typo.h6" GutterBottom="true">Note</MudText>
-            <MudText>The <CodeInline>Dialog</CodeInline> component already contains a focus trap, it is not necessary to add one yourself.</MudText>
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    <CodeInline>MudFocusTrap</CodeInline> keeps <CodeInline>Tab</CodeInline> and <CodeInline>Shift+Tab</CodeInline> cycling within a region and restores focus when disposed.
+                    Use <CodeInline>DefaultFocus</CodeInline> to choose which element receives focus when enabled.
+                    <MudLink Href="/components/dialog">Dialogs</MudLink> include a built-in focus trap; pair with an <MudLink Href="/components/overlay">Overlay</MudLink> to also block pointer clicks outside the trap.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(FocusTrapUsageExample)" ShowCode="false" Block="true">
+                <FocusTrapUsageExample />
+            </SectionContent>
         </DocsPageSection>
 
         <DocsPageSection>
-            <SectionHeader Title="Usage">
+            <SectionHeader Title="Skipping elements">
                 <Description>
-                    By default, when the component is created or enabled, focus is set on the first tabbable child element. This behavior can be modified by using the <CodeInline>DefaultFocus</CodeInline> property.
-                    If still enabled, the focus is restored to the original element when the component is disposed.
+                    To exclude a secondary control from the <CodeInline>Tab</CodeInline> order inside a focus trap or dialog, set <CodeInline>tabindex="-1"</CodeInline> on it.
+                    Only skip controls whose action keyboard users can perform another way; here, clearing the name field can also be done by deleting the text.
                 </Description>
             </SectionHeader>
-            <SectionHeader>
-                <Description>
-                    Take note that the focus trap is only for TAB key management; it does not prevent setting the focus elsewhere with the mouse, so you may use an <CodeInline>Overlay</CodeInline> to prevent this.
-                </Description>
-            </SectionHeader>
-            <SectionContent Code="@nameof(FocusTrapUsageExample)" Block="true">
-                <FocusTrapUsageExample />
+            <SectionContent Code="@nameof(FocusTrapSkipExample)" Block="true">
+                <FocusTrapSkipExample />
             </SectionContent>
         </DocsPageSection>
 

@@ -1,0 +1,48 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.ScatterPlot" ChartSeries="@_series" ChartOptions="@_options"
+          @bind-SelectedIndex="_index" CanHideSeries="true" Width="100%" Height="320px" />
+
+<MudGrid Class="mt-4" Spacing="2">
+    <MudItem xs="12" sm="4" Class="d-flex align-center">
+        <MudText Typo="Typo.body2">Selected series: @(_index < 0 ? "None" : _series[_index].Name)</MudText>
+    </MudItem>
+    <MudItem xs="6" sm="4">
+        <MudCheckBox @bind-Value="_options.ShowDataLabels" Color="Color.Primary" Label="Show data labels" />
+    </MudItem>
+    <MudItem xs="6" sm="4">
+        <MudCheckBox @bind-Value="_options.ShowToolTips" Color="Color.Primary" Label="Show tooltips" />
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudSlider @bind-Value="_options.PointRadius" Min="2" Max="12" Step="1">Point radius: @_options.PointRadius</MudSlider>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+
+    private readonly ScatterPlotChartOptions _options = new()
+    {
+        XAxisTitle = "Age (years)",
+        YAxisTitle = "Blood Pressure (mmHg)",
+        XAxisTicks = 10,
+        YAxisTicks = 10,
+        XAxisLines = true,
+        ShowToolTips = true,
+        PointRadius = 5,
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new()
+        {
+            Name = "Group A (Treated)",
+            Data = new([(20, 112), (20, 118), (30, 119), (30, 124), (40, 122), (40, 130), (50, 128), (50, 135), (60, 133), (60, 140)]),
+        },
+        new()
+        {
+            Name = "Group B (Control)",
+            Data = new([(20, 125), (20, 130), (30, 132), (30, 138), (40, 138), (40, 145), (50, 142), (50, 150), (60, 150), (60, 158)]),
+        },
+    ];
+}

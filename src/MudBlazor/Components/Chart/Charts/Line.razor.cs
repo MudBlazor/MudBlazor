@@ -43,6 +43,12 @@ namespace MudBlazor.Charts
                 ? ChartContainer.ChartSeries
                 : ChartSeries;
 
+            // The browser doesn't raise mouseout for an element that is removed, so a hovered series that is gone is cleared here.
+            if (HoveredDataPointPath?.Index >= Series.Count)
+            {
+                HoveredDataPointPath = null;
+            }
+
             GeneratePlotArea(out var gridYUnits, out var lowestHorizontalLine, out var numHorizontalLines, out var horizontalSpace, out var verticalSpace);
 
             if (!IsOverlayChart)

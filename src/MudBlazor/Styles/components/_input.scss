@@ -1,3 +1,5 @@
+@use '../abstracts/mixins' as *;
+
 .mud-input {
   position: relative;
   color: var(--mud-palette-text-primary);
@@ -7,11 +9,6 @@
   align-items: center;
   color-scheme: var(--mud-native-html-color-scheme);
   line-height: 1.1876em;
-
-  // Let the input set the baseline even when a start adornment comes first.
-  &.mud-input-adorned-start > .mud-input-root {
-    align-self: baseline;
-  }
 
   &.mud-input-full-width {
     width: 100%;
@@ -25,6 +22,10 @@
   &.mud-disabled > .mud-input-adornment {
     color: var(--mud-palette-text-disabled);
     pointer-events: none;
+  }
+
+  &.mud-disabled > .mud-input-adornment-tooltip {
+    pointer-events: auto;
   }
 
   &.mud-input-underline {

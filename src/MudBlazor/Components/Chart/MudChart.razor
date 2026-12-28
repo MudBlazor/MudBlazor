@@ -1,5 +1,4 @@
 ﻿@using MudBlazor.Charts
-@using System.Numerics
 
 @namespace MudBlazor
 
@@ -30,7 +29,7 @@
 
 @code {
     private RenderFragment ChartContainer => @<div @ref="_containerRef"
-                                                   @attributes="UserAttributes"
+                                                   @attributes="UserAttributesOrNull"
                                                    class="@Classname"
                                                    style="@($"{Style}; width: {(MatchBoundsToSize ? "100%" : @Width)}; height: {(MatchBoundsToSize ? "100%" : Height)};")"
                                                    dir="ltr">

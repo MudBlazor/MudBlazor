@@ -1,31 +1,31 @@
 ﻿@namespace MudBlazor.Docs.Examples
-@using MudBlazor.Charts
 
-<MudPaper Class="doc-section-component-container mx-8">
-    <MudChart T="double" ChartType="ChartType.Radar" ChartSeries="@_series" ChartLabels="@_chartLabels" ChartOptions="@_options" Width="100%" Height="500px" MatchBoundsToSize CanHideSeries />
-</MudPaper>
+<MudChart T="double" ChartType="ChartType.Radar" ChartSeries="@_series" ChartLabels="@_chartLabels"
+          ChartOptions="@_options" Width="100%" Height="400px" MatchBoundsToSize="true" CanHideSeries="true" />
 
 @code {
-    private string[] _chartLabels = { "Strength", "Agility", "Intelligence", "Charisma", "Stamina", "Luck" };
-    private List<ChartSeries<double>> _series = new List<ChartSeries<double>>()
-    {
-        new() { Name = "Warrior", Data = new double[] { 12, 5, 3, 5, 9, 2 } },
-        new() { Name = "Mage", Data = new double[] { 3, 3, 12, 7, 4, 7 } },
-        new() { Name = "Rogue", Data = new double[] { 4, 12, 6, 3, 6, 5 } }
-    };
+    private readonly string[] _chartLabels = ["Performance", "Reliability", "Usability", "Security", "Scalability", "Observability"];
 
-    private RadarChartOptions _options = new RadarChartOptions
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Web App", Data = new double[] { 88, 82, 94, 86, 78, 80 } },
+        new() { Name = "Mobile App", Data = new double[] { 84, 79, 91, 88, 72, 74 } },
+        new() { Name = "Core API", Data = new double[] { 95, 96, 70, 94, 92, 90 } },
+    ];
+
+    private readonly RadarChartOptions _options = new()
     {
         ShowGridLines = true,
-        GridLevels = 3,
+        GridLevels = 4,
         GridLineColor = "rgba(128,128,128,0.3)",
         ShowAxisLabels = true,
-        AxisLineColor = "navy",
+        AxisLineColor = "var(--mud-palette-lines-inputs)",
         AxisLineWidth = 1.5,
-        FillOpacity = 0.3,
+        AxisSuggestedMax = 100,
+        FillOpacity = 0.25,
         StrokeWidth = 2.5,
         ShowDataMarkers = true,
-        DataPointRadius = 5,
+        DataPointRadius = 4,
         AngleOffset = 30,
         TooltipTitleFormat = "{{SERIES_NAME}}: {{X_VALUE}}",
     };

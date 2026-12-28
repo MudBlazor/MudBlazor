@@ -1,7 +1,5 @@
-﻿using MudBlazor.Charts;
-namespace MudBlazor
+﻿namespace MudBlazor
 {
-
     /// <summary>
     /// Groups a MudBlazor component parameter under a named category on its API documentation page.
     /// </summary>
@@ -488,6 +486,12 @@ namespace MudBlazor
         {
             public const string Data = "Data";
             public const string Validation = "Validation";
+            public const string Behavior = "Behavior";
+            public const string Appearance = "Appearance";
+        }
+
+        public static class SplitButton
+        {
             public const string Behavior = "Behavior";
             public const string Appearance = "Appearance";
         }

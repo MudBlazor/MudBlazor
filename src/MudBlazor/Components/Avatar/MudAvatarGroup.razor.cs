@@ -15,7 +15,7 @@ namespace MudBlazor
 
         protected string Classname => new CssBuilder("mud-avatar-group")
             .AddClass($"mud-avatar-group-outlined", Outlined)
-            .AddClass($"mud-avatar-group-outlined-{OutlineColor.ToStringFast(true)}", Outlined)
+            .AddClass(Outlined, $"mud-avatar-group-outlined-{OutlineColor.ToStringFast(true)}")
             .AddClass(Class)
             .Build();
 

@@ -24,6 +24,7 @@ namespace MudBlazor.UnitTests.Components
         private const double _defaultYForColorPanel = 28.43;
 
         private static readonly MudColor _defaultColor = "#594ae2";
+        private static readonly MudColor _readOnlyColor = "#2196f3";
         private const string _hueSliderCssSelector = ".mud-slider.mud-picker-color-slider.hue input";
         private const string _alphaSliderCssSelector = ".mud-picker-color-slider.alpha input";
         private const string _colorDotCssSelector = ".mud-picker-color-fill";
@@ -1646,6 +1647,28 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.ColorValue.Should().Be(new MudColor(74, 70, 112, 255));
         }
 
+        /// <summary>
+        /// Moving the pointer over the spectrum without a pressed button does not render the picker, while a drag still renders it and updates the color.
+        /// </summary>
+        [Test]
+        public async Task PointerMove_WithoutButton_DoesNotRenderPicker()
+        {
+            var comp = Context.Render<SimpleColorPickerTest>(p => p.Add(x => x.DragEffect, true));
+            var picker = comp.FindComponent<MudColorPicker>();
+            var renders = picker.RenderCount;
+            var color = comp.Instance.ColorValue;
+
+            await comp.Find(CssSelector).PointerMoveAsync(new PointerEventArgs { OffsetX = 117.0, OffsetY = 140.0, Buttons = 0 });
+
+            picker.RenderCount.Should().Be(renders);
+            comp.Instance.ColorValue.Should().Be(color);
+
+            await comp.Find(CssSelector).PointerMoveAsync(new PointerEventArgs { OffsetX = 117.0, OffsetY = 140.0, Buttons = 1 });
+
+            picker.RenderCount.Should().BeGreaterThan(renders);
+            comp.Instance.ColorValue.Should().Be(new MudColor(74, 70, 112, 255));
+        }
+
         [Test]
         public async Task PointerLeave_DuringDrag_FlushesPendingThrottledMove()
         {
@@ -1672,6 +1695,117 @@ namespace MudBlazor.UnitTests.Components
             // Leaving mid-drag flushes the pending selector, so the second move's color finally lands.
             await overlay.PointerLeaveAsync(new PointerEventArgs { Buttons = 1 });
             comp.Instance.ColorValue.Should().Be(new MudColor(74, 70, 112, 255));
+        }
+
+        /// <summary>
+        /// Renders a static picker with a fixed color that is read-only through its own parameter or through a read-only form.
+        /// </summary>
+        private IRenderedComponent<MudColorPicker> RenderReadOnlyPicker(bool readOnlyForm, ColorPickerView view = ColorPickerView.Spectrum) =>
+            Context.Render<MudForm>(form => form
+                .Add(x => x.ReadOnly, readOnlyForm)
+                .AddChildContent<MudColorPicker>(picker => picker
+                    .Add(x => x.PickerVariant, PickerVariant.Static)
+                    .Add(x => x.ReadOnly, !readOnlyForm)
+                    .Add(x => x.ColorPickerView, view)
+                    .Add(x => x.Value, _readOnlyColor)))
+                .FindComponent<MudColorPicker>();
+
+        /// <summary>
+        /// Clicking a color in any view of a read-only static picker keeps the current color.
+        /// </summary>
+        [Test]
+        [TestCase(ColorPickerView.Grid, ".mud-picker-color-grid", false)]
+        [TestCase(ColorPickerView.GridCompact, ".mud-picker-color-grid", false)]
+        [TestCase(ColorPickerView.Palette, ".mud-picker-color-view-collection", false)]
+        [TestCase(ColorPickerView.Palette, ".mud-picker-color-view-collection", true)]
+        [TestCase(ColorPickerView.Spectrum, ".mud-picker-color-collection", false)]
+        public async Task StaticReadOnly_ColorClick_ShouldNotChangeColor(ColorPickerView view, string colors, bool readOnlyForm)
+        {
+            var comp = RenderReadOnlyPicker(readOnlyForm, view);
+            if (view == ColorPickerView.Spectrum)
+            {
+                await comp.Find(".mud-picker-color-dot-current").ClickAsync(); // shows the swatch row
+            }
+
+            await comp.Find($"{colors} .mud-picker-color-dot").ClickAsync();
+
+            comp.Instance.ReadValue.Should().Be(_readOnlyColor);
+        }
+
+        /// <summary>
+        /// Each pointer event of a click or drag on the spectrum keeps the color and the selector of a read-only static picker.
+        /// </summary>
+        [Test]
+        public async Task StaticReadOnly_SpectrumPointerEvents_ShouldNotChangeColor()
+        {
+            var comp = RenderReadOnlyPicker(readOnlyForm: false);
+            var selector = comp.Find(".mud-picker-color-selector").GetAttribute("style");
+            var pointer = new PointerEventArgs { OffsetX = 99.2, OffsetY = 200.98, Buttons = 1 };
+
+            // Leaving comes first because it recalculates the color even when the selector hasn't moved.
+            await comp.Find(CssSelector).PointerLeaveAsync(pointer);
+            AssertUnchanged();
+            await comp.Find(CssSelector).PointerDownAsync(pointer);
+            AssertUnchanged();
+            await comp.Find(CssSelector).PointerMoveAsync(pointer);
+            AssertUnchanged();
+            await comp.Find(CssSelector).PointerUpAsync(pointer);
+            AssertUnchanged();
+
+            void AssertUnchanged()
+            {
+                comp.Instance.ReadValue.Should().Be(_readOnlyColor);
+                comp.Find(".mud-picker-color-selector").GetAttribute("style").Should().Be(selector);
+            }
+        }
+
+        /// <summary>
+        /// The fields turn read-only and the sliders turn disabled while the picker or its form is read-only, and both work again afterwards.
+        /// </summary>
+        [Test]
+        [TestCase(ColorPickerMode.RGB, 4, false)]
+        [TestCase(ColorPickerMode.HSL, 4, false)]
+        [TestCase(ColorPickerMode.HEX, 1, false)]
+        [TestCase(ColorPickerMode.RGB, 4, true)]
+        public async Task StaticReadOnly_FieldsAndSliders_ShouldFollowReadOnly(ColorPickerMode mode, int fieldCount, bool readOnlyForm)
+        {
+            var form = Context.Render<MudForm>(p => p
+                .AddChildContent<MudColorPicker>(picker => picker
+                    .Add(x => x.PickerVariant, PickerVariant.Static)
+                    .Add(x => x.ColorPickerMode, mode)));
+            var comp = form.FindComponent<MudColorPicker>();
+            AssertReadOnly(false);
+
+            await SetReadOnlyAsync(true);
+            AssertReadOnly(true);
+
+            await SetReadOnlyAsync(false);
+            AssertReadOnly(false);
+
+            Task SetReadOnlyAsync(bool value) => readOnlyForm
+                ? form.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, value))
+                : comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, value));
+
+            void AssertReadOnly(bool expected)
+            {
+                comp.FindAll($"{_colorInputCssSelector} input").Select(x => x.HasAttribute("readonly")).Should().Equal(Enumerable.Repeat(expected, fieldCount));
+                comp.FindAll($"{_slidersControlCssSelector} input").Select(x => x.HasAttribute("disabled")).Should().Equal(expected, expected);
+            }
+        }
+
+        /// <summary>
+        /// A read-only static picker still shows a color that the app sets.
+        /// </summary>
+        [Test]
+        public async Task StaticReadOnly_ValueSetByApp_ShouldUpdateDisplay()
+        {
+            var comp = RenderReadOnlyPicker(readOnlyForm: false);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, _defaultColor));
+
+            comp.Find(".mud-picker-color-selector").GetAttribute("style").Should().Be(string.Create(CultureInfo.InvariantCulture, $"transform: translate({_defaultXForColorPanel}px, {_defaultYForColorPanel}px);"));
+            comp.FindAll($"{_colorInputCssSelector} input").Select(x => x.GetAttribute("value")).Should().Equal("89", "74", "226", "1");
+            comp.Find(_hueSliderCssSelector).GetAttribute("value").Should().Be("246");
         }
 
         [Test]
@@ -2096,6 +2230,39 @@ namespace MudBlazor.UnitTests.Components
 
             inputs.Select(i => i.GetAttribute("aria-label")).Should().Equal(expectedLabels);
             inputs.Should().OnlyContain(i => i.HasAttribute("aria-describedby"));
+        }
+
+        /// <summary>
+        /// Tabbing past a closed color picker, or pressing Escape on it, doesn't raise PickerClosed for a popup that never opened.
+        /// </summary>
+        [TestCase("Escape")]
+        [TestCase("Tab")]
+        public async Task CloseKeyWhileClosed_DoesNotRaisePickerClosed(string key)
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var closedCount = 0;
+            var comp = Context.Render<MudColorPicker>(parameters => parameters.Add(x => x.PickerClosed, () => closedCount++));
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, Type = "keydown" }));
+
+            closedCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Opening the color picker with Enter traps focus in its popup, and Escape there closes it (#10568).
+        /// </summary>
+        [Test]
+        public async Task KeyboardOpen_TrapsFocusInPopup()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudColorPicker>();
+
+            await comp.InvokeAsync(() => keyInterceptorService.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open .mud-focus-trap").Count.Should().Be(1));
+
+            await provider.Find(".mud-focus-trap").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-picker-open").Count.Should().Be(0));
         }
     }
 }

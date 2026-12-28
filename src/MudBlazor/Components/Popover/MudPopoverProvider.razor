@@ -1,13 +1,14 @@
 ﻿@namespace MudBlazor
+@inherits MudComponentBase
 
 @if (Enabled)
 {
-    <div class="@PopoverService.PopoverOptions.ContainerClass" data-mud-popover-provider-id="@ProviderId">
+    <div @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
         <SectionOutlet SectionName="mud-overlay-to-popover-provider" />
         @foreach (var handler in PopoverService.ActivePopovers)
         {
             <MudRender @ref="handler.ElementReference" @key="handler.Id">
-                <div id="@($"popovercontent-{handler.Id}")" data-ticks="@(handler.ActivationDate?.Ticks ?? 0)" @attributes="@handler.UserAttributes" class="@handler.Class" style="@handler.Style">
+                <div id="@($"popovercontent-{handler.Id}")" data-ticks="@(handler is MudPopoverHolder holder ? holder.ActivationTicks : handler.ActivationDate?.Ticks ?? 0)" @attributes="@(handler.UserAttributes is { Count: > 0 } ? handler.UserAttributes : null)" class="@handler.Class" style="@handler.Style">
                     @if (handler.ShowContent)
                     {
                         @handler.Fragment

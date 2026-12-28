@@ -5,78 +5,80 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Usage">
-                <Description>The highlighter can be used in combination with any other component.</Description>
+            <SectionHeader Title="Basic usage">
+                <Description>
+                    <CodeInline>MudHighlighter</CodeInline> emphasizes matching substrings inside plain text using <CodeInline>Text</CodeInline> and <CodeInline>HighlightedText</CodeInline>, ideal for search results, audit logs, and filter previews.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(HighlighterBasicExample)">
+                <HighlighterBasicExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Custom styling">
+                <Description>
+                    Override the default highlight appearance with <CodeInline>Class</CodeInline> and <CodeInline>Style</CodeInline> to match your theme or render subtle inline emphasis without a background fill.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(HighlighterWithCustomStyleExample)" ShowCode="false">
+                <HighlighterWithCustomStyleExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Matching options">
+                <Description>
+                    Enable <CodeInline>UntilNextBoundary</CodeInline> to extend highlights to the end of the matching word, <CodeInline>CaseSensitive</CodeInline> to require exact casing, and <CodeInline>Markup</CodeInline> to render HTML content as a <CodeInline>RenderFragment</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(HighlighterUntilNextBoundaryExample)" ShowCode="false">
+                <HighlighterUntilNextBoundaryExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Multiple highlights">
+                <Description>
+                    Pass an enumerable of terms to <CodeInline>HighlightedTexts</CodeInline> when users search for multiple keywords at once.
+                </Description>
+            </SectionHeader>
+            <SectionContent DarkenBackground="true" Code="@nameof(HighlighterWithListMultipleExample)" ShowCode="false">
+                <HighlighterWithListMultipleExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Using with lists and tables">
+                <Description>
+                    Pair <CodeInline>MudHighlighter</CodeInline> with a search input inside <MudLink Href="/components/list">MudList</MudLink> or <MudLink Href="/components/table">MudTable</MudLink> to highlight live filter matches.
+                </Description>
             </SectionHeader>
             <SectionSubGroups>
+
                 <DocsPageSection>
-                    <SectionHeader Title="MudList">
-                        <Description></Description>
+                    <SectionHeader Title="With MudList">
+                        <Description>
+                            Bind a search field's value directly to <CodeInline>HighlightedText</CodeInline> inside each list item to emphasize matches as the user types.
+                        </Description>
                     </SectionHeader>
                     <SectionContent DarkenBackground="true" Code="@nameof(HighlighterWithListExample)" ShowCode="false">
                         <HighlighterWithListExample />
                     </SectionContent>
                 </DocsPageSection>
+
                 <DocsPageSection>
-                    <SectionHeader Title="MudTable">
-                        <Description></Description>
+                    <SectionHeader Title="With MudTable">
+                        <Description>
+                            Filter table rows with a toolbar search box and pass the active query to <CodeInline>MudHighlighter</CodeInline> inside cell templates.
+                        </Description>
                     </SectionHeader>
                     <SectionContent DarkenBackground="true" Code="@nameof(HighlighterWithTableExample)" ShowCode="false">
-                        <HighlighterWithTableExample/>
+                        <HighlighterWithTableExample />
                     </SectionContent>
                 </DocsPageSection>
-         </SectionSubGroups>
-        </DocsPageSection>
 
-        <DocsPageSection>
-            <SectionHeader Title="Search, appearance">
-                <Description></Description>
-            </SectionHeader>
-            <SectionSubGroups>
-               <DocsPageSection>
-                  <SectionHeader Title="UntilNextBoundary">
-                     <Description>Set the <code class="docs-code docs-code-primary">UntilNextBoundary</code> property to true if you want to highlight the text until the next regex boundary occurs.</Description>
-                  </SectionHeader>
-               </DocsPageSection>
             </SectionSubGroups>
-            <SectionSubGroups>
-               <DocsPageSection>
-                  <SectionHeader Title="CaseSensitive">
-                     <Description>Set the <code class="docs-code docs-code-primary">CaseSensitive</code> property to true to perform a case-sensitive highlight.</Description>
-                  </SectionHeader>
-               </DocsPageSection>
-            </SectionSubGroups>
-            <SectionSubGroups>
-               <DocsPageSection>
-                  <SectionHeader Title="Markup">
-                     <Description>
-                        Set the <code class="docs-code docs-code-primary">Markup</code> property to true to render markup content as a <code class="docs-code docs-code-primary">RenderFragment</code>.
-                     </Description>
-                  </SectionHeader>
-                  <SectionContent DarkenBackground="true" Code="@nameof(HighlighterUntilNextBoundaryExample)" ShowCode="false">
-                     <HighlighterUntilNextBoundaryExample />
-                  </SectionContent>
-               </DocsPageSection>
-         </SectionSubGroups>
-         <SectionSubGroups>
-            <DocsPageSection>
-               <SectionHeader Title="Style">
-                  <Description>Style it with the <code class="docs-code docs-code-primary">Class</code> or <code class="docs-code docs-code-primary">Style</code> properties.</Description>
-               </SectionHeader>
-               <SectionContent DarkenBackground="true" Code="@nameof(HighlighterWithCustomStyleExample)" ShowCode="false">
-                   <HighlighterWithCustomStyleExample />
-               </SectionContent>
-            </DocsPageSection>
-         </SectionSubGroups>
-        </DocsPageSection>
-
-        <DocsPageSection>
-            <SectionHeader Title="Multiple Highlights">
-                <Description>In addition to <code class="docs-code docs-code-primary">HighlightedText</code> property which accepts a single text fragment in the form of an string, the <code class="docs-code docs-code-primary">HighlightedTexts</code> property accepts an enumerable of strings which can be used to highlight several text fragments.</Description>
-            </SectionHeader>
-            <SectionContent DarkenBackground="true" Code="@nameof(HighlighterWithListMultipleExample)" ShowCode="false">
-                <HighlighterWithListMultipleExample />
-            </SectionContent>
         </DocsPageSection>
 
     </DocsPageContent>

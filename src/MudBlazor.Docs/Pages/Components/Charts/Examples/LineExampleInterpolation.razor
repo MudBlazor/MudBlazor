@@ -1,49 +1,31 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<div>
-    <MudChart T="double" ChartType="ChartType.Line" ChartSeries="@Series" ChartLabels="@ChartLabels" Width="100%" Height="350" ChartOptions="_options"></MudChart>
-    <MudButton @onclick="RandomizeData">Randomize Data</MudButton>
-    <MudMenu Label="Interpolation Algorithm" FullWidth="true">
-        <MudMenuItem OnClick="() => OnClickMenu(InterpolationOption.Straight)">Straight</MudMenuItem>
-        <MudMenuItem OnClick="() => OnClickMenu(InterpolationOption.NaturalSpline)">Natural Spline</MudMenuItem>
-        <MudMenuItem OnClick="() => OnClickMenu(InterpolationOption.EndSlope)">End Slope</MudMenuItem>
-        <MudMenuItem OnClick="() => OnClickMenu(InterpolationOption.Periodic)">Periodic</MudMenuItem>
-    </MudMenu>
-    <MudCheckBox T="bool" ValueChanged="(v)=> _options.ShowDataMarkers = v" Label="Show Data Markers"></MudCheckBox>
-</div>
+<MudChart T="double" ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_xAxisLabels"
+          ChartOptions="@_options" Width="100%" Height="300px" />
+
+<MudStack Row="true" Justify="Justify.Center" AlignItems="AlignItems.Center" Spacing="4" Class="mt-4" Wrap="Wrap.Wrap">
+    <MudSelect T="InterpolationOption" Label="Interpolation" Variant="Variant.Outlined" Dense="true"
+               @bind-Value="_options.InterpolationOption" Style="max-width: 220px;">
+        <MudSelectItem Value="InterpolationOption.Straight">Straight</MudSelectItem>
+        <MudSelectItem Value="InterpolationOption.NaturalSpline">Natural Spline</MudSelectItem>
+        <MudSelectItem Value="InterpolationOption.EndSlope">End Slope</MudSelectItem>
+        <MudSelectItem Value="InterpolationOption.Periodic">Periodic</MudSelectItem>
+    </MudSelect>
+    <MudCheckBox @bind-Value="_options.ShowDataMarkers" Color="Color.Primary" Label="Show data markers" />
+</MudStack>
 
 @code {
-    private LineChartOptions _options = new LineChartOptions();
-    public List<ChartSeries<double>> Series = new List<ChartSeries<double>>()
+    private readonly LineChartOptions _options = new()
     {
-        new ChartSeries<double>() { Name = "Series 1", Data = new double[] { 90, 79, 72, 69, 62, 62, 55, 65, 70 } },
-        new ChartSeries<double>() { Name = "Series 2", Data = new double[] { 35, 41, 35, 51, 49, 62, 69, 91, 148 } },
+        InterpolationOption = InterpolationOption.NaturalSpline,
+        YAxisFormat = "c0",
     };
-    public string[] ChartLabels = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep" };
 
-    Random random = new Random();
-    protected override void OnInitialized()
-    {
-        _options.InterpolationOption = InterpolationOption.NaturalSpline;
-        _options.YAxisFormat = "c2";
-    }
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "2024", Data = new double[] { 90, 79, 72, 69, 62, 68, 55, 65, 70 } },
+        new() { Name = "2025", Data = new double[] { 35, 48, 42, 58, 54, 72, 81, 95, 118 } },
+    ];
 
-    public void RandomizeData()
-    {
-        foreach (var series in Series)
-        {
-            for (int i = 0; i < series.Data.Values.Count; i++)
-            {
-                series.Data[i].Y = random.NextDouble() * 100 + 10;
-            }
-        }
-
-        StateHasChanged();
-    }
-
-    void OnClickMenu(InterpolationOption interpolationOption)
-    {
-        _options.InterpolationOption = interpolationOption;
-        StateHasChanged();
-    }
+    private readonly string[] _xAxisLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
 }

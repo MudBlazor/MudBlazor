@@ -2,6 +2,7 @@
 // MudBlazor licenses this file to you under the MIT license.
 // See the LICENSE file in the project root for more information.
 
+using System.Diagnostics;
 using System.Text.RegularExpressions;
 using MudBlazor.Utilities;
 
@@ -22,6 +23,7 @@ public partial class DateMask : PatternMask
 {
     private int _year;
     private int _month;
+    private string? _insertingInput;
     private char _yearChar;
     private char _monthChar;
     private char _dayChar;
@@ -58,7 +60,70 @@ public partial class DateMask : PatternMask
         // or padded based on the previous month (#10772).
         _year = 0;
         _month = 0;
-        base.Insert(input);
+        Init();
+        Debug.Assert(Mask is not null);
+        DeleteSelection(align: false);
+        if (!string.IsNullOrEmpty(input))
+        {
+            var mask = Mask;
+            var (beforeText, afterText) = SplitAt(Text, ConsolidateCaret(Text, CaretPos));
+            var pos = beforeText.Length;
+            if (pos > 0 && afterText.All(IsDelimiter) && FindFieldSeparatorIndex(mask, pos, input[0]) >= 0 &&
+                ((mask[pos - 1] == _monthChar && mask[pos] == _monthChar && beforeText[pos - 1] == '1') ||
+                 (mask[pos - 1] == _dayChar && mask[pos] == _dayChar && beforeText[pos - 1] is >= '1' and <= '3')))
+            {
+                CaretPos = pos - 1;
+                Text = beforeText[..(pos - 1)] + (Placeholder is { } placeholder ? placeholder + afterText : afterText);
+                input = $"0{beforeText[pos - 1]}{input}";
+            }
+        }
+
+        _insertingInput = input;
+        try
+        {
+            base.Insert(input);
+        }
+        finally
+        {
+            _insertingInput = null;
+        }
+    }
+
+    private bool IsFieldSeparator(char c) => IsDelimiter(c) && c != Placeholder && !char.IsAsciiDigit(c);
+
+    private int FindFieldSeparatorIndex(string mask, int fieldEndIndex, char c)
+    {
+        for (var i = fieldEndIndex + 1; i < mask.Length && IsFieldSeparator(mask[i]); i++)
+        {
+            if (mask[i] == c)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    private bool HasFollowingDateSeparator(string mask, string text, int fieldEndIndex, int textIndex)
+    {
+        if (!ReferenceEquals(text, _insertingInput) || textIndex >= text.Length)
+        {
+            return false;
+        }
+
+        var separatorIndex = FindFieldSeparatorIndex(mask, fieldEndIndex, text[textIndex]);
+        if (separatorIndex < 0)
+        {
+            return false;
+        }
+
+        var nextIndex = textIndex + 1;
+        for (var i = separatorIndex + 1; i < mask.Length && IsFieldSeparator(mask[i]) && nextIndex < text.Length && text[nextIndex] == mask[i]; i++)
+        {
+            nextIndex++;
+        }
+
+        return nextIndex < text.Length && char.IsAsciiDigit(text[nextIndex]);
     }
 
     /// <inheritdoc />
@@ -70,8 +135,8 @@ public partial class DateMask : PatternMask
         }
 
         _year = ExtractYear(mask, alignedText, maskOffset);
-        MonthLogic(mask, maskOffset, ref maskIndex, ref alignedText);
-        DayLogic(mask, maskOffset, ref maskIndex, ref alignedText);
+        MonthLogic(mask, text, maskOffset, textIndex, ref maskIndex, ref alignedText);
+        DayLogic(mask, text, maskOffset, textIndex, ref maskIndex, ref alignedText);
     }
 
     private int ExtractYear(string mask, string alignedText, int maskOffset)
@@ -97,7 +162,7 @@ public partial class DateMask : PatternMask
         return 0;
     }
 
-    private void MonthLogic(string mask, int maskOffset, ref int maskIndex, ref string alignedText)
+    private void MonthLogic(string mask, string text, int maskOffset, int textIndex, ref int maskIndex, ref string alignedText)
     {
         var monthPattern = new string(_monthChar, 2);
         var (monthString, index) = Extract(monthPattern, mask, maskOffset, alignedText);
@@ -107,8 +172,8 @@ public partial class DateMask : PatternMask
             return;
         if (monthString.Length == 1)
         {
-            // we are at the first digit of MM, only 0 and 1 are allowed
-            if (month > 1)
+            // we are at the first digit of MM, only 0 and 1 are allowed; a following date separator ends the single-digit month
+            if (month > 1 || (month == 1 && HasFollowingDateSeparator(mask, text, maskOffset + index + 1, textIndex)))
             {
                 alignedText = alignedText.Insert(index, "0");
                 maskIndex++;
@@ -123,7 +188,7 @@ public partial class DateMask : PatternMask
         }
     }
 
-    private void DayLogic(string mask, int maskOffset, ref int maskIndex, ref string alignedText)
+    private void DayLogic(string mask, string text, int maskOffset, int textIndex, ref int maskIndex, ref string alignedText)
     {
         var dayPattern = new string(_dayChar, 2);
         var (dayString, index) = Extract(dayPattern, mask, maskOffset, alignedText);
@@ -133,8 +198,8 @@ public partial class DateMask : PatternMask
             return;
         if (dayString.Length == 1)
         {
-            // we are at the first digit of dd, only 0..3 are allowed except if month is February. 
-            if (day > 3 || (day == 3 && _month == 2))
+            // we are at the first digit of dd, only 0..3 are allowed except if month is February; a following date separator ends the single-digit day
+            if (day > 3 || (day == 3 && _month == 2) || (day > 0 && HasFollowingDateSeparator(mask, text, maskOffset + index + 1, textIndex)))
             {
                 // by inserting a 0 we make 09 out of 9
                 alignedText = alignedText.Insert(index, "0");

@@ -1,29 +1,27 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<div>
-    <MudChart T="double" ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_xAxisLabels" ChartOptions="@_options" Width="100%" Height="350px"></MudChart>
-    <MudSlider @bind-Value="_options.YAxisTicks" Min="10" Max="400" Step="10" Color="Color.Info">Y-Axis Ticks: @_options.YAxisTicks.ToString()</MudSlider>
-</div>
+<MudChart T="double" ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_xAxisLabels"
+          ChartOptions="@_options" Width="100%" Height="300px" />
+
+<MudStack Row="true" Justify="Justify.Center" Class="mt-4">
+    <MudSlider @bind-Value="_options.YAxisTicks" Min="0" Max="100" Step="10" Style="max-width: 320px;">
+        Y-axis ticks: @(_options.YAxisTicks == 0 ? "Auto" : _options.YAxisTicks.ToString())
+    </MudSlider>
+</MudStack>
 
 @code {
-    private readonly List<ChartSeries<double>> _series = new();
-    private readonly LineChartOptions _options = new();
-    private readonly string[] _xAxisLabels = { "1986-04-20", "1986-04-21", "1986-04-22", "1986-04-23", "1986-04-24", "1986-04-25", "1986-04-26" };
-
-    protected override void OnInitialized()
+    private readonly LineChartOptions _options = new()
     {
-        double[] data1 = { 65, 68, 70, 74, 74, 72, 74 };
-        double[] data2 = { 88, 90, 91, 92, 91, 90, 90 };
-        double[] data3 = { 89, 91, 92, 92, 92, 92, 91 };
-        double[] data4 = { 85, 86, 90, 90, 92, 99, 0 };
+        YAxisTicks = 25,
+        YAxisTitle = "Latency (ms)",
+    };
 
-        _series.Add(new ChartSeries<double> { Name = "Chernobyl-1", Data = data1 });
-        _series.Add(new ChartSeries<double> { Name = "Chernobyl-2", Data = data2 });
-        _series.Add(new ChartSeries<double> { Name = "Chernobyl-3", Data = data3 });
-        _series.Add(new ChartSeries<double> { Name = "Chernobyl-4", Data = data4 });
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "API Gateway", Data = new double[] { 42, 46, 44, 51, 49, 45, 43 } },
+        new() { Name = "Auth Service", Data = new double[] { 68, 72, 70, 76, 74, 69, 71 } },
+        new() { Name = "Billing Service", Data = new double[] { 84, 88, 92, 95, 91, 86, 89 } },
+    ];
 
-        _options.YAxisTicks = 50;
-
-        StateHasChanged();
-    }
+    private readonly string[] _xAxisLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 }

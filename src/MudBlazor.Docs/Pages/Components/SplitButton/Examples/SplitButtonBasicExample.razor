@@ -1,0 +1,14 @@
+﻿@namespace MudBlazor.Docs.Examples
+
+<MudSplitButton Label="Save" Color="Color.Primary" OnClick="@(() => _lastAction = "Saved")">
+    <MudMenuItem Label="Save as…" OnClick="@(() => _lastAction = "Saved as a new file")" />
+    <MudMenuItem Label="Save a copy" OnClick="@(() => _lastAction = "Saved a copy")" />
+    <MudDivider />
+    <MudMenuItem Label="Export to PDF" OnClick="@(() => _lastAction = "Exported to PDF")" />
+</MudSplitButton>
+
+<MudText Class="mt-4">Last action: @_lastAction</MudText>
+
+@code {
+    private string _lastAction = "None";
+}

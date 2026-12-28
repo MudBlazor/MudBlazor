@@ -1,0 +1,13 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudThemeProvider Theme="_theme" />
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        PseudoCss = new PseudoCss()
+        {
+            Scope = ":host"
+        }
+    };
+}

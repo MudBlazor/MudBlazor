@@ -1,0 +1,77 @@
+@using MudBlazor.Utilities
+
+@* Conflicting cases — each should report MUD0003 on its mapped Razor line *@
+<MudTextField T="string" @bind-Value="_stringValue" Text="@_textValue" />
+<MudTextField T="string" @bind-Value="_stringValue" @bind-Text="_textValue" />
+<MudTextField T="string" Value="@_stringValue" Text="@_textValue" />
+<MudTextField T="string" @bind-Value:get="_stringValue" @bind-Value:set="OnStringChanged" Text="@_textValue" />
+<MudTextField T="string" Value="@_stringValue" @bind-Text="_textValue" @bind-Text:after="OnAfterTextChanged" />
+<MudTextField @bind-Value="_stringValue" Text="@_textValue" />
+<MudPaper>
+    <MudTextField @bind-Value="_stringValue" Text="@_textValue" />
+</MudPaper>
+<MudNumericField T="int" @bind-Value="_intValue" Text="42" />
+<MudSelect T="string" @bind-Value="_stringValue" @bind-Text="_textValue">
+    <MudSelectItem Value="@("A")" />
+</MudSelect>
+<MudSelect T="string" MultiSelection="true" @bind-SelectedValues="_selectedValues" Text="A">
+    <MudSelectItem Value="@("A")" />
+</MudSelect>
+<MudSelect T="string" @bind-Value="_stringValue" @bind-SelectedValues="_selectedValues" Text="A">
+    <MudSelectItem Value="@("A")" />
+</MudSelect>
+<MudAutocomplete T="string" @bind-Value="_stringValue" @bind-Text="_textValue" SearchFunc="@SearchAsync" />
+<MudRangeInput T="string" @bind-Value="_rangeValue" Text="A - B" />
+<DerivedMudTextField @bind-Value="_stringValue" Text="@_textValue" />
+<MudDatePicker @bind-Date="_date" Text="2026-01-01" />
+<MudDateRangePicker @bind-DateRange="_dateRange" Text="2026-01-01 - 2026-01-02" />
+<MudTimePicker @bind-Time="_time" Text="12:00" />
+<MudColorPicker @bind-Value="_color" Text="#ffffff" />
+<CustomValuePicker Value="1" Text="1" />
+
+@* Valid cases — none of these should report MUD0003 *@
+<MudTextField T="string" @bind-Value="_stringValue" />
+<MudTextField T="string" @bind-Text="_textValue" />
+<MudTextField T="string" ValueChanged="@OnStringChanged" Text="@_textValue" />
+<MudSelect T="string" MultiSelection="true" SelectedValuesChanged="@OnSelectedValuesChanged" Text="A">
+    <MudSelectItem Value="@("A")" />
+</MudSelect>
+<MudDatePicker DateChanged="@OnDateChanged" Text="2026-01-01" />
+<MudDateRangePicker DateRangeChanged="@OnDateRangeChanged" Text="2026-01-01 - 2026-01-02" />
+<MudTimePicker TimeChanged="@OnTimeChanged" Text="12:00" />
+<MudTextField T="int?" @bind-Value="_nullableInt" TextChanged="@OnTextChanged" />
+<MudDatePicker Date="@_date" TextChanged="@OnTextChanged" />
+<MudList T="int">
+    <MudListItem Value="1" Text="One" />
+</MudList>
+<MudChipSet T="int">
+    <MudChip Value="1" Text="One" />
+</MudChipSet>
+<MudToggleGroup T="int">
+    <MudToggleItem Value="1" Text="One" />
+</MudToggleGroup>
+<MudTreeView T="int">
+    <MudTreeViewItem Value="1" Text="One" />
+</MudTreeView>
+
+@code {
+    private string? _stringValue;
+    private string? _textValue;
+    private int _intValue;
+    private int? _nullableInt;
+    private Range<string>? _rangeValue;
+    private IReadOnlyCollection<string>? _selectedValues;
+    private DateTime? _date;
+    private DateRange? _dateRange;
+    private TimeSpan? _time;
+    private MudColor? _color;
+
+    private void OnStringChanged(string? value) => _stringValue = value;
+    private void OnSelectedValuesChanged(IReadOnlyCollection<string>? values) => _selectedValues = values;
+    private void OnDateChanged(DateTime? value) => _date = value;
+    private void OnDateRangeChanged(DateRange? value) => _dateRange = value;
+    private void OnTimeChanged(TimeSpan? value) => _time = value;
+    private void OnTextChanged(string? value) => _textValue = value;
+    private void OnAfterTextChanged() { }
+    private Task<IEnumerable<string>> SearchAsync(string? value, CancellationToken token) => Task.FromResult<IEnumerable<string>>([]);
+}

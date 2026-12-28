@@ -1,4 +1,4 @@
-@import '../../abstracts/variables';
+@use '../../abstracts/variables' as *;
 
 @mixin flex-grow ($breakpoint) {
   .flex-#{$breakpoint}grow-0 {

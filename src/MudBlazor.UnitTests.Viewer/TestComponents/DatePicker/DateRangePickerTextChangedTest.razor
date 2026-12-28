@@ -1,0 +1,26 @@
+﻿@* Repro for #14423 on MudDateRangePicker: clearing a picker bound to a loop item from code was undone once the parent also handled TextChanged.
+   Binding to a loop item hands the picker a new DateRangeChanged on every parent render, so each of those renders reapplies the parent's DateRange. *@
+<MudPopoverProvider />
+
+@foreach (var input in Inputs)
+{
+    <MudDateRangePicker @key="input.Id"
+                        @bind-DateRange="input.DateRange"
+                        TextChanged="input.OnTextChanged" />
+    <MudText>Has text: @input.HasText</MudText>
+}
+
+@code {
+    public List<DateRangeInput> Inputs { get; } = [new(0)];
+
+    public class DateRangeInput(int id)
+    {
+        public int Id { get; } = id;
+
+        public DateRange? DateRange { get; set; } = new(new DateTime(2000, 1, 10), new DateTime(2000, 1, 12));
+
+        public bool HasText { get; private set; }
+
+        public void OnTextChanged(string? text) => HasText = !string.IsNullOrWhiteSpace(text);
+    }
+}

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Extensions;
 using MudBlazor.Docs.Models;
 using MudBlazor.Docs.Services;
+using MudBlazor.Docs.Utilities;
 
 namespace MudBlazor.Docs.Components;
 
@@ -61,6 +62,16 @@ public sealed partial class DocsPageHeader
     private string ComputedSubTitle { get; set; }
 
     /// <summary>
+    /// Plain text for search results when the introduction contains formatted content.
+    /// </summary>
+    [Parameter]
+    public string MetaDescription { get; set; }
+
+    private string PageDescription => MetaDescription ?? (IsApi && string.IsNullOrEmpty(ComputedSubTitle)
+        ? $"Browse the MudBlazor API reference for {Title}, including its public members and related types."
+        : ComputedSubTitle);
+
+    /// <summary>
     /// The description of this page.
     /// </summary>
     [Parameter]
@@ -113,7 +124,22 @@ public sealed partial class DocsPageHeader
     /// <summary>
     /// Gets the title for this page.
     /// </summary>
-    private string GetTitle() => $"{Title} - MudBlazor";
+    private string GetTitle()
+    {
+        if (IsApi)
+        {
+            return $"{Title} API - MudBlazor";
+        }
+
+        if (DocumentedType != null && !Title.Contains("Blazor", StringComparison.OrdinalIgnoreCase))
+        {
+            return DocumentedType.IsComponent
+                ? $"Blazor {Title} Component - MudBlazor"
+                : $"Blazor {Title} - MudBlazor";
+        }
+
+        return $"{Title} - MudBlazor";
+    }
 
     /// <summary>
     /// Gets the subtitle for this page.
@@ -151,6 +177,30 @@ public sealed partial class DocsPageHeader
     /// <returns></returns>
     private string GetCanonicalUri()
     {
-        return NavigationManager.Uri.Replace(NavigationManager.BaseUri, "https://mudblazor.com/");
+        if (IsApi && DocumentedType != null)
+        {
+            // A lowercase name can resolve to another type. The trailing slash keeps the host from treating a qualified name as a file.
+            var apiRoute = SitemapGenerator.GetApiRoute(DocumentedType) ?? $"/api/{Uri.EscapeDataString(DocumentedType.Key)}/";
+            return $"https://mudblazor.com{apiRoute}";
+        }
+
+        var relativePath = NavigationManager.ToBaseRelativePath(NavigationManager.Uri).Split('?', '#')[0].Trim('/');
+        if (string.IsNullOrEmpty(relativePath))
+        {
+            return "https://mudblazor.com/";
+        }
+
+        // Announcement IDs are case-sensitive.
+        const string Announcements = "mud/announcements/";
+        if (relativePath.StartsWith(Announcements, StringComparison.OrdinalIgnoreCase))
+        {
+            return $"https://mudblazor.com/{Announcements}{relativePath[Announcements.Length..]}";
+        }
+
+        var normalizedPath = string.Join('/', relativePath
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Select(segment => Uri.EscapeDataString(Uri.UnescapeDataString(segment).ToLowerInvariant())));
+
+        return $"https://mudblazor.com/{normalizedPath}";
     }
 }
