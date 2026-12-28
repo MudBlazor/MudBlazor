@@ -33,6 +33,7 @@ namespace MudBlazor
         private string ResolvedElementId => GetEffectiveElementId(_id);
 
         private readonly Dictionary<T, int> _indices = new();
+        private readonly Dictionary<T, string> _pendingDepartures = new();
         private T[] _renderedItems = [];
 
         [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
@@ -201,12 +202,67 @@ namespace MudBlazor
             return newIndex;
         }
 
+        private void RemoveIndexAndCompact(T item)
+        {
+            if (_indices.Remove(item, out var removedIndex))
+            {
+                foreach (var (key, value) in _indices.Where(x => x.Value > removedIndex).ToArray())
+                {
+                    _indices[key] = value - 1;
+                }
+            }
+        }
+
+        private void PlaceItemAtRank(T item, int targetRank)
+        {
+            foreach (var (key, value) in _indices.Where(x => x.Value >= targetRank).ToArray())
+            {
+                _indices[key] = value + 1;
+            }
+
+            _indices[item] = targetRank;
+        }
+
+        private bool MatchesZone(T item) => ItemsSelector?.Invoke(item) ?? Container?.ItemsSelector?.Invoke(item, Identifier) ?? false;
+
+        private IEnumerable<T> GetZoneItems() => OnlyZone || Container is null ? Enumerable.Empty<T>() : Container.Items.Where(MatchesZone);
+
+        private void PrunePendingDepartures(T[] currentZoneItems)
+        {
+            if (_pendingDepartures.Count == 0)
+            {
+                return;
+            }
+
+            var currentItems = currentZoneItems.ToHashSet(_indices.Comparer);
+            foreach (var (item, destinationId) in _pendingDepartures.ToArray())
+            {
+                if (currentItems.Contains(item))
+                {
+                    continue;
+                }
+
+                // Prune only when the item left for its destination or left the container so filtering a kept item preserves its rank.
+                var destinationZone = Container?.GetDropZone(destinationId);
+                var departed = Container is null
+                    || !Container.Items.Contains(item, _indices.Comparer)
+                    || destinationZone is null
+                    || destinationZone.OnlyZone
+                    || destinationZone.MatchesZone(item);
+
+                if (departed)
+                {
+                    _pendingDepartures.Remove(item);
+                    RemoveIndexAndCompact(item);
+                }
+            }
+        }
+
         private T[] GetItems()
         {
-            var predicate = ItemsSelector ?? (item => Container is not null && Container.ItemsSelector is not null && Container.ItemsSelector(item, Identifier));
-
-            var items = Container?.Items.Where(predicate).OrderBy(GetItemIndex).ToArray() ?? Array.Empty<T>();
-            return items;
+            var currentZoneItems = GetZoneItems().ToArray();
+            PrunePendingDepartures(currentZoneItems);
+            return currentZoneItems.OrderBy(GetItemIndex).ToArray();
         }
 
         private RenderFragment<T>? GetItemTemplate() => ItemRenderer ?? Container?.ItemRenderer;
@@ -322,24 +378,17 @@ namespace MudBlazor
                 _canDrop = false;
             }
 
-            if (e.Success)
+            if (e.Success && e.Item is not null && !OnlyZone && e.OriginatedDropzoneIdentifier == Identifier && e.DestinationDropzoneIdentifier != e.OriginatedDropzoneIdentifier)
             {
-                if (e.OriginatedDropzoneIdentifier == Identifier && e.DestinationDropzoneIdentifier != e.OriginatedDropzoneIdentifier)
+                // The drop handler can keep the item here or move it later, so its rank must survive until it actually leaves.
+                if (Container?.Items.Any(item => _indices.Comparer.Equals(item, e.Item) && MatchesZone(item)) == true)
                 {
-                    if (e.Item is not null)
-                    {
-                        _indices.Remove(e.Item);
-                    }
+                    _pendingDepartures[e.Item] = e.DestinationDropzoneIdentifier;
                 }
-
-                if (e.OriginatedDropzoneIdentifier == Identifier || e.DestinationDropzoneIdentifier == Identifier)
+                else
                 {
-                    var index = 0;
-
-                    foreach (var item in _indices.OrderBy(x => x.Value).ToArray())
-                    {
-                        _indices[item.Key] = index++;
-                    }
+                    _pendingDepartures.Remove(e.Item);
+                    RemoveIndexAndCompact(e.Item);
                 }
             }
 
@@ -360,6 +409,7 @@ namespace MudBlazor
         private void Container_RefreshRequested(object? sender, EventArgs e)
         {
             _indices.Clear();
+            _pendingDepartures.Clear();
             InvokeAsync(StateHasChanged);
         }
 
@@ -372,6 +422,7 @@ namespace MudBlazor
             }
 
             _indices.Clear();
+            _pendingDepartures.Clear();
 
             // Zones that already show the new items don't render again.
             // The comparison is by reference, because an item that equals the rendered one can have other content.
@@ -431,48 +482,32 @@ namespace MudBlazor
 
             if (AllowReorder)
             {
-                if (Container is not null && Container.HasTransactionIndexChanged())
+                if (!OnlyZone && Container is not null && Container.HasTransactionIndexChanged())
                 {
-                    var newIndex = Container.GetTransactionIndex() + 1;
+                    var visibleItems = GetItems();
+                    var insertPos = Container.GetTransactionIndex() + 1;
 
-                    if (Container.IsTransactionOriginatedFromInside(Identifier))
+                    if (Container.IsTransactionOriginatedFromInside(Identifier) && Container.IsItemMovedDownwards())
                     {
-                        if (_indices.TryGetValue(context, out var oldIndex))
-                        {
-                            if (Container.IsItemMovedDownwards())
-                            {
-                                newIndex -= 1;
-
-                                foreach (var item in _indices.Where(x => x.Value >= oldIndex + 1 && x.Value <= newIndex).ToArray())
-                                {
-                                    _indices[item.Key] -= 1;
-                                }
-                            }
-                            else
-                            {
-                                foreach (var item in _indices.Where(x => x.Value >= newIndex && x.Value < oldIndex).ToArray())
-                                {
-                                    _indices[item.Key] += 1;
-                                }
-                            }
-
-                            _indices[context] = newIndex;
-                        }
+                        insertPos--;
                     }
-                    else
-                    {
-                        foreach (var item in _indices.Where(x => x.Value >= newIndex).ToArray())
-                        {
-                            _indices[item.Key] = item.Value + 1;
-                        }
 
-                        _indices.TryAdd(context, newIndex);
-                    }
+                    var visibleOthers = visibleItems.Where(item => !_indices.Comparer.Equals(item, context)).ToArray();
+                    _pendingDepartures.Remove(context);
+                    RemoveIndexAndCompact(context);
+
+                    // Hidden items keep their ranks, so the visible neighbours determine the insertion rank.
+                    var targetRank = visibleOthers.Length == 0 ? _indices.Count
+                        : insertPos <= 0 ? 0
+                        : insertPos < visibleOthers.Length ? _indices[visibleOthers[insertPos]]
+                        : _indices[visibleOthers[^1]] + 1;
+                    PlaceItemAtRank(context, targetRank);
                 }
             }
             else
             {
                 _indices.Clear();
+                _pendingDepartures.Clear();
             }
 
             if (Container is not null)
