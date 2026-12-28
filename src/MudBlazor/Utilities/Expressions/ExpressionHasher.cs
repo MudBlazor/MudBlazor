@@ -27,6 +27,7 @@ internal static class ExpressionHasher
     private sealed class HashVisitor : ExpressionVisitor
     {
         private HashCode _hashCode;
+        private readonly List<ParameterExpression> _parameters = [];
 
         public HashVisitor()
         {
@@ -65,10 +66,40 @@ internal static class ExpressionHasher
             return base.Visit(node);
         }
 
+        protected override Expression VisitBlock(BlockExpression node)
+        {
+            _parameters.AddRange(node.Variables);
+            return base.VisitBlock(node);
+        }
+
+        protected override CatchBlock VisitCatchBlock(CatchBlock node)
+        {
+            if (node.Variable is not null)
+            {
+                _parameters.Add(node.Variable);
+            }
+
+            return base.VisitCatchBlock(node);
+        }
+
         protected override Expression VisitConstant(ConstantExpression node)
         {
+            // Values of different types can share a hash code, such as 1 and 1L.
+            UpdateHash(node.Type);
             UpdateHash(node.Value);
             return base.VisitConstant(node);
+        }
+
+        protected override Expression VisitDefault(DefaultExpression node)
+        {
+            UpdateHash(node.Type);
+            return base.VisitDefault(node);
+        }
+
+        protected override Expression VisitLambda<T>(Expression<T> node)
+        {
+            _parameters.AddRange(node.Parameters);
+            return base.VisitLambda(node);
         }
 
         protected override Expression VisitMember(MemberExpression node)
@@ -126,6 +157,9 @@ internal static class ExpressionHasher
         protected override Expression VisitParameter(ParameterExpression node)
         {
             UpdateHash(node.Type);
+
+            // Parameters of the same type differ only by which one is used, such as c.Rate and r.Rate. Names don't matter.
+            UpdateHash(_parameters.IndexOf(node));
             return base.VisitParameter(node);
         }
 

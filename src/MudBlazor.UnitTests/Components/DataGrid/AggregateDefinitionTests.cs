@@ -98,6 +98,32 @@ namespace MudBlazor.UnitTests.Components
 
         private sealed record MixedValuesModel(object[] Values);
 
+        /// <summary>
+        /// A definition shared by columns that differ only in which parameter they read keeps each column's own total.
+        /// </summary>
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsParameters(bool cast, bool childColumnFirst)
+        {
+            var items = new[] { new LineModel(2, 100, [new LineModel(2, 10, []), new LineModel(3, 12, [])]) };
+            Expression<Func<LineModel, decimal>> ownRate = r => r.Children.Sum(c => c.Quantity * c.Rate);
+            Expression<Func<LineModel, decimal>> parentRate = r => r.Children.Sum(c => c.Quantity * r.Rate);
+            Expression<Func<LineModel, decimal?>> parentRateCast = r => (decimal?)r.Children.Sum(c => c.Quantity * r.Rate);
+            LambdaExpression child = ownRate;
+            LambdaExpression parent = cast ? parentRateCast : parentRate;
+            var definition = AggregateDefinition<LineModel>.SimpleSum(null, CultureInfo.InvariantCulture);
+
+            var firstValue = definition.GetValue(childColumnFirst ? child : parent, items);
+            var secondValue = definition.GetValue(childColumnFirst ? parent : child, items);
+
+            firstValue.Should().Be(childColumnFirst ? "Sum 56" : "Sum 500");
+            secondValue.Should().Be(childColumnFirst ? "Sum 500" : "Sum 56");
+        }
+
+        private sealed record LineModel(int Quantity, decimal Rate, LineModel[] Children);
+
         [Test]
         public void ChangeExpressionReturnType_SameType_KeepsTheBody()
         {

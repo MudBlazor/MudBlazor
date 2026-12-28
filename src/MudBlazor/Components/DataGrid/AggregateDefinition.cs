@@ -91,7 +91,7 @@ namespace MudBlazor
             }
 
             var expression = propertyExpression.ChangeExpressionReturnType<T, decimal?>();
-            var compiledExpression = _expressionCache.CachedCompile(expression);
+            var compiledExpression = _expressionCache.CachedCompile(expression, propertyExpression.ReturnType);
 
             if (Type == AggregateType.Avg)
             {
@@ -294,11 +294,12 @@ namespace MudBlazor
         {
             //Concrete type since all Functions converts to Func<T, decimal?>
             //"Delegate" could be used, but then we will lose some performance
-            private readonly ConcurrentDictionary<int, Func<T, decimal?>> _cache = new();
+            private readonly ConcurrentDictionary<(Type? ReturnType, int Hash), Func<T, decimal?>> _cache = new();
 
-            public Func<T, decimal?> CachedCompile(Expression<Func<T, decimal?>> expression)
+            public Func<T, decimal?> CachedCompile(Expression<Func<T, decimal?>> expression, Type? returnType = null)
             {
-                var cacheKey = ExpressionHasher.GetHashCode(expression);
+                // The expression has been converted to decimal?, so the column's own return type is part of the key.
+                var cacheKey = (returnType, ExpressionHasher.GetHashCode(expression));
                 var cacheObject = _cache.GetOrAdd(cacheKey, _ => expression.Compile());
 
                 return cacheObject;
