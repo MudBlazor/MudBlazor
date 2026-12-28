@@ -23,7 +23,7 @@ namespace MudBlazor
     {
         internal List<MudTabPanel> _panels;
         private bool _isDisposed;
-        private bool _activePanelIndexChangedFromParent;
+        private bool _isIndexChangedByParent;
         private string? _prevIcon;
         private string? _nextIcon;
         private bool _isVerticalTabs;
@@ -523,15 +523,25 @@ namespace MudBlazor
                 _redraw = true;
                 _isVerticalTabs = Position is Position.Left or Position.Right or Position.Start or Position.End;
             }
+            // A new index from the parent refers to the panels it is about to render, not the current ones.
+            // An echo of our own change through the two-way binding still refers to the current ones.
+            if (parameters.TryGetValue<int>(nameof(ActivePanelIndex), out var index)
+                && index != _activePanelIndexState.RenderValue
+                && index != _activePanelIndexState.Value)
+            {
+                _isIndexChangedByParent = true;
+            }
+
             await base.SetParametersAsync(parameters);
         }
 
         /// <inheritdoc />
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
-            await base.OnAfterRenderAsync(firstRender);
+            // Every panel from this render has registered by now.
+            _isIndexChangedByParent = false;
 
-            _activePanelIndexChangedFromParent = false;
+            await base.OnAfterRenderAsync(firstRender);
 
             if (firstRender)
             {
@@ -630,17 +640,16 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
-            // A parent-supplied index change takes precedence over preserving the currently active panel.
-            // Otherwise, keep the active panel selected when a newly added panel changes the sorted order.
-            var parentChangedIndex = _activePanelIndexChangedFromParent;
-            var activePanel = HasRendered && !parentChangedIndex ? ActivePanel : null;
+            // A new panel keeps the active panel selected, except on the first render (nothing is selected yet) and when
+            // the parent changed the index in this render. Then the index resolves against the final sorted order.
+            var activePanel = HasRendered && !_isIndexChangedByParent ? ActivePanel : null;
 
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
 
-            if (activeIndex == -1 && !parentChangedIndex)
+            if (activeIndex == -1 && !_isIndexChangedByParent)
             {
                 // if no index set
                 await _activePanelIndexState.SetValueAsync(_panels.IndexOf(tabPanel));
@@ -739,7 +748,6 @@ namespace MudBlazor
         /// </summary>
         private Task HandleActivePanelIndexChanged(ParameterChangedEventArgs<int> args)
         {
-            _activePanelIndexChangedFromParent = true;
             return ActivatePanelAsync(args.Value);
         }
 
