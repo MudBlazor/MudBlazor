@@ -997,7 +997,6 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.OnBlur, _ => calls++));
 
             await comp.Find("input").BlurAsync();
-
             calls.Should().Be(1);
         }
 
@@ -1633,6 +1632,144 @@ namespace MudBlazor.UnitTests.Components
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().Contain("mud-popover-open"));
             comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress");
             comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// The Loading parameter shows the circular progress indicator without a running search.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_IndicateLoadingFromLoadingParameter()
+        {
+            var comp = Context.Render<AutocompleteTest1>();
+            var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.ShowProgressIndicator, true));
+            comp.FindAll(".progress-indicator-circular").Should().BeEmpty();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, true));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().ContainSingle();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// External loading can finish before the internal search, without hiding the search progress indicator.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_KeepIndicatingLoading_WhenExternalOperationFinishesFirst()
+        {
+            var (searchStarted, searchCompletion, searchFunc) = CreateControlledSearch();
+            var comp = Context.Render<AutocompleteTest1>();
+            var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SearchFunc, searchFunc)
+                .Add(x => x.ShowProgressIndicator, true)
+                .Add(x => x.Loading, true));
+
+            var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
+            await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
+
+            searchCompletion.SetResult(["California"]);
+            await inputTask;
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Internal search can finish before the external operation, without hiding the external progress indicator.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_KeepIndicatingLoading_WhenInternalSearchFinishesFirst()
+        {
+            var (searchStarted, searchCompletion, searchFunc) = CreateControlledSearch();
+            var comp = Context.Render<AutocompleteTest1>();
+            var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SearchFunc, searchFunc)
+                .Add(x => x.ShowProgressIndicator, true)
+                .Add(x => x.Loading, true));
+
+            var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
+            await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            searchCompletion.SetResult(["California"]);
+            await inputTask;
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().ContainSingle();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Cancelling an internal search does not hide an external operation that is still loading.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_KeepIndicatingExternalLoading_WhenInternalSearchIsCancelled()
+        {
+            var searchStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var searchCompletion = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<string, CancellationToken, Task<IEnumerable<string>>> searchFunc = (_, token) =>
+            {
+                searchStarted.TrySetResult(true);
+                token.Register(() => searchCompletion.TrySetCanceled(token));
+                return searchCompletion.Task;
+            };
+            var comp = Context.Render<AutocompleteTest1>();
+            var autocompleteComponent = comp.FindComponent<MudAutocomplete<string>>();
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SearchFunc, searchFunc)
+                .Add(x => x.ShowProgressIndicator, true)
+                .Add(x => x.Loading, true));
+
+            var inputTask = autocompleteComponent.Find("input").InputAsync("Calif");
+            await searchStarted.Task.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            await autocompleteComponent.InvokeAsync(() => autocompleteComponent.Instance.CloseMenuAsync());
+            await inputTask;
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().Contain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().ContainSingle();
+
+            await autocompleteComponent.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+
+            await comp.WaitForAssertionAsync(() => comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress"));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// ProgressIndicatorInPopoverTemplate is displayed during external loading even when ShowProgressIndicator is false.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Should_IndicateExternalLoadingInsidePopover_WithoutShowProgressIndicator()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.Loading, true)
+                .Add(x => x.ShowProgressIndicator, false)
+                .Add(x => x.NoItemsTemplate, builder => builder.AddContent(0, "No results"))
+                .Add(x => x.ProgressIndicatorInPopoverTemplate, builder => builder.AddContent(0, "Refreshing suggestions...")));
+
+            await comp.InvokeAsync(() => comp.Instance.OpenMenuAsync());
+
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").TextContent.Should().Contain("Refreshing suggestions..."));
+            comp.FindAll("div.mud-autocomplete .progress-indicator-circular").Should().BeEmpty();
+            comp.Find("div.mud-autocomplete").ClassList.Should().NotContain("mud-autocomplete--with-progress");
+
+            await comp.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Loading, false));
+
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-popover").TextContent.Should().NotContain("Refreshing suggestions..."));
         }
 
         /// <summary>
@@ -2359,8 +2496,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// With Strict off, reopening the menu lists results around the selected value and highlights only that value, whether it is formatted by ToStringFunc or ToString.
-        /// </summary>
+        /// With Strict off, reopening the menu lists results around the selected value and highlights only that value, whether it is formatted by ToStringFunc or ToString.        /// </summary>
         [TestCase(0, TestName = "AutocompleteStrictFalse(ToStringFunc)")]
         [TestCase(1, TestName = "AutocompleteStrictFalse(ToString)")]
         public async Task AutocompleteStrictFalse(int index)
@@ -2859,7 +2995,6 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.Find("div.mud-popover").ClassList.Should().NotContain("mud-popover-open"));
         }
-
         /// <summary>
         /// A read-only autocomplete opens neither on focus nor on click.
         /// </summary>
