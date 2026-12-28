@@ -35,6 +35,56 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// FocusAsync, SelectAsync and SelectRangeAsync stay on the input the user was in last.
+        /// </summary>
+        [Test]
+        public async Task FocusAndSelect_ActOnLastFocusedInput()
+        {
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.FindAll("input")[1].FocusInAsync(new FocusEventArgs());
+            await FocusAndSelectAsync();
+            VerifyTargets(comp.FindAll("input")[1]);
+
+            await comp.FindAll("input")[0].FocusInAsync(new FocusEventArgs());
+            await FocusAndSelectAsync();
+            VerifyTargets(comp.FindAll("input")[0]);
+
+            async Task FocusAndSelectAsync()
+            {
+                await comp.InvokeAsync(async () => await comp.Instance.FocusAsync());
+                await comp.InvokeAsync(async () => await comp.Instance.SelectAsync());
+                await comp.InvokeAsync(async () => await comp.Instance.SelectRangeAsync(0, 2));
+            }
+
+            void VerifyTargets(IElement input)
+            {
+                foreach (var identifier in new[] { "Blazor._internal.domWrapper.focus", "mudElementRef.select", "mudElementRef.selectRange" })
+                {
+                    Context.JSInterop.Invocations[identifier][^1].Arguments[0].Should().BeOfType<ElementReference>()
+                        .Which.Id.Should().Be(input.GetAttribute("blazor:elementReference"));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Opening the picker from the end input keeps the focus on it.
+        /// </summary>
+        [Test]
+        public async Task OpenFromEndInput_KeepsFocusOnEndInput()
+        {
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDateRangePicker>();
+
+            await comp.FindAll("input")[1].FocusInAsync(new FocusEventArgs());
+            await comp.FindAll("input")[1].ClickAsync(new MouseEventArgs());
+
+            Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Should().ContainSingle()
+                .Which.Arguments[0].Should().BeOfType<ElementReference>()
+                .Which.Id.Should().Be(comp.FindAll("input")[1].GetAttribute("blazor:elementReference"));
+        }
+
+        /// <summary>
         /// AutoFocus on a range input focuses the start input.
         /// </summary>
         [Test]
