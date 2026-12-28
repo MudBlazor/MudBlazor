@@ -100,6 +100,45 @@ namespace MudBlazor.UnitTests.Utilities.Expressions
             ExpressionHasher.GetHashCode(Build(true)).Should().NotBe(ExpressionHasher.GetHashCode(Build(false)));
         }
 
+        [Test(Description = "VisitBlock")]
+        public void ExpressionHasherTests_NestedBlocks_HashWhichVariable()
+        {
+            static Expression Build(bool returnOuter)
+            {
+                var outer = Expression.Variable(typeof(int), "outer");
+                var inner = Expression.Variable(typeof(int), "inner");
+                return Expression.Block([outer], Expression.Block([inner], returnOuter ? outer : inner));
+            }
+
+            ExpressionHasher.GetHashCode(Build(true)).Should().NotBe(ExpressionHasher.GetHashCode(Build(false)));
+        }
+
+        [Test(Description = "VisitCatchBlock")]
+        public void ExpressionHasherTests_SeveralCatches_HashWhichVariable()
+        {
+            static Expression Build(bool readFirst)
+            {
+                var first = Expression.Parameter(typeof(ArgumentException), "first");
+                var second = Expression.Parameter(typeof(InvalidOperationException), "second");
+                return Expression.TryCatch(
+                    Expression.Constant("body"),
+                    Expression.Catch(first, Expression.Constant("first")),
+                    Expression.Catch(second, Expression.Property(readFirst ? first : second, nameof(Exception.Message))),
+                    Expression.Catch(typeof(Exception), Expression.Constant("other")));
+            }
+
+            ExpressionHasher.GetHashCode(Build(true)).Should().NotBe(ExpressionHasher.GetHashCode(Build(false)));
+        }
+
+        [Test(Description = "VisitLambda")]
+        public void ExpressionHasherTests_SeveralNestedLambdas_HashWhichParameter()
+        {
+            Expression<Func<ExpressionTestClass, bool>> ownName = x => x.Children.Any(a => a.FirstName == null) && x.Children.Any(b => b.FirstName == null);
+            Expression<Func<ExpressionTestClass, bool>> rootName = x => x.Children.Any(a => a.FirstName == null) && x.Children.Any(b => x.FirstName == null);
+
+            ExpressionHasher.GetHashCode(ownName).Should().NotBe(ExpressionHasher.GetHashCode(rootName));
+        }
+
         [Test(Description = "VisitMethodCall")]
         public void ExpressionHasherTests_Get_Same_HashCode_Test1()
         {
