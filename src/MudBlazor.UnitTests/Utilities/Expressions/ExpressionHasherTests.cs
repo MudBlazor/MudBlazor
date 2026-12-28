@@ -64,6 +64,42 @@ namespace MudBlazor.UnitTests.Utilities.Expressions
             public string? FirstName { get; set; }
         }
 
+        [Test(Description = "VisitDefault")]
+        public void ExpressionHasherTests_Default_HashesType()
+        {
+            var ofInt = Expression.Lambda(Expression.Default(typeof(int)));
+            var ofLong = Expression.Lambda(Expression.Default(typeof(long)));
+
+            ExpressionHasher.GetHashCode(ofInt).Should().NotBe(ExpressionHasher.GetHashCode(ofLong));
+        }
+
+        [Test(Description = "VisitBlock")]
+        public void ExpressionHasherTests_Block_HashesWhichVariable()
+        {
+            static Expression Build(bool returnFirst)
+            {
+                var first = Expression.Variable(typeof(int), "first");
+                var second = Expression.Variable(typeof(int), "second");
+                return Expression.Block([first, second], returnFirst ? first : second);
+            }
+
+            ExpressionHasher.GetHashCode(Build(true)).Should().NotBe(ExpressionHasher.GetHashCode(Build(false)));
+        }
+
+        [Test(Description = "VisitCatchBlock")]
+        public void ExpressionHasherTests_Catch_HashesWhichVariable()
+        {
+            static Expression Build(bool readCaught)
+            {
+                var outer = Expression.Parameter(typeof(Exception), "outer");
+                var caught = Expression.Parameter(typeof(Exception), "caught");
+                var handler = Expression.Catch(caught, readCaught ? caught : outer);
+                return Expression.Lambda(Expression.TryCatch(outer, handler), outer);
+            }
+
+            ExpressionHasher.GetHashCode(Build(true)).Should().NotBe(ExpressionHasher.GetHashCode(Build(false)));
+        }
+
         [Test(Description = "VisitMethodCall")]
         public void ExpressionHasherTests_Get_Same_HashCode_Test1()
         {
