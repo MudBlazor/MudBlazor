@@ -582,8 +582,12 @@ namespace MudBlazor
             switch (CurrentView)
             {
                 case OpenTo.Date:
-                    if (HighlightedDate != null && !IsPickDisabled(HighlightedDate.Value, OpenTo.Date))
-                        await OnDayClickedAsync(HighlightedDate.Value);
+                    if (GetDayToCommit() is { } day && !IsPickDisabled(day, OpenTo.Date))
+                    {
+                        // Keep the keyboard highlight in sync with the day being committed.
+                        HighlightedDate = day;
+                        await OnDayClickedAsync(day);
+                    }
                     break;
                 case OpenTo.Year:
                     if (HighlightedDate != null)
@@ -599,6 +603,22 @@ namespace MudBlazor
                     await CloseAsync();
                     break;
             }
+        }
+
+        // An empty picker visually marks today, even though its initial keyboard highlight is the first day of the month.
+        private DateTime? GetDayToCommit()
+        {
+            // A click with picker actions selects a day without moving the keyboard highlight.
+            if (_selectedDate is not null)
+                return _selectedDate;
+
+            // A typed or already selected date must take precedence over today's date.
+            if (Date is not null)
+                return HighlightedDate;
+
+            var today = TimeProvider.GetLocalNow().Date;
+            var isShown = today >= GetMonthStart(0) && today <= GetMonthStart(DisplayMonths - 1).EndOfMonth(GetCulture());
+            return isShown ? today : null;
         }
 
         // The arrow keys also reach disabled days and months, which a click can't pick, so picking the highlighted one checks here.
