@@ -23,6 +23,7 @@ namespace MudBlazor
     {
         internal List<MudTabPanel> _panels;
         private bool _isDisposed;
+        private bool _activePanelIndexChangedFromParent;
         private string? _prevIcon;
         private string? _nextIcon;
         private bool _isVerticalTabs;
@@ -530,6 +531,8 @@ namespace MudBlazor
         {
             await base.OnAfterRenderAsync(firstRender);
 
+            _activePanelIndexChangedFromParent = false;
+
             if (firstRender)
             {
                 // add observer to inner and outer tab container to detect size changes
@@ -627,17 +630,17 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
-            // While the panels are still registering on the first render there is no selection to preserve yet, so the
-            // configured index is left to resolve against the final sorted order. From the first render on, a new panel
-            // keeps the panel that is already active selected.
-            var activePanel = HasRendered ? ActivePanel : null;
+            // A parent-supplied index change takes precedence over preserving the currently active panel.
+            // Otherwise, keep the active panel selected when a newly added panel changes the sorted order.
+            var parentChangedIndex = _activePanelIndexChangedFromParent;
+            var activePanel = HasRendered && !parentChangedIndex ? ActivePanel : null;
 
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
 
-            if (activeIndex == -1)
+            if (activeIndex == -1 && !parentChangedIndex)
             {
                 // if no index set
                 await _activePanelIndexState.SetValueAsync(_panels.IndexOf(tabPanel));
@@ -736,6 +739,7 @@ namespace MudBlazor
         /// </summary>
         private Task HandleActivePanelIndexChanged(ParameterChangedEventArgs<int> args)
         {
+            _activePanelIndexChangedFromParent = true;
             return ActivatePanelAsync(args.Value);
         }
 
