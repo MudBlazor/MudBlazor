@@ -39,6 +39,101 @@ namespace MudBlazor.UnitTests.Components
             new AccountingNullableModel(67898330, 30, 1_00_000.00M),
         };
 
+        /// <summary>
+        /// A definition shared by columns that convert the same member differently keeps each column's own conversion.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsConversion(bool castColumnFirst)
+        {
+            // From .NET 11 on, the (decimal?) cast keeps the exact binary value of 0.1, while the plain column shows 0.1.
+            var items = new[] { new MeasurementModel(0, 0, 0.1) };
+            Expression<Func<MeasurementModel, double?>> plain = model => model.Width;
+            Expression<Func<MeasurementModel, decimal?>> cast = model => (decimal?)model.Width;
+            var cache = new AggregateDefinition<MeasurementModel>.AggregateDefinitionExpressionCache();
+            var definition = new AggregateDefinition<MeasurementModel> { Type = AggregateType.Sum };
+            var plainConverted = ((Expression)plain).ChangeExpressionReturnType<MeasurementModel, decimal?>();
+            var castConverted = ((Expression)cast).ChangeExpressionReturnType<MeasurementModel, decimal?>();
+            LambdaExpression first = castColumnFirst ? cast : plain;
+            LambdaExpression second = castColumnFirst ? plain : cast;
+
+            var firstCompiled = cache.CachedCompile(castColumnFirst ? castConverted : plainConverted);
+            var secondCompiled = cache.CachedCompile(castColumnFirst ? plainConverted : castConverted);
+            var firstValue = definition.GetValue(first, items);
+            var secondValue = definition.GetValue(second, items);
+
+            secondCompiled.Should().NotBeSameAs(firstCompiled);
+            var expectedCast = ((decimal)items[0].Width!.Value).ToString((IFormatProvider?)null);
+            var expectedPlain = 0.1m.ToString((IFormatProvider?)null);
+            firstValue.Should().Be(castColumnFirst ? expectedCast : expectedPlain);
+            secondValue.Should().Be(castColumnFirst ? expectedPlain : expectedCast);
+        }
+
+        /// <summary>
+        /// A definition shared by columns that call the same method name with different type arguments keeps each column's own total.
+        /// </summary>
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsTypeArguments(bool count, bool intColumnFirst)
+        {
+            var items = new[] { new MixedValuesModel([1, 5, 10L, 8L, 12L, 10L]) };
+            Expression<Func<MixedValuesModel, int>> intSum = model => model.Values.OfType<int>().Sum();
+            Expression<Func<MixedValuesModel, long>> longSum = model => model.Values.OfType<long>().Sum();
+            Expression<Func<MixedValuesModel, int>> intCount = model => model.Values.OfType<int>().Count();
+            Expression<Func<MixedValuesModel, int>> longCount = model => model.Values.OfType<long>().Count();
+            LambdaExpression ints = count ? intCount : intSum;
+            LambdaExpression longs = count ? longCount : longSum;
+            var definition = new AggregateDefinition<MixedValuesModel> { Type = AggregateType.Sum };
+
+            var firstValue = definition.GetValue(intColumnFirst ? ints : longs, items);
+            var secondValue = definition.GetValue(intColumnFirst ? longs : ints, items);
+
+            var expectedInts = count ? "2" : "6";
+            var expectedLongs = count ? "4" : "40";
+            firstValue.Should().Be(intColumnFirst ? expectedInts : expectedLongs);
+            secondValue.Should().Be(intColumnFirst ? expectedLongs : expectedInts);
+        }
+
+        private sealed record MixedValuesModel(object[] Values);
+
+        /// <summary>
+        /// A definition shared by columns that differ only in which parameter they read keeps each column's own total.
+        /// </summary>
+        [TestCase(true, true)]
+        [TestCase(true, false)]
+        [TestCase(false, true)]
+        [TestCase(false, false)]
+        public void AggregateDefinition_Shared_KeepsEachColumnsParameters(bool cast, bool childColumnFirst)
+        {
+            var items = new[] { new LineModel(2, 100, [new LineModel(2, 10, []), new LineModel(3, 12, [])]) };
+            Expression<Func<LineModel, decimal>> ownRate = r => r.Children.Sum(c => c.Quantity * c.Rate);
+            Expression<Func<LineModel, decimal>> parentRate = r => r.Children.Sum(c => c.Quantity * r.Rate);
+            Expression<Func<LineModel, decimal?>> parentRateCast = r => (decimal?)r.Children.Sum(c => c.Quantity * r.Rate);
+            LambdaExpression child = ownRate;
+            LambdaExpression parent = cast ? parentRateCast : parentRate;
+            var definition = AggregateDefinition<LineModel>.SimpleSum(null, CultureInfo.InvariantCulture);
+
+            var firstValue = definition.GetValue(childColumnFirst ? child : parent, items);
+            var secondValue = definition.GetValue(childColumnFirst ? parent : child, items);
+
+            firstValue.Should().Be(childColumnFirst ? "Sum 56" : "Sum 500");
+            secondValue.Should().Be(childColumnFirst ? "Sum 500" : "Sum 56");
+        }
+
+        private sealed record LineModel(int Quantity, decimal Rate, LineModel[] Children);
+
+        [Test]
+        public void ChangeExpressionReturnType_SameType_KeepsTheBody()
+        {
+            Expression<Func<AccountingNullableModel, decimal?>> property = model => model.Salary;
+
+            var changed = ((Expression)property).ChangeExpressionReturnType<AccountingNullableModel, decimal?>();
+
+            changed.Body.NodeType.Should().Be(ExpressionType.MemberAccess);
+        }
+
         [Test]
         public void AggregateDefinition_Cache_Returns_SameObject()
         {

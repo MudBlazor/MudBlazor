@@ -26,32 +26,33 @@ internal static class ExpressionHasher
 
     private sealed class HashVisitor : ExpressionVisitor
     {
-        private HashCode _hashCode;
+        // A running hash instead of a HashCode struct, and a list that is only created for nested parameters and variables,
+        // so hashing a simple property doesn't allocate more than it has to.
+        private int _hash;
+        private bool _insideLambda;
+        private List<ParameterExpression>? _parameters;
 
-        public HashVisitor()
-        {
-            _hashCode = new HashCode();
-        }
+        public int ToHashCode() => _hash;
 
-        public int ToHashCode() => _hashCode.ToHashCode();
+        private void Add<TValue>(TValue value) => _hash = HashCode.Combine(_hash, value);
 
-        private void UpdateHash(int value) => _hashCode.Add(value);
+        private void UpdateHash(int value) => Add(value);
 
         private void UpdateHash(object? component)
         {
             if (component is MemberInfo member)
             {
-                _hashCode.Add(member.Name.GetHashCode());
+                Add(member.Name.GetHashCode());
 
                 var declaringType = member.DeclaringType;
                 if (declaringType?.AssemblyQualifiedName is not null)
                 {
-                    _hashCode.Add(declaringType.AssemblyQualifiedName.GetHashCode());
+                    Add(declaringType.AssemblyQualifiedName.GetHashCode());
                 }
             }
             else
             {
-                _hashCode.Add(component);
+                Add(component);
             }
         }
 
@@ -65,10 +66,46 @@ internal static class ExpressionHasher
             return base.Visit(node);
         }
 
+        protected override Expression VisitBlock(BlockExpression node)
+        {
+            (_parameters ??= []).AddRange(node.Variables);
+            return base.VisitBlock(node);
+        }
+
+        protected override CatchBlock VisitCatchBlock(CatchBlock node)
+        {
+            if (node.Variable is not null)
+            {
+                (_parameters ??= []).Add(node.Variable);
+            }
+
+            return base.VisitCatchBlock(node);
+        }
+
         protected override Expression VisitConstant(ConstantExpression node)
         {
+            // Values of different types can share a hash code, such as 1 and 1L.
+            UpdateHash(node.Type);
             UpdateHash(node.Value);
             return base.VisitConstant(node);
+        }
+
+        protected override Expression VisitDefault(DefaultExpression node)
+        {
+            UpdateHash(node.Type);
+            return base.VisitDefault(node);
+        }
+
+        protected override Expression VisitLambda<T>(Expression<T> node)
+        {
+            // The outermost lambda's parameters aren't tracked: they all count as -1, which keeps them apart from nested ones.
+            if (_insideLambda)
+            {
+                (_parameters ??= []).AddRange(node.Parameters);
+            }
+
+            _insideLambda = true;
+            return base.VisitLambda(node);
         }
 
         protected override Expression VisitMember(MemberExpression node)
@@ -106,7 +143,8 @@ internal static class ExpressionHasher
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
-            UpdateHash(node.Method);
+            // The method's name and declaring type don't tell OfType<int>() from OfType<long>().
+            Add(node.Method);
             return base.VisitMethodCall(node);
         }
 
@@ -125,13 +163,20 @@ internal static class ExpressionHasher
         protected override Expression VisitParameter(ParameterExpression node)
         {
             UpdateHash(node.Type);
+
+            // Parameters of the same type differ only by which one is used, such as c.Rate and r.Rate. Names don't matter.
+            UpdateHash(_parameters?.IndexOf(node) ?? -1);
             return base.VisitParameter(node);
         }
 
         protected override Expression VisitUnary(UnaryExpression node)
         {
             // Conversions of the same member can differ only by target type, such as (int)x.Price and (decimal?)x.Price.
-            _hashCode.Add(node.Type);
+            Add(node.Type);
+
+            // The same conversion can also use different methods, such as Num.ToDecimal and the (decimal?) cast.
+            Add(node.Method);
+
             return base.VisitUnary(node);
         }
 
