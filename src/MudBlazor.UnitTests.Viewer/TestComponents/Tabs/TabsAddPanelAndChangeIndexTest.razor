@@ -1,0 +1,22 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs SortDirection="SortDirection.Ascending" @bind-ActivePanelIndex="_activePanelIndex">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="add-tab-beta" OnClick="AddTabBeta">Add tab Beta</MudButton>
+
+@code {
+    private readonly List<string> _names = new() { "B", "C" };
+    private int _activePanelIndex;
+
+    private void AddTabBeta()
+    {
+        _names.Add("Beta");
+        _activePanelIndex = 1;
+    }
+}
