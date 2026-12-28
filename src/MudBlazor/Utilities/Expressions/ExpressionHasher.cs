@@ -106,7 +106,8 @@ internal static class ExpressionHasher
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
-            UpdateHash(node.Method);
+            // The method name and declaring type alone miss overloads and generic type arguments.
+            _hashCode.Add(node.Method);
             return base.VisitMethodCall(node);
         }
 
