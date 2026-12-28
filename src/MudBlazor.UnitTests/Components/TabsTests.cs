@@ -1669,6 +1669,21 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task AddingSortedPanelAndChangingActiveIndex_UsesTheParentIndex()
+        {
+            var comp = Context.Render<TabsAddPanelAndChangeIndexTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+
+            await comp.Find("button.add-tab-beta").ClickAsync();
+
+            tabs.Instance.Panels.Select(panel => panel.Text).Should().Equal("B", "Beta", "C");
+            tabs.Instance.ActivePanelIndex.Should().Be(1);
+            tabs.Instance.ActivePanel!.Text.Should().Be("Beta");
+        }
+
+        [Test]
         public void PanelsDeclaredOutOfSortOrder_SelectTheConfiguredIndexAfterSorting()
         {
             var comp = Context.Render<TabsDeclaredOutOfSortOrderTest>();
