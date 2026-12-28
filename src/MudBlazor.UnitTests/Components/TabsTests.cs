@@ -1669,18 +1669,30 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
-        public async Task AddingSortedPanelAndChangingActiveIndex_UsesTheParentIndex()
+        public async Task AddingASortedPanelWhileChangingTheIndex_SelectsTheIndexInTheNewOrder()
         {
-            var comp = Context.Render<TabsAddPanelAndChangeIndexTest>();
+            var comp = Context.Render<TabsAddPanelAndSelectTest>();
             var tabs = comp.FindComponent<MudTabs>();
 
-            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+            await comp.Find("button.add-and-select").ClickAsync();
 
-            await comp.Find("button.add-tab-beta").ClickAsync();
-
-            tabs.Instance.Panels.Select(panel => panel.Text).Should().Equal("B", "Beta", "C");
-            tabs.Instance.ActivePanelIndex.Should().Be(1);
+            // The order is now B, Beta, C.
             tabs.Instance.ActivePanel!.Text.Should().Be("Beta");
+            comp.Instance.ReportedIndexes.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task AddingASortedPanelFromTheIndexCallback_KeepsTheSelectedPanel()
+        {
+            var comp = Context.Render<TabsAddPanelAndSelectTest>(parameters => parameters
+                .Add(p => p.AddTabOnSelect, true));
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[1].ClickAsync();
+
+            // Selecting C reports 1, then adding A moves C to 2.
+            tabs.Instance.ActivePanel!.Text.Should().Be("C");
+            comp.Instance.ReportedIndexes.Should().Equal(1, 2);
         }
 
         [Test]
