@@ -21,6 +21,7 @@ namespace MudBlazor
         private bool MultiSelection => MudList?.SelectionMode == SelectionMode.MultiSelection;
         private ElementReference _elementReference = new();
         private string? _subscribedElementId;
+        private bool _disposed;
         internal string ElementId { get; } = Identifier.Create("list-item");
 
         private readonly ParameterState<bool> _expandedState;
@@ -41,8 +42,8 @@ namespace MudBlazor
                 .AddClass("mud-list-item-gutters", GetGutters())
                 .AddClass("mud-list-item-clickable", GetClickable())
                 .AddClass("mud-ripple", Ripple && GetClickable())
-                .AddClass($"mud-selected-item mud-{MudList?.Color.ToStringFast(true)}-text", !MultiSelection && _selected && !GetDisabled())
-                .AddClass($"mud-{MudList?.Color.ToStringFast(true)}-hover", !MultiSelection && _selected && !GetDisabled())
+                .AddClass(!MultiSelection && _selected && !GetDisabled(), $"mud-selected-item mud-{MudList?.Color.ToStringFast(true)}-text")
+                .AddClass(!MultiSelection && _selected && !GetDisabled(), $"mud-{MudList?.Color.ToStringFast(true)}-hover")
                 .AddClass("mud-list-item-disabled", GetDisabled())
                 .AddClass(Class)
                 .Build();
@@ -69,7 +70,7 @@ namespace MudBlazor
         /// The secondary text displayed.
         /// </summary>
         /// <remarks>
-        /// This text is displayed under <see cref="Text"/>, in a smaller size.
+        /// This text is displayed under <see cref="Text"/> or <see cref="ChildContent"/>, in a smaller size.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.List.Behavior)]
@@ -333,8 +334,14 @@ namespace MudBlazor
             {
                 if (!string.IsNullOrEmpty(_subscribedElementId))
                 {
-                    await KeyInterceptorService.UnsubscribeAsync(_subscribedElementId);
+                    var previousId = _subscribedElementId;
                     _subscribedElementId = null;
+                    await KeyInterceptorService.UnsubscribeAsync(previousId);
+                    // A later render or disposal may have superseded this ID change.
+                    if (_disposed || _subscribedElementId is not null || !KeyboardEnabled)
+                    {
+                        return;
+                    }
                 }
 
                 if (effectiveElementId is not null)
@@ -353,6 +360,8 @@ namespace MudBlazor
                             new("NumpadEnter", preventDown: "key+none")
                         ]);
 
+                    // Disposal can run while the JS connection is pending.
+                    _subscribedElementId = effectiveElementId;
                     await KeyInterceptorService.SubscribeAsync(effectiveElementId, options, keys => keys
                         .When(CanHandleKeys, builder => builder
                             .OnKeyDownLiteral("ArrowDown", HandleArrowDownAsync)
@@ -361,8 +370,6 @@ namespace MudBlazor
                             .OnKeyDownLiteral("End", HandleEndAsync)
                             .OnKeyDownLiteral(" ", HandleSpaceAsync)
                             .OnKeyDownAnyLiteral(["Enter", "NumpadEnter"], HandleEnterAsync)));
-
-                    _subscribedElementId = effectiveElementId;
                 }
             }
 
@@ -629,7 +636,7 @@ namespace MudBlazor
             builder.AddAttribute(5, "aria-expanded", GetAriaExpanded());
             builder.AddAttribute(6, "class", Classname);
             builder.AddAttribute(7, "style", Style);
-            builder.AddMultipleAttributes(8, UserAttributes!);
+            builder.AddMultipleAttributes(8, UserAttributesOrNull!);
             builder.AddAttribute(9, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickHandlerAsync));
             builder.AddAttribute(10, "onfocus", EventCallback.Factory.Create<FocusEventArgs>(this, OnFocusAsync));
             builder.AddAttribute(11, "onkeydown", EventCallback.Factory.Create<KeyboardEventArgs>(this, HandleKeyDownAsync));
@@ -644,6 +651,7 @@ namespace MudBlazor
 
         public void Dispose()
         {
+            _disposed = true;
             try
             {
                 MudList?.Unregister(this);

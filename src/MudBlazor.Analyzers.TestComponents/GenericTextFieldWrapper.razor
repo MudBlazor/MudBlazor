@@ -1,0 +1,10 @@
+@typeparam TItem
+
+<MudTextField T="TItem" @bind-Value="_value" Text="@Text" />
+
+@code {
+    private TItem? _value;
+
+    [Parameter]
+    public string? Text { get; set; }
+}

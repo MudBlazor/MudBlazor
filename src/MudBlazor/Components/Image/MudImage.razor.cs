@@ -31,7 +31,7 @@ public partial class MudImage : MudComponentBase
             .AddClass("fluid", Fluid)
             .AddClass($"object-{ObjectFit.ToStringFast(true)}")
             .AddClass($"object-{ObjectPosition.ToStringFast(true)}")
-            .AddClass($"mud-elevation-{Elevation}", Elevation > 0)
+            .AddClass(Elevation > 0, $"mud-elevation-{Elevation}")
             .AddClass(Class)
             .Build();
 

@@ -17,8 +17,8 @@
                     <MudTooltip Text="Online Playground" Arrow="true" Color="Color.Dark" Placement="Placement.Top" Delay="300" Duration="500" ShowOnFocus="false">
                         <MudButton OnClick="RunOnTryMudBlazorAsync" StartIcon="@Icons.Material.Rounded.PlayArrow" IconColor="Color.Success" Color="Color.Default" Size="Size.Small">Run</MudButton>
                     </MudTooltip>
-                    <MudButton OnClick="OnShowCode" StartIcon="@(ShowCode ? Icons.Material.Rounded.CodeOff : Icons.Material.Rounded.Code)" Color="Color.Default" Size="Size.Small">
-                        @(ShowCode ? "Hide code" : "Show code")
+                    <MudButton OnClick="OnShowCode" StartIcon="@(_showCode ? Icons.Material.Rounded.CodeOff : Icons.Material.Rounded.Code)" Color="Color.Default" Size="Size.Small">
+                        @(_showCode ? "Hide code" : "Show code")
                     </MudButton>
                 }
             </MudToolBar>
@@ -35,7 +35,10 @@
 {
     <div class="@SourceClassname">
         <div class="docs-section-source-container" id="@_snippetId">
-            @CodeComponent(_activeCode)
+            @if (_hasShownCode || !RendererInfo.IsInteractive)
+            {
+                @CodeComponent(_activeCode)
+            }
         </div>
         <MudIconButton Icon="@Icons.Material.Outlined.FileCopy" Size="Size.Small" Class="copy-code-button" @onclick="CopyTextToClipboard" aria-label="Copy code to clipboard" />
     </div>

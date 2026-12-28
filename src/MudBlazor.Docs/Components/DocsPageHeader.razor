@@ -4,12 +4,13 @@
     <meta Name="keywords" Content="@GetKeywords()" />
     <meta Property="og:title" Content="@GetTitle()" />
     <meta Name="twitter:title" Content="@GetTitle()" />
-    @if (!string.IsNullOrEmpty(ComputedSubTitle))
+    @if (!string.IsNullOrEmpty(PageDescription))
     {
-        <meta Name="description" Content="@ComputedSubTitle" />
-        <meta Property="og:description" Content="@ComputedSubTitle" />
-        <meta Name="twitter:description" Content="@ComputedSubTitle" />
+        <meta Name="description" Content="@PageDescription" />
+        <meta Property="og:description" Content="@PageDescription" />
+        <meta Name="twitter:description" Content="@PageDescription" />
     }
+    <meta property="og:url" content="@GetCanonicalUri()" />
     <link rel="canonical" href="@GetCanonicalUri()" />
 </HeadContent>
 

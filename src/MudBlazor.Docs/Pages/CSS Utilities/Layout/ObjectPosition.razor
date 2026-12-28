@@ -5,8 +5,33 @@
     <DocsPageContent>
 
         <DocsPageSection>
-            <SectionHeader Title="Class Reference" HideTitle="true" />
+            <SectionHeader Title="Class reference" HideTitle="true" />
             <DocsAutoGen_Layout_ObjectPosition/>
+        </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Basic usage" />
+            <SectionSubGroups>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Horizontal alignment">
+                        <Description>Combine <CodeInline>object-left</CodeInline>, <CodeInline>object-center</CodeInline>, or <CodeInline>object-right</CodeInline> with <CodeInline>object-cover</CodeInline> to control which part of a cropped image stays visible.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ObjectPositionBasicExample)" HighLight="object-left,object-center,object-right" ShowCode="false">
+                        <ObjectPositionBasicExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Edges and corners">
+                        <Description>Anchor replaced content to any edge or corner using directional utilities such as <CodeInline>object-left-top</CodeInline> and <CodeInline>object-right-bottom</CodeInline>.</Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(ObjectPositionCornersExample)" HighLight="object-left-top,object-top,object-right-top,object-left-bottom,object-bottom,object-right-bottom" ShowCode="false">
+                        <ObjectPositionCornersExample />
+                    </SectionContent>
+                </DocsPageSection>
+
+            </SectionSubGroups>
         </DocsPageSection>
 
     </DocsPageContent>

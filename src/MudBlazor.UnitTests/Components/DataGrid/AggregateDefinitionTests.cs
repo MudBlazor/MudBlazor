@@ -386,5 +386,27 @@ namespace MudBlazor.UnitTests.Components
             AggregateDefinition<MeasurementModel>.SimpleMax("0.############################", culture).GetValue(length, items).Should().Be("Max 0.7");
             AggregateDefinition<MeasurementModel>.SimpleSum("0.############################", culture).GetValue(width, items).Should().Be("Sum 0.8");
         }
+
+        /// <summary>
+        /// Columns sharing one aggregate but converting the same property to different types each show their own total, in either column order.
+        /// </summary>
+        [Test]
+        public void AggregateDefinition_SharedAcrossConversions_KeepsSeparateTotals([Values] bool reverseColumns)
+        {
+            var items = new List<AccountingModel> { new(1, 1, 1.5M), new(2, 2, 2.5M) };
+            Expression<Func<AccountingModel, int>> whole = model => (int)model.Salary;
+            Expression<Func<AccountingModel, decimal?>> exact = model => model.Salary;
+            var columns = new List<(LambdaExpression Property, string Total)> { (whole, "Sum 3"), (exact, "Sum 4.0") };
+            var sum = AggregateDefinition<AccountingModel>.SimpleSum(null, CultureInfo.InvariantCulture);
+            if (reverseColumns)
+            {
+                columns.Reverse();
+            }
+
+            foreach (var (property, total) in columns)
+            {
+                sum.GetValue(property, items).Should().Be(total);
+            }
+        }
     }
 }

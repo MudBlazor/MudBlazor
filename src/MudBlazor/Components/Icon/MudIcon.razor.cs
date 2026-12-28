@@ -19,7 +19,7 @@ namespace MudBlazor
             new CssBuilder("mud-icon-root")
                 .AddClass("mud-icon-default", Color == Color.Default && !Disabled)
                 .AddClass("mud-svg-icon", !string.IsNullOrEmpty(Icon) && Icon.Trim().StartsWith("<"))
-                .AddClass($"mud-{Color.ToStringFast(true)}-text", Color != Color.Default && Color != Color.Inherit && !Disabled)
+                .AddClass(Color != Color.Default && Color != Color.Inherit && !Disabled, $"mud-{Color.ToStringFast(true)}-text")
                 .AddClass($"mud-icon-size-{Size.ToStringFast(true)}")
                 .AddClass(Class)
                 .Build();

@@ -12,7 +12,7 @@
     var series = _series.Where(x => x.Visible).ToList();
 }
 
-<svg @ref="_elementReference" @attributes="UserAttributes" class="mud-chart-heat mud-ltr" 
+<svg @ref="_elementReference" @attributes="UserAttributesOrNull" class="mud-chart-heat mud-ltr"
      width="@(MatchBoundsToSize ? "100%" : Width)" height="@Height" 
      viewBox="0 0 @_boundWidth.ToStr() @_boundHeight.ToStr()"
      style="@HoveredStylename">

@@ -4,6 +4,7 @@
 
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using MudBlazor.Docs.Components;
 using MudBlazor.Docs.Models;
 using NUnit.Framework;
@@ -16,6 +17,12 @@ namespace MudBlazor.UnitTests.Docs.Documentation;
 [TestFixture]
 public sealed class ApiMemberTableTests : BunitTest
 {
+    public override void Setup()
+    {
+        base.Setup();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+    }
+
     /// <summary>
     /// Renders the empty-state message for a missing type.
     /// </summary>

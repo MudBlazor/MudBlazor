@@ -4,6 +4,7 @@
 
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -20,6 +21,54 @@ namespace MudBlazor.UnitTests.Docs.Components;
 [TestFixture]
 public sealed class DocsPageHeaderTitleTests : BunitTest
 {
+    /// <summary>
+    /// Normalizes static routes while preserving case-sensitive announcement IDs.
+    /// </summary>
+    [TestCase("/Mud/Announcements/Announcement_v9_GA/?ref=docs#details", "https://mudblazor.com/mud/announcements/Announcement_v9_GA")]
+    [TestCase("/components/button?utm_source=docs#loading", "https://mudblazor.com/components/button")]
+    [TestCase("/Components/Button/", "https://mudblazor.com/components/button")]
+    [TestCase("/", "https://mudblazor.com/")]
+    public void CanonicalUrlNormalizesCasingTrailingSlashQueryAndFragment(string requestPath, string expectedCanonical)
+    {
+        RegisterDocsPageServices();
+        Context.Services.GetRequiredService<NavigationManager>().NavigateTo(requestPath);
+        var headOutlet = Context.Render<HeadOutlet>();
+
+        Context.Render<DocsPage>(page => page.AddChildContent<DocsPageHeader>(parameters => parameters
+            .Add(x => x.Title, "Button")));
+
+        headOutlet.Find("link[rel='canonical']").GetAttribute("href").Should().Be(expectedCanonical);
+        headOutlet.Find("meta[property='og:url']").GetAttribute("content").Should().Be(expectedCanonical);
+    }
+
+    /// <summary>
+    /// Uses the sitemap route when it identifies the same type, otherwise keeps the qualified name.
+    /// </summary>
+    [TestCase("/api/Position", "Position", "https://mudblazor.com/api/MudBlazor.Position/")]
+    [TestCase("/api/Snackbar", "Snackbar", "https://mudblazor.com/api/MudBlazor.Snackbar/")]
+    [TestCase("/api/snackbar", "snackbar", "https://mudblazor.com/api/mudsnackbarprovider")]
+    [TestCase("/api/MudDataGrid", "MudDataGrid", "https://mudblazor.com/api/muddatagrid")]
+    [TestCase("/api/MudDataGrid%601", "MudDataGrid`1", "https://mudblazor.com/api/muddatagrid")]
+    [TestCase("/api/MudDataGrid`1", "MudDataGrid`1", "https://mudblazor.com/api/muddatagrid")]
+    [TestCase("/api/DialogParameters%601", "DialogParameters`1", "https://mudblazor.com/api/dialogparameters%601")]
+    [TestCase("/api/DialogParameters`1", "DialogParameters`1", "https://mudblazor.com/api/dialogparameters%601")]
+    [TestCase("/api/TableContext", "TableContext", "https://mudblazor.com/api/tablecontext")]
+    [TestCase("/api/TableContext%601", "TableContext`1", "https://mudblazor.com/api/tablecontext%601")]
+    public void ApiCanonicalUrlIdentifiesTheDocumentedType(string requestPath, string component, string expectedCanonical)
+    {
+        RegisterDocsPageServices();
+        Context.Services.GetRequiredService<NavigationManager>().NavigateTo(requestPath);
+        var headOutlet = Context.Render<HeadOutlet>();
+
+        Context.Render<DocsPage>(page => page.AddChildContent<DocsPageHeader>(parameters => parameters
+            .Add(x => x.Title, component)
+            .Add(x => x.IsApi, true)
+            .Add(x => x.Component, component)));
+
+        headOutlet.Find("link[rel='canonical']").GetAttribute("href").Should().Be(expectedCanonical);
+        headOutlet.Find("meta[property='og:url']").GetAttribute("content").Should().Be(expectedCanonical);
+    }
+
     /// <summary>
     /// Verifies that component pages include Blazor and Component in the page title and render the header title as an h1 element.
     /// </summary>
@@ -84,6 +133,20 @@ public sealed class DocsPageHeaderTitleTests : BunitTest
             .Add(x => x.Title, "Installation")));
 
         headOutlet.Find("meta[property='og:title']").GetAttribute("content").Should().Be("Installation - MudBlazor");
+    }
+
+    [TestCase(null, "h5")]
+    [TestCase("h2", "h2")]
+    public void SectionTitleKeepsTypographyAndAnchor(string tag, string expectedTag)
+    {
+        RegisterDocsPageServices();
+
+        var page = Context.Render<DocsPage>(p => p.AddChildContent<DocsPageSection>(section =>
+            section.AddChildContent<SectionHeader>(header => header
+                .Add(x => x.Title, "Where to ask")
+                .Add(x => x.TitleTag, tag))));
+
+        page.Find($"#where-to-ask {expectedTag}.mud-typography-h5").TextContent.Trim().Should().Be("Where to ask");
     }
 
     /// <summary>

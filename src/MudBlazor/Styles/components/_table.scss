@@ -67,6 +67,24 @@
   align-items: center;
   flex-direction: inherit;
   justify-content: flex-start;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: inherit;
+  text-transform: inherit;
+  vertical-align: baseline;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+
+    .mud-table-sort-label-icon {
+      opacity: 1;
+    }
+  }
 
   &.mud-table-sort-label-full-width {
     width: 100%;

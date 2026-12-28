@@ -1,0 +1,64 @@
+@using MudBlazor.Charts
+
+@namespace MudBlazor.Docs.Examples
+
+<MudChart T="double" ChartType="ChartType.Line" ChartSeries="@_series" ChartLabels="@_xAxisLabels"
+          ChartOptions="@_options" @bind-SelectedIndex="_index" MatchBoundsToSize="@_matchBoundsToSize"
+          Width="100%" Height="300px" />
+
+<MudGrid Class="mt-4" Spacing="2">
+    <MudItem xs="12" sm="6" Class="d-flex align-center">
+        <MudText Typo="Typo.body2">Selected series: @(_index < 0 ? "None" : _series[_index].Name)</MudText>
+    </MudItem>
+    <MudItem xs="12" sm="6">
+        <MudCheckBox @bind-Value="_matchBoundsToSize" Color="Color.Primary" Label="MatchBoundsToSize" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudCheckBox T="bool" ValueChanged="@(v => _options.SeriesDisplayOverrides[_series[0]].LineDisplayType = v ? LineDisplayType.Area : LineDisplayType.Line)"
+                     Color="Color.Primary" Label="Fossil as area" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudCheckBox T="bool" ValueChanged="@(v => _options.SeriesDisplayOverrides[_series[1]].LineDisplayType = v ? LineDisplayType.Area : LineDisplayType.Line)"
+                     Color="Color.Primary" Label="Renewable as area" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudCheckBox @bind-Value="_options.ShowDataMarkers" Color="Color.Primary" Label="Show data markers" />
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSlider @bind-Value="_options.LineStrokeWidth" Min="1" Max="8">Line width: @_options.LineStrokeWidth</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSlider @bind-Value="_options.XAxisLabelRotation" Min="0" Max="90" Step="15">Label rotation: @($"{_options.XAxisLabelRotation}°")</MudSlider>
+    </MudItem>
+    <MudItem xs="12" sm="4">
+        <MudSlider @bind-Value="_options.XAxisLabelInterval" Min="1" Max="4">Label interval: @_options.XAxisLabelInterval</MudSlider>
+    </MudItem>
+</MudGrid>
+
+@code {
+    private int _index = -1;
+    private bool _matchBoundsToSize;
+
+    private readonly LineChartOptions _options = new()
+    {
+        XAxisTitle = "Month",
+        YAxisTitle = "Output (GWh)",
+    };
+
+    private readonly List<ChartSeries<double>> _series =
+    [
+        new() { Name = "Fossil", Data = new double[] { 90, 79, 72, 69, 62, 62, 55, 65, 70 } },
+        new() { Name = "Renewable", Data = new double[] { 10, 41, 35, 51, 49, 62, 69, 91, 118 } },
+    ];
+
+    private readonly string[] _xAxisLabels = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep"];
+
+    protected override void OnInitialized()
+    {
+        _options.SeriesDisplayOverrides = new Dictionary<IChartSeries, SeriesDisplayOverride>
+        {
+            [_series[0]] = new SeriesDisplayOverride(),
+            [_series[1]] = new SeriesDisplayOverride(),
+        };
+    }
+}

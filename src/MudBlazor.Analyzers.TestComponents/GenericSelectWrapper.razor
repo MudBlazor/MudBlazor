@@ -1,0 +1,16 @@
+@typeparam TItem
+@using MudBlazor
+
+<MudSelect T="TItem">
+    <MudSelectItem T="TItem" Value="DefaultItem">Default</MudSelectItem>
+    <MudSelectItem Value="1">Concrete</MudSelectItem>
+    @ChildContent
+</MudSelect>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    [Parameter]
+    public TItem? DefaultItem { get; set; }
+}

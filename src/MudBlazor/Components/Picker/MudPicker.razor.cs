@@ -90,12 +90,12 @@ namespace MudBlazor
         /// <remarks>
         /// Follows the APG date picker combobox: the input says that a dialog pops up, whether it is open, and which element it is.
         /// </remarks>
-        private protected Dictionary<string, object?> GetInputUserAttributes()
+        private protected Dictionary<string, object?>? GetInputUserAttributes()
         {
             // aria-haspopup has to match the popup's role, and the popup only has one when it has a name.
             if (GetPopupRole() is null)
             {
-                return UserAttributes;
+                return UserAttributesOrNull;
             }
 
             var attributes = new Dictionary<string, object?>(UserAttributes, StringComparer.OrdinalIgnoreCase);
@@ -122,7 +122,7 @@ namespace MudBlazor
                 .AddClass("mud-picker-inline", PickerVariant != PickerVariant.Static)
                 .AddClass("mud-picker-static", PickerVariant == PickerVariant.Static)
                 .AddClass("mud-rounded", PickerVariant == PickerVariant.Static && !_pickerSquare)
-                .AddClass($"mud-elevation-{Elevation ?? 0}", PickerVariant != PickerVariant.Inline)
+                .AddClass(PickerVariant != PickerVariant.Inline, $"mud-elevation-{Elevation ?? 0}")
                 .AddClass("mud-picker-input-button", !Editable && PickerVariant != PickerVariant.Static)
                 .AddClass("mud-picker-input-text", Editable && PickerVariant != PickerVariant.Static)
                 .AddClass("mud-disabled", GetDisabledState())
@@ -151,19 +151,20 @@ namespace MudBlazor
         /// <summary>
         /// The caller's attributes for the inline popup's paper, without the <c>id</c> that the input already carries.
         /// </summary>
-        private Dictionary<string, object?> GetInlinePaperUserAttributes()
+        private Dictionary<string, object?>? GetInlinePaperUserAttributes()
         {
             // An id has to be unique in the document, and the input renders while the popup is open.
-            if (!UserAttributes.Keys.Any(key => string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)))
+            if (UserAttributesOrNull is null || !UserAttributes.Keys.Any(key => string.Equals(key, "id", StringComparison.OrdinalIgnoreCase)))
             {
-                return UserAttributes;
+                return UserAttributesOrNull;
             }
 
-            var attributes = new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
+            Dictionary<string, object?>? attributes = null;
             foreach (var (key, value) in UserAttributes)
             {
                 if (!string.Equals(key, "id", StringComparison.OrdinalIgnoreCase))
                 {
+                    attributes ??= new Dictionary<string, object?>(StringComparer.OrdinalIgnoreCase);
                     attributes[key] = value;
                 }
             }
@@ -529,6 +530,10 @@ namespace MudBlazor
         /// <summary>
         /// The currently selected value, as a string.
         /// </summary>
+        /// <remarks>
+        /// Prefer binding the picker's typed value parameter (such as <c>Date</c>, <c>DateRange</c>, <c>Time</c>, or <c>Value</c>) as the single source of truth.
+        /// Avoid setting <see cref="Text"/> alongside the typed value parameter on the same picker, as supplying both can leave the displayed text out of sync with the value.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Data)]
         public virtual string? Text

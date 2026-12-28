@@ -140,15 +140,16 @@
         <DocsPageSection>
             <SectionHeader Title="Theme Variables">
                 <Description>
-                    MudBlazor's stylesheet reads colors, typography, shadows, spacing, and z-indexes from CSS variables such as <CodeInline>--mud-palette-primary</CodeInline>.
+                    MudBlazor's stylesheet reads colors, typography, shadows, layout sizes, and z-indexes from CSS variables such as <CodeInline>--mud-palette-primary</CodeInline>.
                     The stylesheet does not define them itself, so your app has to provide them in one of two ways.
                     <MudAlert Class="mt-4" Severity="Severity.Warning">
                         A strict Content Security Policy can block the inline <CodeInline>&lt;style&gt;</CodeInline> block that <CodeInline>&lt;MudThemeProvider /&gt;</CodeInline> renders, leaving components without colors or typography.
                         If your policy doesn't allow inline <CodeInline>&lt;style&gt;</CodeInline> elements, use the static CSS option.
+                        Components also set inline <CodeInline>style</CodeInline> attributes, so with either option the policy must allow those, for example with <CodeInline>style-src-attr 'unsafe-inline'</CodeInline>.
                     </MudAlert>
                     <MudAlert Class="mt-4" Severity="Severity.Info">
                         Without <CodeInline>&lt;MudThemeProvider /&gt;</CodeInline> there is no C# theme state: <CodeInline>IsDarkMode</CodeInline>, <CodeInline>Theme</CodeInline>, and <CodeInline>CurrentPalette</CodeInline> are unavailable, and new variables added in a MudBlazor update must be copied into your file by hand.
-                        All other providers, such as <CodeInline>&lt;MudPopoverProvider /&gt;</CodeInline>, are still required.
+                        Keep the other providers from <b>Add Components</b>.
                     </MudAlert>
                 </Description>
             </SectionHeader>

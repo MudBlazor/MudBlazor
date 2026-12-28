@@ -5,13 +5,30 @@
 <DocsPage>
     <DocsPageHeader Title="Chart Options" Component="@nameof(ChartOptions)" />
     <DocsPageContent>
+
         <DocsPageSection>
-            <SectionHeader>
-                <Description></Description>
+            <SectionHeader Title="Shared chart options">
+                <Description>
+                    Pass a <CodeInline>ChartOptions</CodeInline> instance to configure settings common to every chart type, including <CodeInline>ChartPalette</CodeInline>, <CodeInline>ShowLegend</CodeInline>, <CodeInline>ShowToolTips</CodeInline>, <CodeInline>TooltipTitleFormat</CodeInline>, and <CodeInline>TooltipSubtitleFormat</CodeInline>.
+                    <CodeInline>ChartOptions</CodeInline> implicitly converts to any chart-specific options type.
+                </Description>
             </SectionHeader>
-            <SectionContent ShowCode="false" Code="@nameof(BarExample1)">
-                
+            <SectionContent Code="@nameof(ChartOptionsBasicExample)" Block="true" ShowCode="false">
+                <ChartOptionsBasicExample />
             </SectionContent>
         </DocsPageSection>
+
+        <DocsPageSection>
+            <SectionHeader Title="Chart-specific options">
+                <Description>
+                    For axis formatting, grid lines, interpolation, or chart-specific layout controls, use the dedicated options class for your chart type (such as <CodeInline>BarChartOptions</CodeInline>, <CodeInline>LineChartOptions</CodeInline>, <CodeInline>TimeSeriesChartOptions</CodeInline>, <CodeInline>ScatterPlotChartOptions</CodeInline>, <CodeInline>DonutChartOptions</CodeInline>, <CodeInline>RadarChartOptions</CodeInline>, <CodeInline>RoseChartOptions</CodeInline>, <CodeInline>HeatMapChartOptions</CodeInline>, or <CodeInline>SankeyChartOptions</CodeInline>).
+                    Axis charts also support <CodeInline>{{Y_AXIS_VALUE}}</CodeInline> in tooltip templates so tooltips match your <CodeInline>YAxisFormat</CodeInline> or <CodeInline>YAxisToStringFunc</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(ChartOptionsSpecificExample)" ShowCode="false" Block="true">
+                <ChartOptionsSpecificExample />
+            </SectionContent>
+        </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>

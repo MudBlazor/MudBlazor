@@ -312,14 +312,19 @@ namespace MudBlazor
 
         protected override bool HasValue(DateTime? value) => value is not null;
 
+        /// <summary>
+        /// The date the user picked first while a new range is being selected, or <c>null</c> when no selection is waiting for an end date.
+        /// </summary>
+        protected DateTime? PendingStartDate => _secondDate is null ? _firstDate : null;
+
         protected override bool IsDayDisabled(DateTime date)
         {
-            if (_firstDate is null || _secondDate is not null)
+            if (PendingStartDate is not { } startDate)
             {
                 return base.IsDayDisabled(date);
             }
 
-            return base.IsDayDisabled(date) || !IsWithinValidSpan(date.Date, _firstDate.Value.Date);
+            return base.IsDayDisabled(date) || !IsWithinValidSpan(date.Date, startDate.Date);
         }
 
         private bool IsWithinValidSpan(DateTime date, DateTime firstDate)
@@ -411,7 +416,7 @@ namespace MudBlazor
 
         internal override void OnDateLimitsChanged() => RecalculateValidDays();
 
-        internal override bool IsRangeSelectionPending => _firstDate is not null && _secondDate is null;
+        internal override bool IsRangeSelectionPending => PendingStartDate is not null;
 
         private DateRange? ParseDateRangeValue(string? value)
         {
@@ -489,7 +494,7 @@ namespace MudBlazor
                 return b
                     .AddClass("mud-range")
                     .AddClass("mud-range-between")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 
@@ -532,7 +537,7 @@ namespace MudBlazor
                     .AddClass("mud-range-selection")
                     .AddClass("mud-range-selection-before", day < firstDate.Date)
                     .AddClass($"mud-range-selection-{Color.ToStringFast(true)}")
-                    .AddClass($"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}", day == today)
+                    .AddClass(day == today, $"mud-current mud-{Color.ToStringFast(true)}-text mud-button-outlined mud-button-outlined-{Color.ToStringFast(true)}")
                     .Build();
             }
 

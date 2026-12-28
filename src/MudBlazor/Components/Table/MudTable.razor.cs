@@ -707,7 +707,6 @@ namespace MudBlazor
             if (!ReferenceEquals(_editingItem, item))
             {
                 _editingItem = item;
-                _editFinished = new();
                 if (item is null)
                 {
                     _currentRenderFilteredItemsCached = false;
@@ -968,6 +967,7 @@ namespace MudBlazor
         protected override void OnAfterRender(bool firstRender)
         {
             base.OnAfterRender(firstRender);
+            Context.RefreshSortAfterRemoval();
             if (!firstRender)
             {
                 Context?.PagerStateHasChanged?.Invoke();

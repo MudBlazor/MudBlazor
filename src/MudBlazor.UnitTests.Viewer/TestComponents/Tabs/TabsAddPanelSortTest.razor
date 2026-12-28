@@ -1,0 +1,24 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs @ref="_tabs" SortDirection="SortDirection.Ascending">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="add-tab-a" OnClick="AddTabA">Add tab A</MudButton>
+
+@code {
+    private readonly List<string> _names = new() { "B", "C" };
+    private MudTabs? _tabs;
+
+    private void AddTabA()
+    {
+        if (!_names.Contains("A"))
+        {
+            _names.Add("A");
+        }
+    }
+}

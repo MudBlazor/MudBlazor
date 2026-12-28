@@ -97,9 +97,20 @@ public partial class ApiMemberTable
     /// <returns></returns>
     public Task<TableData<DocumentedMember>> GetData(TableState state, CancellationToken token)
     {
+        var results = GetMembers(state);
+        return Task.FromResult(new TableData<DocumentedMember>
+        {
+            Items = results,
+            TotalItems = results.Count,
+        });
+    }
+
+    // Static rendering skips the after-render callback that loads ServerData.
+    private List<DocumentedMember> GetMembers(TableState state)
+    {
         if (Type == null || Mode == ApiMemberTableMode.None)
         {
-            return Task.FromResult(new TableData<DocumentedMember>() { Items = [] });
+            return [];
         }
 
         // Get members for the desired mode
@@ -172,15 +183,7 @@ public partial class ApiMemberTable
             };
         }
 
-        // Make the final results
-        var results = members.ToList();
-
-        // What categories are selected?
-        return Task.FromResult(new TableData<DocumentedMember>()
-        {
-            Items = results,
-            TotalItems = results.Count,
-        });
+        return members.ToList();
     }
 
     /// <summary>

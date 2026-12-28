@@ -73,6 +73,31 @@ namespace MudBlazor.UnitTests.Components
             directions.Should().Equal(SwipeDirection.RightToLeft, SwipeDirection.LeftToRight);
         }
 
+        /// <summary>
+        /// Moving the pointer over a swipe area without a swipe in progress does not render the area, while a swipe still renders it and raises OnSwipeMove.
+        /// </summary>
+        [Test]
+        public async Task PointerMove_WithoutSwipe_DoesNotRenderArea()
+        {
+            var moves = 0;
+            var comp = Context.Render<MudSwipeArea>(parameters => parameters
+                .Add(p => p.OnSwipeMove, (MultiDimensionSwipeEventArgs _) => moves++)
+                .AddChildContent("<span>content</span>"));
+            var renders = comp.RenderCount;
+
+            await comp.Find(".mud-swipearea").PointerMoveAsync(new PointerEventArgs { ClientX = 10, ClientY = 10 });
+
+            comp.RenderCount.Should().Be(renders);
+            moves.Should().Be(0);
+
+            await comp.Find(".mud-swipearea").PointerDownAsync(new PointerEventArgs { ClientX = 10, ClientY = 10 });
+            renders = comp.RenderCount;
+            await comp.Find(".mud-swipearea").PointerMoveAsync(new PointerEventArgs { ClientX = 40, ClientY = 10 });
+
+            moves.Should().Be(1);
+            comp.RenderCount.Should().BeGreaterThan(renders);
+        }
+
         [Test]
         public void Swipe_PreventDefault_SetTrue()
         {

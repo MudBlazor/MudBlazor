@@ -1,43 +1,40 @@
 ﻿@page "/components/hotkey"
 
 <DocsPage>
-    <DocsPageHeader Title="Hotkey" Component="@nameof(MudHotkey)"/>
-    <DocsPageSection>
-        <SectionHeader Title="Usage">
-            <Description>
-                There are 2 general usages: Render child components and/or use the
-                <CodeInline>OnHotkeyPressed</CodeInline>
-                event.
-                <br/>
-                <MudAlert Severity="Severity.Info">If you want a global hotkey, add the
-                    <CodeInline>MudHotkey</CodeInline>
-                    to your
-                    <CodeInline>MainLayout.razor</CodeInline>
-                    .
-                </MudAlert>
-            </Description>
-        </SectionHeader>
-        <SectionSubGroups>
-            <DocsPageSection>
-                <SectionHeader Title="Child content"/>
-                <SectionContent Code="@nameof(HotkeyExampleChildContent)">
-                    <HotkeyExampleChildContent/>
-                </SectionContent>
-            </DocsPageSection>
-            <DocsPageSection>
-                <SectionHeader Title="Event callback">
-                    <Description>
-                        The handler receives a <CodeInline>HotkeyEventArgs</CodeInline> identifying the
-                        <CodeInline>Key</CodeInline> and <CodeInline>KeyModifiers</CodeInline> that triggered it,
-                        plus the <CodeInline>MudHotkey</CodeInline> that raised it via <CodeInline>Sender</CodeInline>,
-                        so several hotkeys can share a single handler. Handlers that don't need it can stay
-                        parameterless.
-                    </Description>
-                </SectionHeader>
-                <SectionContent Code="@nameof(HotkeyExampleEventCallback)">
-                    <HotkeyExampleEventCallback/>
-                </SectionContent>
-            </DocsPageSection>
-        </SectionSubGroups>
-    </DocsPageSection>
+    <DocsPageHeader Title="Hotkey" Component="@nameof(MudHotkey)" />
+    <DocsPageContent>
+
+        <DocsPageSection>
+            <SectionHeader Title="Usage">
+                <Description>
+                    Register keyboard shortcuts to toggle child content or invoke an <CodeInline>OnHotkeyPressed</CodeInline> callback.
+                    Place <CodeInline>MudHotkey</CodeInline> in <CodeInline>MainLayout.razor</CodeInline> for application-wide shortcuts.
+                </Description>
+            </SectionHeader>
+            <SectionSubGroups>
+                <DocsPageSection>
+                    <SectionHeader Title="Child content">
+                        <Description>
+                            Reveal child content when the shortcut is pressed. Set <CodeInline>HideChildContentOnRepress="true"</CodeInline> to toggle visibility on repeated presses.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(HotkeyExampleChildContent)">
+                        <HotkeyExampleChildContent />
+                    </SectionContent>
+                </DocsPageSection>
+
+                <DocsPageSection>
+                    <SectionHeader Title="Event callback">
+                        <Description>
+                            Use <CodeInline>OnHotkeyPressed</CodeInline> to run logic when a shortcut fires. The <CodeInline>HotkeyEventArgs</CodeInline> parameter provides <CodeInline>Key</CodeInline>, <CodeInline>KeyModifiers</CodeInline>, and <CodeInline>Sender</CodeInline>, allowing multiple hotkeys to share one handler.
+                        </Description>
+                    </SectionHeader>
+                    <SectionContent Code="@nameof(HotkeyExampleEventCallback)" ShowCode="false">
+                        <HotkeyExampleEventCallback />
+                    </SectionContent>
+                </DocsPageSection>
+            </SectionSubGroups>
+        </DocsPageSection>
+
+    </DocsPageContent>
 </DocsPage>

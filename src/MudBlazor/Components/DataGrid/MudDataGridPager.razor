@@ -4,7 +4,7 @@
 @using MudBlazor.Resources
 @inject InternalMudLocalizer Localizer
 
-<MudToolBar @attributes="UserAttributes" Class="@Classname" Style="@Style">
+<MudToolBar @attributes="UserAttributesOrNull" Class="@Classname" Style="@Style">
     <div class="mud-table-pagination-spacer"></div>
     @if (PageSizeSelector)
     {

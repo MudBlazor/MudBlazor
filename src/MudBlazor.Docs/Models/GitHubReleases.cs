@@ -64,6 +64,9 @@ public class GitHubReleases
     [JsonPropertyName("body")]
     public string Body { get; set; }
 
+    [JsonPropertyName("body_html")]
+    public string BodyHtml { get; set; }
+
     public class GitHubAuthor
     {
         [JsonPropertyName("login")]

@@ -33,6 +33,7 @@ namespace MudBlazor
         private bool _collectionOpen;
         private readonly string _id = Identifier.Create();
         private ThrottleDispatcher? _throttleDispatcher;
+        private EventCallback<PointerEventArgs>? _pointerMoveCallback;
         private readonly ParameterState<bool> _alphaState;
         private readonly ParameterState<string?> _textState;
         private readonly ParameterState<MudColor?> _valueState;
@@ -617,21 +618,28 @@ namespace MudBlazor
             return HandleColorOverlayClickedAsync();
         }
 
+        private EventCallback<PointerEventArgs> PointerMoveCallback => _pointerMoveCallback ??= CreatePointerMoveCallback();
+
+        private EventCallback<PointerEventArgs> CreatePointerMoveCallback()
+        {
+            // Keep Blazor's normal rendering during a drag, but skip it for idle pointer moves.
+            var drag = EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync);
+            return EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<PointerEventArgs>(
+                e => e.Buttons == 1 && DragEffect && !GetReadOnlyState() ? drag.InvokeAsync(e) : Task.CompletedTask));
+        }
+
         private async Task OnPointerMoveAsync(PointerEventArgs e)
         {
-            if (e.Buttons == 1 && DragEffect && !GetReadOnlyState())
-            {
-                SetSelectorBasedOnPointerEvents(e, true);
+            SetSelectorBasedOnPointerEvents(e, true);
 
-                if (_throttleDispatcher is null)
-                {
-                    // Update instantly because debounce is not enabled.
-                    await UpdateColorBaseOnSelectionAsync();
-                }
-                else
-                {
-                    await _throttleDispatcher.ThrottleAsync(() => InvokeAsync(UpdateColorBaseOnSelectionAsync));
-                }
+            if (_throttleDispatcher is null)
+            {
+                // Update instantly because debounce is not enabled.
+                await UpdateColorBaseOnSelectionAsync();
+            }
+            else
+            {
+                await _throttleDispatcher.ThrottleAsync(() => InvokeAsync(UpdateColorBaseOnSelectionAsync));
             }
         }
 

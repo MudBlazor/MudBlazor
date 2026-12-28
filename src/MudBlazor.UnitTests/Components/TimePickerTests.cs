@@ -525,6 +525,31 @@ namespace MudBlazor.UnitTests.Components
             await contextMenu.Should().NotThrowAsync();
         }
 
+        /// <summary>
+        /// The clock numbers render as plain elements with the classes and transform a MudText gave them, so no text component renders per number.
+        /// </summary>
+        [Test]
+        public void StaticClock_RendersNumbersWithoutTextComponents()
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.Time, new TimeSpan(14, 25, 0)));
+
+            comp.FindComponents<MudText>().Select(text => text.Instance.Class ?? string.Empty).Should().NotContain(c => c.Contains("mud-clock-number"));
+
+            var numbers = comp.FindAll(".mud-clock-number");
+            numbers.Should().HaveCount(36);
+            numbers.Should().AllSatisfy(number =>
+            {
+                number.TagName.Should().Be("P");
+                number.GetAttribute("style").Should().StartWith("transform: translate(");
+            });
+            numbers.Single(n => n.TextContent == "14").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number mud-theme-primary");
+            numbers.Single(n => n.TextContent == "13").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
+            numbers.Single(n => n.TextContent == "02").ClassName.Should().Be("mud-typography mud-typography-body2 mud-clock-number");
+            numbers.Single(n => n.TextContent == "25").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
+        }
+
         [Test]
         public async Task StaticReadOnly_ShouldNotChangeTime()
         {

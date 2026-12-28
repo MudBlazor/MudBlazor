@@ -19,7 +19,7 @@ public partial class MudAppBar : MudComponentBase
             .AddClass($"mud-appbar-fixed-top", Fixed && !Bottom)
             .AddClass($"mud-appbar-fixed-bottom", Fixed && Bottom)
             .AddClass($"mud-elevation-{Elevation}")
-            .AddClass($"mud-theme-{Color.ToStringFast(true)}", Color != Color.Default)
+            .AddClass(Color != Color.Default, $"mud-theme-{Color.ToStringFast(true)}")
             .AddClass(Class)
             .Build();
 

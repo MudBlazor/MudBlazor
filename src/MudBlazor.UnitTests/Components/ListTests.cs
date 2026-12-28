@@ -110,6 +110,46 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task ListItem_DisposedDuringIdChange_DoesNotSubscribeToNewId()
+        {
+            var disconnect = Context.JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
+            var service = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            var attributes = new Dictionary<string, object?> { ["id"] = "first" };
+            var item = Context.Render<MudListItem<string>>(p => p.Add(x => x.UserAttributes, attributes));
+            service.ObserversCount.Should().Be(1);
+
+            await item.InvokeAsync(async () =>
+            {
+                // Hold the after-render task so the assertion runs after the ID change resumes.
+                attributes["id"] = "second";
+                var changing = ((IHandleAfterRender)item.Instance).OnAfterRenderAsync();
+                service.ObserversCount.Should().Be(0);
+                item.Instance.Dispose();
+                disconnect.SetVoidResult();
+                await changing;
+            });
+
+            service.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A list item removed while its key subscribe is still connecting leaves no subscription behind (#13855).
+        /// </summary>
+        [Test]
+        public async Task ListItem_DisposedWhileSubscribing_RemovesKeySubscription()
+        {
+            var connect = Context.JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
+            var keyInterceptorService = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            Context.Render<MudListItem<string>>();
+
+            keyInterceptorService.ObserversCount.Should().Be(1);
+            await Context.DisposeComponentsAsync();
+            connect.SetVoidResult();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
         public async Task ListItem_RendersText_AndSecondaryText()
         {
             var comp = Context.Render<MudList<string>>(builder => builder
@@ -474,16 +514,90 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
-        public void ListItem_ChildContent_OverridesTextAndSecondaryText()
+        public async Task ListItem_ChildContent_OverridesText_ButSecondaryTextRendersAsSibling()
         {
             var comp = Context.Render<MudList<string>>(builder => builder
                 .AddChildContent<MudListItem<string>>(item => item
                     .Add(x => x.Text, "ignored-text")
-                    .Add(x => x.SecondaryText, "ignored-secondary")
+                    .Add(x => x.SecondaryText, "kept-secondary")
                     .AddChildContent("<span class=\"custom-content\">Custom</span>")));
 
+            var listItem = comp.FindComponent<MudListItem<string>>();
+
             comp.Find("span.custom-content").TextContent.Should().Be("Custom");
-            comp.Markup.Should().NotContain("ignored");
+            comp.Markup.Should().NotContain("ignored-text");
+
+            var textContainer = comp.Find("div.mud-list-item-text");
+            textContainer.Children.Should().HaveCount(2);
+            textContainer.Children[0].TagName.Should().Be("P");
+            textContainer.Children[0].QuerySelector("p").Should().BeNull("secondary text must not be nested inside the primary paragraph");
+            textContainer.Children[1].TagName.Should().Be("P");
+            textContainer.Children[1].ClassList.Should().Contain("mud-list-item-secondary-text");
+            textContainer.Children[1].TextContent.Should().Contain("kept-secondary");
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SecondaryText, "updated-secondary"));
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("updated-secondary");
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.SecondaryText, null));
+            comp.FindAll(".mud-list-item-secondary-text").Should().BeEmpty();
+
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment?)null)
+                .Add(x => x.SecondaryText, "restored-secondary"));
+            comp.Find("div.mud-list-item-text > p:first-child").TextContent.Should().Contain("ignored-text");
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("restored-secondary");
+        }
+
+        [Test]
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public async Task ListItem_SecondaryTextWithoutPrimaryText_ReservesPrimaryLineAndHandlesTransitions(string? initialText)
+        {
+            var comp = Context.Render<MudList<int>>(builder => builder
+                .AddChildContent<MudListItem<int>>(item => item
+                    .Add(x => x.Value, 8)
+                    .Add(x => x.Text, initialText)
+                    .Add(x => x.SecondaryText, "Single line")));
+
+            var listItem = comp.FindComponent<MudListItem<int>>();
+
+            var textContainer = comp.Find("div.mud-list-item-text");
+            textContainer.Children.Should().HaveCount(2);
+            textContainer.Children[0].TagName.Should().Be("P");
+            textContainer.Children[0].QuerySelector("br").Should().NotBeNull("empty or whitespace primary text must reserve the primary line when SecondaryText is set");
+            textContainer.Children[0].QuerySelector("p").Should().BeNull();
+            textContainer.Children[1].TagName.Should().Be("P");
+            textContainer.Children[1].ClassList.Should().Contain("mud-list-item-secondary-text");
+            textContainer.Children[1].TextContent.Should().Contain("Single line");
+
+            // Supplying primary Text removes the placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Text, "Primary"));
+            comp.Find("div.mud-list-item-text > p:first-child").TextContent.Should().Contain("Primary");
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("Single line");
+
+            // Clearing Text back to empty restores the placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Text, string.Empty));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().NotBeNull();
+
+            // Supplying ChildContent renders ChildContent without a placeholder <br />
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .AddChildContent("<span>Custom</span>"));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.Find("div.mud-list-item-text > p.mud-list-item-secondary-text").TextContent.Should().Contain("Single line");
+
+            // Clearing ChildContent and SecondaryText removes both the placeholder <br /> and secondary paragraph
+            await listItem.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.ChildContent, (RenderFragment?)null)
+                .Add(x => x.SecondaryText, null));
+            comp.Find("div.mud-list-item-text > p:first-child").QuerySelector("br").Should().BeNull();
+            comp.FindAll(".mud-list-item-secondary-text").Should().BeEmpty();
         }
 
         [Test]

@@ -81,7 +81,7 @@ namespace MudBlazor
                 .AddClass($"mud-drawer--initial", _initial)
                 .AddClass($"mud-drawer-{NormalizedBreakpoint.ToStringFast(true)}")
                 .AddClass($"mud-drawer-clipped-{ClipMode.ToStringFast(true)}")
-                .AddClass($"mud-theme-{Color.ToStringFast(true)}", Color != Color.Default)
+                .AddClass(Color != Color.Default, $"mud-theme-{Color.ToStringFast(true)}")
                 .AddClass($"mud-elevation-{Elevation}")
                 .AddClass($"mud-drawer-{EffectiveVariant.ToStringFast(true)}")
                 .AddClass(Class)

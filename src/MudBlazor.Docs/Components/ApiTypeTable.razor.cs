@@ -48,7 +48,26 @@ public partial class ApiTypeTable
     /// <returns></returns>
     public Task<TableData<DocumentedType>> GetData(TableState state, CancellationToken token)
     {
-        // Get properties which are in the selected categories
+        var types = GetTypes(state);
+        // Get the total count
+        var count = types.Count();
+
+        // Make the final results
+        var results = types
+            .Skip(state.Page * state.PageSize)
+            .Take(state.PageSize)
+            .ToList();
+
+        return Task.FromResult(new TableData<DocumentedType>()
+        {
+            Items = results,
+            TotalItems = count,
+        });
+    }
+
+    // Supply all matches during static rendering so the pager can count and slice them.
+    private IQueryable<DocumentedType> GetTypes(TableState state)
+    {
         var types = ApiDocumentation.Types.Values.ToList().AsQueryable();
 
         // Are we filtering by base types?
@@ -66,27 +85,11 @@ public partial class ApiTypeTable
         }
 
         // ... then by sort column
-        types = state.SortLabel switch
+        return state.SortLabel switch
         {
             "Name" => state.SortDirection == SortDirection.Ascending ? types.OrderBy(type => type.Name) : types.OrderByDescending(type => type.Name),
             "Description" => state.SortDirection == SortDirection.Ascending ? types.OrderBy(type => type.Summary) : types.OrderByDescending(type => type.Summary),
             _ => state.SortDirection == SortDirection.Ascending ? types.OrderBy(type => type.Name) : types.OrderByDescending(type => type.Name),
         };
-
-        // Get the total count
-        var count = types.Count();
-
-        // Make the final results
-        var results = types
-            .Skip(state.Page * state.PageSize)
-            .Take(state.PageSize)
-            .ToList();
-
-        // What categories are selected?
-        return Task.FromResult(new TableData<DocumentedType>()
-        {
-            Items = results,
-            TotalItems = count,
-        });
     }
 }

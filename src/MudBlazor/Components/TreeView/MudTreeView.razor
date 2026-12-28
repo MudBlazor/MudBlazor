@@ -4,7 +4,7 @@
 @attribute [CascadingTypeParameter(nameof(T))]
 @using Microsoft.AspNetCore.Components.Web.Virtualization
 
-<ul @attributes="UserAttributes" class="@Classname" style="@Stylename">
+<ul @attributes="UserAttributesOrNull" class="@Classname" style="@Stylename">
     @* Nested trees and their items already receive the root from the root tree's cascade. *@
     @if (MudTreeRoot == this)
     {

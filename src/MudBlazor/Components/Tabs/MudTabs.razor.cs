@@ -627,11 +627,15 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
+            // While the panels are still registering on the first render there is no selection to preserve yet, so the
+            // configured index is left to resolve against the final sorted order. From the first render on, a new panel
+            // keeps the panel that is already active selected.
+            var activePanel = HasRendered ? ActivePanel : null;
+
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
-            var activePanel = ActivePanel;
 
             if (activeIndex == -1)
             {
@@ -829,7 +833,7 @@ namespace MudBlazor
             new CssBuilder("mud-tabs")
                 .AddClass($"mud-tabs-rounded", ApplyEffectsToContainer && Rounded)
                 .AddClass($"mud-paper-outlined", ApplyEffectsToContainer && Outlined)
-                .AddClass($"mud-elevation-{Elevation}", ApplyEffectsToContainer && Elevation != 0)
+                .AddClass(ApplyEffectsToContainer && Elevation != 0, $"mud-elevation-{Elevation}")
                 .AddClass($"mud-tabs-reverse", Position == Position.Bottom)
                 .AddClass($"mud-tabs-vertical", _isVerticalTabs)
                 .AddClass($"mud-tabs-vertical-reverse", (Position == Position.Right && !RightToLeft) || ((Position == Position.Left) && RightToLeft) || Position == Position.End)
@@ -841,10 +845,10 @@ namespace MudBlazor
             new CssBuilder("mud-tabs-tabbar")
                 .AddClass($"mud-tabs-rounded", !ApplyEffectsToContainer && Rounded)
                 .AddClass($"mud-tabs-vertical", _isVerticalTabs)
-                .AddClass($"mud-tabs-tabbar-{Color.ToStringFast(true)}", Color != Color.Default)
-                .AddClass($"mud-tabs-border-{ConvertPosition(Position).ToStringFast(true)}", Border)
+                .AddClass(Color != Color.Default, $"mud-tabs-tabbar-{Color.ToStringFast(true)}")
+                .AddClass(Border, $"mud-tabs-border-{ConvertPosition(Position).ToStringFast(true)}")
                 .AddClass($"mud-paper-outlined", !ApplyEffectsToContainer && Outlined)
-                .AddClass($"mud-elevation-{Elevation}", !ApplyEffectsToContainer && Elevation != 0)
+                .AddClass(!ApplyEffectsToContainer && Elevation != 0, $"mud-elevation-{Elevation}")
                 .AddClass(TabHeaderClass)
                 .Build();
 
@@ -872,7 +876,7 @@ namespace MudBlazor
 
         protected string SliderClass =>
             new CssBuilder("mud-tab-slider")
-                .AddClass($"mud-{SliderColor.ToStringFast(true)}", SliderColor != Color.Inherit)
+                .AddClass(SliderColor != Color.Inherit, $"mud-{SliderColor.ToStringFast(true)}")
                 .AddClass($"mud-tab-slider-horizontal", Position is Position.Top or Position.Bottom)
                 .AddClass($"mud-tab-slider-vertical", _isVerticalTabs)
                 .AddClass($"mud-tab-slider-horizontal-reverse", Position == Position.Bottom)

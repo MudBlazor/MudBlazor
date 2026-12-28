@@ -1,33 +1,20 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<div style="height: 400px; width: 300px; position: relative; background-color: var(--mud-palette-background)">
-    <div style="height: 56px; width: 56px; border-radius: 50%; cursor: grab; z-index: 9999; position: absolute; left: @(_leftPadding)px; top: @(_topPadding)px;">
+<div class="rounded border-solid border mud-border-lines-default" style="height: 260px; width: 320px; position: relative; background-color: var(--mud-palette-surface); overflow: hidden;">
+    <div style="height: 52px; width: 52px; border-radius: 50%; cursor: grab; z-index: 1; position: absolute; left: @(_left)px; top: @(_top)px;">
         <MudSwipeArea Class="mud-height-full mud-width-full mud-theme-primary d-flex align-center justify-center rounded-circle" OnSwipeMove="HandleSwipeMove">
-            @if (_showIcon)
-            {
-                <MudIcon Style="width: 80%; height: 80%;" Icon="@Icons.Custom.Brands.MudBlazor" />
-            }
+            <MudIcon Icon="@Icons.Material.Filled.OpenWith" Size="Size.Small" />
         </MudSwipeArea>
     </div>
 </div>
 
 @code {
-    private double _leftPadding;
-    private double _topPadding;
-    private bool _showIcon = false;
+    private double _left = 134;
+    private double _top = 104;
 
     private void HandleSwipeMove(MultiDimensionSwipeEventArgs e)
     {
-        _leftPadding -= e.SwipeDeltas[0] ?? 0;
-        _topPadding -= e.SwipeDeltas[1] ?? 0;
-
-        if (_leftPadding < 0 || _topPadding < 0 || _leftPadding > 244 || _topPadding > 344)
-        {
-            _showIcon = true;
-        }
-        else
-        {
-            _showIcon = false;
-        }
+        _left = Math.Clamp(_left - (e.SwipeDeltas[0] ?? 0), 0, 268);
+        _top = Math.Clamp(_top - (e.SwipeDeltas[1] ?? 0), 0, 208);
     }
 }

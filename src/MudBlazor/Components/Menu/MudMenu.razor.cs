@@ -30,6 +30,7 @@ namespace MudBlazor
         private CancellationTokenSource? _leaveCts;
         private int _focusedIndex = -1;
         private bool _disposed;
+        private bool _keyInterceptorSubscribed;
         private MudButton? _buttonActivator;
         private MudMenuItem? _menuItemActivator;
         private MudIconButton? _iconButtonActivator;
@@ -546,8 +547,9 @@ namespace MudBlazor
             _registeredItems.Clear();
             await Task.Yield();
 
-            if (_openState.Value)
+            if (_keyInterceptorSubscribed)
             {
+                _keyInterceptorSubscribed = false;
                 try
                 {
                     await KeyInterceptorService.UnsubscribeAsync(_elementId);
@@ -625,6 +627,13 @@ namespace MudBlazor
             // Wait for rendering to finish so the element with the ID is in the DOM
             await Task.Yield();
 
+            // The menu can close or be removed while waiting for the render.
+            if (_disposed || !_openState.Value)
+            {
+                return;
+            }
+
+            _keyInterceptorSubscribed = true;
             await SubscribeToMenuKeyInterceptorAsync();
         }
 
@@ -862,6 +871,12 @@ namespace MudBlazor
                 _leaveCts?.Dispose();
 
                 ParentMenu?.UnregisterChild(this);
+
+                // A menu removed while open, such as by navigating away, never runs CloseMenuAsync.
+                if (_keyInterceptorSubscribed)
+                {
+                    _ = KeyInterceptorService.UnsubscribeAsync(_elementId);
+                }
             }
         }
 
@@ -954,8 +969,7 @@ namespace MudBlazor
                         }
                         break;
 
-                    // An open submenu moves focus into itself, and opening it again would lose that focus.
-                    case MudMenu menu when !menu._openState.Value:
+                    case MudMenu menu:
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
                         break;
                 }
@@ -1021,8 +1035,8 @@ namespace MudBlazor
                         }
                         break;
 
-                    // An open submenu moves focus into itself, and opening it again would lose that focus.
-                    case MudMenu menu when !menu._openState.Value:
+                    case MudMenu menu:
+                        // For MudMenu items, always open the submenu
                         menu._lastKeyboardActivation = TimeProvider.GetUtcNow();
                         menu._lastInteractionWasKeyboard = true;
                         await menu.OpenSubMenuAsync(EventArgs.Empty);
@@ -1116,18 +1130,6 @@ namespace MudBlazor
             if (_registeredItems.Add(item))
             {
                 _menuItems.Add(item);
-            }
-        }
-
-        /// <summary>
-        /// Continues keyboard navigation from a clicked item, since the browser moves focus there.
-        /// </summary>
-        internal void TrackClickedItem(MudMenuItem item)
-        {
-            // Without a keyboard position, keys typed into a control inside an item must not start running the item.
-            if (_focusedIndex != -1)
-            {
-                _focusedIndex = _menuItems.FindIndex(x => x == item || (x is MudMenu menu && menu._menuItemActivator == item));
             }
         }
 

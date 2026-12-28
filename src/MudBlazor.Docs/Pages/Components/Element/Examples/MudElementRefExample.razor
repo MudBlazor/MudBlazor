@@ -1,19 +1,21 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudElement HtmlTag="button" @onclick="Focus" Style="padding: 4px 12px 4px 12px; background-color: #0067b8; color: #fff;">
-    Click to focus
-</MudElement>
+<MudStack Row="true" AlignItems="AlignItems.Center" Spacing="3">
+    <MudButton OnClick="FocusInputAsync" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small">
+        Focus input
+    </MudButton>
 
-@*this element is going to be focused through JS via its reference*@
+    <MudElement @bind-Ref="_inputRef"
+                HtmlTag="input"
+                placeholder="Click button to focus"
+                Style="border: 1px solid var(--mud-palette-lines-inputs); border-radius: var(--mud-default-borderradius); padding: 6px 10px; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary);" />
+</MudStack>
 
-<MudElement @bind-Ref="myRef" HtmlTag="input" Style="border: solid 1px #869E9E; padding: 0px 8px; height:28px;"/>
+@code {
+    private ElementReference _inputRef;
 
-@code{
-    ElementReference myRef = new ElementReference();
-
-    async Task Focus()
+    private async Task FocusInputAsync()
     {
-        //this js snippet does `document.querySelector(myRef).focus();`
-       await myRef.FocusAsync();
+        await _inputRef.FocusAsync();
     }
 }

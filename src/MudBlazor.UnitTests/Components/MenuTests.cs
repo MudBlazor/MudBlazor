@@ -1678,62 +1678,6 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Clicking an item that keeps the menu open moves an existing keyboard position to it, so Enter doesn't run the item the arrow keys were on.
-        /// </summary>
-        [Test]
-        public async Task Menu_ClickedItem_BecomesKeyboardPosition()
-        {
-            var invoked = new List<string>();
-            var provider = Context.Render<MudPopoverProvider>();
-            var comp = Context.Render<MudMenu>(p =>
-            {
-                p.Add(x => x.Label, "Columns");
-                foreach (var label in new[] { "Name", "Owner", "Modified" })
-                {
-                    p.AddChildContent<MudMenuItem>(item => item
-                        .Add(x => x.Label, label)
-                        .Add(x => x.AutoClose, false)
-                        .Add(x => x.OnClick, () => invoked.Add(label)));
-                }
-
-                p.AddChildContent<MudMenu>(sub => sub
-                    .Add(x => x.Label, "More")
-                    .AddChildContent<MudMenuItem>(item => item.Add(x => x.Label, "Size")));
-            });
-
-            Task ClickItemAsync(int index) => provider.FindAll(".mud-menu-item")[index].ClickAsync(new MouseEventArgs());
-            Task PressAsync(string key) => provider.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = key });
-            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
-
-            // Before any arrow key, a click sets no position, so a space typed into a control inside the item doesn't run the item.
-            await ClickItemAsync(2);
-            await PressAsync(" ");
-            invoked.Should().Equal("Modified");
-
-            await PressAsync("ArrowDown");
-            await ClickItemAsync(2);
-            await PressAsync("Enter");
-            invoked.Should().Equal("Modified", "Modified", "Modified");
-
-            await PressAsync("ArrowUp");
-            GetFocusedIndex(comp.Instance).Should().Be(1);
-
-            // Enter and ArrowRight on a clicked submenu go into it, and Escape has a position in the parent menu to return to.
-            var submenu = provider.FindComponents<MudMenu>().Single(x => x.Instance.Label == "More").Instance;
-            foreach (var key in new[] { "Enter", "ArrowRight" })
-            {
-                await ClickItemAsync(3);
-                await provider.FindAll(".mud-menu-item")[3].KeyDownAsync(new KeyboardEventArgs { Key = key });
-                invoked.Should().HaveCount(3);
-                GetFocusedIndex(submenu).Should().Be(0);
-
-                await provider.FindAll("[data-testid='menu-wrapper']")[1].KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
-                submenu.GetState(x => x.Open).Should().BeFalse();
-                GetFocusedIndex(comp.Instance).Should().Be(3);
-            }
-        }
-
-        /// <summary>
         /// An enabled activator button has a tabindex, which WebKit needs to focus it on click, and a disabled one doesn't, so focus traps skip it.
         /// </summary>
         [Test]
@@ -1754,20 +1698,6 @@ namespace MudBlazor.UnitTests.Components
             var button = comp.Find("button");
             button.GetAttribute("tabindex").Should().Be(expected);
             button.HasAttribute("disabled").Should().Be(disabled || parentDisabled);
-        }
-
-        /// <summary>
-        /// A menu item that isn't inside a menu still runs its OnClick.
-        /// </summary>
-        [Test]
-        public async Task MenuItem_OutsideMenu_Click_InvokesOnClick()
-        {
-            var clicks = 0;
-            var comp = Context.Render<MudMenuItem>(p => p.Add(x => x.Label, "Rename").Add(x => x.OnClick, () => clicks++));
-
-            await comp.Find(".mud-menu-item").ClickAsync(new MouseEventArgs());
-
-            clicks.Should().Be(1);
         }
 
         [Test]
@@ -1948,6 +1878,57 @@ namespace MudBlazor.UnitTests.Components
             var focus = async () => await comp.InvokeAsync(() => menu.FocusItemAsync(0));
 
             await focus.Should().NotThrowAsync();
+        }
+
+        [Test]
+        public async Task Menu_ClosedByParameter_RemovesKeySubscription()
+        {
+            var service = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var menu = Context.Render<MudMenu>(p => p.Add(x => x.Open, false));
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(1));
+
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, false));
+
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(0));
+        }
+
+        /// <summary>
+        /// A menu removed while open, for example by navigating away, drops its key subscription so the service no longer holds the menu (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpen_RemovesKeySubscription()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            await comp.Find("button.mud-button-root").ClickAsync();
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-popover-open").Count.Should().Be(1));
+            keyInterceptorService.ObserversCount.Should().Be(1);
+
+            await Context.DisposeComponentsAsync();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A menu disposed after it starts opening but before it subscribes to keys never subscribes (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpening_DoesNotSubscribe()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.InvokeAsync(async () =>
+            {
+                var opening = menu.OpenMenuAsync(EventArgs.Empty);
+                menu.Dispose();
+                await opening;
+            });
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
         }
 
         [Test]

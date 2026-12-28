@@ -46,6 +46,7 @@ namespace MudBlazor.UnitTests.Docs.Generated
             _ctx.Services.AddTransient<ILocalizationInterceptor, DefaultLocalizationInterceptor>();
             _ctx.Services.AddTransient<ILocalizationEnumInterceptor, DefaultLocalizationEnumInterceptor>();
             _ctx.Services.AddScoped(sp => new HttpClient());
+            _ctx.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
         }
 
         // This shows how to test a docs page with incremental rendering.

@@ -2,11 +2,20 @@
 @inject GitHubApiClient _gitHubApiClient;
 
 <PageTitle>Meet the Team - MudBlazor</PageTitle>
+<HeadContent>
+    <link rel="canonical" href="https://mudblazor.com/mud/project/team" />
+    <meta property="og:url" content="https://mudblazor.com/mud/project/team" />
+    <meta name="description" content="Meet the maintainers and contributors who build and support MudBlazor." />
+    <meta property="og:title" content="Meet the Team - MudBlazor" />
+    <meta property="og:description" content="Meet the maintainers and contributors who build and support MudBlazor." />
+    <meta name="twitter:title" content="Meet the Team - MudBlazor" />
+    <meta name="twitter:description" content="Meet the maintainers and contributors who build and support MudBlazor." />
+</HeadContent>
 <DocsPage DisplayFooter="true">
 
     <MudContainer>
         @* Preamble *@
-        <MudText Typo="Typo.h3" GutterBottom="true">Meet the Team</MudText>
+        <MudText Typo="Typo.h3" HtmlTag="h1" GutterBottom="true">Meet the Team</MudText>
         <MudText Typo="Typo.subtitle1">
             MudBlazor is an open-source project powered by a growing global community of contributors.
             What began as a small initiative has evolved into a mature UI framework, maintained by volunteers who review code, guide development, and keep the project moving forward.

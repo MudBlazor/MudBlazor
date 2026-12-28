@@ -238,7 +238,7 @@ namespace MudBlazor
         /// <param name="year"></param>
         protected override async Task OnYearClickedAsync(int year)
         {
-            if (GetReadOnlyState())
+            if (GetReadOnlyState() || IsFixedDayMissing(year))
                 return;
             await FocusAsync();
             var current = GetMonthStart(0);
@@ -606,6 +606,10 @@ namespace MudBlazor
         {
             var culture = GetCulture();
             var calendar = culture.Calendar;
+            // A year picker ignores day limits but still needs a date the calendar can represent.
+            if (view == OpenTo.Year)
+                return IsFixedDayMissing(calendar.GetYear(date));
+
             // The fixed year and month replace those of the picked date, which can be outside the limits itself.
             if (FixMonth is { } month)
                 date = calendar.AddMonths(date, month - calendar.GetMonth(date));
@@ -616,9 +620,18 @@ namespace MudBlazor
             {
                 OpenTo.Date => IsDayDisabled(date.Date),
                 OpenTo.Month => IsMonthDisabled(date.StartOfMonth(culture)),
-                // The calendar doesn't disable years.
                 _ => false,
             };
+        }
+
+        // A fixed day such as February 29 does not exist in every year.
+        private bool IsFixedDayMissing(int year)
+        {
+            if (FixMonth is not { } month || FixDay is not { } day)
+                return false;
+
+            var calendar = GetCulture().Calendar;
+            return month > calendar.GetMonthsInYear(year) || day > calendar.GetDaysInMonth(year, month);
         }
 
         private bool IsSelectionDisabled()

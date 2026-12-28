@@ -45,8 +45,7 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 
-app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+app.MapStaticAssets().ShortCircuit();
 app.UseRouting();
 
 app.UsePrerenderMiddleware();

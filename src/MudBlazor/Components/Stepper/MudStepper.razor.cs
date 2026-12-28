@@ -62,7 +62,7 @@ public partial class MudStepper : MudComponentBase
 
     internal string? PanelTabIndex => Vertical ? null : "0";
 
-    internal string? GetAriaSelected(bool isActive) => Vertical ? null : isActive.ToString().ToLowerInvariant();
+    internal string? GetAriaSelected(bool isActive) => Vertical ? null : isActive ? "true" : "false";
 
     internal string? GetAriaCurrent(bool isActive) => Vertical && isActive ? "step" : null;
 

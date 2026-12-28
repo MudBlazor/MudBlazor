@@ -45,6 +45,11 @@ namespace MudBlazor
         /// <inheritdoc />
         protected internal override bool EffectiveImmediate => Immediate || DebounceInterval > 0;
 
+        /// <summary>
+        /// Indicates whether typed text is still waiting for <see cref="DebounceInterval"/> to elapse before it updates the value.
+        /// </summary>
+        private protected bool HasPendingUpdate => _pendingDebouncer is not null;
+
         /// <inheritdoc />
         protected override Task UpdateTextPropertyAsync(bool updateValue)
         {

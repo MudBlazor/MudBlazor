@@ -1,33 +1,35 @@
 ﻿@namespace MudBlazor.Docs.Examples
 
-<MudTextField Style="max-width:250px" @bind-Value="highlightedText" Immediate="true" Label="Highlighted Text" />
+<MudTextField Style="max-width: 250px;" @bind-Value="_highlightedText" Immediate="true" Label="Search term" Variant="Variant.Outlined" Margin="Margin.Dense" />
 <MudPaper Class="pa-4 mt-4" Elevation="0">
-    @foreach (var paragraph in paragraphs)
+    @foreach (var paragraph in _paragraphs)
     {
-        <MudText @key="paragraph" Class="ma-2">
+        <MudText @key="paragraph" Class="my-2">
             <MudHighlighter Text="@paragraph"
-                         HighlightedText="@highlightedText"
-                         UntilNextBoundary="@untilNextBoundary"
-                         CaseSensitive="@caseSensitive"
-                         Markup="@markup"
-                         Class="@(untilNextBoundary ? "pa-1 mud-elevation-2 mud-theme-primary":"")" />
+                            HighlightedText="@_highlightedText"
+                            UntilNextBoundary="@_untilNextBoundary"
+                            CaseSensitive="@_caseSensitive"
+                            Markup="@_markup"
+                            Class="@(_untilNextBoundary ? "pa-1 mud-elevation-2 mud-theme-primary" : "")" />
         </MudText>
     }
-
 </MudPaper>
-<MudSwitch @bind-Value="untilNextBoundary" Label="UntilNextBoundary" Color="Color.Primary" />
-<MudSwitch @bind-Value="caseSensitive" Label="CaseSensitive" Color="Color.Primary" />
-<MudSwitch @bind-Value="markup" Label="Markup" Color="Color.Primary" />
+<MudStack Row="true" Class="mt-2" Spacing="4">
+    <MudSwitch @bind-Value="_untilNextBoundary" Label="UntilNextBoundary" Color="Color.Primary" />
+    <MudSwitch @bind-Value="_caseSensitive" Label="CaseSensitive" Color="Color.Primary" />
+    <MudSwitch @bind-Value="_markup" Label="Markup" Color="Color.Primary" />
+</MudStack>
 
-@code{
-   string highlightedText = "mud";
-   bool untilNextBoundary;
-   bool caseSensitive;
-   bool markup;
-   IEnumerable<string> paragraphs = new List<string>
-    {
-        $"<i>MudBlazor</i> is an ambitious <span style='color:{Colors.Purple.Default}'>Material Design</span> component framework for Blazor with an <span style='color:{Colors.Green.Default}'>emphasis</span> on <em>ease of use and clear structure</em>.",
-        $"MudLists are easily <span style='color:{Colors.Orange.Default}'>customizable</span> and <span style='color:{Colors.Red.Default}'>scrollable</span> lists. Make them suit your needs with <i>avatars</i>, <i>icons</i>, or something like <i>checkboxes</i>.",
-        $"Use <b>mud</b>-* classes to <span style='color:{Colors.Blue.Default}'>customize your MudBlazor components</span>."
-    };
+@code {
+    private string _highlightedText = "mud";
+    private bool _untilNextBoundary;
+    private bool _caseSensitive;
+    private bool _markup;
+
+    private readonly List<string> _paragraphs =
+    [
+        "<em>MudBlazor</em> is a Material Design component library for Blazor with a focus on <strong>clarity and ease of use</strong>.",
+        "<em>MudList</em> components support <strong>avatars</strong>, icons, and nested selections out of the box.",
+        "Use <code>mud-*</code> utility classes to customize spacing and typography across your MudBlazor app."
+    ];
 }

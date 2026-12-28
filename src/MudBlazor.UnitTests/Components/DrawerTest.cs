@@ -882,6 +882,25 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A drawer can finish disposing before the circuit cancels a pending viewport registration (#14692).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Dispose_WhileViewportRegistrationIsPending_DoesNotWaitForBrowser()
+        {
+            var listen = Context.JSInterop.SetupVoid("mudResizeListenerFactory.listenForResize", _ => true);
+            var drawer = Context.Render<MudDrawer>();
+            listen.Invocations.Should().ContainSingle();
+
+            var disposal = await drawer.InvokeAsync(() => drawer.Instance.DisposeAsync());
+            var disposedBeforeReply = disposal.IsCompletedSuccessfully;
+            listen.SetVoidResult();
+            await disposal.AsTask().WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            disposedBeforeReply.Should().BeTrue();
+        }
+
+        /// <summary>
         /// A drawer removed by its breakpoint callback during the immediate viewport notification does not stay subscribed (#11541).
         /// </summary>
         [Test]

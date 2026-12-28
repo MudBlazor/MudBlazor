@@ -73,6 +73,7 @@ jobs:
         uses: ./.github/actions/build
         with:
           project-path: ${{ matrix.project-path }}
+          skip-bun: "true"
 
       - name: Test ${{ matrix.project-path }}
         run: |

@@ -576,11 +576,6 @@ namespace MudBlazor
             }
         }
 
-        /// <summary>
-        /// The smallest and largest number the built-in number editor accepts, or <c>null</c> for no limit.
-        /// </summary>
-        internal virtual (double? Min, double? Max) numberLimits => (null, null);
-
         internal bool hideable
         {
             get

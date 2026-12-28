@@ -5,6 +5,10 @@ inputs:
   project-path:
     description: "Path to the project file to build"
     required: true
+  skip-bun:
+    description: "Skip Bun caches and frontend asset compilation (-p:SkipBunCompile=true)"
+    required: false
+    default: "false"
 
 runs:
   using: "composite"
@@ -20,6 +24,7 @@ runs:
         path: ${{ env.NUGET_PACKAGES }}
 
     - name: Cache Bun binary
+      if: ${{ inputs.skip-bun != 'true' }}
       uses: actions/cache@v6
       with:
         # We use the hash of 'Directory.Build.props' because the version is defined there
@@ -27,6 +32,7 @@ runs:
         path: ./tools/BunDotNet
 
     - name: Cache Bun packages
+      if: ${{ inputs.skip-bun != 'true' }}
       uses: actions/cache@v6
       with:
         # The build installs from 'src/bun.lock', so the resolved package set changes only when it does
@@ -39,4 +45,4 @@ runs:
 
     - name: Build project
       shell: bash
-      run: dotnet build ${{ inputs.project-path }} -c Release --no-restore
+      run: dotnet build ${{ inputs.project-path }} -c Release --no-restore ${{ inputs.skip-bun == 'true' && '-p:SkipBunCompile=true' || '' }}
