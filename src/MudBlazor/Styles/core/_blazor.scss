@@ -47,7 +47,8 @@
     margin: 40px auto !important;
 
     @media(hover: hover) and (pointer: fine) {
-      &:hover {
+      // Keep the same specificity as the button so scoped template colors win.
+      &:where(:hover) {
         background-color: var(--mud-palette-action-default-hover);
       }
     }
