@@ -731,7 +731,7 @@ namespace MudBlazor.UnitTests.Components
         /// A field or form lock leaves the open suggestions visible but prevents pointer and keyboard selection until unlocked.
         /// </summary>
         [Test]
-        public async Task Autocomplete_LockWhileOpen_DisablesSuggestions([Values] bool disabled, [Values] bool inherited)
+        public async Task Autocomplete_LockWhileOpen_BlocksSelection([Values] bool disabled, [Values] bool inherited)
         {
             var provider = Context.Render<MudPopoverProvider>();
             var changes = new List<string>();
@@ -766,7 +766,6 @@ namespace MudBlazor.UnitTests.Components
             texts.Should().Equal("A");
             comp.Instance.ReadValue.Should().BeNull();
             comp.Find("input").GetAttribute("value").Should().Be("A");
-            provider.Find(".mud-list-item").ClassList.Should().Contain("mud-list-item-disabled");
 
             locked = false;
             await form.SetParametersAndRenderAsync(Configure);
@@ -777,7 +776,7 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Locking suggestions leaves custom list actions in the surrounding templates available.
+        /// A read-only field blocks selection without disabling custom actions in and around suggestions.
         /// </summary>
         [Test]
         public async Task Autocomplete_LockWhileOpen_PreservesTemplateActions()
@@ -794,6 +793,15 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<MudAutocomplete<string>>(p => p
                 .Add(x => x.MaxItems, 1)
                 .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin", "Albany"]))
+                .Add(x => x.ItemTemplate, item => builder =>
+                {
+                    builder.OpenElement(0, "button");
+                    builder.AddAttribute(1, "type", "button");
+                    builder.AddAttribute(2, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => clicks++));
+                    builder.AddEventStopPropagationAttribute(3, "onclick", true);
+                    builder.AddContent(4, item);
+                    builder.CloseElement();
+                })
                 .Add(x => x.ItemDisabledTemplate, item => builder => builder.AddContent(0, $"Unavailable {item}"))
                 .Add(x => x.BeforeItemsTemplate, action)
                 .Add(x => x.AfterItemsTemplate, action)
@@ -805,8 +813,10 @@ namespace MudBlazor.UnitTests.Components
             await provider.Find(".mud-autocomplete-more-items .mud-list-item").ClickAsync();
             await provider.Find(".mud-autocomplete-after-items .mud-list-item").ClickAsync();
 
-            clicks.Should().Be(3);
-            provider.Find(".mud-list > .mud-list-item").TextContent.Should().Be("Austin");
+            // The disabled class prevents pointer events on the nested button in a browser.
+            provider.Find(".mud-list > .mud-list-item").ClassList.Should().NotContain("mud-list-item-disabled");
+            await provider.Find(".mud-list-item button").ClickAsync();
+            clicks.Should().Be(4);
             comp.Instance.ReadValue.Should().BeNull();
         }
 
@@ -815,7 +825,7 @@ namespace MudBlazor.UnitTests.Components
         /// </summary>
         [Test]
         [CancelAfter(5000)]
-        public async Task Autocomplete_LockDuringSearch_DisablesLateResults([Values] bool disabled)
+        public async Task Autocomplete_LockDuringSearch_BlocksSelectionOfLateResults([Values] bool disabled)
         {
             var provider = Context.Render<MudPopoverProvider>();
             var search = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
