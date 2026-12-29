@@ -1776,6 +1776,35 @@ namespace MudBlazor.UnitTests.Components
 
             comp.Find("button.add-and-select").HasAttribute("disabled").Should().BeTrue();
             tabs.Instance.Panels.Count.Should().Be(3);
+
+            await tabs.Instance.AddPanelAsync(tabs.Instance._panels[0]);
+
+            tabs.Instance.Panels.Count.Should().Be(3);
+        }
+
+        [Test]
+        public async Task AddingAPanelWhileActivePanelBecomesDisabled_SelectsNearestValidPanel()
+        {
+            var comp = Context.Render<TabsDisableActiveThenAddPanelTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("B");
+
+            await comp.Find("button.disable-active-and-add").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("A");
+        }
+
+        [Test]
+        public async Task RemovingAPanelWhileParentResetsIndexToMinusOne_ResolvesAgainstRemainingPanels()
+        {
+            var comp = Context.Render<TabsRemovePanelAndClearIndexTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.remove-b-and-clear").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("C");
+            tabs.Instance.ActivePanelIndex.Should().Be(0);
         }
 
         [Test]
