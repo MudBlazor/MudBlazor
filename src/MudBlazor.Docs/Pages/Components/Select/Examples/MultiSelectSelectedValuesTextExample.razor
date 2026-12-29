@@ -1,0 +1,25 @@
+@namespace MudBlazor.Docs.Examples
+@using System.Linq
+
+<MudSelect T="Topping" Label="Toppings" MultiSelection="true" @bind-SelectedValues="_selected"
+           ToStringFunc="@(topping => topping?.Name)" SelectedValuesTextFunc="GetSelectionText">
+    @foreach (var topping in _toppings)
+    {
+        <MudSelectItem Value="@topping" />
+    }
+</MudSelect>
+
+@code {
+    private static readonly Topping[] _toppings =
+    [
+        new("Mushrooms", 1.50m),
+        new("Olives", 1.00m),
+        new("Mozzarella", 2.25m)
+    ];
+
+    private IReadOnlyCollection<Topping> _selected = [_toppings[0], _toppings[2]];
+
+    private static string GetSelectionText(IReadOnlyList<Topping> toppings) => $"{toppings.Count} selected, {toppings.Sum(x => x.Price):0.00} extra";
+
+    private record Topping(string Name, decimal Price);
+}

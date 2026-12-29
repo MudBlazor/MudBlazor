@@ -395,11 +395,21 @@ namespace MudBlazor
         /// The custom function for setting the <c>Text</c> from a list of selected items.
         /// </summary>
         /// <remarks>
-        /// Defaults to <c>null</c>.
+        /// Defaults to <c>null</c>.  Receives the selected values as text.  Use <see cref="SelectedValuesTextFunc"/> to receive the values themselves.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Behavior)]
         public Func<IReadOnlyList<string?>?, string>? MultiSelectionTextFunc { get; set; }
+
+        /// <summary>
+        /// The custom function for setting the <c>Text</c> from the selected values.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>.  Takes precedence over <see cref="MultiSelectionTextFunc"/>.  Only applies when <see cref="MultiSelection"/> is <c>true</c>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Behavior)]
+        public Func<IReadOnlyList<T?>, string>? SelectedValuesTextFunc { get; set; }
 
         /// <summary>
         /// The <see cref="TimeSpan"/> interval for accepting characters for search input.
@@ -645,12 +655,12 @@ namespace MudBlazor
                 var converted = _selectedValues.Select(ConvertSet).ToList();
                 var text = string.Join(Delimiter, converted);
 
-                if (MultiSelectionTextFunc is not null)
+                if (GetSelectionTextFunc() is { } textFunc)
                 {
                     await SetCustomizedTextAsync(
                         text,
                         selectedConvertedValues: converted,
-                        multiSelectionTextFunc: MultiSelectionTextFunc
+                        multiSelectionTextFunc: textFunc
                     );
                 }
                 else
@@ -871,12 +881,12 @@ namespace MudBlazor
                 else
                 {
                     //Warning. Here the Converter was not set yet
-                    if (MultiSelectionTextFunc != null)
+                    if (GetSelectionTextFunc() is { } textFunc)
                     {
                         var convertedValues = _selectedValues.Select(ConvertSet).ToList();
                         await SetCustomizedTextAsync(string.Join(Delimiter, convertedValues),
                             selectedConvertedValues: convertedValues,
-                            multiSelectionTextFunc: MultiSelectionTextFunc);
+                            multiSelectionTextFunc: textFunc);
                     }
                     else
                     {
@@ -1052,12 +1062,12 @@ namespace MudBlazor
 
             _selectedValues = new HashSet<T?>(selectedValues, Comparer);
 
-            if (MultiSelectionTextFunc != null)
+            if (GetSelectionTextFunc() is { } textFunc)
             {
                 var convertedValues = _selectedValues.Select(ConvertSet).ToList();
                 await SetCustomizedTextAsync(string.Join(Delimiter, convertedValues),
                     selectedConvertedValues: convertedValues,
-                    multiSelectionTextFunc: MultiSelectionTextFunc);
+                    multiSelectionTextFunc: textFunc);
             }
             else
             {
@@ -1644,6 +1654,32 @@ namespace MudBlazor
             await _context.NotifySelectionChangedAsync();
         }
 
+        /// <summary>
+        /// Gets the function that customizes the text of a multi-selection, or <c>null</c> to join the values with <see cref="Delimiter"/>.
+        /// </summary>
+        private Func<IReadOnlyList<string?>?, string>? GetSelectionTextFunc()
+        {
+            if (SelectedValuesTextFunc is { } valuesTextFunc)
+            {
+                return _ => valuesTextFunc(_selectedValues.ToList());
+            }
+
+            return MultiSelectionTextFunc;
+        }
+
+        /// <summary>
+        /// Gets the text that <see cref="FitContent"/> measures for the longest option.
+        /// </summary>
+        private string GetLongestItemText(MudSelectItem<T>? item, string text)
+        {
+            if (item is not null && MultiSelection && SelectedValuesTextFunc is not null)
+            {
+                return SelectedValuesTextFunc([item.Value]);
+            }
+
+            return MultiSelectionTextFunc?.Invoke([text]) ?? text;
+        }
+
         protected async Task SetCustomizedTextAsync(string text, bool updateValue = true,
             IReadOnlyList<string?>? selectedConvertedValues = null,
             Func<IReadOnlyList<string?>?, string>? multiSelectionTextFunc = null)
@@ -1694,14 +1730,14 @@ namespace MudBlazor
         {
             // when multiselection is true, we return
             // a comma separated list of selected values
-            if (MultiSelectionTextFunc != null)
+            if (GetSelectionTextFunc() is { } textFunc)
             {
                 if (MultiSelection)
                 {
                     var convertedValues = _selectedValues.Select(ConvertSet).ToList();
                     return SetCustomizedTextAsync(string.Join(Delimiter, convertedValues),
                         selectedConvertedValues: convertedValues,
-                        multiSelectionTextFunc: MultiSelectionTextFunc);
+                        multiSelectionTextFunc: textFunc);
                 }
 
                 return base.UpdateTextPropertyAsync(updateValue);
