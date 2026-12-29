@@ -1,0 +1,32 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs ActivePanelIndex="_activeIndex" ActivePanelIndexChanged="OnIndexChanged" SortDirection="SortDirection.Ascending">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name" Disabled="@_disabledNames.Contains(name)">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="load-panels" OnClick="LoadPanels">Load panels</MudButton>
+
+@code {
+    private readonly List<string> _names = new();
+    private readonly HashSet<string> _disabledNames = new();
+    private int _activeIndex = -1;
+
+    public List<int> ReportedIndexes { get; } = new();
+
+    private void LoadPanels()
+    {
+        _names.Add("B");
+        _names.Add("A");
+        _disabledNames.Add("B");
+    }
+
+    private void OnIndexChanged(int index)
+    {
+        _activeIndex = index;
+        ReportedIndexes.Add(index);
+    }
+}
