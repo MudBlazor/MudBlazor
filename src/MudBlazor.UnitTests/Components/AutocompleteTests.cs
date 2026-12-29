@@ -728,6 +728,188 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A field or form lock leaves the open suggestions visible but prevents pointer and keyboard selection until unlocked.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_LockWhileOpen_BlocksSelection([Values] bool disabled, [Values] bool inherited)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<string>();
+            var texts = new List<string>();
+            var locked = false;
+
+            void Configure(ComponentParameterCollectionBuilder<MudForm> form) => form
+                .Add(x => x.Disabled, locked && inherited && disabled)
+                .Add(x => x.ReadOnly, locked && inherited && !disabled)
+                .AddChildContent<MudAutocomplete<string>>(parameters => parameters
+                    .Add(x => x.Disabled, locked && !inherited && disabled)
+                    .Add(x => x.ReadOnly, locked && !inherited && !disabled)
+                    .Add(x => x.DebounceInterval, 0)
+                    .Add(x => x.MinCharacters, 1)
+                    .Add(x => x.TextChanged, texts.Add)
+                    .Add(x => x.ValueChanged, changes.Add)
+                    .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin", "Albany"])));
+
+            var form = Context.Render<MudForm>(Configure);
+            var comp = form.FindComponent<MudAutocomplete<string>>();
+            await comp.Find("input").FocusAsync();
+            await comp.Find("input").InputAsync("A");
+            provider.Find(".mud-list-item").TextContent.Should().Be("Austin");
+
+            locked = true;
+            await form.SetParametersAndRenderAsync(Configure);
+            comp.Find("input").HasAttribute(disabled ? "disabled" : "readonly").Should().BeTrue();
+            await provider.Find(".mud-list-item").ClickAsync();
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            await comp.Find("input").BlurAsync();
+            changes.Should().BeEmpty();
+            texts.Should().Equal("A");
+            comp.Instance.ReadValue.Should().BeNull();
+            comp.Find("input").GetAttribute("value").Should().Be("A");
+
+            locked = false;
+            await form.SetParametersAndRenderAsync(Configure);
+            await provider.Find(".mud-list-item").ClickAsync();
+            changes.Should().Equal("Austin");
+            comp.Instance.ReadValue.Should().Be("Austin");
+            comp.Find("input").GetAttribute("value").Should().Be("Austin");
+        }
+
+        /// <summary>
+        /// A read-only field blocks selection without disabling custom actions in and around suggestions.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_LockWhileOpen_PreservesTemplateActions()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var clicks = 0;
+            RenderFragment action = builder =>
+            {
+                builder.OpenComponent<MudListItem<string>>(0);
+                builder.AddComponentParameter(1, nameof(MudListItem<string>.Text), "Details");
+                builder.AddComponentParameter(2, nameof(MudListItem<string>.OnClick), EventCallback.Factory.Create<MouseEventArgs>(this, () => clicks++));
+                builder.CloseComponent();
+            };
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.MaxItems, 1)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin", "Albany"]))
+                .Add(x => x.ItemTemplate, item => builder =>
+                {
+                    builder.OpenElement(0, "button");
+                    builder.AddAttribute(1, "type", "button");
+                    builder.AddAttribute(2, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => clicks++));
+                    builder.AddEventStopPropagationAttribute(3, "onclick", true);
+                    builder.AddContent(4, item);
+                    builder.CloseElement();
+                })
+                .Add(x => x.ItemDisabledTemplate, item => builder => builder.AddContent(0, $"Unavailable {item}"))
+                .Add(x => x.BeforeItemsTemplate, action)
+                .Add(x => x.AfterItemsTemplate, action)
+                .Add(x => x.MoreItemsTemplate, action));
+
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, true));
+            await provider.Find(".mud-autocomplete-before-items .mud-list-item").ClickAsync();
+            await provider.Find(".mud-autocomplete-more-items .mud-list-item").ClickAsync();
+            await provider.Find(".mud-autocomplete-after-items .mud-list-item").ClickAsync();
+
+            // The disabled class prevents pointer events on the nested button in a browser.
+            provider.Find(".mud-list > .mud-list-item").ClassList.Should().NotContain("mud-list-item-disabled");
+            await provider.Find(".mud-list-item button").ClickAsync();
+            clicks.Should().Be(4);
+            comp.Instance.ReadValue.Should().BeNull();
+        }
+
+        /// <summary>
+        /// Results returned after locking still report their count but cannot be selected.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Autocomplete_LockDuringSearch_BlocksSelectionOfLateResults([Values] bool disabled)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var search = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var counts = new List<int>();
+            var changes = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.ShowProgressIndicator, true)
+                .Add(x => x.ReturnedItemsCountChanged, counts.Add)
+                .Add(x => x.ValueChanged, changes.Add)
+                .Add(x => x.SearchFunc, (_, _) => search.Task));
+
+            var typing = comp.Find("input").InputAsync("A");
+            await comp.WaitForAssertionAsync(() => comp.FindAll(".progress-indicator-circular").Should().ContainSingle());
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, disabled).Add(x => x.ReadOnly, !disabled));
+            search.SetResult(["Austin"]);
+            await typing.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            counts.Should().Equal(1);
+            comp.FindAll(".progress-indicator-circular").Should().BeEmpty();
+            await provider.Find(".mud-list-item").ClickAsync();
+            changes.Should().BeEmpty();
+            comp.Instance.ReadText.Should().Be("A");
+        }
+
+        /// <summary>
+        /// A click waiting for focus cannot select an option after the field is locked.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Autocomplete_LockDuringFocus_DiscardsClick([Values] bool unlockBeforeFocus)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var focus = Context.JSInterop.SetupVoid("Blazor._internal.domWrapper.focus", _ => true);
+            var changes = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(parameters => parameters
+                .Add(x => x.OpenOnFocus, true)
+                .Add(x => x.ValueChanged, changes.Add)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin"])));
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
+            var click = provider.Find(".mud-list-item").ClickAsync();
+            focus.Invocations.Should().ContainSingle();
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, true));
+            if (unlockBeforeFocus)
+                await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, false));
+            focus.SetVoidResult();
+            await click.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            changes.Should().BeEmpty();
+            comp.Instance.ReadValue.Should().BeNull();
+
+            await comp.InvokeAsync(comp.Instance.CloseMenuAsync);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, false));
+            await comp.Find("input").FocusAsync();
+            comp.Instance.Open.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Apps can still open and select programmatically while user selection is blocked (#14501).
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_Locked_AllowsProgrammaticSelection([Values] bool disabled)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.ReadOnly, !disabled)
+                .Add(x => x.Disabled, disabled)
+                .Add(x => x.ValueChanged, changes.Add)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin"])));
+
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
+            await provider.Find(".mud-list-item").ClickAsync();
+            changes.Should().BeEmpty();
+            await comp.InvokeAsync(() => comp.Instance.SelectOptionAsync("Austin"));
+            changes.Should().Equal("Austin");
+            comp.Instance.ReadText.Should().Be("Austin");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, "Albany"));
+            changes.Should().Equal("Austin");
+            comp.Find("input").GetAttribute("value").Should().Be("Albany");
+        }
+
+        /// <summary>
         /// MaxItems caps the results, and MoreItemsTemplate says that some were left out.
         /// </summary>
         [Test]
