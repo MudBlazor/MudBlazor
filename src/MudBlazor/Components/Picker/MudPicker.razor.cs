@@ -751,6 +751,7 @@ namespace MudBlazor
         public async Task CloseAsync(bool submit = true)
         {
             Open = false;
+            OnClosing(submit);
 
             if (submit)
             {
@@ -988,6 +989,7 @@ namespace MudBlazor
             if (Open)
             {
                 Open = false;
+                OnClosing(submit: false);
                 await OnClosedAsync();
             }
             else
@@ -1013,6 +1015,11 @@ namespace MudBlazor
             {
                 await KeyInterceptorService.UpdateKeyAsync(ElementId, new("Escape", stopDown: "key+none"));
             }
+        }
+
+        // Discard pending input before a submission callback can yield to a new selection.
+        private protected virtual void OnClosing(bool submit)
+        {
         }
 
         protected virtual async Task OnClosedAsync()
