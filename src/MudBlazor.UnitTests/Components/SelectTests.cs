@@ -1305,6 +1305,50 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// ToStringFunc formats only the text of a string multi-select, so Value keeps the selected values themselves (#2462).
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_ToStringFunc_DoesNotFormatValue()
+        {
+            string value = null;
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectAll, true)
+                .Add(x => x.SelectedValues, ["Alaska"])
+                .Add(x => x.ValueChanged, newValue => value = newValue)
+                .Add(x => x.ToStringFunc, state => $"State of {state}")
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var state in new[] { "Alabama", "Alaska", "Arizona" })
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), state);
+                        builder.CloseComponent();
+                    }
+                }));
+            value.Should().Be("Alaska");
+            select.Instance.ReadText.Should().Be("State of Alaska");
+
+            // The first list item is "Select all".
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(4));
+            await provider.FindAll("div.mud-list-item")[1].ClickAsync();
+            value.Should().Be("Alaska, Alabama");
+            select.Instance.ReadText.Should().Be("State of Alaska, State of Alabama");
+
+            await provider.FindAll("div.mud-list-item")[0].ClickAsync();
+            value.Should().Be("Alabama, Alaska, Arizona");
+
+            // A new format changes the text through a different path than a new selection does.
+            await select.SetParametersAndRenderAsync(parameters => parameters
+                .Add(x => x.Value, value)
+                .Add(x => x.ToStringFunc, state => state?.ToUpperInvariant()));
+            select.Instance.ReadText.Should().Be("ALABAMA, ALASKA, ARIZONA");
+            value.Should().Be("Alabama, Alaska, Arizona");
+        }
+
+        /// <summary>
         /// MultiSelectionTextFunc formats the initial selected values.
         /// </summary>
         [Test]

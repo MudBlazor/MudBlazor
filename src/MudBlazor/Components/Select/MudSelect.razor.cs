@@ -370,6 +370,9 @@ namespace MudBlazor
         /// <summary>
         /// The function for the <c>Text</c> in drop-down items.
         /// </summary>
+        /// <remarks>
+        /// Only formats what is displayed.  When <see cref="MultiSelection"/> is <c>true</c> and the values are strings, <c>Value</c> still contains the selected values themselves.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.ListBehavior)]
         public Func<T?, string?>? ToStringFunc { get; set; }
@@ -703,7 +706,7 @@ namespace MudBlazor
 
             if (MultiSelection && typeof(T) == typeof(string))
             {
-                await SetValueAndUpdateTextAsync((T?)(object?)ReadText, updateText: false);
+                await SetValueAndUpdateTextAsync(GetDelimitedValue(), updateText: false);
             }
 
             if (preserveFocusOnSwap && wasHiddenInput != UseHiddenInput)
@@ -895,7 +898,7 @@ namespace MudBlazor
 
                 if (MultiSelection && typeof(T) == typeof(string))
                 {
-                    await SetValueAndUpdateTextAsync((T?)(object?)ReadText, updateText: false);
+                    await SetValueAndUpdateTextAsync(GetDelimitedValue(), updateText: false);
                 }
             });
         }
@@ -1072,8 +1075,25 @@ namespace MudBlazor
 
             if (MultiSelection && typeof(T) == typeof(string))
             {
-                SetValueAndUpdateTextAsync((T?)(object?)ReadText, updateText: false).CatchAndLog();
+                SetValueAndUpdateTextAsync(GetDelimitedValue(), updateText: false).CatchAndLog();
             }
+        }
+
+        /// <summary>
+        /// Gets the <c>Value</c> of a string multi-select, which holds all selected values as one delimited string.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="ToStringFunc"/> only formats what is displayed, so it does not apply here (#2462).
+        /// <see cref="MultiSelectionTextFunc"/> replaces the whole string, including the <c>Value</c>.
+        /// </remarks>
+        private T? GetDelimitedValue()
+        {
+            if (ToStringFunc is null || MultiSelectionTextFunc is not null)
+            {
+                return (T?)(object?)ReadText;
+            }
+
+            return (T?)(object?)string.Join(Delimiter, _selectedValues.Select(x => base.ConvertSet(x)));
         }
 
         private static bool HasNonNullValue(T? value) => !ReferenceEquals(value, null);
@@ -1684,6 +1704,11 @@ namespace MudBlazor
             // For MultiSelection of non-string T's we don't update the Value!!!
             if (typeof(T) == typeof(string) || !MultiSelection)
             {
+                if (MultiSelection && ToStringFunc is not null && MultiSelectionTextFunc is null)
+                {
+                    return SetValueAndUpdateTextAsync(GetDelimitedValue(), updateText);
+                }
+
                 base.UpdateValuePropertyAsync(updateText);
             }
 
