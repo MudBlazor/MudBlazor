@@ -13,7 +13,7 @@
 @code {
     private readonly List<string> _names = new() { "B", "C" };
     private readonly HashSet<string> _disabledNames = new();
-    private int _activeIndex;
+    private int _activeIndex = 0;
 
     private void DisableActiveAndAdd()
     {
