@@ -129,6 +129,18 @@
         </DocsPageSection>
 
         <DocsPageSection>
+            <SectionHeader Title="Selected value template">
+                <Description>
+                    Use <CodeInline>SelectedValueTemplate</CodeInline> to display the selected value differently from its option, for example to keep a two-line option on one line in the input.
+                    It takes precedence over <CodeInline>ToStringFunc</CodeInline> and has no effect when <CodeInline>MultiSelection</CodeInline> is <CodeInline>true</CodeInline>.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(SelectSelectedValueTemplateExample)">
+                <SelectSelectedValueTemplateExample />
+            </SectionContent>
+        </DocsPageSection>
+
+        <DocsPageSection>
             <SectionHeader Title="Custom converter">
                 <Description>
                     Select has a built-in <CodeInline>DefaultConverter</CodeInline> which converts the values from any primitive type to string for presentation of the selected value.

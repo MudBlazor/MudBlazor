@@ -375,6 +375,17 @@ namespace MudBlazor
         public Func<T?, string?>? ToStringFunc { get; set; }
 
         /// <summary>
+        /// The template for displaying the selected value in the input.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <c>null</c>, which displays the <see cref="ToStringFunc"/> text or the content of the selected <see cref="MudSelectItem{T}"/>.<br />
+        /// Takes precedence over both, and does not change the options in the drop-down.  Not used when there is no value or when <see cref="MultiSelection"/> is <c>true</c>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.Appearance)]
+        public RenderFragment<T>? SelectedValueTemplate { get; set; }
+
+        /// <summary>
         /// The comparer for testing equality of selected values.
         /// </summary>
         [Parameter, ParameterState(ParameterUsage = ParameterUsageOptions.None)]
@@ -487,6 +498,11 @@ namespace MudBlazor
                 if (MultiSelection)
                 {
                     return false;
+                }
+
+                if (SelectedValueTemplate is not null && ReadValue is not null)
+                {
+                    return !Strict || IsValueInList;
                 }
 
                 if (ToStringFunc is not null && !string.IsNullOrEmpty(ToStringFunc(ReadValue)))
@@ -1594,6 +1610,11 @@ namespace MudBlazor
 
         protected RenderFragment? GetSelectedValuePresenter()
         {
+            if (SelectedValueTemplate is not null && ReadValue is not null)
+            {
+                return SelectedValueTemplate(ReadValue);
+            }
+
             if (!_context.TryGetShadowItemByValue(ReadValue, out var item))
             {
                 return null; //<-- for now. we'll add a custom template to present values (set from outside) which are not on the list?

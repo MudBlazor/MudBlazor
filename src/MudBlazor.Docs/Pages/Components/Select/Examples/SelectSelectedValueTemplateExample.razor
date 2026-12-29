@@ -1,0 +1,28 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudSelect @bind-Value="_office" Label="Office" Variant="Variant.Outlined">
+    <SelectedValueTemplate>@context.Name</SelectedValueTemplate>
+    <ChildContent>
+        @foreach (var office in _offices)
+        {
+            <MudSelectItem Value="@office">
+                @office.Name
+                <br />
+                <MudText HtmlTag="span" Typo="Typo.caption">@office.Address</MudText>
+            </MudSelectItem>
+        }
+    </ChildContent>
+</MudSelect>
+
+@code {
+    private static readonly Office[] _offices =
+    [
+        new("Harbour Tower", "12 Quay Street, Sydney"),
+        new("Riverside", "240 Bank Road, London"),
+        new("Old Mill", "8 Mill Lane, Dublin")
+    ];
+
+    private Office _office = _offices[0];
+
+    private record Office(string Name, string Address);
+}
