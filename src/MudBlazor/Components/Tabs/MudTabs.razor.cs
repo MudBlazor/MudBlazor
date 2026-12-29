@@ -658,7 +658,7 @@ namespace MudBlazor
                     var nearestIndex = FindNearestValidPanelIndex(0);
                     await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
                 }
-                else if (activeIndex < _panels.Count)
+                else if (activeIndex >= 0 && activeIndex < _panels.Count)
                 {
                     var nearestIndex = FindNearestValidPanelIndex(activeIndex);
                     await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
@@ -720,7 +720,7 @@ namespace MudBlazor
                     var nearestIndex = FindNearestValidPanelIndex(0);
                     await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
                 }
-                else if (requestedIndex < _panels.Count)
+                else if (requestedIndex >= 0 && requestedIndex < _panels.Count)
                 {
                     var nearestIndex = FindNearestValidPanelIndex(requestedIndex);
                     await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
