@@ -115,6 +115,9 @@ namespace MudBlazor
         /// <summary>
         /// The currently selected date range.
         /// </summary>
+        /// <remarks>
+        /// Set <c>Required</c> to <c>true</c> to require both a start date and an end date.
+        /// </remarks>
         [Parameter]
         [Category(CategoryTypes.FormComponent.Data)]
         public DateRange? DateRange
@@ -310,7 +313,7 @@ namespace MudBlazor
             return SetDateRangeAsync(ParseDateRangeValue(value), false);
         }
 
-        protected override bool HasValue(DateTime? value) => value is not null;
+        protected override bool HasValue(DateTime? value) => value is not null && _dateRange?.Start is not null;
 
         /// <summary>
         /// The date the user picked first while a new range is being selected, or <c>null</c> when no selection is waiting for an end date.

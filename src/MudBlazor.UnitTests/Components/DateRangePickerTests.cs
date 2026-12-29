@@ -898,6 +898,47 @@ namespace MudBlazor.UnitTests.Components
             dateRangePickerInstance.GetState(x => x.ErrorText).Should().Be(errorMessage);
         }
 
+        /// <summary>
+        /// Clearing either date preserves the partial range and fails form validation only when both dates are required.
+        /// </summary>
+        [TestCase(0, true)]
+        [TestCase(1, true)]
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        public async Task DateRangePicker_RequiredValidation_WhenOneDateIsCleared(int input, bool required)
+        {
+            var start = new DateTime(2026, 1, 10);
+            var end = new DateTime(2026, 1, 14);
+            var changes = new List<DateRange>();
+            var form = Context.Render<MudForm>(parameters => parameters
+                .Add(p => p.ValidationDelay, 0)
+                .AddChildContent<MudDateRangePicker>(picker => picker
+                    .Add(p => p.Editable, true)
+                    .Add(p => p.Culture, CultureInfo.InvariantCulture)
+                    .Add(p => p.Required, required)
+                    .Add(p => p.DateRange, new DateRange(start, end))
+                    .Add(p => p.DateRangeChanged, changes.Add)));
+
+            await form.FindAll("input")[input].ChangeAsync(string.Empty);
+            await form.InvokeAsync(form.Instance.ValidateAsync);
+
+            var remaining = input == 0 ? end : start;
+            var remainingText = remaining.ToString("d", CultureInfo.InvariantCulture);
+            var partial = input == 0 ? new DateRange(null, end) : new DateRange(start, null);
+            changes.Should().ContainSingle().Which.Should().Be(partial);
+            form.FindAll("input")[1 - input].GetAttribute("value").Should().Be(remainingText);
+            form.Instance.IsValid.Should().Be(!required);
+            form.Instance.Errors.Should().HaveCount(required ? 1 : 0);
+
+            await form.FindAll("input")[input].ChangeAsync(remainingText);
+            await form.InvokeAsync(form.Instance.ValidateAsync);
+
+            changes.Should().HaveCount(2);
+            changes[1].Should().Be(new DateRange(remaining, remaining));
+            form.Instance.IsValid.Should().BeTrue();
+            form.Instance.Errors.Should().BeEmpty();
+        }
+
         [Test]
         public async Task CheckAutoCloseDateRangePicker_DoNotCloseWhenValueIsOff()
         {
