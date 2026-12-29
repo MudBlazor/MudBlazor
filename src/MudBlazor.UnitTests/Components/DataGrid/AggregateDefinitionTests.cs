@@ -408,5 +408,32 @@ namespace MudBlazor.UnitTests.Components
                 sum.GetValue(property, items).Should().Be(total);
             }
         }
+
+        private sealed class Net;
+        private sealed class Tax;
+
+        private sealed record Invoice(decimal Price, decimal SalesTax)
+        {
+            public decimal Amount<T>() => typeof(T) == typeof(Tax) ? SalesTax : Price;
+        }
+
+        /// <summary>
+        /// A shared aggregate keeps separate totals for different type arguments, even after the rows change.
+        /// </summary>
+        [Test]
+        public void AggregateDefinition_SharedAcrossGenericMethods_KeepsSeparateTotals([Values] bool taxFirst)
+        {
+            var items = new List<Invoice> { new(100, 5), new(200, 10) };
+            Expression<Func<Invoice, decimal>> net = row => row.Amount<Net>();
+            Expression<Func<Invoice, decimal>> tax = row => row.Amount<Tax>();
+            var sum = AggregateDefinition<Invoice>.SimpleSum();
+
+            sum.GetValue(taxFirst ? tax : net, items).Should().Be(taxFirst ? "Sum 15" : "Sum 300");
+            sum.GetValue(taxFirst ? net : tax, items).Should().Be(taxFirst ? "Sum 300" : "Sum 15");
+
+            items.Add(new(50, 3));
+            sum.GetValue(net, items).Should().Be("Sum 350");
+            sum.GetValue(tax, items).Should().Be("Sum 18");
+        }
     }
 }
