@@ -17,6 +17,10 @@ namespace MudBlazor
         private string? _textEnd;
         private ElementReference _elementReferenceStart;
         private ElementReference _elementReferenceEnd;
+        // The input the user was in last, which the methods without Start or End in their name act on.
+        private bool _endWasFocused;
+        private Action? _onStartFocusIn;
+        private Action? _onEndFocusIn;
 
         /// <summary>
         /// Creates a new instance.
@@ -136,6 +140,25 @@ namespace MudBlazor
         /// Moves the cursor to the starting input component.
         /// </summary>
         public ValueTask FocusStartAsync() => _elementReferenceStart.FocusAsync();
+
+        // Focus changes don't alter the markup, so they don't re-render.
+        private Action OnStartFocusIn => _onStartFocusIn ??= this.AsNonRenderingEventHandler(() => _endWasFocused = false);
+
+        private Action OnEndFocusIn => _onEndFocusIn ??= this.AsNonRenderingEventHandler(() => _endWasFocused = true);
+
+        /// <summary>
+        /// Moves the cursor to the input the user was in last, or to the starting input.
+        /// </summary>
+        public override ValueTask FocusAsync() => FocusAsync(preventScroll: false);
+
+        /// <inheritdoc />
+        internal override ValueTask FocusAsync(bool preventScroll) => (_endWasFocused ? _elementReferenceEnd : _elementReferenceStart).FocusAsync(preventScroll);
+
+        /// <inheritdoc />
+        public override ValueTask SelectAsync() => _endWasFocused ? SelectEndAsync() : SelectStartAsync();
+
+        /// <inheritdoc />
+        public override ValueTask SelectRangeAsync(int pos1, int pos2) => _endWasFocused ? SelectRangeEndAsync(pos1, pos2) : SelectRangeStartAsync(pos1, pos2);
 
         public override async ValueTask BlurAsync()
         {

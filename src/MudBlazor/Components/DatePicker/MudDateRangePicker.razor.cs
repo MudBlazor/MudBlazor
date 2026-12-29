@@ -284,6 +284,23 @@ namespace MudBlazor
         public override ValueTask BlurAsync() => _rangeInput.BlurAsync();
 
         /// <summary>
+        /// Focuses the input the user was in last, or the start input.
+        /// </summary>
+        public override ValueTask FocusAsync() => _rangeInput.FocusAsync();
+
+        /// <summary>
+        /// Selects the text of the input the user was in last, or of the start input.
+        /// </summary>
+        public override ValueTask SelectAsync() => _rangeInput.SelectAsync();
+
+        /// <summary>
+        /// Selects a portion of the text of the input the user was in last, or of the start input.
+        /// </summary>
+        /// <param name="pos1">The index of the first character to select.</param>
+        /// <param name="pos2">The index of the last character to select.</param>
+        public override ValueTask SelectRangeAsync(int pos1, int pos2) => _rangeInput.SelectRangeAsync(pos1, pos2);
+
+        /// <summary>
         /// Selects a portion of the end input text.
         /// </summary>
         /// <param name="pos1">The index of the first character to select.</param>
