@@ -86,8 +86,8 @@ namespace MudBlazor.Docs.Models
                 Name = "Mehmet Can Karagöz",
                 From = "Alanya, Turkey",
                 GitHub = "mckaragoz",
-                LinkedIn = null,
-                Bio = null,
+                LinkedIn = "https://www.linkedin.com/in/mckaragoz/",
+                Bio = ".NET and Blazor developer, founder of CodeBeam and creator of UltimateAuth.",
                 Team = Team.Contribution
             },
             new TeamMember
