@@ -21,6 +21,7 @@ namespace MudBlazor
         private DateRange? _dateRange;
         private Range<string>? _rangeText;
         private int _rangeTextEdit;
+        private int _openVersion;
         private int _echoPendingForEdit = -1;
 
         /// <summary>
@@ -172,10 +173,14 @@ namespace MudBlazor
                 if (range?.Start is not null && StartMonth == null)
                     PickerMonth = new DateTime(GetCulture().Calendar.GetYear(range.Start.Value), GetCulture().Calendar.GetMonth(range.Start.Value), 1, GetCulture().Calendar);
 
+                // A replacement range supersedes uncommitted dates. Equal values echoed by the parent keep them.
+                _firstDate = _secondDate = null;
                 _dateRange = range;
                 _value = range?.End;
                 HighlightedDate = range?.Start;
 
+                // A new range can replace a typed edit while its DateRangeChanged callback is awaiting.
+                var edit = updateValue ? ++_rangeTextEdit : _rangeTextEdit;
                 var textChanged = false;
                 if (updateValue)
                 {
@@ -199,7 +204,7 @@ namespace MudBlazor
                 {
                     await DateRangeChanged.InvokeAsync(_dateRange);
                 }
-                if (textChanged)
+                if (textChanged && edit == _rangeTextEdit)
                 {
                     await TextChanged.InvokeAsync(Text);
                 }
@@ -303,7 +308,13 @@ namespace MudBlazor
                     ConvertSet(_dateRange.End));
             }
 
-            return SetTextAsync(_dateRange?.ToString(GetConverter()), false);
+            var text = _dateRange?.ToString(GetConverter());
+            if (text != Text)
+            {
+                _rangeTextEdit++;
+            }
+
+            return SetTextAsync(text, false);
         }
 
         protected override Task StringValueChangedAsync(string? value)
@@ -392,6 +403,11 @@ namespace MudBlazor
             _laterValidDates = countEnabledDates ? GetValidDates(_firstDate.Value.Date, 1) : null;
             _earlierValidDates = countEnabledDates ? GetValidDates(_firstDate.Value.Date, -1) : null;
 
+            if (_secondDate is { } second && !IsWithinValidSpan(second.Date, _firstDate.Value.Date))
+            {
+                _firstDate = _secondDate = null;
+            }
+
             StateHasChanged();
 
             (DateTime Start, DateTime End)? GetValidDates(DateTime firstDate, int step)
@@ -417,7 +433,16 @@ namespace MudBlazor
             }
         }
 
-        internal override void OnDateLimitsChanged() => RecalculateValidDays();
+        internal override void OnDateLimitsChanged()
+        {
+            // With explicit picker actions both dates can be waiting for confirmation.
+            if (_firstDate < MinDateState.Value || _firstDate > MaxDateState.Value || _secondDate > MaxDateState.Value)
+            {
+                _firstDate = _secondDate = null;
+            }
+
+            RecalculateValidDays();
+        }
 
         internal override bool IsRangeSelectionPending => PendingStartDate is not null;
 
@@ -431,11 +456,12 @@ namespace MudBlazor
             return DateRange.TryParse(start, end, GetConverter(), out var dateRange) ? dateRange : null;
         }
 
-        protected override Task OnPickerClosedAsync()
+        private protected override void OnClosing(bool submit)
         {
-            _firstDate = null;
-
-            return base.OnPickerClosedAsync();
+            if (!submit || _secondDate is null || GetReadOnlyState())
+            {
+                _firstDate = _secondDate = null;
+            }
         }
 
         private bool CheckDateRange(DateTime day, Func<DateTime, DateTime, bool> compareStart, Func<DateTime, DateTime, bool> compareEnd)
@@ -579,18 +605,24 @@ namespace MudBlazor
             }
             if (PickerActions == null || AutoClose)
             {
+                var openVersion = _openVersion;
                 await SubmitAsync();
 
                 if (PickerVariant != PickerVariant.Static)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(ClosingDelay), TimeProvider);
-                    await CloseAsync(false);
+                    // A later opening or another first click owns the popup now.
+                    if (Open && openVersion == _openVersion && _firstDate is null)
+                    {
+                        await CloseAsync(false);
+                    }
                 }
             }
         }
 
         protected override Task OnOpenedAsync()
         {
+            _openVersion++;
             _secondDate = null;
             return base.OnOpenedAsync();
         }
@@ -605,10 +637,10 @@ namespace MudBlazor
             if (_firstDate == null || _secondDate == null)
                 return;
 
-            await SetDateRangeAsync(new DateRange(_firstDate, _secondDate), true);
-
-            _firstDate = null;
-            _secondDate = null;
+            // A callback can yield while the user starts the next range.
+            var range = new DateRange(_firstDate, _secondDate);
+            _firstDate = _secondDate = null;
+            await SetDateRangeAsync(range, true);
         }
 
         protected override async Task ResetValueAsync()
@@ -622,9 +654,10 @@ namespace MudBlazor
 
         public override async Task ClearAsync(bool close = true)
         {
-            await SetDateRangeAsync(null, true);
+            var openVersion = _openVersion;
             _firstDate = _secondDate = null;
-            await base.ClearAsync(close);
+            await SetDateRangeAsync(null, true);
+            await base.ClearAsync(close && openVersion == _openVersion && _firstDate is null);
         }
 
         // The range inputs show RangeText rather than Text, so emptying Text alone would leave both dates on screen.
