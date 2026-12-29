@@ -1,0 +1,23 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs ActivePanelIndex="_activeIndex" SortDirection="SortDirection.Ascending">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name" Disabled="@_disabledNames.Contains(name)">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="disable-active-and-add" OnClick="DisableActiveAndAdd">Disable B and add A</MudButton>
+
+@code {
+    private readonly List<string> _names = new() { "B", "C" };
+    private readonly HashSet<string> _disabledNames = new();
+    private int _activeIndex;
+
+    private void DisableActiveAndAdd()
+    {
+        _disabledNames.Add("B");
+        _names.Add("A");
+    }
+}
