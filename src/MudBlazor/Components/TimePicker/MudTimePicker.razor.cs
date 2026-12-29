@@ -684,58 +684,30 @@ namespace MudBlazor
             switch (args.Key)
             {
                 case "ArrowRight":
-                    if (Open)
+                case "ArrowLeft":
+                    if (!Open)
                     {
-                        if (args.CtrlKey)
-                        {
-                            await ChangeHourAsync(1);
-                        }
-                        else if (args.ShiftKey)
-                        {
-                            if (_timeSet.Minute >= 55)
-                            {
-                                await ChangeHourAsync(1);
-                            }
-
-                            await ChangeMinuteAsync(5);
-                        }
-                        else
-                        {
-                            if (_timeSet.Minute == 59)
-                            {
-                                await ChangeHourAsync(1);
-                            }
-
-                            await ChangeMinuteAsync(1);
-                        }
+                        break;
                     }
 
-                    break;
-                case "ArrowLeft":
-                    if (Open)
+                    var direction = args.Key == "ArrowRight" ? 1 : -1;
+                    if (args.CtrlKey)
                     {
-                        if (args.CtrlKey)
+                        if (TimeEditMode != TimeEditMode.OnlyMinutes)
                         {
-                            await ChangeHourAsync(-1);
+                            await ChangeHourAsync(direction);
                         }
-                        else if (args.ShiftKey)
+                    }
+                    else if (TimeEditMode != TimeEditMode.OnlyHours)
+                    {
+                        var step = args.ShiftKey ? 5 : 1;
+                        var crossesHour = direction > 0 ? _timeSet.Minute >= 60 - step : _timeSet.Minute < step;
+                        if (crossesHour && TimeEditMode != TimeEditMode.OnlyMinutes)
                         {
-                            if (_timeSet.Minute < 5)
-                            {
-                                await ChangeHourAsync(-1);
-                            }
+                            await ChangeHourAsync(direction);
+                        }
 
-                            await ChangeMinuteAsync(-5);
-                        }
-                        else
-                        {
-                            if (_timeSet.Minute == 0)
-                            {
-                                await ChangeHourAsync(-1);
-                            }
-
-                            await ChangeMinuteAsync(-1);
-                        }
+                        await ChangeMinuteAsync(direction * step);
                     }
 
                     break;
@@ -752,13 +724,9 @@ namespace MudBlazor
                     {
                         await CloseAsync(false);
                     }
-                    else if (args.ShiftKey)
+                    else if (TimeEditMode != TimeEditMode.OnlyMinutes)
                     {
-                        await ChangeHourAsync(5);
-                    }
-                    else
-                    {
-                        await ChangeHourAsync(1);
+                        await ChangeHourAsync(args.ShiftKey ? 5 : 1);
                     }
 
                     break;
@@ -771,13 +739,9 @@ namespace MudBlazor
                             await OpenAsync();
                         }
                     }
-                    else if (args.ShiftKey)
+                    else if (TimeEditMode != TimeEditMode.OnlyMinutes)
                     {
-                        await ChangeHourAsync(-5);
-                    }
-                    else
-                    {
-                        await ChangeHourAsync(-1);
+                        await ChangeHourAsync(args.ShiftKey ? -5 : -1);
                     }
 
                     break;
