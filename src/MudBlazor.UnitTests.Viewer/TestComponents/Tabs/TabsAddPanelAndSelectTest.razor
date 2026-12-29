@@ -1,0 +1,45 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs ActivePanelIndex="_activeIndex" ActivePanelIndexChanged="OnIndexChanged" SortDirection="SortDirection.Ascending">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="add-and-select" Disabled="@HasBeta" OnClick="AddAndSelect">Add and select tab Beta</MudButton>
+
+@code {
+    private readonly List<string> _names = new() { "B", "C" };
+    private int _activeIndex;
+
+    [Parameter]
+    public bool AddTabOnSelect { get; set; }
+
+    public List<int> ReportedIndexes { get; } = new();
+
+    private bool HasBeta => _names.Contains("Beta");
+
+    private void AddAndSelect()
+    {
+        if (HasBeta)
+        {
+            return;
+        }
+
+        _names.Add("Beta");
+        _activeIndex = 1;
+    }
+
+    private void OnIndexChanged(int index)
+    {
+        _activeIndex = index;
+        ReportedIndexes.Add(index);
+
+        if (AddTabOnSelect && !_names.Contains("A"))
+        {
+            _names.Add("A");
+        }
+    }
+}

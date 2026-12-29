@@ -23,6 +23,7 @@ namespace MudBlazor
     {
         internal List<MudTabPanel> _panels;
         private bool _isDisposed;
+        private bool _isIndexChangedByParent;
         private string? _prevIcon;
         private string? _nextIcon;
         private bool _isVerticalTabs;
@@ -522,6 +523,13 @@ namespace MudBlazor
                 _redraw = true;
                 _isVerticalTabs = Position is Position.Left or Position.Right or Position.Start or Position.End;
             }
+
+            // Resolve a changed parent index against the panel collection produced by this render.
+            // A matching value with a callback is an echo of a child-originated change, not a new selection request.
+            _isIndexChangedByParent = parameters.TryGetValue<int>(nameof(ActivePanelIndex), out var index)
+                && index != _activePanelIndexState.RenderValue
+                && (index != _activePanelIndexState.Value || !_activePanelIndexState.HasCallback);
+
             await base.SetParametersAsync(parameters);
         }
 
@@ -627,26 +635,56 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
-            // While the panels are still registering on the first render there is no selection to preserve yet, so the
-            // configured index is left to resolve against the final sorted order. From the first render on, a new panel
-            // keeps the panel that is already active selected.
-            var activePanel = HasRendered ? ActivePanel : null;
+            if (_panels.Contains(tabPanel))
+            {
+                return;
+            }
+
+            // Preserve the active panel by identity unless the parent supplied a new index in this render.
+            // The parent index must be resolved against the updated, sorted collection.
+            var activePanel = HasRendered && !_isIndexChangedByParent ? ActivePanel : null;
 
             _panels.Add(tabPanel);
             SortPanels();
 
             var activeIndex = _activePanelIndexState.Value;
 
-            if (activeIndex == -1)
+            if (_isIndexChangedByParent)
             {
-                // if no index set
-                await _activePanelIndexState.SetValueAsync(_panels.IndexOf(tabPanel));
+                // A parent-provided index takes precedence over the previously active panel.
+                // If the requested index is not available yet, leave it pending for another panel registration.
+                if (activeIndex == -1)
+                {
+                    var nearestIndex = FindNearestValidPanelIndex(0);
+                    await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
+                }
+                else if (activeIndex >= 0 && activeIndex < _panels.Count)
+                {
+                    var nearestIndex = FindNearestValidPanelIndex(activeIndex);
+                    await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
+                }
+            }
+            else if (activeIndex == -1)
+            {
+                // No panel is selected. Select the new panel only when it is a valid target.
+                var nearestIndex = FindNearestValidPanelIndex(_panels.IndexOf(tabPanel));
+                if (nearestIndex.HasValue)
+                {
+                    await _activePanelIndexState.SetValueAsync(nearestIndex.Value);
+                }
+            }
+            else if (activePanel is not null && (!activePanel.Visible || IsPanelDisabled(activePanel)))
+            {
+                // Do not keep a hidden or disabled panel active when a valid panel becomes available.
+                var nearestIndex = FindNearestValidPanelIndex(activeIndex);
+                await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
             }
             else if (activePanel != null && activeIndex != _panels.IndexOf(activePanel))
             {
-                // if sortpanels changed the index readjust
+                // Sorting changed the active panel's index; preserve its identity.
                 await _activePanelIndexState.SetValueAsync(_panels.IndexOf(activePanel));
             }
+
             _redraw = true;
             await InvokeAsync(StateHasChanged);
         }
@@ -673,8 +711,23 @@ namespace MudBlazor
 
             _panels.RemoveAt(index);
 
+            if (_isIndexChangedByParent)
+            {
+                // A parent-provided index refers to the final collection, so re-resolve it after removals too.
+                var requestedIndex = _activePanelIndexState.Value;
+                if (requestedIndex == -1)
+                {
+                    var nearestIndex = FindNearestValidPanelIndex(0);
+                    await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
+                }
+                else if (requestedIndex >= 0 && requestedIndex < _panels.Count)
+                {
+                    var nearestIndex = FindNearestValidPanelIndex(requestedIndex);
+                    await _activePanelIndexState.SetValueAsync(nearestIndex ?? -1);
+                }
+            }
             // no panels left that are visible and not disabled
-            if (!_panels.Any(x => x.Visible && !IsPanelDisabled(x)))
+            else if (!_panels.Any(x => x.Visible && !IsPanelDisabled(x)))
             {
                 await _activePanelIndexState.SetValueAsync(-1);
             }
