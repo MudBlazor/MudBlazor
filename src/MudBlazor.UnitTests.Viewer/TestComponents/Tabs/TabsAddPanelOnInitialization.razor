@@ -1,0 +1,11 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+@code {
+    [Parameter]
+    public EventCallback OnInitializedAction { get; set; }
+
+    protected override Task OnInitializedAsync()
+    {
+        return OnInitializedAction.InvokeAsync();
+    }
+}
