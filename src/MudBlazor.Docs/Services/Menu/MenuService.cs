@@ -89,7 +89,7 @@ namespace MudBlazor.Docs.Services
             .AddNavGroup("Form & Inputs", false, new DocsComponents()
                 .AddItem("Radio", typeof(MudRadio<T>), typeof(MudRadioGroup<T>))
                 .AddItem("Check Box", typeof(MudCheckBox<T>))
-                .AddItem("Select", typeof(MudSelect<T>), typeof(MudSelectItem<T>))
+                .AddItem("Select", typeof(MudSelect<T>), typeof(MudSelectItem<T>), typeof(MudSelectItemGroup))
                 .AddItem("Slider", typeof(MudSlider<T>))
                 .AddItem("Switch", typeof(MudSwitch<T>))
                 .AddItem("Text Field", typeof(MudTextField<T>))

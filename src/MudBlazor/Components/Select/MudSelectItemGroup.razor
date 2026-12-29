@@ -1,0 +1,17 @@
+﻿@namespace MudBlazor
+@inherits MudComponentBase
+
+@if (HideContent)
+{
+    @ChildContent
+}
+else
+{
+    <div role="group" aria-labelledby="@HeaderId" @attributes="UserAttributesOrNull" class="@Classname" style="@Style">
+        @if (!string.IsNullOrEmpty(Text))
+        {
+            <MudListSubheader id="@HeaderId" role="presentation" Class="pb-2">@Text</MudListSubheader>
+        }
+        @ChildContent
+    </div>
+}
