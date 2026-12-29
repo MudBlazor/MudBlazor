@@ -1775,6 +1775,41 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Selecting an option with a navigation key raises SelectedValuesChanged and marks the option as selected without pressing Enter, and staying on it raises nothing (#4420).
+        /// </summary>
+        [TestCase("ArrowDown", "Urgent")]
+        [TestCase("ArrowUp", "Low")]
+        [TestCase("Home", "Low")]
+        [TestCase("End", "Urgent")]
+        public async Task Select_NavigationKey_RaisesSelectedValuesChanged(string key, string expected)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var changes = new List<string>();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Normal")
+                .Add(x => x.SelectedValuesChanged, values => changes.Add(string.Join(", ", values!)))
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var value in new[] { "Low", "Normal", "Urgent" })
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                        builder.CloseComponent();
+                    }
+                }));
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-selected-item").TextContent.Trim().Should().Be("Normal"));
+
+            await PressAsync(select, keys, key);
+            await PressAsync(select, keys, key);
+
+            select.Instance.ReadValue.Should().Be(expected);
+            changes.Should().Equal(expected);
+            provider.FindAll("div.mud-list-item[aria-selected='true']").Should().ContainSingle().Which.TextContent.Trim().Should().Be(expected);
+        }
+
+        /// <summary>
         /// Typing a character while the menu is open selects the matching option, and typing it again keeps a single selection.
         /// </summary>
         [Test]

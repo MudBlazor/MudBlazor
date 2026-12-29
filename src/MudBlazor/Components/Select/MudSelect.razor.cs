@@ -1140,6 +1140,7 @@ namespace MudBlazor
                         _selectedValues.Clear();
                         _selectedValues.Add(item.Value);
                         await SetValueAndUpdateTextAsync(item.Value, updateText: true);
+                        await UpdateSelectedValuesStateAsync();
                         if (wasHiddenInput != UseHiddenInput)
                         {
                             _needsFocusAfterRender = true;
@@ -1316,22 +1317,7 @@ namespace MudBlazor
                 return;
             }
 
-            var wasHiddenInput = UseHiddenInput;
-            if (!MultiSelection)
-            {
-                _selectedValues.Clear();
-                _selectedValues.Add(item.Value);
-                await SetValueAndUpdateTextAsync(item.Value, updateText: true);
-            }
-
-            if (wasHiddenInput != UseHiddenInput)
-            {
-                _needsFocusAfterRender = true;
-            }
-
-            await HighlightItemAsync(item);
-            await _elementReference.SetText(ReadText);
-            await ScrollToItemAsync(item);
+            await SelectAndHighlightItemAsync(item);
         }
 
         internal Task HandleMouseDown(MouseEventArgs args)
