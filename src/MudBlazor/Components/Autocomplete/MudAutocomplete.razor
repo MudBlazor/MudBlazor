@@ -83,7 +83,7 @@
                     }
                     else if (_items != null && _items.Length != 0)
                     {
-                        <MudList T="T" id="@_listboxId" Class="@ListClass" Dense="@Dense">
+                        <MudList T="T" id="@_listboxId" Class="@ListClass" Dense="@Dense" Disabled="@IsLocked">
                             @if (BeforeItemsTemplate is not null)
                             {
                                 <div class="mud-autocomplete-before-items">

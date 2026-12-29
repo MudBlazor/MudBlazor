@@ -38,6 +38,7 @@ namespace MudBlazor
         private bool[] _itemDisabled = [];
         private List<int> _enabledItemIndices = [];
         private bool _handleNextFocus;
+        private int _lockVersion;
         private bool _keyInterceptorConnected;
         private bool _disposed;
 
@@ -549,6 +550,8 @@ namespace MudBlazor
             }
         }
 
+        private bool IsLocked => GetDisabledState() || GetReadOnlyState();
+
         private bool IsLoading => _currentSearchTask is { IsCompleted: false };
 
         private string CurrentIcon
@@ -632,6 +635,18 @@ namespace MudBlazor
             if (!string.IsNullOrWhiteSpace(text))
             {
                 await SetTextCoreAsync(text);
+            }
+        }
+
+        protected override void OnParametersSet()
+        {
+            base.OnParametersSet();
+
+            // A lock can come and go while a click is waiting for the browser to restore focus.
+            if (IsLocked)
+            {
+                _lockVersion++;
+                _handleNextFocus = false;
             }
         }
 
@@ -780,7 +795,7 @@ namespace MudBlazor
         /// </remarks>
         public Task ToggleMenuAsync()
         {
-            if (!Open && (GetDisabledState() || GetReadOnlyState()))
+            if (!Open && IsLocked)
             {
                 return Task.CompletedTask;
             }
@@ -806,6 +821,7 @@ namespace MudBlazor
         /// </summary>
         /// <remarks>
         /// The drop-down stays closed when the search returns no items and no <see cref="NoItemsTemplate"/> is set.
+        /// When the field is read-only or disabled, users cannot select suggestions. You can still call <see cref="SelectOptionAsync"/>.
         /// </remarks>
         public async Task OpenMenuAsync()
         {
@@ -1031,12 +1047,12 @@ namespace MudBlazor
                 case "Tab":
                     if (Open)
                     {
-                        if (SelectValueOnTab && !GetReadOnlyState())
+                        if (SelectValueOnTab && !IsLocked)
                             await OnEnterKeyAsync();
                     }
                     await CloseMenuAsync();
                     break;
-                case "ArrowDown" when !GetReadOnlyState():
+                case "ArrowDown" when !IsLocked:
                     if (Open)
                     {
                         await SelectAdjacentItemAsync(+1);
@@ -1046,7 +1062,7 @@ namespace MudBlazor
                         await OpenMenuAsync();
                     }
                     break;
-                case "ArrowUp" when args.AltKey || !GetReadOnlyState():
+                case "ArrowUp" when args.AltKey || !IsLocked:
                     if (args.AltKey)
                     {
                         await CloseMenuAsync();
@@ -1069,7 +1085,7 @@ namespace MudBlazor
         {
             switch (args.Key)
             {
-                case "Enter" or "NumpadEnter" when !GetReadOnlyState():
+                case "Enter" or "NumpadEnter" when !IsLocked:
                     if (_skipNextEnterKeyUp || _elementReference.IsClearing)
                     {
                         // A stray keyup from clear-button activation; the keystroke began on the button, not the input.
@@ -1095,7 +1111,7 @@ namespace MudBlazor
                 case "Escape":
                     await CloseMenuAsync();
                     break;
-                case "Backspace" when !GetReadOnlyState():
+                case "Backspace" when !IsLocked:
                     if (args.CtrlKey && args.ShiftKey)
                     {
                         await ResetAsync();
@@ -1289,7 +1305,7 @@ namespace MudBlazor
         private async Task OnInputActivatedAsync(bool openMenu)
         {
             // The click event also triggers the focus event so we don't want to unnecessarily handle both.
-            if (openMenu && !Open && !_opening && !GetReadOnlyState())
+            if (openMenu && !Open && !_opening && !IsLocked)
             {
                 await OpenMenuAsync();
             }
@@ -1516,11 +1532,17 @@ namespace MudBlazor
 
         private async Task ListItemOnClickAsync(T item)
         {
+            if (IsLocked)
+                return;
+
             if (!_isFocused)
             {
                 // Option items prevent mousedown default to keep input focus, so only refocus when opened unfocused (#12114).
+                var lockVersion = _lockVersion;
                 _handleNextFocus = true;
                 await FocusAsync();
+                if (lockVersion != _lockVersion)
+                    return;
             }
 
             await SelectOptionAsync(item);
