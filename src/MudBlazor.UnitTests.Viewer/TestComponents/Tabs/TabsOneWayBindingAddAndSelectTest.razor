@@ -1,0 +1,26 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs ActivePanelIndex="_activeIndex" SortDirection="SortDirection.Ascending">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name">
+            <MudText>Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+<MudButton Class="add-beta" OnClick="AddBeta">Add Beta and set index to 1</MudButton>
+
+@code {
+    private readonly List<string> _names = new() { "B", "C" };
+    private int _activeIndex;
+
+    private void AddBeta()
+    {
+        if (!_names.Contains("Beta"))
+        {
+            _names.Add("Beta");
+        }
+
+        _activeIndex = 1;
+    }
+}
