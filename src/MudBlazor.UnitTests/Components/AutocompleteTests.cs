@@ -777,6 +777,40 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Locking suggestions leaves custom list actions in the surrounding templates available.
+        /// </summary>
+        [Test]
+        public async Task Autocomplete_LockWhileOpen_PreservesTemplateActions()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var clicks = 0;
+            RenderFragment action = builder =>
+            {
+                builder.OpenComponent<MudListItem<string>>(0);
+                builder.AddComponentParameter(1, nameof(MudListItem<string>.Text), "Details");
+                builder.AddComponentParameter(2, nameof(MudListItem<string>.OnClick), EventCallback.Factory.Create<MouseEventArgs>(this, () => clicks++));
+                builder.CloseComponent();
+            };
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.MaxItems, 1)
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Austin", "Albany"]))
+                .Add(x => x.ItemDisabledTemplate, item => builder => builder.AddContent(0, $"Unavailable {item}"))
+                .Add(x => x.BeforeItemsTemplate, action)
+                .Add(x => x.AfterItemsTemplate, action)
+                .Add(x => x.MoreItemsTemplate, action));
+
+            await comp.InvokeAsync(comp.Instance.OpenMenuAsync);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, true));
+            await provider.Find(".mud-autocomplete-before-items .mud-list-item").ClickAsync();
+            await provider.Find(".mud-autocomplete-more-items .mud-list-item").ClickAsync();
+            await provider.Find(".mud-autocomplete-after-items .mud-list-item").ClickAsync();
+
+            clicks.Should().Be(3);
+            provider.Find(".mud-list > .mud-list-item").TextContent.Should().Be("Austin");
+            comp.Instance.ReadValue.Should().BeNull();
+        }
+
+        /// <summary>
         /// Results returned after locking still report their count but cannot be selected.
         /// </summary>
         [Test]
