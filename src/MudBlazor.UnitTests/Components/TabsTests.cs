@@ -1681,6 +1681,105 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task AddingASortedPanelWhileChangingTheIndex_SelectsTheIndexInTheNewOrder()
+        {
+            var comp = Context.Render<TabsAddPanelAndSelectTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.add-and-select").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("Beta");
+            comp.Instance.ReportedIndexes.Should().BeEmpty();
+        }
+
+        [Test]
+        public async Task AddingASortedPanelFromTheIndexCallback_KeepsTheSelectedPanel()
+        {
+            var comp = Context.Render<TabsAddPanelAndSelectTest>(parameters => parameters
+                .Add(p => p.AddTabOnSelect, true));
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[1].ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("C");
+            comp.Instance.ReportedIndexes.Should().Equal(1, 2);
+        }
+
+        [Test]
+        public async Task AddingAPanelThatSortsFirstAndSettingIndexToMinusOne_SelectsTheFirstPanel()
+        {
+            var comp = Context.Render<TabsParentIndexNegativeTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.add-a-and-clear").ClickAsync();
+            tabs.Instance.ActivePanel!.Text.Should().Be("A");
+
+            await comp.Find("button.add-z").ClickAsync();
+            tabs.Instance.ActivePanel!.Text.Should().Be("A");
+        }
+
+        [Test]
+        public async Task AddingAPanelDuringSelectedPanelInitialization_KeepsTheSelectedPanel()
+        {
+            var comp = Context.Render<TabsChildInitializationAddsPanelTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.set-index-to-c").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("C");
+            comp.Instance.ReportedIndexes.Should().Equal(2);
+        }
+
+        [Test]
+        public async Task AddingASortedPanelWithOneWayBinding_UsesTheNewParentIndex()
+        {
+            var comp = Context.Render<TabsOneWayBindingAddAndSelectTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab")[1].ClickAsync();
+            await comp.Find("button.add-beta").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("Beta");
+        }
+
+        [Test]
+        public async Task ReplacingAPanelWhileChangingTheIndex_UsesTheFinalSortedOrder()
+        {
+            var comp = Context.Render<TabsReplacePanelAndSelectTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.replace-b-with-a").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("D");
+            comp.FindAll("div.mud-tabs-tabbar-wrapper div.mud-tab").Select(x => x.TextContent.Trim()).Should().Equal("A", "C", "D");
+        }
+
+        [Test]
+        public async Task LoadingDisabledAndEnabledPanels_SelectsTheFirstValidPanelOnce()
+        {
+            var comp = Context.Render<TabsDisabledPanelLoadTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.load-panels").ClickAsync();
+
+            tabs.Instance.ActivePanel!.Text.Should().Be("A");
+            tabs.Instance.ActivePanelIndex.Should().Be(0);
+            comp.Instance.ReportedIndexes.Should().Equal(0);
+        }
+
+        [Test]
+        public async Task AddingAndSelectingTheSamePanelTwice_DoesNotCreateDuplicateTabs()
+        {
+            var comp = Context.Render<TabsAddPanelAndSelectTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+
+            await comp.Find("button.add-and-select").ClickAsync();
+
+            comp.Find("button.add-and-select").HasAttribute("disabled").Should().BeTrue();
+            tabs.Instance.Panels.Count.Should().Be(3);
+        }
+
+        [Test]
         public void LabelSorting_SpecifiedDirectionWithoutKeysOrComparer()
         {
             /* ***
