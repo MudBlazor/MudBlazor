@@ -233,6 +233,16 @@ namespace MudBlazor
         public string? ListClass { get; set; }
 
         /// <summary>
+        /// The color of the highlighted item in the drop-down.
+        /// </summary>
+        /// <remarks>
+        /// Defaults to <see cref="Color.Primary"/>.
+        /// </remarks>
+        [Parameter]
+        [Category(CategoryTypes.FormComponent.ListAppearance)]
+        public Color Color { get; set; } = Color.Primary;
+
+        /// <summary>
         /// Uses compact vertical padding for all items.
         /// </summary>
         /// <remarks>

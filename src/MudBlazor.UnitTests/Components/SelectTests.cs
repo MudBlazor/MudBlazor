@@ -185,6 +185,27 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Color sets the color of the highlighted option, which is primary by default, and can change while the menu is open (#8218).
+        /// </summary>
+        [Test]
+        public async Task Select_Color_AppliesToHighlightedOption()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Latte")
+                .AddChildContent<MudSelectItem<string>>(item => item.Add(x => x.Value, "Espresso"))
+                .AddChildContent<MudSelectItem<string>>(item => item.Add(x => x.Value, "Latte")));
+
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-selected-item").ClassList.Should().Contain(["mud-primary-text", "mud-primary-hover"]));
+
+            await select.SetParametersAndRenderAsync(parameters => parameters.Add(x => x.Color, Color.Tertiary));
+
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-selected-item").ClassList.Should().Contain(["mud-tertiary-text", "mud-tertiary-hover"]));
+            provider.Find("div.mud-selected-item").ClassList.Should().NotContain("mud-primary-text");
+        }
+
+        /// <summary>
         /// Clicking an option sets the bound value and closes the menu; reopening and picking another option replaces it.
         /// </summary>
         [Test]
