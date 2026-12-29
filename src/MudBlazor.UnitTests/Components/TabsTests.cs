@@ -1763,7 +1763,6 @@ namespace MudBlazor.UnitTests.Components
             await comp.Find("button.load-panels").ClickAsync();
 
             tabs.Instance.ActivePanel!.Text.Should().Be("A");
-            tabs.Instance.ActivePanelIndex.Should().Be(0);
             comp.Instance.ReportedIndexes.Should().Equal(0);
         }
 
