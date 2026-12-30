@@ -9654,6 +9654,38 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("th").GetStyle().Should().NotContain(p => p.Name == "width");
         }
 
+        /// <summary>
+        /// Double-clicking the resize handle restores the column's automatic width.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(2)]
+        [CancelAfter(5000)]
+        public async Task ColumnResize_DoubleClickClearsManualWidth(int pendingMeasurement)
+        {
+            var bounds = new Interop.BoundingClientRect { Width = 100, Height = 250 };
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true).SetResult(bounds);
+            var grid = Context.Render<DataGridHideAndResizeTest>();
+
+            await grid.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            bounds.Width = 70;
+            await grid.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
+            grid.Find("th").GetStyle().Single(x => x.Name == "width").Value.Should().Be("130px");
+
+            // The browser can deliver dblclick while the preceding pointerup is still measuring the grid.
+            bounds.Width = 130;
+            await grid.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
+            var calls = 0;
+            var measure = Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => ++calls == pendingMeasurement);
+            var up = grid.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
+            measure.Invocations.Should().ContainSingle();
+            await grid.Find(".mud-resizer").DoubleClickAsync();
+            measure.SetResult(new Interop.BoundingClientRect { Width = 130, Height = 250 });
+            await up.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            grid.Find("th").GetStyle().Should().NotContain(x => x.Name == "width");
+            grid.FindAll(".mud-resizing").Should().BeEmpty();
+        }
+
         [Test]
         public void QueryFilterExtension()
         {

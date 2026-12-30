@@ -337,17 +337,19 @@ namespace MudBlazor
             }
         }
 
+        private async Task ResetColumnWidth()
+        {
+            // A pending pointer-up measurement must not restore the width after a double-click.
+            Width = null;
+            if (_resizeEvent is { } start)
+                await EndResizeAsync(start.PointerId);
+        }
+
         private async Task OnResizerPointerDown(PointerEventArgs args)
         {
             Debug.Assert(DataGrid is not null);
             if (!resizable || args.Button != 0 || (_resizeEvent is not null && _resizeEvent.PointerId != args.PointerId))
                 return;
-
-            if (args.Detail > 1) // Double click clears the width, hence setting it to minimum size.
-            {
-                Width = null;
-                return;
-            }
 
             // Capture before measuring so a release outside the handle can cancel the pending resize.
             _resizeEvent = args;
