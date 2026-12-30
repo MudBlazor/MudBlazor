@@ -1956,6 +1956,12 @@ namespace MudBlazor
                         // A newer load cancelled this one, and it owns the data and the loading state.
                         return;
                     }
+                    catch
+                    {
+                        Loading = false;
+                        StateHasChanged();
+                        throw;
+                    }
 
                     // Loads can finish out of order, so data from a load that a newer one replaced is stale (#13943).
                     if (token.IsCancellationRequested)
@@ -1995,6 +2001,12 @@ namespace MudBlazor
                     // A newer load cancelled this one, and it owns the data and the loading state.
                     // Data sources often report the cancellation as their own exception type, so the type does not matter.
                     return;
+                }
+                catch
+                {
+                    Loading = false;
+                    StateHasChanged();
+                    throw;
                 }
 
                 // Loads can finish out of order, so data from a load that a newer one replaced is stale (#13943).

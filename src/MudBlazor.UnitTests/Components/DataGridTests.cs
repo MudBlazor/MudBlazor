@@ -1022,6 +1022,37 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A failed current request reports the error, clears loading and allows a retry.
+        /// </summary>
+        [Test]
+        public async Task ServerData_CurrentFailureClearsLoadingAndCanRetry([Values] bool useVirtualizeServerData)
+        {
+            var loads = 0;
+            Task<GridData<string>> Load() => ++loads == 2
+                ? Task.FromException<GridData<string>>(new InvalidOperationException("Offline"))
+                : Task.FromResult(loads == 1
+                    ? new GridData<string> { Items = [], TotalItems = 0 }
+                    : new GridData<string> { Items = ["updated"], TotalItems = 1 });
+            var grid = Context.Render<MudDataGrid<string>>(p =>
+            {
+                if (useVirtualizeServerData)
+                    p.Add(x => x.VirtualizeServerData, (_, _) => Load());
+                else
+                    p.Add(x => x.ServerData, (_, _) => Load());
+            });
+
+            Func<Task> reload = () => grid.InvokeAsync(() => grid.Instance.ReloadServerData());
+            await reload.Should().ThrowAsync<InvalidOperationException>().WithMessage("Offline");
+            grid.Instance.Loading.Should().BeFalse();
+            grid.FindAll(".mud-table-loading-progress").Should().BeEmpty();
+            grid.Instance.ServerItems.Should().BeEmpty();
+
+            await reload();
+            grid.Instance.ServerItems.Should().Equal("updated");
+            grid.Instance.Loading.Should().BeFalse();
+        }
+
+        /// <summary>
         /// A ServerData load that observes its token and is cancelled by a newer load ends quietly instead of throwing (#13943).
         /// </summary>
         [Test]
