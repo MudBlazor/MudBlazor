@@ -150,7 +150,6 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
 
     private Task OnTouchStart(TouchEventArgs e) => IsEffectivelyDraggable ? TouchStartedAsync(e) : Task.CompletedTask;
     private Task OnTouchMove(TouchEventArgs e) => IsEffectivelyDraggable ? TouchMovedAsync(e) : Task.CompletedTask;
-    private Task OnTouchEnd(TouchEventArgs e) => IsEffectivelyDraggable ? TouchEndedAsync(e) : Task.CompletedTask;
 
     internal async Task DragStartedAsync()
     {
@@ -245,40 +244,38 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
 
     internal async Task TouchEndedAsync(TouchEventArgs e)
     {
-        if (Index == -1 || Disabled)
+        if (!_dragOperationIsInProgress)
         {
             return;
         }
 
-        if (_dragOperationIsInProgress)
+        // The item can become disabled after the gesture starts. Release its transaction even then.
+        if (Index == -1 || Disabled)
         {
-            _onTouchLastX = e.ChangedTouches[0].ClientX;
-            _onTouchLastY = e.ChangedTouches[0].ClientY;
-            // A failed lookup leaves no zone to drop on, so the empty identifier cancels the transaction below.
-            var (_, dropZoneIdentifier) =
-                await JsRuntime.InvokeAsyncWithErrorHandling(string.Empty, "mudDragAndDrop.getDropZoneIdentifierOnPosition", _onTouchLastX,
-                    _onTouchLastY);
+            await DragEndedAsync();
+            return;
+        }
 
-            var (_, isValidZone) = ItemCanBeDropped(dropZoneIdentifier);
-            if (isValidZone)
-            {
-                Container?.UpdateTransactionZone(dropZoneIdentifier);
-                var dropZone = Container?.GetDropZone(dropZoneIdentifier);
-                if (dropZone is not null)
-                {
-                    await dropZone.HandleDrop();
-                }
-            }
-            else
-            {
-                _dragOperationIsInProgress = false;
-                if (Container is not null)
-                {
-                    await Container.CancelTransaction();
-                }
+        _onTouchLastX = e.ChangedTouches[0].ClientX;
+        _onTouchLastY = e.ChangedTouches[0].ClientY;
+        // A failed lookup leaves no zone to drop on, so the empty identifier cancels the transaction below.
+        var (_, dropZoneIdentifier) =
+            await JsRuntime.InvokeAsyncWithErrorHandling(string.Empty, "mudDragAndDrop.getDropZoneIdentifierOnPosition", _onTouchLastX,
+                _onTouchLastY);
 
-                StateHasChanged();
+        var (_, isValidZone) = ItemCanBeDropped(dropZoneIdentifier);
+        if (isValidZone)
+        {
+            Container?.UpdateTransactionZone(dropZoneIdentifier);
+            var dropZone = Container?.GetDropZone(dropZoneIdentifier);
+            if (dropZone is not null)
+            {
+                await dropZone.HandleDrop();
             }
+        }
+        else
+        {
+            await DragEndedAsync();
         }
     }
 

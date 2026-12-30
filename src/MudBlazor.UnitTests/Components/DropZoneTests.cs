@@ -14,6 +14,35 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DropZoneTests : BunitTest
     {
+        /// <summary>
+        /// Disabling a dragged item before touch release must cancel the transaction without dropping it.
+        /// </summary>
+        [Test]
+        public async Task TouchEnd_DisabledDuringDrag_CancelsTransaction()
+        {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("Zone");
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>();
+            var drops = 0;
+            await container.SetParametersAndRenderAsync(p => p.Add(x => x.ItemDropped, _ => drops++));
+            var item = comp.FindComponent<MudDynamicDropItem<string>>();
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            container.Instance.TransactionInProgress().Should().BeTrue();
+
+            await item.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            await comp.Find("#custom-item").TouchEndAsync(touch);
+
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            drops.Should().Be(0);
+
+            await item.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, false));
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            await comp.Find("#custom-item").TouchEndAsync(touch);
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            drops.Should().Be(1);
+        }
+
         [Test]
         public void DropContainer_Defaults()
         {
