@@ -12,6 +12,38 @@ namespace MudBlazor.UnitTests.Charts
 {
     public class PieChartTests : BunitTest
     {
+        /// <summary>
+        /// Each slice uses its own tooltip formats and a blank title suppresses the subtitle.
+        /// </summary>
+        [Test]
+        public async Task Pie_SeriesTooltipOverridesChartDefaults()
+        {
+            var comp = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Pie)
+                .Add(x => x.ChartLabels, ["Units"])
+                .Add(x => x.ChartSeries,
+                [
+                    new() { Name = "Paris", Data = new([8]), TooltipTitleFormat = "Branch {{Y_VALUE}}", TooltipSubtitleFormat = "{{SERIES_NAME}}" },
+                    new() { Name = "Lyon", Data = new([4]), TooltipTitleFormat = " " }
+                ])
+                .Add(x => x.ChartOptions, new PieChartOptions
+                {
+                    AggregationOption = AggregationOption.GroupByDataSet,
+                    ShowToolTips = true,
+                    TooltipTitleFormat = "Default",
+                    TooltipSubtitleFormat = "Sales"
+                }));
+            await comp.Find("path.mud-chart-serie").MouseOverAsync();
+            var tooltip = comp.FindComponent<ChartTooltip>().Instance;
+            tooltip.Title.Should().Be("Branch Paris");
+            tooltip.Subtitle.Should().Be("Units");
+
+            await comp.FindAll("path.mud-chart-serie")[1].MouseOverAsync();
+            tooltip = comp.FindComponent<ChartTooltip>().Instance;
+            tooltip.Title.Should().BeNullOrEmpty();
+            tooltip.Subtitle.Should().BeNullOrEmpty();
+        }
+
         private readonly string[] _baseChartPalette =
         {
             "#2979FF", "#1DE9B6", "#FFC400", "#FF9100", "#651FFF", "#00E676", "#00B0FF", "#26A69A", "#FFCA28",

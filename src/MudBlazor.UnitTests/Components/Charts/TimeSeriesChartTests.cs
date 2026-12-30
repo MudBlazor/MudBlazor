@@ -12,6 +12,92 @@ namespace MudBlazor.UnitTests.Charts
 {
     public class TimeSeriesChartTests : BunitTest
     {
+        /// <summary>
+        /// With every series hidden the time axis uses the default window and ignores the hidden values.
+        /// </summary>
+        [TestCase(86400, 2)]
+        [TestCase(30, 3)]
+        public void TimeSeries_HiddenDataUsesDefaultWindow(int seconds, int labels)
+        {
+            Context.AddFakeTimeProvider();
+            SetupBBoxInterop();
+            var series = BuildSeries(new DateTime(2025, 1, 1), value: 80);
+            series[0].Visible = false;
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Timeseries)
+                .Add(x => x.ChartSeries, series)
+                .Add(x => x.ChartOptions, new TimeSeriesChartOptions { TimeLabelSpacing = TimeSpan.FromSeconds(seconds) }));
+
+            chart.FindAll(".mud-charts-xaxis text").Should().HaveCount(labels);
+            chart.FindAll(".mud-charts-yaxis text").Select(t => t.TextContent).Should().Equal("0");
+        }
+
+        /// <summary>
+        /// Daily labels cover the entire local range even when a second series extends it to the left.
+        /// </summary>
+        [Test]
+        public void LocalDailyTicks_PadBothEndsOfTheVisibleRange()
+        {
+            SetupBBoxInterop();
+            var start = new DateTime(2025, 1, 10, 12, 0, 0, DateTimeKind.Local);
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Timeseries)
+                .Add(x => x.ChartSeries, [
+                    .. BuildSeries(start.AddDays(1), count: 2),
+                    .. BuildSeries(start, count: 2)
+                ])
+                .Add(x => x.ChartOptions, new TimeSeriesChartOptions
+                {
+                    TimeLabelSpacing = TimeSpan.FromDays(1),
+                    TimeLabelSpacingRounding = true,
+                    TimeLabelSpacingRoundingPadSeries = true,
+                    TimeLabelFormat = "MM-dd HH:mm"
+                }));
+
+            chart.FindAll("g.mud-charts-xaxis text").Select(t => t.TextContent)
+                .Should().Equal("01-10 00:00", "01-11 00:00", "01-12 00:00");
+        }
+
+        /// <summary>
+        /// The tick limit widens the interval without cropping the requested Y range.
+        /// </summary>
+        [Test]
+        public void TimeSeriesTickLimit_PreservesSuggestedMaximum()
+        {
+            SetupBBoxInterop();
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Timeseries)
+                .Add(x => x.ChartSeries, BuildSeries(new DateTime(2025, 1, 1), value: 8))
+                .Add(x => x.ChartOptions, new TimeSeriesChartOptions
+                {
+                    TimeLabelSpacing = TimeSpan.FromHours(1),
+                    YAxisRequireZeroPoint = true,
+                    YAxisTicks = 1,
+                    YAxisSuggestedMax = 16,
+                    MaxNumYAxisTicks = 5
+                }));
+
+            chart.FindAll("g.mud-charts-yaxis text").Select(t => t.TextContent).Should().Equal("0", "4", "8", "12", "16");
+        }
+
+        /// <summary>
+        /// Malformed timestamps identify the offending value when data comes from a string column.
+        /// </summary>
+        [Test]
+        public async Task TimeSeriesInvalidTimestamp_ReportsTheBadValue()
+        {
+            SetupBBoxInterop();
+            var point = new ChartPoint<double>(new DateTime(2025, 1, 2), 8);
+            var data = new ChartData<double>([new ChartPoint<double>(new DateTime(2025, 1, 1), 4), point]);
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Timeseries)
+                .Add(x => x.ChartSeries, [new() { Name = "Readings", Data = data }]));
+
+            point.X = "bad-date";
+            var rebuild = () => chart.InvokeAsync(chart.Instance.RebuildChart);
+            await rebuild.Should().ThrowAsync<InvalidOperationException>().WithMessage("*bad-date*DateTime*");
+        }
+
         [SetUp]
         public void Init()
         {

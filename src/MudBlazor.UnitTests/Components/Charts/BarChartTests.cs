@@ -16,6 +16,33 @@ namespace MudBlazor.UnitTests.Charts
 {
     public class BarChartTests : BunitTest
     {
+        /// <summary>
+        /// Changing justification moves the entire bar group toward the requested edge without reordering categories.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(3)]
+        public async Task BarChart_JustificationMovesBarsTogether(int count)
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Bar)
+                .Add(x => x.ChartSeries, [new() { Name = "Energy", Data = new(Enumerable.Repeat(10d, count).ToArray()) }])
+                .Add(x => x.ChartOptions, Options(Justify.FlexStart)));
+
+            static BarChartOptions Options(Justify justify) => new() { Justify = justify, SeriesSpacingRatio = 0.25, FixedBarWidth = 12 };
+            double[] Positions() => chart.FindAll("path.mud-chart-bar")
+                .Select(bar => double.Parse(bar.GetAttribute("d")!.Split(' ')[1], CultureInfo.InvariantCulture)).ToArray();
+
+            var start = Positions();
+            await chart.SetParametersAndRenderAsync(p => p.Add(x => x.ChartOptions, Options(Justify.Center)));
+            var middle = Positions();
+            await chart.SetParametersAndRenderAsync(p => p.Add(x => x.ChartOptions, Options(Justify.FlexEnd)));
+            var end = Positions();
+
+            middle.Should().HaveCount(count).And.BeInAscendingOrder();
+            for (var i = 0; i < count; i++)
+                middle[i].Should().BeGreaterThan(start[i]).And.BeLessThan(end[i]);
+        }
+
         private readonly string[] _baseChartPalette =
         {
             "#2979FF", "#1DE9B6", "#FFC400", "#FF9100", "#651FFF", "#00E676", "#00B0FF", "#26A69A", "#FFCA28",

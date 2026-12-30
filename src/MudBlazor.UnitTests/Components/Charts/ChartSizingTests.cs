@@ -191,6 +191,28 @@ public class ChartSizingTests : BunitTest
         markers[^1].GetAttribute("cx").Should().Be(grid[4]);
     }
 
+    /// <summary>
+    /// Rebuilding an axis chart respects the newest size only while matching the element bounds.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task AxisChart_RejectsStaleSizeAfterRebuild(bool matchBounds)
+    {
+        var comp = Context.Render<MudChart<double>>(p => p
+            .Add(x => x.ChartType, ChartType.Bar)
+            .Add(x => x.MatchBoundsToSize, matchBounds)
+            .Add(x => x.ChartSeries, [new() { Name = "Load", Data = new double[] { 1, 2 } }]));
+        var bar = comp.FindComponent<Bar<double>>();
+        var original = comp.Find("svg.mud-chart-bar").GetAttribute("viewBox");
+        await bar.InvokeAsync(() =>
+        {
+            bar.Instance.OnElementSizeChanged(new ElementSize { Width = 720, Height = 360, Timestamp = 8 });
+            bar.Instance.OnElementSizeChanged(new ElementSize { Width = 400, Height = 200, Timestamp = 7 });
+        });
+        await comp.InvokeAsync(comp.Instance.RebuildChart);
+        comp.Find("svg.mud-chart-bar").GetAttribute("viewBox").Should().Be(matchBounds ? "0 0 720 360" : original);
+    }
+
     [Test]
     public async Task MudAxisChartBase_MatchBoundsToSize_ShouldMatchMeasuredSizeExactly()
     {

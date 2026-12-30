@@ -12,6 +12,45 @@ namespace MudBlazor.UnitTests.Charts
 {
     public class ScatterPlotChartTests : BunitTest
     {
+        /// <summary>
+        /// A suggested maximum and zero baseline apply even with a constrained tick count and rotated labels.
+        /// </summary>
+        [Test]
+        public void ScatterPlot_RespectsRequestedAxisRange()
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.ScatterPlot)
+                .Add(x => x.ChartSeries, [new() { Name = "Samples", Data = Points((5, 5), (12, 9)) }])
+                .Add(x => x.ChartOptions, new ScatterPlotChartOptions
+                {
+                    YAxisSuggestedMax = 16,
+                    YAxisRequireZeroPoint = true,
+                    YAxisTicks = 1,
+                    MaxNumYAxisTicks = 5,
+                    XAxisLabelRotation = -30
+                }));
+
+            chart.FindAll(".mud-charts-yaxis text").Select(t => t.TextContent).Should().Equal("0", "4", "8", "12", "16");
+            var label = chart.Find(".mud-charts-xaxis text");
+            label.GetAttribute("text-anchor").Should().Be("start");
+            label.GetAttribute("transform").Should().StartWith("rotate(30 ");
+        }
+
+        /// <summary>
+        /// An invalid horizontal coordinate identifies the point and series to correct.
+        /// </summary>
+        [Test]
+        public async Task ScatterPlot_InvalidHorizontalCoordinate()
+        {
+            var data = Points((5, 5), (12, 9));
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.ScatterPlot)
+                .Add(x => x.ChartSeries, [new() { Name = "Samples", Data = data }]));
+            data.Points[1].X = "missing";
+            var rebuild = () => chart.InvokeAsync(chart.Instance.RebuildChart);
+            await rebuild.Should().ThrowAsync<InvalidOperationException>().WithMessage("*index 1*series 0*X value*Double*");
+        }
+
         private readonly string[] _palette = { "#2979FF", "#1DE9B6", "#FFC400" };
 
         private static ChartData<double> Points(params (double x, double y)[] pts) => new(pts);
