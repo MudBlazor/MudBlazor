@@ -35,6 +35,229 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DataGridTests : BunitTest
     {
+        /// <summary>
+        /// A negative bound page renders no data until the parent supplies a valid index.
+        /// </summary>
+        [Test]
+        public async Task GridPaging_RecoversFromNegativeIndex()
+        {
+            var grid = Context.Render<MudDataGrid<TestDataItem>>(p => p
+                .Add(x => x.Items, [new TestDataItem { Name = "Ada" }])
+                .Add(x => x.Columns, NamePropertyColumn)
+                .Add(x => x.PagerContent, "Pages")
+                .Add(x => x.CurrentPage, -1));
+            grid.FindAll("tbody td").Should().BeEmpty();
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.CurrentPage, 0));
+            grid.Find("tbody td").TextContent.Trim().Should().Be("Ada");
+        }
+
+        /// <summary>
+        /// Applying the default server filter panel closes it and issues one request with the current filter.
+        /// </summary>
+        [Test]
+        public async Task ServerFilters_ApplyReloadsAndClosesPanel()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var requests = new List<object[]>();
+            var grid = Context.Render<MudDataGrid<TestDataItem>>(p => p
+                .Add(x => x.Filterable, true)
+                .Add(x => x.Columns, NamePropertyColumn)
+                .Add(x => x.ServerData, (state, _) =>
+                {
+                    requests.Add(state.FilterDefinitions.Select(f => f.Value).ToArray());
+                    return Task.FromResult(new GridData<TestDataItem> { Items = [], TotalItems = 0 });
+                }));
+            await grid.InvokeAsync(() => grid.Instance.AddFilterAsync(new FilterDefinition<TestDataItem>
+            {
+                Column = grid.Instance.RenderedColumns.Single(),
+                Operator = FilterOperator.String.Contains,
+                Value = "Ada"
+            }));
+            var count = requests.Count;
+            await provider.FindAll(".filters-panel button").Single(button => button.TextContent.Trim() == "Apply").ClickAsync();
+
+            provider.FindAll(".filters-panel.mud-popover-open").Should().BeEmpty();
+            requests.Skip(count).Should().ContainSingle().Which.Should().Equal("Ada");
+        }
+
+        /// <summary>
+        /// A restored filter whose column is no longer available does not exclude any rows.
+        /// </summary>
+        [Test]
+        public void FilterWithoutColumn_PreservesRows()
+        {
+            var filter = new FilterDefinition<TestDataItem> { Operator = FilterOperator.String.Contains, Value = "Ada" };
+            var predicate = FilterExpressionGenerator.GenerateExpression(filter, null);
+            var rows = new[] { new TestDataItem { Name = "Ada" }, new TestDataItem { Name = "Bea" } };
+            rows.AsQueryable().Where(predicate).Should().Equal(rows);
+        }
+
+        /// <summary>
+        /// A locked grid ignores pending bulk selections but still accepts a replacement selection and a reset from its parent.
+        /// </summary>
+        [Test]
+        public async Task LockedSelection_CanBeReplacedAndClearedByParent()
+        {
+            var grid = Context.Render<MudDataGrid<string>>(p => p
+                .Add(x => x.Items, ["A", "B", "C"])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedItems, new HashSet<string> { "A" }));
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.SelectionChangeable, false));
+            await grid.InvokeAsync(() => grid.Instance.SetSelectAllAsync(true));
+            await grid.InvokeAsync(() => grid.Instance.SetGroupSelectAllAsync(false, ["A", "B"]));
+            grid.Instance.Selection.Should().Equal("A");
+
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItems, new HashSet<string> { "C" }));
+            grid.Instance.Selection.Should().Equal("C");
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItems, null));
+            grid.Instance.Selection.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Changes to a previously bound collection no longer affect the grid after a plain list replaces it.
+        /// </summary>
+        [Test]
+        public async Task ReplaceObservableItems_DetachesOldCollection()
+        {
+            var items = new ObservableCollection<string> { "A", "B" };
+            var grid = Context.Render<MudDataGrid<string>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.SelectedItem, "B"));
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new[] { "B", "C" }));
+            await grid.InvokeAsync(() => items.Clear());
+
+            grid.Instance.Selection.Should().Equal("B");
+            grid.Instance.FilteredItems.Should().Equal("B", "C");
+        }
+
+        /// <summary>
+        /// Moving a column down with the panel button updates the bound order and publishes one change.
+        /// </summary>
+        [Test]
+        public async Task ColumnsPanel_MoveDownPublishesNewOrder()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DataGridColumnOrderStateTest>();
+            var grid = comp.FindComponent<MudDataGrid<DataGridColumnOrderStateTest.Model>>();
+            await grid.InvokeAsync(() => grid.Instance.ShowColumnsPanel());
+
+            var name = provider.FindAll(".mud-data-grid-columns-panel .mud-drop-item")
+                .Single(x => x.TextContent.Contains("Name", StringComparison.Ordinal));
+            await name.QuerySelector("button[title='Move down']")!.ClickAsync();
+
+            comp.Instance.CallbackCount.Should().Be(1);
+            comp.Instance.LastArgs!.Column.PropertyName.Should().Be("Name");
+            comp.Instance.LastArgs.PreviousIndex.Should().Be(0);
+            comp.Instance.LastArgs.CurrentIndex.Should().Be(1);
+            grid.Instance.RenderedColumns.Select(x => x.PropertyName).Should().Equal("Age", "Name", "Status");
+        }
+
+        /// <summary>
+        /// Toggling another selected row off must not clear the most recent selection.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task GridSelection_OnlyClearsTheCurrentRowWhenDeselected(bool useDefaultComparer)
+        {
+            var grid = Context.Render<MudDataGrid<string>>(p => p
+                .Add(x => x.Items, ["A", "B"])
+                .Add(x => x.Comparer, useDefaultComparer ? EqualityComparer<string>.Default : null)
+                .Add(x => x.MultiSelection, true));
+            await grid.InvokeAsync(() => grid.Instance.SetSelectedItemAsync("A"));
+            await grid.InvokeAsync(() => grid.Instance.SetSelectedItemAsync("B"));
+            await grid.InvokeAsync(() => grid.Instance.SetSelectedItemAsync("A"));
+            grid.Instance.GetState(x => x.SelectedItem).Should().Be("B");
+            grid.Instance.GetState(x => x.SelectedItems).Should().Equal("B");
+
+            await grid.InvokeAsync(() => grid.Instance.SetSelectedItemAsync("B"));
+            grid.Instance.GetState(x => x.SelectedItem).Should().BeNull();
+            grid.Instance.GetState(x => x.SelectedItems).Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Selecting a single enum value in the filter row narrows the result until the filter is cleared.
+        /// </summary>
+        [Test]
+        public async Task ColumnFilterRow_SingleEnumFiltersAndClears()
+        {
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DataGridColumnFilterRowPropertyTest>();
+            var grid = comp.FindComponent<MudDataGrid<DataGridColumnFilterRowPropertyTest.Model>>();
+            await grid.InvokeAsync(() => grid.Instance.ClearFiltersAsync());
+            var select = comp.FindComponent<MudSelect<Enum>>();
+
+            await select.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(Severity.Info));
+            grid.Instance.FilteredItems.Select(item => item.Name).Should().Equal("Alicia");
+            await select.InvokeAsync(() => select.Instance.ValueChanged.InvokeAsync(null));
+            grid.Instance.FilteredItems.Should().HaveCount(4);
+        }
+
+        /// <summary>
+        /// Extending a single-column sort replaces the previous key, including when the old column is hidden.
+        /// </summary>
+        [Test]
+        public async Task SingleSort_ReplacesHiddenSortKey()
+        {
+            var comp = Context.Render<DataGridColumnOrderStateTest>();
+            var grid = comp.FindComponent<MudDataGrid<DataGridColumnOrderStateTest.Model>>();
+            await grid.SetParametersAndRenderAsync(p => p.Add(x => x.SortMode, SortMode.Single));
+            var name = grid.Instance.RenderedColumns.First(x => x.PropertyName == "Name");
+            await grid.InvokeAsync(() => grid.Instance.SetSortAsync("Name", SortDirection.Ascending, x => x.Name));
+            await grid.InvokeAsync(name.ToggleAsync);
+            grid.FindAll("thead th").Should().HaveCount(2);
+
+            await grid.InvokeAsync(() => grid.Instance.ExtendSortAsync("Age", SortDirection.Descending, x => x.Age));
+            grid.Instance.SortDefinitions.Keys.Should().Equal("Age");
+            grid.Instance.FilteredItems.Select(x => x.Age).Should().BeInDescendingOrder();
+            await grid.InvokeAsync(name.ToggleAsync);
+            grid.FindAll("thead th").Should().HaveCount(3);
+        }
+
+        /// <summary>
+        /// Provider-translatable string filters preserve the requested comparisons and handle null names.
+        /// </summary>
+        [TestCase(FilterOperator.String.Contains, "Ada", "Ada,Adams")]
+        [TestCase(FilterOperator.String.NotContains, "Ada", "Bea")]
+        [TestCase(FilterOperator.String.Equal, "Ada", "Ada")]
+        [TestCase(FilterOperator.String.NotEqual, "Ada", "Adams,Bea")]
+        [TestCase(FilterOperator.String.StartsWith, "Ad", "Ada,Adams")]
+        [TestCase(FilterOperator.String.EndsWith, "a", "Ada,Bea")]
+        [TestCase("obsolete-operator", "Ada", "Ada,Adams,Bea,missing")]
+        [TestCase(FilterOperator.String.Empty, null, "missing")]
+        [TestCase(FilterOperator.String.NotEmpty, null, "Ada,Adams,Bea")]
+        public void QueryableStringFilter_MatchesExpectedRows(string op, string value, string expected)
+        {
+            var items = new[] { "Ada", "Adams", "Bea", null }.Select(name => new TestDataItem { Name = name }).ToList();
+            var grid = Context.Render<MudDataGrid<TestDataItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.Columns, NamePropertyColumn));
+            var filter = new FilterDefinition<TestDataItem>
+            {
+                Column = grid.Instance.RenderedColumns.Single(),
+                Operator = op,
+                Value = value
+            };
+            var expression = FilterExpressionGenerator.GenerateExpression(filter,
+                new FilterOptions { FilterCaseSensitivity = DataGridFilterCaseSensitivity.Ignore });
+
+            items.AsQueryable().Where(expression).Select(x => x.Name ?? "missing").Should().Equal(expected.Split(','));
+        }
+
+        /// <summary>
+        /// The column filter menus offer all comparisons supported by the underlying property type.
+        /// </summary>
+        [TestCase(1, typeof(int?))]
+        [TestCase(4, typeof(DateTime?))]
+        public async Task ColumnFilterRow_ComparisonMenuMatchesColumnType(int index, Type type)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<DataGridColumnFilterRowPropertyTest>();
+            await comp.FindAll(".column-filter-menu button")[index].ClickAsync();
+
+            provider.FindAll(".mud-popover-open .mud-menu-item")
+                .Select(item => item.TextContent.Trim()).Should().Equal(FilterOperator.GetOperatorByDataType(type));
+        }
+
         [Test]
         [SetCulture("")]
         [SetUICulture("")]
@@ -7380,6 +7603,109 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// The date and time pickers update the same filter without dropping the other part of the value.
+        /// </summary>
+        [Test]
+        public async Task ColumnFilterRow_DateAndTimeCanBeEditedAndCleared()
+        {
+            var day = new DateTime(2025, 6, 12);
+            var next = day.AddDays(1);
+            var time = TimeSpan.FromHours(14);
+            var changes = new List<object>();
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(p => p
+                .Add(x => x.Items, [
+                    new("Sam", 34, null, null, day.Add(time), DateOnly.FromDateTime(day), null),
+                    new("Ira", 29, null, null, next, DateOnly.FromDateTime(next), null)
+                ])
+                .Add(x => x.Filterable, true)
+                .Add(x => x.FilterMode, DataGridFilterMode.ColumnFilterRow)
+                .Add(x => x.FilterChanged, filters => changes.Add(filters.Single().Value))
+                .Add(x => x.Columns, DatePropertyColumns(CultureInfo.InvariantCulture)));
+
+            Task ChangeDate(DateTime? date) => comp.InvokeAsync(() => comp.FindComponents<MudDatePicker>()[0].Instance.DateChanged.InvokeAsync(date));
+            Task ChangeTime(TimeSpan? value) => comp.InvokeAsync(() => comp.FindComponent<MudTimePicker>().Instance.TimeChanged.InvokeAsync(value));
+
+            await ChangeDate(day);
+            await ChangeTime(time);
+            await ChangeDate(next);
+            await ChangeTime(null);
+            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Ira");
+            await ChangeDate(null);
+            comp.Instance.FilteredItems.Should().HaveCount(2);
+            changes.Should().Equal(day, day.Add(time), next.Add(time), next, null);
+        }
+
+        /// <summary>
+        /// A DateOnly filter converts the picker's date and clears back to all rows.
+        /// </summary>
+        [Test]
+        public async Task ColumnFilterRow_DateOnlyCanBeAppliedAndCleared()
+        {
+            var day = new DateOnly(2025, 6, 12);
+            var comp = Context.Render<MudDataGrid<DataGridFiltersTest.Model>>(p => p
+                .Add(x => x.Items, [new("Sam", 34, null, null, null, day, null), new("Ira", 29, null, null, null, null, null)])
+                .Add(x => x.Filterable, true)
+                .Add(x => x.FilterMode, DataGridFilterMode.ColumnFilterRow)
+                .Add(x => x.Columns, DatePropertyColumns(CultureInfo.InvariantCulture)));
+
+            Task ChangeDate(DateTime? value) => comp.InvokeAsync(() => comp.FindComponents<MudDatePicker>()[1].Instance.DateChanged.InvokeAsync(value));
+
+            await ChangeDate(day.ToDateTime(new TimeOnly(14, 30)));
+            comp.Instance.FilterDefinitions.Single().Value.Should().Be(day);
+            comp.Instance.FilteredItems.Select(x => x.Name).Should().Equal("Sam");
+            await ChangeDate(null);
+            comp.Instance.FilteredItems.Should().HaveCount(2);
+        }
+
+        /// <summary>
+        /// A custom filter can apply and clear multiple conditions in one notification and one server request.
+        /// </summary>
+        [TestCase(DataGridFilterMode.Simple, false)]
+        [TestCase(DataGridFilterMode.Simple, true)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu, false)]
+        [TestCase(DataGridFilterMode.ColumnFilterMenu, true)]
+        public async Task FilterTemplate_BatchUpdatesPreserveOtherConditions(DataGridFilterMode mode, bool server)
+        {
+            var changes = new List<int>();
+            var requests = new List<int>();
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(p =>
+            {
+                p.Add(x => x.Filterable, true)
+                    .Add(x => x.FilterMode, mode)
+                    .Add(x => x.Columns, NamePropertyColumnWithTextCell)
+                    .Add(x => x.FilterChanged, filters => changes.Add(filters.Count));
+                if (server)
+                {
+                    p.Add(x => x.ServerData, (state, _) =>
+                    {
+                        requests.Add(state.FilterDefinitions.Count);
+                        return Task.FromResult(new GridData<TestDataItem> { Items = [], TotalItems = 0 });
+                    });
+                }
+                else
+                {
+                    p.Add(x => x.Items, Array.Empty<TestDataItem>());
+                }
+            });
+            var column = comp.Instance.RenderedColumns[0];
+            var existing = new FilterDefinition<TestDataItem> { Column = column, Operator = FilterOperator.String.StartsWith, Value = "A" };
+            var actions = mode == DataGridFilterMode.Simple
+                ? comp.Instance.CreateFilterContext(column, existing).Actions
+                : column.FilterContext.Actions;
+            var first = new FilterDefinition<TestDataItem> { Column = column, Operator = FilterOperator.String.Contains, Value = "b" };
+            var second = new FilterDefinition<TestDataItem> { Column = column, Operator = FilterOperator.String.EndsWith, Value = "c" };
+
+            await comp.InvokeAsync(() => actions.ApplyFilterAsync(existing));
+            await comp.InvokeAsync(() => actions.ApplyFiltersAsync([existing, first, second]));
+            comp.Instance.FilterDefinitions.Should().Equal(existing, first, second);
+            await comp.InvokeAsync(() => actions.ClearFiltersAsync([first, second]));
+            comp.Instance.FilterDefinitions.Should().Equal(existing);
+            changes.Should().Equal(1, 3, 1);
+            if (server)
+                requests.Should().Equal(0, 1, 3, 1);
+        }
+
+        /// <summary>
         /// The date and time filter pickers show the filter value in the column's culture in every filter mode (#13955).
         /// </summary>
         [TestCase(DataGridFilterMode.Simple)]
@@ -9502,61 +9828,27 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Reproduce the bug from https://github.com/MudBlazor/MudBlazor/issues/9585
-        /// When a column is hidden by the menu and the precedent column is resized, then the app crash
+        /// Resizing across a hidden column transfers the width to the next visible column (#9585).
         /// </summary>
         [Test]
         public async Task DataGrid_ResizeColumn_WhenNeighboringColumnIsHidden()
         {
-            // Arrange
-
             var comp = Context.Render<DataGridHideAndResizeTest>();
-            var dgComp = comp.FindComponent<MudDataGrid<DataGridHideAndResizeTest.Model>>();
+            await comp.FindAll("th .mud-menu button")[1].ClickAsync();
+            await comp.FindAll(".mud-menu-item").Single(item => item.TextContent.Trim() == "Hide").ClickAsync();
+            comp.FindAll(".sortable-column-header").Select(header => header.TextContent.Trim()).Should().Equal("Column1", "Column3");
 
-            // Act : Hide the middle column and resize the first column
+            var bounds = new Interop.BoundingClientRect { Width = 100, Height = 250 };
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true).SetResult(bounds);
+            await comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { ClientX = 100, PointerId = 1 });
 
-            // Open column the second column header menu
-            var columnMenu = comp.FindAll("th .mud-menu button").ElementAt(1);
-            await columnMenu.ClickAsync();
+            // The browser reports the shrunken column's actual width before its neighbor can grow.
+            bounds.Width = 90;
+            await comp.Find(".mud-resizer").PointerMoveAsync(new PointerEventArgs { ClientX = 90, PointerId = 1, Buttons = 1 });
+            await comp.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { ClientX = 90, PointerId = 1 });
 
-            // Click on the menu item 'Hide'
-            await comp.WaitForAssertionAsync(() => comp.FindAll(".mud-menu-item").ElementAt(1));
-            var hideMenuItem = comp.FindAll(".mud-menu-item").ElementAt(1);
-            await hideMenuItem.ClickAsync();
-
-            // Mock mudElementRef.getBoundingClientRect for DataGrid and visible columns
-            var gridElement = (ElementReference)dgComp.Instance.GetType()
-                .GetField("_gridElement", BindingFlags.NonPublic | BindingFlags.Instance)!
-                .GetValue(dgComp.Instance)!;
-            Context.JSInterop
-              .Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", gridElement)
-              .SetResult(new Interop.BoundingClientRect { Width = 50 });
-            var colComps = comp.FindComponents<HeaderCell<DataGridHideAndResizeTest.Model>>();
-            foreach (var colComp in colComps)
-            {
-                var col = colComp.Instance;
-                if (!col.Column.HiddenState.Value)
-                {
-                    var headerElement = (ElementReference)col.GetType()
-                        .GetField("_headerElement", BindingFlags.NonPublic | BindingFlags.Instance)!
-                        .GetValue(col)!;
-                    Context.JSInterop
-                        .Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", headerElement)
-                        .SetResult(new Interop.BoundingClientRect { Width = 50 });
-                }
-            }
-
-            // Mouse click down
-            var resizer = () => comp.FindAll(".mud-resizer").ElementAt(0);
-            await resizer().PointerDownAsync(new PointerEventArgs { ClientX = 100, PointerId = 1, Detail = 1 });
-
-            // Simulate pointer move and release (simplified since we're using pointer events directly)
-            await resizer().PointerMoveAsync(new PointerEventArgs { ClientX = 90, PointerId = 1 });
-            await resizer().PointerUpAsync(new PointerEventArgs { ClientX = 90, PointerId = 1 });
-
-            // Assert
-            comp.FindAll("th").Count.Should().Be(2, "Two columns are displayed");
-            comp.Find("th").GetStyle().Should().Contain(cssProp => cssProp.Name == "width", "The first column is resized");
+            comp.FindAll("th").Select(th => th.GetStyle().Single(style => style.Name == "width").Value)
+                .Should().Equal("90px", "110px");
         }
 
         [Test]

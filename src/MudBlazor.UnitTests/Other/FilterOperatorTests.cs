@@ -12,6 +12,16 @@ namespace MudBlazor.UnitTests.Other
     public class FilterOperatorTests
     {
         /// <summary>
+        /// A custom filter name without a built-in translation is reported to the caller.
+        /// </summary>
+        [Test]
+        public void UnknownOperator_IdentifiesMissingTranslation()
+        {
+            var translate = () => FilterOperator.GetTranslationKeyByOperatorName("custom");
+            translate.Should().Throw<ArgumentOutOfRangeException>().Which.ActualValue.Should().Be("custom");
+        }
+
+        /// <summary>
         /// Custom filters can access the type-based operator lookup without internal access (#10607).
         /// </summary>
         [Test]
