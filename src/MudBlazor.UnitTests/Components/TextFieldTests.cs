@@ -825,6 +825,33 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A masked field has no plain input reference for a caret lookup.
+        /// </summary>
+        [Test]
+        public async Task MaskedCaretPosition_ReturnsUnavailable()
+        {
+            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Mask, new PatternMask("0000")));
+            var position = await field.InvokeAsync(field.Instance.GetCurrentCaretPositionAsync);
+            position.Should().Be(-1);
+            Context.JSInterop.Invocations["mudInput.getCaretPosition"].Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Inserting at the current caret respects the mask while insertion at an explicit offset is unsupported.
+        /// </summary>
+        [Test]
+        public async Task MaskedInsertion_UsesMaskRulesAtCaret()
+        {
+            var comp = Context.Render<MudTextField<string>>(p => p.Add(x => x.Mask, new PatternMask("00-00")));
+            await comp.InvokeAsync(() => comp.Instance.InsertTextAtCurrentCaretPositionAsync("12a34"));
+            comp.Find("input").GetAttribute("value").Should().Be("12-34");
+
+            Func<Task> insert = () => comp.InvokeAsync(() => comp.Instance.InsertTextAsync("99", 0));
+            await insert.Should().ThrowAsync<InvalidOperationException>();
+            comp.Find("input").GetAttribute("value").Should().Be("12-34");
+        }
+
+        /// <summary>
         /// Ensures that a text field with both 'Lines' > 1 and 'Mask' parameters generates a 'textarea'.
         /// </summary>
         /// <returns></returns>

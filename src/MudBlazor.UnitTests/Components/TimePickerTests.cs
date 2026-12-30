@@ -12,6 +12,23 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class TimePickerTests : BunitTest
     {
+        /// <summary>
+        /// A custom time separator controls display, while both local and invariant pasted values are accepted.
+        /// </summary>
+        [Test]
+        public void TimeConverter_AcceptsLocalAndInvariantInput()
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.TimeSeparator = ".";
+            var converter = new TimeSpanConverter { Culture = () => culture };
+            var time = new TimeSpan(17, 45, 0);
+
+            converter.Convert(time).Should().Be("17.45");
+            converter.ConvertBack("17.45").Should().Be(time);
+            converter.ConvertBack("17:45").Should().Be(time);
+            converter.ConvertBack("05:45 PM").Should().Be(time);
+        }
+
         public async Task<IRenderedComponent<SimpleTimePickerTest>> OpenPicker(Action<ComponentParameterCollectionBuilder<SimpleTimePickerTest>> parameterBuilder = null)
         {
             IRenderedComponent<SimpleTimePickerTest> comp;

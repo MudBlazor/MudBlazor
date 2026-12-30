@@ -22,6 +22,82 @@ namespace MudBlazor.UnitTests.Components
     public class FileUploadTests : BunitTest
     {
         /// <summary>
+        /// Disabling the upload also protects the selected file against drag events and pending chip callbacks.
+        /// </summary>
+        [Test]
+        public async Task DisabledUpload_IgnoresDragClickAndChipRemoval()
+        {
+            var file = new DummyBrowserFile("invoice.pdf", DateTimeOffset.UnixEpoch, 0, "application/pdf", []);
+            var comp = Context.Render<MudFileUpload<IBrowserFile>>(p => p
+                .Add(x => x.DragAndDrop, true)
+                .Add(x => x.Files, file));
+            var chip = comp.FindComponent<MudChip<string>>().Instance;
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+
+            await comp.Find(".mud-file-upload-dragarea").DragEnterAsync();
+            await comp.Find(".mud-file-upload-dragarea").ClickAsync();
+            await comp.InvokeAsync(() => chip.OnClose.InvokeAsync(chip));
+
+            comp.Instance.GetState(x => x.Dragging).Should().BeFalse();
+            comp.Instance.GetFilenames().Should().Equal(file.Name);
+            Context.JSInterop.Invocations["mudFileUpload.openFilePicker"].Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Removing a single file by instance requires the original reference, even when names match.
+        /// </summary>
+        [Test]
+        public async Task RemoveFile_OnlyClearsTheSelectedInstance()
+        {
+            var file = new DummyBrowserFile("report.txt", DateTimeOffset.UnixEpoch, 0, "text/plain", []);
+            var other = new DummyBrowserFile(file.Name, DateTimeOffset.UnixEpoch, 0, "text/plain", []);
+            var changes = new List<IBrowserFile>();
+            var comp = Context.Render<MudFileUpload<IBrowserFile>>(p => p
+                .Add(x => x.Files, file)
+                .Add(x => x.FilesChanged, changes.Add));
+
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync(other))).Should().BeFalse();
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync(" "))).Should().BeFalse();
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync((IBrowserFile)null!))).Should().BeFalse();
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync("missing.txt"))).Should().BeFalse();
+            changes.Should().BeEmpty();
+            comp.Instance.GetState(x => x.Files).Should().BeSameAs(file);
+
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync(file))).Should().BeTrue();
+            (await comp.InvokeAsync(() => comp.Instance.RemoveFileAsync(file))).Should().BeFalse();
+            changes.Should().ContainSingle().Which.Should().BeNull();
+            comp.Instance.GetFilenames().Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A failed removal leaves the list intact and removing the last file clears the binding once.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task RemoveFile_LastFileClearsBinding(bool byName)
+        {
+            var file = new DummyBrowserFile("report.txt", DateTimeOffset.UnixEpoch, 0, "text/plain", []);
+            var other = new DummyBrowserFile("missing.txt", DateTimeOffset.UnixEpoch, 0, "text/plain", []);
+            var changes = new List<IReadOnlyList<IBrowserFile>>();
+            var comp = Context.Render<MudFileUpload<IReadOnlyList<IBrowserFile>>>(p => p
+                .Add(x => x.Files, new[] { file })
+                .Add(x => x.FilesChanged, changes.Add));
+
+            Task<bool> Remove(IBrowserFile item) => comp.InvokeAsync(() => byName
+                ? comp.Instance.RemoveFileAsync(item.Name)
+                : comp.Instance.RemoveFileAsync(item));
+
+            (await Remove(other)).Should().BeFalse();
+            changes.Should().BeEmpty();
+            comp.Instance.GetFilenames().Should().Equal(file.Name);
+
+            (await Remove(file)).Should().BeTrue();
+            (await Remove(file)).Should().BeFalse();
+            changes.Should().ContainSingle().Which.Should().BeNull();
+            comp.Instance.GetFilenames().Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Verifies that invalid T values are logged using the provided ILogger
         /// </summary>
         [Test]
