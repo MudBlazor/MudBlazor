@@ -342,7 +342,7 @@ namespace MudBlazor
         /// Sets <see cref="Checked"/> to the specified value.
         /// </summary>
         /// <param name="checkedState">The new checked state.</param>
-        /// <param name="notify">When <c>true</c>, the table's <see cref="MudTable{T}.OnHeaderCheckboxClicked(bool)"/> event occurs.</param>
+        /// <param name="notify">When <c>true</c>, a change raises <see cref="CheckedChanged"/>.</param>
         public void SetChecked(bool checkedState, bool notify)
         {
             if (_checked != checkedState)
@@ -354,10 +354,11 @@ namespace MudBlazor
                 else
                 {
                     _checked = checkedState;
-                    if (Checkable)
-                    {
-                        InvokeAsync(StateHasChanged);
-                    }
+                }
+
+                if (Checkable)
+                {
+                    InvokeAsync(StateHasChanged);
                 }
             }
         }

@@ -17,6 +17,32 @@ namespace MudBlazor.UnitTests.Components
     public class TableTests : BunitTest
     {
         /// <summary>
+        /// Without a data table, row interactions leave manual checkbox selection under the caller's control.
+        /// </summary>
+        [Test]
+        public async Task StandaloneRow_OnlyNotifiesExplicitSelection()
+        {
+            var changes = new List<bool>();
+            var comp = Context.Render<MudSimpleTable>(p => p
+                .AddChildContent<MudTr>(row => row
+                    .Add(x => x.Checkable, true)
+                    .Add(x => x.CheckedChanged, changes.Add)));
+            var row = comp.FindComponent<MudTr>();
+
+            await row.InvokeAsync(() => row.Instance.SetChecked(true, notify: false));
+            await row.InvokeAsync(() => row.Instance.OnRowMouseEnterAsync(new PointerEventArgs()));
+            await comp.Find("tr").ClickAsync();
+            await row.InvokeAsync(() => row.Instance.OnRowMouseLeaveAsync(new PointerEventArgs()));
+            changes.Should().BeEmpty();
+            row.FindComponent<MudCheckBox<bool>>().Instance.ReadValue.Should().BeTrue();
+
+            await row.InvokeAsync(() => row.Instance.SetChecked(false, notify: true));
+            row.FindComponent<MudCheckBox<bool>>().Instance.ReadValue.Should().BeFalse();
+            await row.InvokeAsync(() => row.Instance.SetChecked(false, notify: true));
+            changes.Should().Equal(false);
+        }
+
+        /// <summary>
         /// A row's index is its position in the filtered items, and duplicates resolve to the first match.
         /// </summary>
         [Test]
