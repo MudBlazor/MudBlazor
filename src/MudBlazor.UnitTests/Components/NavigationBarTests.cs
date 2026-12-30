@@ -17,6 +17,80 @@ namespace MudBlazor.UnitTests.Components
     public class NavigationBarTests : BunitTest
     {
         /// <summary>
+        /// A late activation from a disabled or removed navigation item cannot replace a valid selection or navigate.
+        /// </summary>
+        [Test]
+        public async Task NavigationBar_IgnoresStaleActivation()
+        {
+            var navigation = Context.Services.GetRequiredService<NavigationManager>();
+            var initialUri = navigation.Uri;
+            var bar = Context.Render<MudNavigationBar>(p => p
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Inbox"))
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Archive").Add(x => x.Href, "/archive"))
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Drafts").Add(x => x.Disabled, true)));
+            var items = bar.FindComponents<MudNavigationBarItem>();
+            var archive = items[1].Instance;
+            var drafts = items[2].Instance;
+            await bar.SetParametersAndRenderAsync(p => p.AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Inbox")));
+            await bar.InvokeAsync(() => bar.Instance.NavigateAdjacentAsync(1));
+            bar.Instance.GetSelectedItemId().Should().Be("Inbox");
+
+            await bar.InvokeAsync(() => bar.Instance.ActivateItemAsync(drafts));
+            await bar.InvokeAsync(() => bar.Instance.ActivateItemAsync(archive));
+            await bar.InvokeAsync(() => bar.Instance.SelectItemAsync(archive));
+            navigation.Uri.Should().Be(initialUri);
+            bar.Instance.GetSelectedItemId().Should().Be("Inbox");
+        }
+
+        /// <summary>
+        /// Backward navigation starts at the last enabled item and stops at either end without repeating callbacks.
+        /// </summary>
+        [Test]
+        public async Task NavigationBar_BackwardFromNoSelectionStopsAtBoundaries()
+        {
+            var selected = new List<string?>();
+            var comp = Context.Render<MudNavigationBar>(p => p
+                .Add(x => x.OnSelectionChange, selected.Add)
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Inbox"))
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Sent").Add(x => x.Id, "outgoing"))
+                .AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Drafts").Add(x => x.Disabled, true)));
+
+            await comp.InvokeAsync(() => comp.Instance.NavigateAdjacentAsync(-1));
+            await comp.InvokeAsync(() => comp.Instance.NavigateAdjacentAsync(1));
+            comp.Instance.GetSelectedItemId().Should().Be("outgoing");
+            await comp.InvokeAsync(() => comp.Instance.NavigateAdjacentAsync(-1));
+            await comp.InvokeAsync(() => comp.Instance.NavigateAdjacentAsync(-1));
+            selected.Should().Equal("outgoing", "Inbox");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedClass, "current"));
+            comp.Find("button.current").TextContent.Trim().Should().Be("Inbox");
+            await comp.FindComponents<MudNavigationBarItem>()[0].SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            comp.FindAll("[aria-current]").Should().BeEmpty();
+            selected.Should().Equal("outgoing", "Inbox", null);
+        }
+
+        /// <summary>
+        /// The bar and its item each restore and release focus on their own element.
+        /// </summary>
+        [Test]
+        public async Task NavigationBar_FocusAndBlurTargetSeparateElements()
+        {
+            var comp = Context.Render<MudNavigationBar>(p => p.AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Inbox")));
+            var item = comp.FindComponent<MudNavigationBarItem>().Instance;
+            await comp.InvokeAsync(async () =>
+            {
+                await comp.Instance.FocusAsync();
+                await comp.Instance.BlurAsync();
+                await item.FocusAsync();
+                await item.BlurAsync();
+            });
+
+            var targets = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Select(call => call.Arguments[0]).ToList();
+            targets.Should().HaveCount(2).And.OnlyHaveUniqueItems();
+            Context.JSInterop.Invocations["mudElementRef.blur"].Select(call => call.Arguments[0]).Should().Equal(targets);
+        }
+
+        /// <summary>
         /// Verifies that navigation items render with their initial parameters.
         /// </summary>
         [Test]

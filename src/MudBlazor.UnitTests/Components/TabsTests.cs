@@ -16,6 +16,122 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class TabsTests : BunitTest
     {
+        /// <summary>
+        /// Arrow keys keep focus in place when there is only one enabled tab.
+        /// </summary>
+        [Test]
+        public async Task SingleEnabledTab_ArrowsKeepFocus()
+        {
+            var comp = Context.Render<MudTabs>(p => p
+                .Add(x => x.Position, Position.Bottom)
+                .AddChildContent<MudTabPanel>(t => t.Add(x => x.Text, "Active").Add(x => x.ToolTip, "Current view"))
+                .AddChildContent<MudTabPanel>(t => t.Add(x => x.Text, "Unavailable").Add(x => x.Disabled, true)));
+            var focusCount = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+
+            await comp.Find(".mud-tab").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowRight" });
+            await comp.Find(".mud-tab").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowLeft" });
+
+            comp.Find(".mud-tab").GetAttribute("aria-selected").Should().Be("true");
+            Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Should().HaveCount(focusCount);
+            comp.FindComponent<MudTooltip>().Instance.Placement.Should().Be(Placement.Top);
+        }
+
+        /// <summary>
+        /// A drop at the end of the strip moves and activates the dragged panel.
+        /// </summary>
+        [Test]
+        public async Task DropAtEnd_ActivatesMovedPanel()
+        {
+            var comp = Context.Render<TabsDragAndDropTest>();
+            var tabs = comp.FindComponent<MudTabs>();
+            var panel = tabs.Instance.Panels[1];
+            var drop = new MudItemDropInfo<MudTabPanel>(panel, "mud-drop-zone", tabs.Instance.Panels.Count - 1);
+            await tabs.InvokeAsync(() => tabs.Instance.ItemUpdated(drop));
+
+            tabs.Instance.Panels.Last().Should().BeSameAs(panel);
+            tabs.Instance.ActivePanel.Should().BeSameAs(panel);
+            comp.Find(".mud-tabs-panels").TextContent.Trim().Should().Be("Content Two");
+        }
+
+        /// <summary>
+        /// Intercepted activation targets only the currently selected enabled panel.
+        /// </summary>
+        [Test]
+        public async Task Tabs_InterceptedActivationUsesCurrentEnabledPanel()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var clicks = 0;
+            var comp = Context.Render<MudTabs>(p => p
+                .Add(x => x.ActivePanelIndex, 1)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Inbox").Add(x => x.OnClick, _ => clicks++))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Sent").Add(x => x.Disabled, true))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Drafts")));
+            var id = comp.Find(".mud-tabs-tabbar-inner").Id!;
+            Task PressEnter() => comp.InvokeAsync(() => keys.OnKeyDown(id, new KeyboardEventArgs { Key = "Enter", Type = "keydown" }));
+
+            comp.Instance.ActivePanel.Text.Should().Be("Inbox");
+            await PressEnter();
+            clicks.Should().Be(1);
+
+            await comp.InvokeAsync(() => comp.Instance.ActivatePanelAsync((MudTabPanel)null));
+            await PressEnter();
+            comp.Instance.ActivePanel.Should().BeNull();
+            clicks.Should().Be(1);
+        }
+
+        /// <summary>
+        /// Removing the final tab clears selection and a new panel can be activated normally.
+        /// </summary>
+        [Test]
+        public async Task Tabs_RemoveLastAndAddNewPanel()
+        {
+            var comp = Context.Render<TabsAddingRemovingTabsTest>();
+            await comp.FindAll("button")[0].ClickAsync();
+            await comp.FindAll("button")[1].ClickAsync();
+            comp.Instance.Tabs.ActivePanel.Should().BeNull();
+            comp.FindAll("[role=tab]").Should().BeEmpty();
+
+            await comp.FindAll("button")[0].ClickAsync();
+            comp.Instance.Tabs.ActivePanel.Text.Should().Be("Tab 1");
+            comp.Find("[role=tab]").GetAttribute("aria-selected").Should().Be("true");
+        }
+
+        /// <summary>
+        /// The border on a logical tab position follows the layout direction.
+        /// </summary>
+        [TestCase(Position.Start, false, "left")]
+        [TestCase(Position.Start, true, "right")]
+        [TestCase(Position.End, false, "right")]
+        [TestCase(Position.End, true, "left")]
+        public void TabBar_ResolvesLogicalBorder(Position position, bool rtl, string edge)
+        {
+            var comp = Context.Render<MudTabs>(p => p
+                .AddCascadingValue("RightToLeft", rtl)
+                .Add(x => x.Position, position)
+                .Add(x => x.Border, true)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Account")));
+
+            comp.Find(".mud-tabs-tabbar").ClassList.Should().Contain($"mud-tabs-border-{edge}");
+        }
+
+        /// <summary>
+        /// ArrowUp wraps focus to the last enabled tab without activating it.
+        /// </summary>
+        [Test]
+        public async Task VerticalTabs_ArrowUpWrapsWithoutSelecting()
+        {
+            var comp = Context.Render<MudTabs>(p => p
+                .Add(x => x.Position, Position.Right)
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Account"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "History"))
+                .AddChildContent<MudTabPanel>(panel => panel.Add(x => x.Text, "Billing").Add(x => x.Disabled, true)));
+
+            await comp.Find("div.mud-tab").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
+            var focused = (ElementReference)Context.JSInterop.VerifyFocusAsyncInvoke().Arguments[0];
+            focused.Id.Should().Be(comp.FindComponents<MudTabPanel>()[1].Instance.PanelRef.Id);
+            comp.Find("div.mud-tab").GetAttribute("aria-selected").Should().Be("true");
+        }
+
         [SetUp]
         public override void Setup()
         {
@@ -1916,37 +2032,31 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Tab selection changes on keyboard Up and Down arrow keys, is activated by Enter/Space keys
+        /// Vertical arrows move focus past disabled panels and selection follows only on Enter or Space.
         /// </summary>
         [Test]
         public async Task VerticalTabs_SupportsArrowUpDownNavigation()
         {
             var comp = Context.Render<VerticalTabsKeyboardAccessibilityTest>();
-            await comp.InvokeAsync(async () =>
-            {
-                var tabs = comp.FindAll("div.mud-tab");
-                await tabs[0].KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-            });
+            var panels = comp.FindComponents<MudTabPanel>();
+            await panels[1].SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
 
-            await comp.InvokeAsync(async () =>
+            async Task Navigate(int from, int to, string arrow, string activation)
             {
-                var tabs = comp.FindAll("div.mud-tab");
-                await tabs[1].KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
-            });
+                var focusCount = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Count;
+                await comp.FindAll("div.mud-tab")[from].KeyDownAsync(new KeyboardEventArgs { Key = arrow });
+                var focus = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Skip(focusCount).Single();
+                focus.Arguments[0].Should().Be(panels[to].Instance.PanelRef);
+                comp.FindAll("div.mud-tab")[from].GetAttribute("aria-selected").Should().Be("true");
 
-            comp.Find("div.mud-tabs-panels").InnerHtml.Should().Contain("Content Two");
-            await comp.InvokeAsync(async () =>
-            {
-                var tabs = comp.FindAll("div.mud-tab");
-                await tabs[1].KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
-            });
+                await comp.FindAll("div.mud-tab")[to].KeyDownAsync(new KeyboardEventArgs { Key = activation });
+                comp.FindAll("div.mud-tab")[to].GetAttribute("aria-selected").Should().Be("true");
+            }
 
-            await comp.InvokeAsync(async () =>
-            {
-                var tabs = comp.FindAll("div.mud-tab");
-                await tabs[2].KeyDownAsync(new KeyboardEventArgs { Key = " " });
-            });
-            comp.Find("div.mud-tabs-panels").InnerHtml.Should().Contain("Content Three");
+            await Navigate(0, 2, "ArrowDown", "Enter");
+            comp.Find(".mud-tabs-panels").TextContent.Trim().Should().Be("Content Three");
+            await Navigate(2, 0, "ArrowUp", " ");
+            comp.Find(".mud-tabs-panels").TextContent.Trim().Should().Be("Content One");
         }
 
         /// <summary>
