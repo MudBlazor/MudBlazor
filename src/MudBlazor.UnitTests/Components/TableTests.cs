@@ -35,6 +35,25 @@ namespace MudBlazor.UnitTests.Components
             rowIds[3].Should().EndWith("_row_3");
         }
 
+        /// <summary>
+        /// Row lookup uses the filtered order of a lazy source and returns -1 for missing items.
+        /// </summary>
+        [Test]
+        public async Task TableRowIndex_ExcludesMissingAndFilteredItems()
+        {
+            var table = Context.Render<MudTable<int>>();
+            Task<int> IndexOf(int item) => table.InvokeAsync(() => table.Instance.GetFilteredItemIndex(item));
+
+            (await IndexOf(4)).Should().Be(-1);
+
+            await table.SetParametersAndRenderAsync(p => p
+                .Add(x => x.Items, Enumerable.Range(1, 5))
+                .Add(x => x.Filter, item => item % 2 == 0));
+
+            (await IndexOf(4)).Should().Be(1);
+            (await IndexOf(3)).Should().Be(-1);
+        }
+
         [Test]
         public async Task CustomTableClass()
         {
