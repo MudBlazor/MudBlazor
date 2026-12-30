@@ -704,6 +704,7 @@ namespace MudBlazor.Charts
             }
 
             RebuildChart();
+            StateHasChanged();
         }
 
         public void Dispose()

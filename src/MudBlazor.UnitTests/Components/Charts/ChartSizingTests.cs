@@ -15,6 +15,39 @@ namespace MudBlazor.UnitTests.Charts;
 public class ChartSizingTests : BunitTest
 {
     /// <summary>
+    /// The newest observed size survives a late resize notification and a manual rebuild.
+    /// </summary>
+    [Test]
+    public async Task ObservedSize_IgnoresOlderMeasurement([Values(ChartType.Sankey, ChartType.HeatMap)] ChartType type, [Values] bool matchBounds)
+    {
+        var size = new ElementSize { Width = 600, Height = 300, Timestamp = 5 };
+        Context.JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(size);
+        var comp = Context.Render<MudChart<double>>(p => p
+            .Add(x => x.ChartType, type)
+            .Add(x => x.ChartSeries, type == ChartType.Sankey
+                ? [new() { Name = "Flow", Data = new List<SankeyEdge<double>> { new("A", "B", 10) } }]
+                : [new() { Name = "Load", Data = new double[] { 1, 2, 3 } }])
+            .Add(x => x.MatchBoundsToSize, matchBounds));
+        var bounds = comp.Find("svg").GetAttribute("viewBox");
+        if (matchBounds)
+            bounds.Should().Be("0 0 600 300");
+
+        Action<ElementSize> resize = type == ChartType.Sankey
+            ? comp.FindComponent<Sankey<double>>().Instance.OnElementSizeChanged
+            : comp.FindComponent<HeatMap<double>>().Instance.OnElementSizeChanged;
+        await comp.InvokeAsync(() =>
+        {
+            resize(new ElementSize { Width = 600, Height = 300, Timestamp = 6 });
+            resize(new ElementSize { Width = 720, Height = 360, Timestamp = 8 });
+            resize(new ElementSize { Width = 400, Height = 200, Timestamp = 7 });
+        });
+        var expected = matchBounds ? "0 0 720 360" : bounds;
+        await comp.WaitForAssertionAsync(() => comp.Find("svg").GetAttribute("viewBox").Should().Be(expected));
+        await comp.InvokeAsync(comp.Instance.RebuildChart);
+        comp.Find("svg").GetAttribute("viewBox").Should().Be(expected);
+    }
+
+    /// <summary>
     /// Pending and legacy overlays retain their local title margin until a host supplies a margin for issue #13606.
     /// </summary>
     [Test]
