@@ -12,6 +12,51 @@ namespace MudBlazor.UnitTests.Components
     public class CarouselTests : BunitTest
     {
         /// <summary>
+        /// Opposite horizontal swipes move forward and back, with mirrored slide animations in RTL.
+        /// </summary>
+        [TestCase(false, 100, "")]
+        [TestCase(true, 300, "-rtl")]
+        public async Task Swipe_MirrorsSlideDirection(bool rtl, int end, string suffix)
+        {
+            var comp = Context.Render<CarouselTest>(p => p.AddCascadingValue("RightToLeft", rtl));
+            await comp.Find(".mud-carousel-swipe").PointerDownAsync(new PointerEventArgs { ClientX = 200 });
+            await comp.Find(".mud-carousel-swipe").PointerUpAsync(new PointerEventArgs { ClientX = end });
+
+            comp.Instance.SelectedIndex.Should().Be(1);
+            comp.Find($".fake-class-item1.mud-carousel-transition-slide-next{suffix}-exit");
+            comp.Find($".fake-class-item2.mud-carousel-transition-slide-next{suffix}-enter");
+
+            await comp.Find(".mud-carousel-swipe").PointerDownAsync(new PointerEventArgs { ClientX = end });
+            await comp.Find(".mud-carousel-swipe").PointerUpAsync(new PointerEventArgs { ClientX = 200 });
+
+            comp.Instance.SelectedIndex.Should().Be(0);
+            comp.Find($".fake-class-item2.mud-carousel-transition-slide-prev{suffix}-exit");
+            comp.Find($".fake-class-item1.mud-carousel-transition-slide-prev{suffix}-enter");
+        }
+
+        /// <summary>
+        /// Pausing a carousel cancels its scheduled advance and resuming starts a fresh interval.
+        /// </summary>
+        [Test]
+        public async Task AutoCycle_PauseAndResume()
+        {
+            var clock = Context.AddFakeTimeProvider();
+            var interval = TimeSpan.FromSeconds(5);
+            var comp = Context.Render<MudCarousel<string>>(p => p
+                .Add(x => x.ItemsSource, new[] { "First", "Second" })
+                .Add(x => x.AutoCycleTime, interval)
+                .Add(x => x.AutoCycle, true));
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoCycle, false));
+            await comp.InvokeAsync(() => clock.Advance(interval));
+            comp.Instance.SelectedIndex.Should().Be(0);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoCycle, true));
+            await comp.InvokeAsync(() => clock.Advance(interval));
+            await comp.WaitForAssertionAsync(() => comp.Instance.SelectedIndex.Should().Be(1));
+        }
+
+        /// <summary>
         /// Default Carousel, with three pages.
         /// Testing if selection is sync with move commands.
         /// </summary>

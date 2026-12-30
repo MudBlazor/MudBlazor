@@ -15,6 +15,20 @@ namespace MudBlazor.UnitTests.Components
     public class ListTests : BunitTest
     {
         /// <summary>
+        /// A parent can clear selected values across nested lists with a single null update.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_ClearsNestedValues()
+        {
+            var comp = Context.Render<ListMultiSelectionTest>(p => p.Add(x => x.SelectedValues, ["Milk", "Cafe Latte"]));
+            CheckBoxValue(comp, "Milk").Should().BeTrue();
+            CheckBoxValue(comp, "Cafe Latte").Should().BeTrue();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, null));
+            CheckBoxValue(comp, "Milk").Should().BeFalse();
+            CheckBoxValue(comp, "Cafe Latte").Should().BeFalse();
+        }
+
+        /// <summary>
         /// List items install their own key interceptor by default.
         /// </summary>
         [Test]
