@@ -2376,14 +2376,21 @@ namespace MudBlazor.UnitTests.Components
         public async Task TableServerData_FailedCurrentLoad_StillThrows()
         {
             var loads = 0;
-            var comp = RenderServerDataTable((_, _) => ++loads == 1
-                ? Task.FromResult(new TableData<string> { Items = ["Apple"], TotalItems = 1 })
-                : Task.FromException<TableData<string>>(new InvalidOperationException("The backend failed.")));
+            var comp = RenderServerDataTable((_, _) => ++loads == 2
+                ? Task.FromException<TableData<string>>(new InvalidOperationException("The backend failed."))
+                : Task.FromResult(new TableData<string> { Items = [loads == 1 ? "Apple" : "Pear"], TotalItems = 1 }));
             await comp.WaitForAssertionAsync(() => loads.Should().Be(1));
 
             Func<Task> reload = () => comp.InvokeAsync(() => comp.Instance.ReloadServerData());
 
             await reload.Should().ThrowAsync<InvalidOperationException>().WithMessage("The backend failed.");
+            comp.Instance.Loading.Should().BeFalse();
+            comp.FindAll(".mud-progress-linear").Should().BeEmpty();
+            RowTexts(comp).Should().Equal("Apple");
+
+            await reload();
+            RowTexts(comp).Should().Equal("Pear");
+            comp.Instance.Loading.Should().BeFalse();
         }
 
         /// <summary>

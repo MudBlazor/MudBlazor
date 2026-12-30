@@ -938,6 +938,12 @@ namespace MudBlazor
                 // The outcome no longer matters, including a cancellation that the caller's API wrapped in its own exception type.
                 return;
             }
+            catch
+            {
+                Loading = false;
+                await InvokeAsync(StateHasChanged);
+                throw;
+            }
 
             // Loads can finish out of order, so data from a load that a newer one replaced is stale (#13943).
             if (token.IsCancellationRequested)
