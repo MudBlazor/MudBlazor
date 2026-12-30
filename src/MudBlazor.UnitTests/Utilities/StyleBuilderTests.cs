@@ -8,6 +8,19 @@ namespace UtilityTests
     [TestFixture]
     public class StyleBuilderTests
     {
+        /// <summary>
+        /// Missing or unrelated user attributes preserve previously added styles.
+        /// </summary>
+        [Test]
+        public void AddStyleFromAttributes_PreservesStylesWithoutOverride()
+        {
+            var style = new StyleBuilder().AddStyle("color", "red")
+                .AddStyleFromAttributes(null)
+                .AddStyleFromAttributes(new Dictionary<string, object> { ["class"] = "title" })
+                .Build();
+            style.Should().Be("color:red;");
+        }
+
         [Test]
         public void AddStyle_With_Condition_Func_And_Nullable_Value_Adds_Style_Correctly()
         {

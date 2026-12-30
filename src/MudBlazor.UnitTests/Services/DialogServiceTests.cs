@@ -13,6 +13,17 @@ namespace MudBlazor.UnitTests.Services;
 [TestFixture]
 public class DialogServiceTests
 {
+    /// <summary>
+    /// Invalid component types fail before a dialog can be added to the provider.
+    /// </summary>
+    [Test]
+    public async Task ShowAsync_RejectsNonComponent()
+    {
+        var service = new DialogService();
+        var show = () => service.ShowAsync(typeof(string));
+        await show.Should().ThrowAsync<ArgumentException>().WithMessage("*System.String*IComponent*");
+    }
+
     [Test]
     public void ParameterlessConstructor_IsEmittedInMetadata()
     {

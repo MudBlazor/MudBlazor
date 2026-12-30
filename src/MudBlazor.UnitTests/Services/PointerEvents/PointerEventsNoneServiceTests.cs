@@ -17,6 +17,24 @@ namespace MudBlazor.UnitTests.Services.PointerEvents;
 [TestFixture]
 public class PointerEventsNoneServiceTests
 {
+    /// <summary>
+    /// Components can unsubscribe after service disposal without calling into a closed circuit.
+    /// </summary>
+    [Test]
+    public async Task Dispose_IgnoresLateUnsubscribe()
+    {
+        var runtime = new Mock<IJSRuntime>();
+        var service = new PointerEventsNoneService(NullLogger<PointerEventsNoneService>.Instance, runtime.Object);
+        var observer = new PointerEventsNoneObserverMock("panel");
+        await service.SubscribeAsync(observer, new());
+        await service.DisposeAsync();
+        await service.UnsubscribeAsync(observer);
+        await service.UnsubscribeAsync(observer.ElementId);
+
+        runtime.Verify(x => x.InvokeAsync<IJSVoidResult>("mudPointerEventsNone.cancelListener", It.IsAny<CancellationToken>(), It.IsAny<object[]>()), Times.Never);
+        service.ObserversCount.Should().Be(0);
+    }
+
     [Test]
     public async Task SubscribeAsync_WithObserver_ShouldSubscribe()
     {

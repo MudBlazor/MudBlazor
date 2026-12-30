@@ -32,23 +32,20 @@ public class CollectionComparerTests
         comparer.Equals([1, 2], [1, 3, 5]).Should().Be(false);
     }
 
+    /// <summary>
+    /// Keys with the same distinct elements can be looked up regardless of order or repetition.
+    /// </summary>
     [Test]
-    public void HashCode_TreatsCollectionsAsMultisets()
+    public void HashCode_TreatsCollectionsAsSets()
     {
         var comparer = CollectionComparer<int>.Default;
-        // check equality
-        comparer.GetHashCode([1, 2, 3]).Should().Be(comparer.GetHashCode([1, 1, 2, 2, 2, 3, 3, 3]));
-        comparer.GetHashCode([1, 2, 3]).Should().Be(comparer.GetHashCode([3, 1, 2]));
-        comparer.GetHashCode([1, 2, 3]).Should().Be(comparer.GetHashCode([1, 2, 3]));
-        comparer.GetHashCode([]).Should().Be(comparer.GetHashCode([]));
-        comparer.GetHashCode([69]).Should().Be(comparer.GetHashCode([69]));
+        var keys = new HashSet<IReadOnlyCollection<int>?>(comparer) { new[] { 1, 2, 3 }, null };
+        keys.Contains([3, 1, 2, 1]).Should().BeTrue();
+        keys.Contains([1, 2]).Should().BeFalse();
+        keys.Contains([1, 2, 4]).Should().BeFalse();
+        keys.Add([]).Should().BeTrue();
+        keys.Add([]).Should().BeFalse();
         comparer.GetHashCode(null).Should().Be(0);
-
-        // check inequality
-        comparer.GetHashCode(null).Should().NotBe(comparer.GetHashCode([]));
-        comparer.GetHashCode([1, 2, 3]).Should().NotBe(comparer.GetHashCode([1, 2]));
-        comparer.GetHashCode([1, 2, 3]).Should().NotBe(comparer.GetHashCode([1, 2, 4]));
-        comparer.GetHashCode([1, 2, 3]).Should().NotBe(comparer.GetHashCode([1, 2, 4]));
     }
 
     [Test]
@@ -74,27 +71,17 @@ public class CollectionComparerTests
         comparer.Equals(["a", "b", "c"], ["a", "b"]).Should().Be(false);
     }
 
+    /// <summary>
+    /// A case-insensitive lookup respects the custom comparer even when equivalent keys contain duplicates.
+    /// </summary>
     [Test]
     public void HashCode_UsesCustomComparer()
     {
-        var comparer = new CollectionComparer<string>(new LowercaseEqualityComparer());
-
-        // check equality
-        comparer.GetHashCode(["a", "b", "c"]).Should().Be(comparer.GetHashCode(["a", "a", "B", "b", "b", "c", "c", "C"]));
-        comparer.GetHashCode(["a", "b", "c"]).Should().Be(comparer.GetHashCode(["c", "a", "b"]));
-        comparer.GetHashCode(["a", "b", "c"]).Should().Be(comparer.GetHashCode(["A", "B", "C"]));
-        comparer.GetHashCode([]).Should().Be(comparer.GetHashCode([]));
-        comparer.GetHashCode(["XY"]).Should().Be(comparer.GetHashCode(["XY"]));
-        comparer.GetHashCode(["XY"]).Should().Be(comparer.GetHashCode(["xY"]));
-        comparer.GetHashCode(["XY"]).Should().Be(comparer.GetHashCode(["Xy"]));
-        comparer.GetHashCode(["XY"]).Should().Be(comparer.GetHashCode(["xy"]));
-        comparer.GetHashCode(null).Should().Be(0);
-
-        // check inequality
-        comparer.GetHashCode(null).Should().NotBe(comparer.GetHashCode([]));
-        comparer.GetHashCode(["a", "b", "c"]).Should().NotBe(comparer.GetHashCode(["a", "b"]));
-        comparer.GetHashCode(["a", "b", "c"]).Should().NotBe(comparer.GetHashCode(["a", "b", "x"]));
-        comparer.GetHashCode(["a", "b", "c"]).Should().NotBe(comparer.GetHashCode(["a", "a", "x"]));
+        var comparer = new CollectionComparer<string>(StringComparer.OrdinalIgnoreCase);
+        var keys = new HashSet<IReadOnlyCollection<string>>(comparer) { new[] { "a", "b", "c" } };
+        keys.Contains(["C", "A", "b", "B"]).Should().BeTrue();
+        keys.Contains(["A", "B", "X"]).Should().BeFalse();
+        keys.Contains(["A", "B"]).Should().BeFalse();
     }
 
     [Test]

@@ -16,6 +16,32 @@ namespace MudBlazor.UnitTests.Services;
 [TestFixture]
 public sealed class SearchServiceTests
 {
+    /// <summary>
+    /// Split names support exact, prefix and typo matches while short tokens require a closer match.
+    /// </summary>
+    [TestCase("datepicker", "date picker", 100)]
+    [TestCase("datepicker", "date pick", 94)]
+    [TestCase("tabs", "ta bsx", 80)]
+    [TestCase("tab", "tag", 0)]
+    public void SplitComponentName_RespectsMatchStrength(string target, string query, int expected)
+    {
+        SearchService.ComputeScore(target, query).Should().Be(expected);
+    }
+
+    /// <summary>
+    /// A long query can still match its individual tokens after the concatenation buffer fills up.
+    /// </summary>
+    [Test]
+    public void LongSearch_UsesBestKeywordOnlyOnce()
+    {
+        var name = new string('a', 70);
+        var query = $"{name} picker";
+        var results = Service.Search(new[] { "Partial", "Exact" },
+            item => item == "Exact" ? [$"picker {name}", query, $"{name} pickers"] : [$"{name} pickers"], query);
+
+        results.Should().Equal("Exact", "Partial");
+    }
+
     [TestCase("button", "button", 100)]             // exact match
     [TestCase("datepicker", "datepicker", 100)]     // exact match multi-word
     [TestCase("tooltip", "tooltip", 100)]           // exact match

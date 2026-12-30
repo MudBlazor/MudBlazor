@@ -14,6 +14,27 @@ namespace MudBlazor.UnitTests.Services.KeyInterceptor;
 [TestFixture]
 public class KeyMapBuilderRegexTests
 {
+    /// <summary>
+    /// A key group forwards the original event for both literal keys and patterns while ignoring other keys.
+    /// </summary>
+    [Test]
+    public async Task KeyGroup_MatchesLiteralsAndPatternsWithArguments()
+    {
+        var pressed = new List<KeyboardEventArgs>();
+        var (keyDown, _) = KeyMapBuilder.Create().OnKeyDownAny(["Home", "/^Arrow/"], args =>
+        {
+            pressed.Add(args);
+            return Task.CompletedTask;
+        }).Build();
+
+        var home = new KeyboardEventArgs { Key = "Home" };
+        var arrow = new KeyboardEventArgs { Key = "ArrowLeft", ShiftKey = true };
+        await keyDown.NotifyOnKeyDownAsync(home);
+        await keyDown.NotifyOnKeyDownAsync(new KeyboardEventArgs { Key = "Tab" });
+        await keyDown.NotifyOnKeyDownAsync(arrow);
+        pressed.Should().Equal(home, arrow);
+    }
+
     [Test]
     public async Task OnKeyDown_WithRegexPattern_MatchesAnyKey()
     {
