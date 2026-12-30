@@ -23,12 +23,6 @@ namespace MudBlazor
             return Expression.Lambda<Func<T, bool>>(treeModifier.Visit(body2), parameter);
         }
 
-        internal static Expression ReplaceBinary(this Expression exp, ExpressionType from, ExpressionType to)
-        {
-            var binaryReplacer = new BinaryReplacer(from, to);
-            return binaryReplacer.Visit(exp);
-        }
-
         public static Expression<Func<T, bool>> GenerateBinary<T>(this Expression expression, ExpressionType binaryOperation, object? value)
         {
             var bodyIdentifier = new ExpressionBodyIdentifier();
@@ -203,28 +197,6 @@ namespace MudBlazor
         protected override Expression VisitLambda<T>(Expression<T> node)
         {
             return node.Parameters[0];
-        }
-    }
-
-    internal class BinaryReplacer : ExpressionVisitor
-    {
-        private readonly ExpressionType _from;
-        private readonly ExpressionType _to;
-
-        public BinaryReplacer(ExpressionType from, ExpressionType to)
-        {
-            _from = from;
-            _to = to;
-        }
-
-        protected override Expression VisitBinary(BinaryExpression node)
-        {
-            if (node.NodeType == _from)
-            {
-                return Expression.MakeBinary(_to, node.Left, node.Right);
-            }
-
-            return base.VisitBinary(node);
         }
     }
 }
