@@ -24,18 +24,55 @@
   }
 
   &.mud-autocomplete--with-progress {
-    & .mud-select-input input {
-      padding-right: 3.5rem !important;
+    & .mud-select-input > input {
+      --mud-progress-space: 3.5rem;
+      --mud-progress-idle-padding: 0px;
+      --mud-progress-added: calc(var(--mud-progress-space) - var(--mud-progress-idle-padding));
+
+      &.mud-input-root-filled {
+        --mud-progress-idle-padding: 12px;
+      }
+
+      &.mud-input-root-outlined {
+        --mud-progress-idle-padding: 14px;
+      }
+
+      &.mud-input-root-adorned-end {
+        --mud-progress-space: 4.5rem;
+      }
     }
 
-    & .mud-input-adorned-end input {
-      padding-right: 4.5rem !important;
+    & .mud-select-input:dir(ltr) > input.mud-input-root-adorned-end:dir(ltr),
+    & .mud-select-input:dir(rtl) > input.mud-input-root-adorned-end:dir(rtl),
+    & .mud-select-input:dir(ltr) > input.mud-input-root-adorned-start:dir(rtl),
+    & .mud-select-input:dir(rtl) > input.mud-input-root-adorned-start:dir(ltr) {
+      --mud-progress-idle-padding: 0px;
+    }
+
+    & .mud-select-input:dir(ltr) > input {
+      padding-right: var(--mud-progress-space) !important;
+      margin-right: calc(min(var(--mud-progress-added), 100%) - var(--mud-progress-added)) !important;
+    }
+
+    & .mud-select-input:dir(rtl) > input {
+      padding-left: var(--mud-progress-space) !important;
+      margin-left: calc(min(var(--mud-progress-added), 100%) - var(--mud-progress-added)) !important;
     }
 
     // hide only when the wrapper does NOT contain mud-input-adornment-start
     // AND DOES contain .progress-indicator-circular somewhere inside
-    &:not(:has(.mud-input-adornment-start)):has(.progress-indicator-circular) .mud-select-input .mud-icon-button {
-      display: none !important;
+    &:not(:has(.mud-input-adornment-start)):has(.progress-indicator-circular) .mud-select-input {
+      & .mud-icon-button {
+        visibility: hidden !important;
+      }
+
+      &:has(.mud-icon-button) > input {
+        --mud-progress-space: 1.375rem;
+      }
+
+      &:has(.mud-input-clear-button ~ .mud-input-adornment-end .mud-icon-button) > input {
+        --mud-progress-space: var(--mud-progress-idle-padding);
+      }
     }
 
     & .progress-indicator-circular {
@@ -49,6 +86,10 @@
       padding-top: 0.25rem;
       padding-bottom: 0.25rem;
       padding-right: 1rem;
+    }
+
+    & .mud-select-input:has(+ .mud-progress-linear + .mud-popover-cascading-value) > input {
+      --mud-progress-space: var(--mud-progress-idle-padding);
     }
 
     & .mud-progress-linear {
