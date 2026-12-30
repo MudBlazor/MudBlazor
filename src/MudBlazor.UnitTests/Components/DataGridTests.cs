@@ -9559,6 +9559,101 @@ namespace MudBlazor.UnitTests.Components
             comp.Find("th").GetStyle().Should().Contain(cssProp => cssProp.Name == "width", "The first column is resized");
         }
 
+        /// <summary>
+        /// Cancelling a drag leaves the width alone and permits a new resize on the same header.
+        /// </summary>
+        [TestCase("pointercancel")]
+        [TestCase("pointermove")]
+        public async Task ColumnResize_InterruptedDragAllowsAnotherDrag(string interruption)
+        {
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(p => p
+                .Add(x => x.Items, Array.Empty<TestDataItem>())
+                .Add(x => x.Columns, NamePropertyColumnWithTextCell)
+                .Add(x => x.ColumnResizeMode, ResizeMode.Container));
+
+            IElement Handle() => comp.Find(".mud-resizer");
+            await Handle().PointerDownAsync(new PointerEventArgs { Button = 2, PointerId = 1 });
+            Handle().ClassList.Should().NotContain("mud-resizing");
+            await Handle().PointerOverAsync(new PointerEventArgs());
+            Handle().GetAttribute("style").Should().Contain("250px");
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 60 });
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 2, ClientX = 70 });
+            await Handle().PointerMoveAsync(new PointerEventArgs { PointerId = 2, ClientX = 80 });
+            await Handle().PointerUpAsync(new PointerEventArgs { PointerId = 2, ClientX = 80 });
+            Handle().ClassList.Should().Contain("mud-resizing");
+            if (interruption == "pointercancel")
+                await Handle().PointerCancelAsync(new PointerEventArgs { Type = "pointercancel", PointerId = 1 });
+            else
+                await Handle().PointerMoveAsync(new PointerEventArgs { PointerType = "mouse", PointerId = 1, Buttons = 0, ClientX = 140 });
+            Handle().ClassList.Should().NotContain("mud-resizing");
+            comp.Find("th").GetStyle().Should().NotContain(p => p.Name == "width");
+
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 2, ClientX = 60 });
+            await Handle().PointerMoveAsync(new PointerEventArgs { PointerType = "mouse", PointerId = 2, Buttons = 1, ClientX = 75 });
+            comp.Find("th").GetAttribute("style").Should().Contain("115px");
+            await Handle().PointerUpAsync(new PointerEventArgs { PointerId = 2, ClientX = 85 });
+            comp.Find("th").GetAttribute("style").Should().Contain("125px");
+            await Handle().PointerLeaveAsync(new PointerEventArgs());
+            Handle().GetAttribute("style").Should().Contain("100%");
+        }
+
+        /// <summary>
+        /// A delayed measurement of the neighboring column cannot undo the width at pointer release.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task ColumnResize_LateMoveCannotOverwriteRelease()
+        {
+            var comp = Context.Render<DataGridHideAndResizeTest>();
+            const string measure = "mudElementRef.getBoundingClientRect";
+            var bounds = new Interop.BoundingClientRect { Width = 100, Height = 250 };
+            Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => true).SetResult(bounds);
+            await comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+
+            // Hold the second measurement, after the grid height and before the first column grows.
+            var calls = 0;
+            var neighbor = Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => ++calls == 2);
+            var move = comp.Find(".mud-resizer").PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 110, Buttons = 1 });
+            neighbor.Invocations.Should().ContainSingle();
+
+            bounds.Width = 80;
+            await comp.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 120 });
+            neighbor.SetResult(new Interop.BoundingClientRect { Width = 90 });
+            await move.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            comp.FindAll("th").Take(2).Select(th => th.GetStyle().Single(style => style.Name == "width").Value)
+                .Should().Equal("120px", "80px");
+            comp.FindAll(".mud-resizing").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Releasing the pointer while JS measures a header must not start a drag later.
+        /// </summary>
+        [TestCase(1)]
+        [TestCase(2)]
+        [CancelAfter(5000)]
+        public async Task ColumnResize_ReleaseDuringMeasurementEndsDrag(int pendingMeasurement)
+        {
+            var comp = Context.Render<DataGridHideAndResizeTest>();
+            const string measure = "mudElementRef.getBoundingClientRect";
+            var calls = 0;
+            Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100 });
+            var measurement = Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => ++calls == pendingMeasurement);
+            var down = comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            measurement.Invocations.Should().ContainSingle();
+
+            await comp.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            measurement.SetResult(new Interop.BoundingClientRect { Width = 100 });
+            await down.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            await comp.Find(".mud-resizer").PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
+
+            comp.FindAll(".mud-resizing").Should().BeEmpty();
+            comp.Find("th").GetStyle().Should().NotContain(p => p.Name == "width");
+        }
+
         [Test]
         public void QueryFilterExtension()
         {

@@ -28,6 +28,7 @@ namespace MudBlazor
         private readonly string _id = Identifier.Create();
 
         // Resize state
+        private PointerEventArgs? _resizeEvent;
         private double _resizeStartX;
         private double _resizeStartWidth;
         private double _resizeNextStartWidth;
@@ -339,7 +340,7 @@ namespace MudBlazor
         private async Task OnResizerPointerDown(PointerEventArgs args)
         {
             Debug.Assert(DataGrid is not null);
-            if (!resizable)
+            if (!resizable || args.Button != 0 || (_resizeEvent is not null && _resizeEvent.PointerId != args.PointerId))
                 return;
 
             if (args.Detail > 1) // Double click clears the width, hence setting it to minimum size.
@@ -348,9 +349,19 @@ namespace MudBlazor
                 return;
             }
 
-            // Start resize using simplified approach
+            // Capture before measuring so a release outside the handle can cancel the pending resize.
+            _resizeEvent = args;
+            _isResizing = false;
+            await JSRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerCapture.capture", _resizerElement, args.PointerId);
+            if (_resizeEvent != args)
+                return;
+
+            var width = await GetCurrentCellWidth();
+            if (_resizeEvent != args)
+                return;
+
             _resizeStartX = args.ClientX;
-            _resizeStartWidth = await GetCurrentCellWidth();
+            _resizeStartWidth = width;
 
             if (DataGrid.ColumnResizeMode == ResizeMode.Column && Column is not null)
             {
@@ -364,19 +375,21 @@ namespace MudBlazor
 
                 if (_resizeNextColumn?.HeaderCell is not null)
                 {
-                    _resizeNextStartWidth = await _resizeNextColumn.HeaderCell.GetCurrentCellWidth();
+                    var nextWidth = await _resizeNextColumn.HeaderCell.GetCurrentCellWidth();
+                    if (_resizeEvent != args)
+                        return;
+
+                    _resizeNextStartWidth = nextWidth;
                 }
                 else
                 {
-                    return; // Cannot resize if no next column available
+                    await EndResizeAsync(args.PointerId);
+                    return;
                 }
             }
 
             _isResizing = true;
             DataGrid.IsResizing = true;
-
-            // Capture pointer to track movements even outside the element
-            await JSRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerCapture.capture", _resizerElement, args.PointerId);
 
             await InvokeAsync(StateHasChanged);
             ((IMudStateHasChanged)DataGrid).StateHasChanged();
@@ -395,48 +408,65 @@ namespace MudBlazor
 
         private void OnResizerPointerLeave()
         {
-            if (!_isResizing)
+            if (!_isResizing && _resizerHeight.HasValue)
+            {
                 _resizerHeight = null;
+                StateHasChanged();
+            }
         }
 
         private async Task OnResizerPointerMove(PointerEventArgs args)
         {
-            if (!_isResizing)
+            if (_resizeEvent?.PointerId != args.PointerId || _resizeEvent.Type == "pointerup")
                 return;
 
-            await HandleResize(args.ClientX, false);
+            // A native drag can consume pointerup while the handle still has capture.
+            if (args.PointerType == "mouse" && args.Buttons == 0)
+                await EndResizeAsync(args.PointerId);
+            else if (_isResizing)
+                await HandleResize(args, false);
         }
 
         private async Task OnResizerPointerUp(PointerEventArgs args)
         {
-            if (!_isResizing)
+            if (_resizeEvent?.PointerId != args.PointerId)
                 return;
 
-            await HandleResize(args.ClientX, true);
+            if (_isResizing && args.Type != "pointercancel")
+            {
+                await HandleResize(args, true);
+                if (_resizeEvent != args)
+                    return;
+            }
 
-            // Release pointer capture
-            await JSRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerCapture.release", _resizerElement, args.PointerId);
+            await EndResizeAsync(args.PointerId);
+        }
 
+        private async Task EndResizeAsync(long pointerId)
+        {
+            _resizeEvent = null;
             _isResizing = false;
             _resizeNextColumn = null;
 
             Debug.Assert(DataGrid is not null);
             DataGrid.IsResizing = false;
+            await JSRuntime.InvokeVoidAsyncIgnoreErrors("mudPointerCapture.release", _resizerElement, pointerId);
             await InvokeAsync(StateHasChanged);
             ((IMudStateHasChanged)DataGrid).StateHasChanged();
         }
 
-        private async Task HandleResize(double clientX, bool finish)
+        private async Task HandleResize(PointerEventArgs args, bool finish)
         {
             Debug.Assert(DataGrid is not null);
 
-            // Calculate delta
-            var deltaX = RightToLeft
-                ? (_resizeStartX - clientX)
-                : (clientX - _resizeStartX);
-
-            var targetWidth = _resizeStartWidth + deltaX;
+            // Interop can finish out of order even for events from the same pointer.
+            _resizeEvent = args;
             var gridHeight = await DataGrid.GetActualHeight();
+            if (_resizeEvent != args)
+                return;
+
+            var deltaX = RightToLeft ? _resizeStartX - args.ClientX : args.ClientX - _resizeStartX;
+            var targetWidth = _resizeStartWidth + deltaX;
 
             if (DataGrid.ColumnResizeMode == ResizeMode.Container)
             {
@@ -451,20 +481,23 @@ namespace MudBlazor
                 if (deltaX < 0)
                 {
                     // Shrinking current column
-                    await ResizeColumns(this, _resizeNextColumn.HeaderCell, targetWidth, nextTargetWidth, gridHeight, finish);
+                    await ResizeColumns(args, this, _resizeNextColumn.HeaderCell, targetWidth, nextTargetWidth, gridHeight, finish);
                 }
                 else
                 {
                     // Enlarging current column (shrink next column first)
-                    await ResizeColumns(_resizeNextColumn.HeaderCell, this, nextTargetWidth, targetWidth, gridHeight, finish);
+                    await ResizeColumns(args, _resizeNextColumn.HeaderCell, this, nextTargetWidth, targetWidth, gridHeight, finish);
                 }
             }
         }
 
-        private static async Task ResizeColumns(HeaderCell<T> columnToShrink, HeaderCell<T> columnToEnlarge,
+        private async Task ResizeColumns(PointerEventArgs args, HeaderCell<T> columnToShrink, HeaderCell<T> columnToEnlarge,
             double shrinkedWidth, double enlargedWidth, double gridHeight, bool finish)
         {
             var actualWidth = await columnToShrink.UpdateColumnWidth(shrinkedWidth, gridHeight, finish);
+            if (_resizeEvent != args)
+                return;
+
             // Use actualWidth to see if the column could be made smaller or if it reached its min size.
             if (actualWidth >= shrinkedWidth)
                 enlargedWidth -= actualWidth - shrinkedWidth;
@@ -787,6 +820,7 @@ namespace MudBlazor
                 return;
             }
 
+            _resizeEvent = null;
             if (DataGrid is not null)
             {
                 DataGrid.SortChangedEvent -= OnGridSortChanged;

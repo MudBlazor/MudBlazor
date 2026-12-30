@@ -32,8 +32,10 @@ else if (Column != null && !Column.HiddenState.Value)
             <div @ref="_resizerElement"
                  @onpointerdown="this.AsNonRenderingEventHandler<PointerEventArgs>(OnResizerPointerDown)" 
                  @onpointerdown:stopPropagation="true"
+                 @onpointerdown:preventDefault="true"
                  @onpointermove="this.AsNonRenderingEventHandler<PointerEventArgs>(OnResizerPointerMove)" 
                  @onpointerup="this.AsNonRenderingEventHandler<PointerEventArgs>(OnResizerPointerUp)"
+                 @onpointercancel="this.AsNonRenderingEventHandler<PointerEventArgs>(OnResizerPointerUp)"
                  @onpointerover="@OnResizerPointerOver"
                  @onpointerleave="this.AsNonRenderingEventHandler(OnResizerPointerLeave)"
                  class="@ResizerClass" style="@ResizerStyle" />
