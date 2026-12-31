@@ -402,6 +402,9 @@ namespace MudBlazor
         DialogOptions IMudDialogInstance.Options => GetDialogOptionsOrDefault;
 
         /// <inheritdoc />
+        bool IMudDialogInstance.IsTopMost => !_disposed && (Parent?.IsTopMost(Id) ?? false);
+
+        /// <inheritdoc />
         async Task IMudDialogInstance.SetOptionsAsync(DialogOptions options)
         {
             await _dialogOptionsState.SetValueAsync(options);

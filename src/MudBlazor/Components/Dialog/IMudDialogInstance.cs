@@ -33,6 +33,17 @@ public interface IMudDialogInstance
     string? Title { get; }
 
     /// <summary>
+    /// Indicates whether this dialog is currently the topmost (last opened and still active) dialog.
+    /// </summary>
+    /// <remarks>
+    /// This property queries the associated <see cref="MudDialogProvider"/> for its current topmost active dialog whenever it is accessed.
+    /// Opening or closing other dialogs does not automatically re-render this dialog's content.
+    /// Query this property directly in event callbacks such as those of <see cref="Microsoft.AspNetCore.Components.Routing.NavigationLock"/>.
+    /// The default interface implementation returns <c>false</c> for backward compatibility.
+    /// </remarks>
+    bool IsTopMost => false;
+
+    /// <summary>
     /// Overwrites the current dialog options.
     /// </summary>
     /// <param name="options">The new dialog options to use.</param>
