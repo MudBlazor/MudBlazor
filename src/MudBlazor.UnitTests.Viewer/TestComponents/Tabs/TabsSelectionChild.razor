@@ -1,0 +1,13 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<button class="child-action" @onclick="OnClickAction">Child action</button>
+
+@code {
+    [Parameter]
+    public EventCallback OnInitializedAction { get; set; }
+
+    [Parameter]
+    public EventCallback OnClickAction { get; set; }
+
+    protected override Task OnInitializedAsync() => OnInitializedAction.InvokeAsync();
+}

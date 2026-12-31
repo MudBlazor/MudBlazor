@@ -43,6 +43,19 @@ namespace MudBlazor
         private readonly Lazy<ThrottleDispatcher> _throttleDispatcher;
         private readonly ParameterState<int> _activePanelIndexState;
         private readonly Dictionary<ElementReference, BoundingClientRect> _tabSizes = [];
+        private readonly List<MudTabPanel> _addedPanels = [];
+        private MudTabPanel? _activePanel;
+        private int _selectionIndexSnapshot;
+        private bool _selectionSnapshotActive;
+        private bool _selectionAllowsDisabled;
+        private bool _selectionDirty;
+        private bool _structureChanged;
+        private bool _awaitingInitialSelection = true;
+        private bool _isReconciling;
+        private int? _pendingIndex;
+        private int? _childOriginatedIndex;
+        private bool _childOriginatedChangeUnacknowledged;
+        private bool _deferSelectionReconciliation;
         /// <summary>
         /// Unique identifier for this MudTabs component instance.
         /// Used to generate stable, unique IDs for tabs and panels to ensure ARIA compliance.
@@ -375,8 +388,7 @@ namespace MudBlazor
         /// <summary>
         /// The currently selected tab panel.
         /// </summary>
-        public MudTabPanel? ActivePanel => _activePanelIndexState.Value >= 0 && _activePanelIndexState.Value < _panels.Count ?
-            _panels[_activePanelIndexState.Value] : null;
+        public MudTabPanel? ActivePanel => _activePanel;
 
         /// <summary>
         /// The index of the currently selected tab panel.
@@ -513,6 +525,15 @@ namespace MudBlazor
         /// <inheritdoc />
         public override async Task SetParametersAsync(ParameterView parameters)
         {
+            CaptureSelectionSnapshot();
+
+            if (parameters.TryGetValue<int>(nameof(ActivePanelIndex), out var incomingIndex)
+                && _childOriginatedIndex.HasValue
+                && incomingIndex != _childOriginatedIndex.Value)
+            {
+                _childOriginatedChangeUnacknowledged = true;
+            }
+
             var dragAndDropChanged = parameters.TryGetValue<bool>(nameof(EnableDragAndDrop), out var _);
             var positionChanged = parameters.TryGetValue<Position>(nameof(Position), out var _);
             if (dragAndDropChanged || positionChanged)
@@ -529,6 +550,7 @@ namespace MudBlazor
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             await base.OnAfterRenderAsync(firstRender);
+            await ReconcileSelectionAsync();
 
             if (firstRender)
             {
@@ -544,19 +566,6 @@ namespace MudBlazor
                 await _resizeObserver!.Observe(items);
 
                 _resizeObserver.OnResized += OnResized;
-
-                // fix ActivePanelIndex on initial render
-                // https://github.com/MudBlazor/MudBlazor/issues/11519
-                // must have an active panel to set scroll states                
-
-                var startingIndex = _activePanelIndexState.Value;
-                var index = FindNearestValidPanelIndex(startingIndex);
-
-                if (index.HasValue && index.Value != startingIndex)
-                {
-                    // update the ActivePanelIndex to be valid
-                    await _activePanelIndexState.SetValueAsync(index.Value);
-                }
 
                 var options = new KeyInterceptorOptions(
                     "mud-tab",
@@ -627,22 +636,17 @@ namespace MudBlazor
 
         internal async Task AddPanelAsync(MudTabPanel tabPanel)
         {
+            if (_panels.Contains(tabPanel))
+            {
+                return;
+            }
+
+            MarkSelectionDirty();
             _panels.Add(tabPanel);
             SortPanels();
-
-            var activeIndex = _activePanelIndexState.Value;
-            var activePanel = ActivePanel;
-
-            if (activeIndex == -1)
-            {
-                // if no index set
-                await _activePanelIndexState.SetValueAsync(_panels.IndexOf(tabPanel));
-            }
-            else if (activePanel != null && activeIndex != _panels.IndexOf(activePanel))
-            {
-                // if sortpanels changed the index readjust
-                await _activePanelIndexState.SetValueAsync(_panels.IndexOf(activePanel));
-            }
+            _addedPanels.Add(tabPanel);
+            _structureChanged = true;
+            _deferSelectionReconciliation = true;
             _redraw = true;
             await InvokeAsync(StateHasChanged);
         }
@@ -661,37 +665,21 @@ namespace MudBlazor
             if (_isDisposed)
                 return;
 
-            await _resizeObserver!.Unobserve(tabPanel.PanelRef);
-
             var index = _panels.IndexOf(tabPanel);
-            var wasActive = _activePanelIndexState.Value == index;
-            var activePanel = ActivePanel;
-
-            _panels.RemoveAt(index);
-
-            // no panels left that are visible and not disabled
-            if (!_panels.Any(x => x.Visible && !IsPanelDisabled(x)))
+            if (index >= 0)
             {
-                await _activePanelIndexState.SetValueAsync(-1);
-            }
-            else if (wasActive) // if removed tab was active, choose a new one
-            {
-                // either the last panel or the panel in the existing index whichever is lower
-                var newIndex = FindNearestValidPanelIndex(index);
-                if (!newIndex.HasValue)
-                    await _activePanelIndexState.SetValueAsync(-1);
-                else
-                    await _activePanelIndexState.SetValueAsync(newIndex.Value);
-            }
-            else if (activePanel != null) // update index
-            {
-                await _activePanelIndexState.SetValueAsync(_panels.IndexOf(activePanel));
-            }
-            // queue a redraw if needed
-            if (!_redraw)
-            {
+                MarkSelectionDirty();
+                _panels.RemoveAt(index);
+                _structureChanged = true;
+                _deferSelectionReconciliation = true;
                 _redraw = true;
                 await InvokeAsync(StateHasChanged);
+            }
+
+            // Logical unregistration is complete before the asynchronous observer cleanup.
+            if (IsJSRuntimeAvailable && _resizeObserver is not null)
+            {
+                await _resizeObserver.Unobserve(tabPanel.PanelRef);
             }
         }
 
@@ -699,7 +687,7 @@ namespace MudBlazor
         /// Finds the nearest valid panel index that is Visible and not Disabled.
         /// Preference is given to panels to the left (previous tabs).
         /// </summary>
-        private int? FindNearestValidPanelIndex(int startIndex)
+        private int? FindNearestValidPanelIndex(int startIndex, bool ignoreGlobalDisabled = false)
         {
             if (!_panels.Any())
             {
@@ -708,20 +696,22 @@ namespace MudBlazor
             }
             // Clamp starting point
             startIndex = Math.Clamp(startIndex, 0, _panels.Count - 1);
+            bool IsValid(MudTabPanel panel) => panel.Visible && (ignoreGlobalDisabled ? !panel.Disabled : !IsPanelDisabled(panel));
+
             // If the provided index is good stop here.
-            if (_panels[startIndex].Visible && !IsPanelDisabled(_panels[startIndex]))
+            if (IsValid(_panels[startIndex]))
                 return startIndex;
 
             // Search to the left
             for (int i = startIndex; i >= 0; i--)
             {
-                if (_panels[i].Visible && !IsPanelDisabled(_panels[i]))
+                if (IsValid(_panels[i]))
                     return i;
             }
             // Search to the right
             for (int i = startIndex + 1; i < _panels.Count; i++)
             {
-                if (_panels[i].Visible && !IsPanelDisabled(_panels[i]))
+                if (IsValid(_panels[i]))
                     return i;
             }
             return null;
@@ -732,7 +722,22 @@ namespace MudBlazor
         /// </summary>
         private Task HandleActivePanelIndexChanged(ParameterChangedEventArgs<int> args)
         {
-            return ActivatePanelAsync(args.Value);
+            var isUnacknowledgedParentIntent = args.IsChildOriginatedChange
+                && _childOriginatedChangeUnacknowledged
+                && args.Value == _childOriginatedIndex;
+            if (args.IsChildOriginatedChange && _activePanelIndexState.HasCallback && !isUnacknowledgedParentIntent)
+            {
+                _childOriginatedIndex = null;
+                _childOriginatedChangeUnacknowledged = false;
+                return Task.CompletedTask;
+            }
+
+            _pendingIndex = args.Value;
+            _selectionAllowsDisabled = false;
+            _childOriginatedIndex = null;
+            _childOriginatedChangeUnacknowledged = false;
+            MarkSelectionDirty();
+            return Task.CompletedTask;
         }
 
         /// <summary>
@@ -773,6 +778,16 @@ namespace MudBlazor
         {
             if (panel == null)
             {
+                MarkSelectionDirty();
+                _selectionAllowsDisabled = false;
+                _activePanel = null;
+                _selectionIndexSnapshot = -1;
+                _selectionSnapshotActive = true;
+                if (_activePanelIndexState.Value != -1)
+                {
+                    _childOriginatedIndex = -1;
+                    _childOriginatedChangeUnacknowledged = false;
+                }
                 await _activePanelIndexState.SetValueAsync(-1);
             }
             else if (panel.Visible && (!IsPanelDisabled(panel) || ignoreDisabledState))
@@ -789,11 +804,228 @@ namespace MudBlazor
 
                 if (previewArgs.Cancel) return;
 
+                MarkSelectionDirty();
+                _selectionAllowsDisabled = ignoreDisabledState;
+                _activePanel = panel;
+                _selectionIndexSnapshot = previewArgs.PanelIndex;
+                _selectionSnapshotActive = true;
+                if (previewArgs.PanelIndex != _activePanelIndexState.Value)
+                {
+                    _childOriginatedIndex = previewArgs.PanelIndex;
+                    _childOriginatedChangeUnacknowledged = false;
+                }
                 await _activePanelIndexState.SetValueAsync(previewArgs.PanelIndex);
             }
             _redraw = true;
             await InvokeAsync(StateHasChanged);
         }
+
+        private void CaptureSelectionSnapshot()
+        {
+            if (_selectionSnapshotActive || _isReconciling)
+            {
+                return;
+            }
+
+            _selectionIndexSnapshot = _activePanelIndexState.Value;
+            _selectionSnapshotActive = true;
+        }
+
+        private void MarkSelectionDirty()
+        {
+            CaptureSelectionSnapshot();
+            _selectionDirty = true;
+        }
+
+        private async Task ReconcileSelectionAsync()
+        {
+            if (_isReconciling)
+            {
+                return;
+            }
+
+            var needsReconciliation = _selectionDirty || _pendingIndex.HasValue || _awaitingInitialSelection;
+            if (!needsReconciliation)
+            {
+                _selectionSnapshotActive = false;
+                return;
+            }
+
+            // A render can be followed by more child initialization or disposal. Wait for a
+            // render with no new structural changes before changing the public selection.
+            if (_deferSelectionReconciliation)
+            {
+                _deferSelectionReconciliation = false;
+                _redraw = true;
+                return;
+            }
+
+            if (_panels.Count == 0)
+            {
+                _activePanel = null;
+                _selectionSnapshotActive = false;
+                _selectionDirty = false;
+                if (_structureChanged || _pendingIndex.HasValue)
+                {
+                    _isReconciling = true;
+                    try
+                    {
+                        if (!_awaitingInitialSelection && _activePanelIndexState.Value != -1)
+                        {
+                            _childOriginatedIndex = -1;
+                            _childOriginatedChangeUnacknowledged = false;
+                            await _activePanelIndexState.SetValueAsync(-1);
+                        }
+                    }
+                    finally
+                    {
+                        _isReconciling = false;
+                    }
+
+                    _awaitingInitialSelection = true;
+                    _structureChanged = false;
+                    _pendingIndex = null;
+                    _addedPanels.Clear();
+                }
+                return;
+            }
+
+            var requestedIndex = _pendingIndex ?? _activePanelIndexState.RenderValue;
+            var hasParentIntent = _pendingIndex.HasValue;
+            _isReconciling = true;
+            MudTabPanel? selected;
+            try
+            {
+                selected = ResolveSelection(requestedIndex, hasParentIntent);
+                var desiredIndex = selected is null ? -1 : _panels.IndexOf(selected);
+                _activePanel = selected;
+                _selectionIndexSnapshot = desiredIndex;
+                _selectionSnapshotActive = true;
+
+                if (desiredIndex != _activePanelIndexState.Value)
+                {
+                    _childOriginatedIndex = desiredIndex;
+                    _childOriginatedChangeUnacknowledged = false;
+                    await _activePanelIndexState.SetValueAsync(desiredIndex);
+                }
+            }
+            finally
+            {
+                _isReconciling = false;
+            }
+
+            _awaitingInitialSelection = false;
+            if (_deferSelectionReconciliation)
+            {
+                // A callback caused another structural update. Keep the selected instance
+                // anchored and reconcile that update on the next settled render.
+                _selectionDirty = true;
+                _selectionSnapshotActive = true;
+            }
+            else
+            {
+                _selectionDirty = false;
+                _structureChanged = false;
+                _pendingIndex = null;
+                _addedPanels.Clear();
+                _selectionSnapshotActive = false;
+            }
+            _redraw = true;
+        }
+
+        private MudTabPanel? ResolveSelection(int requestedIndex, bool hasParentIntent)
+        {
+            if (_awaitingInitialSelection || hasParentIntent)
+            {
+                if (requestedIndex >= 0)
+                {
+                    return ResolveRequestedPanel(requestedIndex);
+                }
+
+                if (!_awaitingInitialSelection && !_structureChanged)
+                {
+                    return null;
+                }
+
+                return FindFirstValidPanel(_addedPanels)
+                    ?? FindFirstValidPanel(_panels)
+                    ?? _addedPanels.FirstOrDefault(panel => _panels.Contains(panel))
+                    ?? _panels[0];
+            }
+
+            var active = _activePanel;
+            if (active is not null && _panels.Contains(active)
+                && (_selectionAllowsDisabled || IsStructurallySelectable(active)))
+            {
+                return active;
+            }
+
+            if (active is null && _structureChanged)
+            {
+                var added = FindFirstValidPanel(_addedPanels);
+                if (added is not null)
+                {
+                    return added;
+                }
+            }
+
+            if (active is not null || _structureChanged)
+            {
+                var startIndex = active is null ? 0 : _selectionIndexSnapshot;
+                var nearest = FindNearestValidPanelIndex(startIndex, ignoreGlobalDisabled: true);
+                if (nearest.HasValue)
+                {
+                    return _panels[nearest.Value];
+                }
+
+                if (active is not null && _panels.Contains(active))
+                {
+                    return active;
+                }
+
+                var added = _addedPanels.FirstOrDefault(panel => _panels.Contains(panel));
+                if (added is not null)
+                {
+                    return added;
+                }
+
+                return _panels[Math.Clamp(startIndex, 0, _panels.Count - 1)];
+            }
+
+            return null;
+        }
+
+        private MudTabPanel ResolveRequestedPanel(int requestedIndex)
+        {
+            if (requestedIndex >= 0 && requestedIndex < _panels.Count && IsStructurallySelectable(_panels[requestedIndex]))
+            {
+                return _panels[requestedIndex];
+            }
+
+            var nearest = FindNearestValidPanelIndex(requestedIndex, ignoreGlobalDisabled: true);
+            if (nearest.HasValue)
+            {
+                return _panels[nearest.Value];
+            }
+
+            var clampedIndex = Math.Clamp(requestedIndex, 0, _panels.Count - 1);
+            return _panels[clampedIndex];
+        }
+
+        private MudTabPanel? FindFirstValidPanel(IEnumerable<MudTabPanel> panels)
+        {
+            foreach (var panel in panels)
+            {
+                if (_panels.Contains(panel) && IsStructurallySelectable(panel))
+                {
+                    return panel;
+                }
+            }
+
+            return null;
+        }
+
+        private static bool IsStructurallySelectable(MudTabPanel panel) => panel.Visible && !panel.Disabled;
 
         private async Task ActivatePanelClickAsync(MudTabPanel panel, MouseEventArgs ev, bool ignoreDisabledState = false)
         {
@@ -1271,6 +1503,7 @@ namespace MudBlazor
                 return;
             }
 
+            MarkSelectionDirty();
             // get the old index where this item was at
             var oldIndex = _panels.IndexOf(dropItem.Item);
             // get the new index in _panels using IndexInZone
@@ -1288,6 +1521,8 @@ namespace MudBlazor
             {
                 _panels.Add(dropItem.Item);
             }
+            _structureChanged = true;
+            _deferSelectionReconciliation = true;
 
             // Set the dragged tab as active
             await ActivatePanelAsync(dropItem.Item);
