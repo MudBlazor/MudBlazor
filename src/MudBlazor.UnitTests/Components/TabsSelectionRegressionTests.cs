@@ -315,7 +315,8 @@ namespace MudBlazor.UnitTests.Components
         private static void AssertSelection(IRenderedComponent<TabsSelectionRegressionTest> comp, string text, int index)
         {
             var tabs = comp.Instance.Tabs!;
-            tabs.ActivePanel?.Text.Should().Be(text);
+            tabs.ActivePanel.Should().NotBeNull();
+            tabs.ActivePanel!.Text.Should().Be(text);
             tabs.ActivePanelIndex.Should().Be(index);
 
             var active = comp.FindAll("div.mud-tab.mud-tab-active");
@@ -323,6 +324,8 @@ namespace MudBlazor.UnitTests.Components
             active[0].TextContent.Trim().Should().Be(text);
             active[0].GetAttribute("aria-selected").Should().Be("true");
             active[0].GetAttribute("tabindex").Should().Be("0");
+            comp.FindAll("div.mud-tab[tabindex='0']").Should().ContainSingle();
+            comp.FindAll("div.mud-tab:not(.mud-tab-active)").Should().OnlyContain(x => x.GetAttribute("tabindex") == "-1");
             comp.Find(".selection-content").TextContent.Trim().Should().Be($"Content of {text}");
         }
     }

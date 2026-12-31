@@ -388,7 +388,7 @@ namespace MudBlazor
         /// <summary>
         /// The currently selected tab panel.
         /// </summary>
-        public MudTabPanel? ActivePanel => _activePanel;
+        public MudTabPanel? ActivePanel => _awaitingInitialSelection ? ResolveInitialRenderPanel() : _activePanel;
 
         /// <summary>
         /// The index of the currently selected tab panel.
@@ -720,7 +720,7 @@ namespace MudBlazor
         /// <summary>
         /// Handles when ActivePanelIndex is changed outside of the component
         /// </summary>
-        private Task HandleActivePanelIndexChanged(ParameterChangedEventArgs<int> args)
+        private async Task HandleActivePanelIndexChanged(ParameterChangedEventArgs<int> args)
         {
             var isUnacknowledgedParentIntent = args.IsChildOriginatedChange
                 && _childOriginatedChangeUnacknowledged
@@ -729,7 +729,7 @@ namespace MudBlazor
             {
                 _childOriginatedIndex = null;
                 _childOriginatedChangeUnacknowledged = false;
-                return Task.CompletedTask;
+                return;
             }
 
             _pendingIndex = args.Value;
@@ -737,7 +737,28 @@ namespace MudBlazor
             _childOriginatedIndex = null;
             _childOriginatedChangeUnacknowledged = false;
             MarkSelectionDirty();
-            return Task.CompletedTask;
+
+            // A parent-bound index change has always been previewed (as it was before selection
+            // moved to panel identity). Echoes of a child-originated change returned above, so
+            // the preview runs once per real parent intent. Cancel keeps the parent's index, as before;
+            // a rewritten PanelIndex replaces it and is reported back through the callback.
+            if (OnPreviewInteraction is not null
+                && args.Value >= 0 && args.Value < _panels.Count
+                && _panels[args.Value] is { Visible: true } panel
+                && !IsPanelDisabled(panel))
+            {
+                var previewArgs = new TabInteractionEventArgs
+                {
+                    PanelIndex = args.Value,
+                    InteractionType = TabInteractionType.Activate
+                };
+
+                await OnPreviewInteraction.Invoke(previewArgs);
+                if (!previewArgs.Cancel && previewArgs.PanelIndex != args.Value)
+                {
+                    _pendingIndex = previewArgs.PanelIndex;
+                }
+            }
         }
 
         /// <summary>
@@ -931,6 +952,27 @@ namespace MudBlazor
                 _selectionSnapshotActive = false;
             }
             _redraw = true;
+        }
+
+        /// <summary>
+        /// Provisional selection for renders that happen before the first reconciliation. Static SSR and
+        /// prerender never reach <see cref="OnAfterRenderAsync"/>, so the initial selection is projected
+        /// from the requested index until <see cref="ReconcileSelectionAsync"/> anchors the panel instance.
+        /// Once the initial selection is settled (including an intentionally cleared selection) this is unused.
+        /// </summary>
+        private MudTabPanel? ResolveInitialRenderPanel()
+        {
+            if (_activePanel is not null)
+            {
+                return _activePanel;
+            }
+
+            if (_panels.Count == 0)
+            {
+                return null;
+            }
+
+            return ResolveSelection(_activePanelIndexState.RenderValue, hasParentIntent: false);
         }
 
         private MudTabPanel? ResolveSelection(int requestedIndex, bool hasParentIntent)
