@@ -865,7 +865,11 @@ namespace MudBlazor
                 return;
             }
 
-            var needsReconciliation = _selectionDirty || _pendingIndex.HasValue || _awaitingInitialSelection;
+            // A panel can change position without any structural change this component recorded
+            // (a parent reorder, a sort, a drop). Reprojection is reason-agnostic: compare the selected
+            // instance's current position with the index this component last published.
+            var needsReconciliation = _selectionDirty || _pendingIndex.HasValue || _awaitingInitialSelection
+                || SelectedPanelPositionChanged();
             if (!needsReconciliation)
             {
                 _selectionSnapshotActive = false;
@@ -952,6 +956,24 @@ namespace MudBlazor
                 _selectionSnapshotActive = false;
             }
             _redraw = true;
+        }
+
+        /// <summary>
+        /// True when the selected instance is still registered but no longer sits at the index this
+        /// component last published. This is the single rule that keeps the projected index correct for
+        /// reorder, sort and replacement, without tracking why the order changed.
+        /// </summary>
+        private bool SelectedPanelPositionChanged()
+        {
+            if (_activePanel is null || _awaitingInitialSelection)
+            {
+                return false;
+            }
+
+            // A negative position means the instance is no longer registered; that case is resolved by
+            // the documented fallback, not by reprojection.
+            var position = _panels.IndexOf(_activePanel);
+            return position >= 0 && position != _activePanelIndexState.Value;
         }
 
         /// <summary>

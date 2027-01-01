@@ -1,0 +1,193 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs @ref="Tabs"
+         ActivePanelIndex="_activeIndex"
+         ActivePanelIndexChanged="OnIndexChanged"
+         SortDirection="@(Scenario == ScenarioKind.InsertBeforeSelectedWithParentRequest ? SortDirection.Ascending : SortDirection.None)">
+    @if (Scenario == ScenarioKind.UnkeyedReorder)
+    {
+        @foreach (var item in _items)
+        {
+            <MudTabPanel Text="@item">
+                <MudText Class="identity-content">Content of @item</MudText>
+            </MudTabPanel>
+        }
+    }
+    else
+    {
+        @foreach (var item in _items)
+        {
+            <MudTabPanel @key="item" Text="@item" ID="@_panelIds.GetValueOrDefault(item)">
+                <MudText Class="identity-content">Content of @item</MudText>
+            </MudTabPanel>
+        }
+    }
+</MudTabs>
+
+<button class="identity-action" @onclick="RunActionAsync">Run scenario</button>
+<button class="identity-unrelated" @onclick="UnrelatedRender">Unrelated render</button>
+
+@code {
+    public enum ScenarioKind
+    {
+        RemoveBeforeSelected,
+        RemoveWhileReplacementRegisters,
+        KeyedReorder,
+        UnkeyedReorder,
+        InsertBeforeSelectedWithParentRequest,
+        StaticInitialSelection,
+        EmptyStart,
+        LogOnlyCallback,
+        CallbackReorders,
+        CallbackRequestsAnother,
+        MultipleRequestsBeforeReconciliation,
+        PanelIdChange
+    }
+
+    [Parameter]
+    public ScenarioKind Scenario { get; set; }
+
+    public MudTabs? Tabs { get; private set; }
+
+    public List<int> ReportedIndexes { get; } = [];
+
+    public int ActiveIndex => _activeIndex;
+
+    public IReadOnlyList<string> Items => _items;
+
+    public int UnrelatedRenders { get; private set; }
+
+    private readonly List<string> _items = [];
+    private readonly Dictionary<string, string> _panelIds = [];
+    private int _activeIndex;
+    private int _idGeneration;
+
+    protected override void OnInitialized()
+    {
+        _items.AddRange(["A", "B", "C"]);
+
+        if (Scenario == ScenarioKind.StaticInitialSelection)
+        {
+            _activeIndex = 1;
+        }
+        else if (Scenario == ScenarioKind.InsertBeforeSelectedWithParentRequest)
+        {
+            _items.Clear();
+            _items.AddRange(["B", "C", "D"]);
+        }
+        else if (Scenario == ScenarioKind.EmptyStart)
+        {
+            _items.Clear();
+            _activeIndex = -1;
+        }
+        else if (Scenario == ScenarioKind.MultipleRequestsBeforeReconciliation)
+        {
+            _items.Add("D");
+        }
+
+        ResetPanelIds();
+    }
+
+    public async Task RunActionAsync()
+    {
+        switch (Scenario)
+        {
+            case ScenarioKind.RemoveBeforeSelected:
+                // The parent keeps its own unchanged index while a panel before the selection goes away.
+                _items.Remove("A");
+                break;
+
+            case ScenarioKind.RemoveWhileReplacementRegisters:
+                // The removed panel is replaced in the same render, so registration races removal.
+                _items.Remove("B");
+                _items.Add("D");
+                break;
+
+            case ScenarioKind.InsertBeforeSelectedWithParentRequest:
+                // A new panel sorts in front of the selection while the parent also asks for index 2
+                // in the same batch. The parent's request wins over any reprojection.
+                _items.Add("A");
+                _activeIndex = 2;
+                break;
+
+            case ScenarioKind.KeyedReorder:
+            case ScenarioKind.UnkeyedReorder:
+                // Pure reorder: same instances, different order.
+                _items.Remove("C");
+                _items.Insert(0, "C");
+                break;
+
+            case ScenarioKind.EmptyStart:
+                AddItem("A");
+                AddItem("B");
+                _activeIndex = 0;
+                break;
+
+            case ScenarioKind.PanelIdChange:
+                // Only the panel identifier changes; the instance and its position stay put.
+                _idGeneration++;
+                ResetPanelIds();
+                break;
+
+            case ScenarioKind.MultipleRequestsBeforeReconciliation:
+                // Two parent requests land before the component reconciles once. The latest wins.
+                _activeIndex = 2;
+                _activeIndex = 3;
+                break;
+        }
+
+        await Task.CompletedTask;
+    }
+
+    public void UnrelatedRender()
+    {
+        UnrelatedRenders++;
+    }
+
+    private void OnIndexChanged(int index)
+    {
+        ReportedIndexes.Add(index);
+
+        if (Scenario == ScenarioKind.LogOnlyCallback)
+        {
+            // The parent records the callback but never accepts it.
+            return;
+        }
+
+        _activeIndex = index;
+
+        if (Scenario == ScenarioKind.CallbackReorders)
+        {
+            // The callback handler reorders the collection, so any snapshot taken before the callback
+            // is stale.
+            if (index >= 0 && index < _items.Count)
+            {
+                var moved = _items[index];
+                _items.RemoveAt(index);
+                _items.Insert(0, moved);
+            }
+        }
+        else if (Scenario == ScenarioKind.CallbackRequestsAnother)
+        {
+            // The callback handler asks for a different panel in the same cycle.
+            _activeIndex = 1;
+        }
+    }
+
+    private void AddItem(string name)
+    {
+        if (!_items.Contains(name))
+        {
+            _items.Add(name);
+            _panelIds[name] = $"panel-{name}-{_idGeneration}";
+        }
+    }
+
+    private void ResetPanelIds()
+    {
+        foreach (var item in _items)
+        {
+            _panelIds[item] = $"panel-{item}-{_idGeneration}";
+        }
+    }
+}
