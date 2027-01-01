@@ -1,4 +1,4 @@
-@namespace MudBlazor.UnitTests.TestComponents.Tabs
+﻿@namespace MudBlazor.UnitTests.TestComponents.Tabs
 
 <MudTabs @ref="Tabs"
          ActivePanelIndex="_activeIndex"
@@ -41,7 +41,8 @@
         CallbackReorders,
         CallbackRequestsAnother,
         MultipleRequestsBeforeReconciliation,
-        PanelIdChange
+        PanelIdChange,
+        ClearSelection
     }
 
     [Parameter]
@@ -121,6 +122,11 @@
                 AddItem("A");
                 AddItem("B");
                 _activeIndex = 0;
+                break;
+
+            case ScenarioKind.ClearSelection:
+                // The parent clears the selection outright; a later unrelated render must not reselect.
+                _activeIndex = -1;
                 break;
 
             case ScenarioKind.PanelIdChange:
