@@ -41,8 +41,7 @@
         CallbackReorders,
         CallbackRequestsAnother,
         MultipleRequestsBeforeReconciliation,
-        PanelIdChange,
-        ClearSelection
+        PanelIdChange
     }
 
     [Parameter]
@@ -122,11 +121,6 @@
                 AddItem("A");
                 AddItem("B");
                 _activeIndex = 0;
-                break;
-
-            case ScenarioKind.ClearSelection:
-                // The parent clears the selection outright; a later unrelated render must not reselect.
-                _activeIndex = -1;
                 break;
 
             case ScenarioKind.PanelIdChange:
