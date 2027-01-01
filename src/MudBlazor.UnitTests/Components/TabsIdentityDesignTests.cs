@@ -1,4 +1,4 @@
-using AwesomeAssertions;
+﻿using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
@@ -326,6 +326,33 @@ namespace MudBlazor.UnitTests.Components
 
             AssertSelection(comp, "B", 2);
             comp.Instance.ReportedIndexes.Should().Equal(1, 2);
+        }
+
+        /// <summary>
+        /// After the parent clears the selection the component holds no selected instance, and a later
+        /// unrelated render must not reselect anything. This also exercises the settled-render path with
+        /// no selection at all, where the position check has nothing to compare.
+        /// </summary>
+        [Test]
+        public async Task ClearedSelection_StaysClearedOnUnrelatedRender()
+        {
+            var comp = Render(TabsIdentityDesignTest.ScenarioKind.ClearSelection);
+
+            AssertSelection(comp, "A", 0);
+
+            await comp.Find("button.identity-action").ClickAsync();
+
+            comp.Instance.Tabs!.ActivePanel.Should().BeNull();
+            comp.Instance.Tabs!.ActivePanelIndex.Should().Be(-1);
+            comp.FindAll("div.mud-tab.mud-tab-active").Should().BeEmpty();
+            // The parent asked for -1 itself, so the component has nothing to publish back.
+            comp.Instance.ReportedIndexes.Should().BeEmpty();
+
+            await comp.Find("button.identity-unrelated").ClickAsync();
+
+            comp.Instance.Tabs!.ActivePanel.Should().BeNull();
+            comp.Instance.Tabs!.ActivePanelIndex.Should().Be(-1);
+            comp.Instance.ReportedIndexes.Should().BeEmpty();
         }
 
         private async Task<string> RenderStaticHtmlAsync(ParameterView parameters)
