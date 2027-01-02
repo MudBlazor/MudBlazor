@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using AwesomeAssertions;
+using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -19,9 +20,14 @@ public class DialogServiceTests
     [Test]
     public async Task ShowAsync_RejectsNonComponent()
     {
-        var service = new DialogService();
-        var show = () => service.ShowAsync(typeof(string));
+        await using var context = new BunitContext();
+        context.AddTestServices();
+        var provider = context.Render<MudDialogProvider>();
+        var service = context.Services.GetRequiredService<IDialogService>();
+
+        var show = () => provider.InvokeAsync(() => service.ShowAsync(typeof(string)));
         await show.Should().ThrowAsync<ArgumentException>().WithMessage("*System.String*IComponent*");
+        provider.FindAll(".mud-dialog-container").Should().BeEmpty();
     }
 
     [Test]

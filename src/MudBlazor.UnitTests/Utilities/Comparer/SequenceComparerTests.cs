@@ -18,10 +18,11 @@ public class SequenceComparerTests
     public void SequenceLookup_RespectsOrderAndElementComparer()
     {
         var comparer = new SequenceComparer<string>(StringComparer.OrdinalIgnoreCase);
-        var keys = new HashSet<IEnumerable<string?>?>(comparer) { new string?[] { "Alpha", null, "Beta" } };
+        string?[] key = ["Alpha", null, "Beta"];
+        var keys = new HashSet<IEnumerable<string?>?>(comparer) { key };
         keys.Contains(["ALPHA", null, "beta"]).Should().BeTrue();
-        keys.Contains(["Alpha", "Beta", null]).Should().BeFalse();
-        keys.Contains(["Alpha", "Beta"]).Should().BeFalse();
+        comparer.Equals(key, ["Alpha", "Beta", null]).Should().BeFalse();
+        comparer.Equals(key, ["Alpha", "Beta"]).Should().BeFalse();
         comparer.Equals(null, []).Should().BeFalse();
         comparer.GetHashCode(null).Should().Be(0);
     }

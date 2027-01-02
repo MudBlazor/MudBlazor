@@ -28,6 +28,7 @@ public class ScrollListenerTests
         _service.OnScroll += Count;
         _service.RaiseOnScroll(new ScrollEventArgs { ScrollTop = 10 });
         _service.OnScroll -= Count;
+        _runtimeMock.Verify(x => x.InvokeAsync<IJSVoidResult>("mudScrollListener.cancelListener", It.IsAny<object[]>()), Times.Never);
         _service.RaiseOnScroll(new ScrollEventArgs { ScrollTop = 20 });
         _service.OnScroll -= Record;
         _service.RaiseOnScroll(new ScrollEventArgs { ScrollTop = 30 });

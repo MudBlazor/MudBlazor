@@ -39,6 +39,7 @@ public class KeyInterceptorServiceTests
 
         enabled = true;
         await service.DispatchAsync("editor", KeyEventKind.Down, enter);
+        commits.Should().Be(0);
         await service.DispatchAsync("editor", KeyEventKind.Up, enter);
         commits.Should().Be(1);
     }

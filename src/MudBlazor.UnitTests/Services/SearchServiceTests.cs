@@ -36,8 +36,9 @@ public sealed class SearchServiceTests
     {
         var name = new string('a', 70);
         var query = $"{name} picker";
+        var partial = $"pickers {name}";
         var results = Service.Search(new[] { "Partial", "Exact" },
-            item => item == "Exact" ? [$"picker {name}", query, $"{name} pickers"] : [$"{name} pickers"], query);
+            item => item == "Exact" ? [partial, query, partial] : [partial], query);
 
         results.Should().Equal("Exact", "Partial");
     }
