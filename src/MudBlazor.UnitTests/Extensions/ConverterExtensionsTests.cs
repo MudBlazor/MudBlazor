@@ -49,8 +49,11 @@ public class ConverterExtensionsTests
         res.ErrorMessageArgs.Should().Contain("a");
     }
 
+    /// <summary>
+    /// A conversion failure retains its localization data even when another exception appears first.
+    /// </summary>
     [Test]
-    public void TryConvert_AggregateExceptionContainingConversionException_IsCaptured()
+    public void TryConvert_FindsConversionExceptionAfterUnrelatedFailure()
     {
         var conv = new ThrowAggregateWithConversionExceptionConverter();
         var res = conv.TryConvert(1);
@@ -168,7 +171,7 @@ public class ConverterExtensionsTests
 
     private sealed class ThrowAggregateWithConversionExceptionConverter : IConverter<int, string>
     {
-        public string Convert(int input) => throw new AggregateException(new ConversionException("AGG_KEY", ["x", 2]));
+        public string Convert(int input) => throw new AggregateException(new FormatException(), new ConversionException("AGG_KEY", ["x", 2]));
     }
 
     private sealed class ThrowUnknownExceptionConverter : IConverter<int, string>

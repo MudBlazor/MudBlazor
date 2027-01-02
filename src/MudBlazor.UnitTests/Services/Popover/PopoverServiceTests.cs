@@ -804,8 +804,12 @@ public class PopoverServiceTests
         // Assert
         service.ObserversCount.Should().Be(0);
     }
+
+    /// <summary>
+    /// Late create, update and destroy calls leave the disposed popover service unchanged.
+    /// </summary>
     [Test]
-    public async Task DisposeAsync_ShouldNotCreateOrUpdateWhenDisposed()
+    public async Task DisposeAsync_IgnoresLatePopoverOperations()
     {
         // Arrange
         var popoverOperations = new List<PopoverHolderOperation>();
@@ -829,6 +833,7 @@ public class PopoverServiceTests
         await service.DisposeAsync();
         await service.CreatePopoverAsync(popover);
         await service.UpdatePopoverAsync(popover);
+        (await service.DestroyPopoverAsync(popover)).Should().BeFalse();
 
         // Assert
         popoverOperations.Should().BeEquivalentTo(new[] { PopoverHolderOperation.Remove });
