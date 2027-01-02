@@ -2,6 +2,7 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
@@ -84,6 +85,81 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.InvokeAsync(() => comp.Instance.CloseMenu());
             passes.Should().Be(3, "closing does not rebuild either copy");
+        }
+
+        /// <summary>
+        /// Groups display their header once, inside the open menu, and expose it as the accessible name of the group (#5405).
+        /// </summary>
+        [Test]
+        public async Task Select_ItemGroups_DisplayHeadersInMenuOnly()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters.Add(x => x.ChildContent, BuildGroupedOptions));
+            select.Markup.Should().NotContain("Citrus");
+
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(4));
+
+            select.Markup.Should().NotContain("Citrus");
+            var groups = provider.FindAll("[role='listbox'] > [role='group']");
+            groups.Select(group => provider.Find($"#{group.GetAttribute("aria-labelledby")}").TextContent.Trim()).Should().Equal("Citrus", "Berries");
+            groups.Select(group => group.QuerySelectorAll("[role='option']").Length).Should().Equal(2, 2);
+        }
+
+        /// <summary>
+        /// Arrow keys move from one group to the next, and the picked option's content is displayed in the input (#5405).
+        /// </summary>
+        [Test]
+        public async Task Select_ItemGroups_KeyboardMovesAcrossGroups()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Lime")
+                .Add(x => x.ChildContent, BuildGroupedOptions));
+            select.Find("div.mud-input-slot").TextContent.Trim().Should().Be("Lime option");
+
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.Find("div.mud-selected-item").TextContent.Trim().Should().Be("Lime option"));
+            await PressAsync(select, keys, "ArrowDown");
+
+            select.Instance.ReadValue.Should().Be("Blueberry");
+            select.Find("div.mud-input-slot").TextContent.Trim().Should().Be("Blueberry option");
+        }
+
+        /// <summary>
+        /// A group without Text has no header and no dangling reference to one (#5405).
+        /// </summary>
+        [Test]
+        public void SelectItemGroup_WithoutText_HasNoHeader()
+        {
+            var group = Context.Render<MudSelectItemGroup>();
+
+            group.FindAll(".mud-list-subheader").Should().BeEmpty();
+            group.Find("[role='group']").HasAttribute("aria-labelledby").Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Builds four options in two groups, with content that differs from their value.
+        /// </summary>
+        private static void BuildGroupedOptions(RenderTreeBuilder builder)
+        {
+            foreach (var (text, values) in new[] { ("Citrus", new[] { "Lemon", "Lime" }), ("Berries", new[] { "Blueberry", "Raspberry" }) })
+            {
+                builder.OpenComponent<MudSelectItemGroup>(0);
+                builder.AddComponentParameter(1, nameof(MudSelectItemGroup.Text), text);
+                builder.AddComponentParameter(2, nameof(MudSelectItemGroup.ChildContent), (RenderFragment)(group =>
+                {
+                    foreach (var value in values)
+                    {
+                        group.OpenComponent<MudSelectItem<string>>(0);
+                        group.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                        group.AddComponentParameter(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(content => content.AddContent(0, $"{value} option")));
+                        group.CloseComponent();
+                    }
+                }));
+                builder.CloseComponent();
+            }
         }
 
         /// <summary>

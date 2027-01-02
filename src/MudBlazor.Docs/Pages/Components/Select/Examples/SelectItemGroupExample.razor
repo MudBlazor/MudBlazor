@@ -1,0 +1,16 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudSelect @bind-Value="_fruit" Label="Fruit" Variant="Variant.Outlined">
+    <MudSelectItemGroup Text="Citrus">
+        <MudSelectItem Value="@("Lemon")" />
+        <MudSelectItem Value="@("Lime")" />
+    </MudSelectItemGroup>
+    <MudSelectItemGroup Text="Berries">
+        <MudSelectItem Value="@("Blueberry")" />
+        <MudSelectItem Value="@("Raspberry")" />
+    </MudSelectItemGroup>
+</MudSelect>
+
+@code {
+    private string _fruit = "Lime";
+}
