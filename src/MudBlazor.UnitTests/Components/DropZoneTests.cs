@@ -43,6 +43,80 @@ namespace MudBlazor.UnitTests.Components
             drops.Should().Be(1);
         }
 
+        /// <summary>
+        /// Touch release can outlive cancellation or a change in eligibility while the browser locates the target.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        [CancelAfter(10000)]
+        public async Task TouchEnd_DuringZoneLookup_EndsOnceWithoutDropping(bool cancel)
+        {
+            var lookup = Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true);
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>();
+            var item = comp.FindComponent<MudDynamicDropItem<string>>();
+            var ended = new List<string>();
+            var drops = 0;
+            await container.SetParametersAndRenderAsync(p => p.Add(x => x.ItemDropped, _ => drops++));
+            await item.SetParametersAndRenderAsync(p => p.Add(x => x.OnDragEnded, ended.Add));
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            var release = comp.Find("#custom-item").TouchEndAsync(touch);
+            lookup.Invocations.Should().ContainSingle();
+
+            if (cancel)
+                await container.InvokeAsync(() => container.Instance.CancelTransaction());
+            else
+                await item.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+
+            lookup.SetResult(cancel ? string.Empty : "Zone");
+            await release.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            ended.Should().Equal("Item A");
+            drops.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A disabled item's release must not cancel the next drag in the same container.
+        /// </summary>
+        [Test]
+        public async Task TouchEnd_DisabledItemLeavesAnotherDragActive()
+        {
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>();
+            var item = comp.FindComponent<MudDynamicDropItem<string>>();
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            container.Instance.GetTransactionItem().Should().Be("Item A");
+            await item.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            await container.InvokeAsync(() => container.Instance.StartTransaction("Item B", "Zone", 1,
+                () => Task.CompletedTask, () => Task.CompletedTask));
+
+            await comp.Find("#custom-item").TouchEndAsync(touch);
+            container.Instance.GetTransactionItem().Should().Be("Item B");
+        }
+
+        /// <summary>
+        /// When using a drag handle, only the handle release ends the gesture, even after disabling the item.
+        /// </summary>
+        [Test]
+        public async Task TouchEnd_DisabledDragHandleCancelsOnHandleRelease()
+        {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("Zone 2");
+            var comp = Context.Render<DropZoneDragHandleTest>();
+            var container = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>();
+            var item = comp.FindComponents<MudDynamicDropItem<DropZoneDragHandleTest.SimpleDropItem>>().Single(i => i.Instance.Item?.Name == "Item 1");
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+            await comp.Find(".mud-drag-handle").TouchStartAsync(touch);
+            await item.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            await item.Find(".mud-drop-item").TouchEndAsync(touch);
+            container.Instance.TransactionInProgress().Should().BeTrue();
+
+            await comp.Find(".mud-drag-handle").TouchEndAsync(touch);
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            item.Instance.Item!.Selector.Should().Be("Zone 1");
+        }
+
         [Test]
         public void DropContainer_Defaults()
         {

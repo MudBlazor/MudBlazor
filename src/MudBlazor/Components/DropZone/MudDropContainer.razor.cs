@@ -236,6 +236,8 @@ namespace MudBlazor
         /// </summary>
         public bool TransactionInProgress() => _transaction is not null;
 
+        internal MudDragAndDropItemTransaction<T>? CurrentTransaction => _transaction;
+
         /// <summary>
         /// Gets the unique ID of the zone where the drag-and-drop started.
         /// </summary>

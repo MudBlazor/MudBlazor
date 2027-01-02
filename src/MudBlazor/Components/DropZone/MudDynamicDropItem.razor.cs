@@ -150,6 +150,7 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
 
     private Task OnTouchStart(TouchEventArgs e) => IsEffectivelyDraggable ? TouchStartedAsync(e) : Task.CompletedTask;
     private Task OnTouchMove(TouchEventArgs e) => IsEffectivelyDraggable ? TouchMovedAsync(e) : Task.CompletedTask;
+    private Task OnTouchEnd(TouchEventArgs e) => !HasDragHandle ? TouchEndedAsync(e) : Task.CompletedTask;
 
     internal async Task DragStartedAsync()
     {
@@ -244,7 +245,8 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
 
     internal async Task TouchEndedAsync(TouchEventArgs e)
     {
-        if (!_dragOperationIsInProgress)
+        if (!_dragOperationIsInProgress || Container?.CurrentTransaction is not { } transaction ||
+            !EqualityComparer<T>.Default.Equals(transaction.Item, Item))
         {
             return;
         }
@@ -262,6 +264,16 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
         var (_, dropZoneIdentifier) =
             await JsRuntime.InvokeAsyncWithErrorHandling(string.Empty, "mudDragAndDrop.getDropZoneIdentifierOnPosition", _onTouchLastX,
                 _onTouchLastY);
+
+        // Cancellation or a new drag can supersede this release during the browser lookup.
+        if (!_dragOperationIsInProgress || Container?.CurrentTransaction != transaction)
+            return;
+
+        if (Index == -1 || Disabled)
+        {
+            await DragEndedAsync();
+            return;
+        }
 
         var (_, isValidZone) = ItemCanBeDropped(dropZoneIdentifier);
         if (isValidZone)
