@@ -59,7 +59,8 @@ namespace MudBlazor
         private readonly PropertyInfo[] _properties = typeof(T).GetProperties(BindingFlags.Public | BindingFlags.Instance);
         private CancellationTokenSource? _serverDataCancellationTokenSource;
         private INotifyCollectionChanged? _trackedCollection;
-        private IEnumerable<T>? _currentRenderFilteredItemsCache = null;
+        private IEnumerable<T>? _filteredItemsCache;
+        private int? _cachedItemsCount;
         internal GroupDefinition<T>? _groupDefinition;
         internal Dictionary<GroupKey, bool> _groupExpansionsDict = [];
         private GridData<T> _serverData = new() { TotalItems = 0, Items = Array.Empty<T>() };
@@ -1024,7 +1025,7 @@ namespace MudBlazor
         {
             InvokeAsync(async () =>
             {
-                _currentRenderFilteredItemsCache = null;
+                InvalidateFilteredItemsCache();
 
                 if (Groupable)
                     GroupItems();
@@ -1667,7 +1668,7 @@ namespace MudBlazor
             // TODO: When adding one FilterDefinition, this is called once for each RenderedColumn...
             get
             {
-                if (_currentRenderFilteredItemsCache != null) return _currentRenderFilteredItemsCache;
+                if (_filteredItemsCache != null && !HasItemsCountChanged()) return _filteredItemsCache;
                 var items = HasServerData
                     ? _serverData.Items
                     : Items;
@@ -1695,12 +1696,24 @@ namespace MudBlazor
                     items = Sort(items);
                 }
 
-                _currentRenderFilteredItemsCache = items.ToList(); // To list to ensure evaluation only once per render
+                _filteredItemsCache = items.ToList();
+                _cachedItemsCount = GetNonEnumeratedItemsCount();
                 unchecked { FilteringRunCount++; }
                 GroupItems(noStateChange: true);
-                return _currentRenderFilteredItemsCache;
+                return _filteredItemsCache;
             }
         }
+
+        internal void InvalidateFilteredItemsCache()
+        {
+            _filteredItemsCache = null;
+            _cachedItemsCount = null;
+        }
+
+        private bool HasItemsCountChanged() => GetNonEnumeratedItemsCount() != _cachedItemsCount;
+
+        private int? GetNonEnumeratedItemsCount()
+            => !HasServerData && Items is not null && Items.TryGetNonEnumeratedCount(out var count) ? count : null;
 
         /// <summary>
         /// The validator which validates values in each row.
@@ -1805,6 +1818,8 @@ namespace MudBlazor
 
         public override async Task SetParametersAsync(ParameterView parameters)
         {
+            // QuickFilter can capture changed parent state even when the delegate and Items references are unchanged.
+            InvalidateFilteredItemsCache();
             var sortModeBefore = SortMode;
             await base.SetParametersAsync(parameters);
 
@@ -1962,7 +1977,7 @@ namespace MudBlazor
                         return;
 
                     _serverData = serverData;
-                    _currentRenderFilteredItemsCache = null;
+                    InvalidateFilteredItemsCache();
 
                     Loading = false;
                 }
@@ -2002,7 +2017,7 @@ namespace MudBlazor
                     return;
 
                 _serverData = serverData;
-                _currentRenderFilteredItemsCache = null;
+                InvalidateFilteredItemsCache();
 
                 if (CurrentPage * RowsPerPage >= _serverData.TotalItems)
                 {
@@ -2193,6 +2208,7 @@ namespace MudBlazor
                 FilterDefinitions.Add(filterDefinition);
             }
 
+            InvalidateFilteredItemsCache();
             await InvokeServerLoadFunc();
             GroupItems();
             await NotifyFilterChangedAsync();
@@ -2208,6 +2224,7 @@ namespace MudBlazor
             var filterDefinitionsToApply = filterDefinitions.Where(x => FilterDefinitions.All(y => y.Id != x.Id)).ToArray();
             FilterDefinitions.AddRange(filterDefinitionsToApply);
 
+            InvalidateFilteredItemsCache();
             await InvokeServerLoadFunc();
             GroupItems();
             await NotifyFilterChangedAsync();
@@ -2232,6 +2249,7 @@ namespace MudBlazor
         {
             FilterDefinitions.RemoveAll(x => filterDefinitions.Any(y => y.Id == x.Id));
 
+            InvalidateFilteredItemsCache();
             await InvokeServerLoadFunc();
             GroupItems();
             await NotifyFilterChangedAsync();
@@ -2278,6 +2296,7 @@ namespace MudBlazor
             // A custom default filter definition can come with its own operator.
             filterDefinition.Operator ??= column?.GetFilterOperators(FieldType.Identify(column.PropertyType)).FirstOrDefault();
             FilterDefinitions.Add(filterDefinition);
+            InvalidateFilteredItemsCache();
             _filterDefinitionIdToFocus = filterDefinition.Id;
             _filtersMenuVisible = true;
         }
@@ -2315,6 +2334,7 @@ namespace MudBlazor
         {
             FilterDefinitions.ForEach(x => x.Value = null);
             FilterDefinitions.Clear();
+            InvalidateFilteredItemsCache();
             await InvokeServerLoadFunc();
             await NotifyFilterChangedAsync();
         }
@@ -2329,6 +2349,7 @@ namespace MudBlazor
             {
                 FilterDefinitions.Add(definition);
             }
+            InvalidateFilteredItemsCache();
             _filtersMenuVisible = true;
             await InvokeServerLoadFunc();
             await NotifyFilterChangedAsync();
@@ -2345,6 +2366,7 @@ namespace MudBlazor
 
             FilterDefinitions[index].Value = null;
             FilterDefinitions.RemoveAt(index);
+            InvalidateFilteredItemsCache();
             await InvokeServerLoadFunc();
             GroupItems();
             await NotifyFilterChangedAsync();
@@ -2423,6 +2445,9 @@ namespace MudBlazor
 
             if (!SelectionChangeable)
                 return;
+
+            if (!HasServerData)
+                InvalidateFilteredItemsCache();
 
             var selectableItems = GetSelectableItems();
 
@@ -2608,6 +2633,7 @@ namespace MudBlazor
             if (CommittedItemChanges != null)
                 _ = await CommittedItemChanges(item); // ignore return value in cell edit mode
 
+            InvalidateFilteredItemsCache();
             await CommittedItemChanged.InvokeAsync(item);
         }
 
@@ -2634,10 +2660,14 @@ namespace MudBlazor
                     var closeBehavior = await CommittedItemChanges(_editingItem);
 
                     if (closeBehavior == DataGridEditFormAction.KeepOpen)
+                    {
+                        InvalidateFilteredItemsCache();
                         return;
+                    }
                 }
 
                 CopyProperties(_editingItem, _editingSourceItem);
+                InvalidateFilteredItemsCache();
 
                 await CommittedItemChanged.InvokeAsync(_editingSourceItem);
 
@@ -2712,11 +2742,15 @@ namespace MudBlazor
                 var closeBehavior = await CommittedItemChanges(editingItem);
 
                 if (closeBehavior == DataGridEditFormAction.KeepOpen)
+                {
+                    InvalidateFilteredItemsCache();
                     return;
+                }
             }
 
             // Copy values from editing copy back to source
             CopyProperties(editingItem, editingSourceItem);
+            InvalidateFilteredItemsCache();
 
             await CommittedItemChanged.InvokeAsync(editingSourceItem);
 
@@ -2962,6 +2996,7 @@ namespace MudBlazor
 
         private async Task InvokeSortUpdates(Dictionary<string, SortDefinition<T>> activeSortDefinitions, HashSet<string>? removedSortDefinitions)
         {
+            InvalidateFilteredItemsCache();
             SortChangedEvent?.Invoke(activeSortDefinitions, removedSortDefinitions);
             if (_isFirstRendered)
             {
@@ -3007,12 +3042,8 @@ namespace MudBlazor
                 {
                     _serverData = serverData;
                     storedRequest = currentRequest;
-                }
-
-                //do not reset cache, the current chunk load has been cancelled, we wait for the final load
-                if (!request.CancellationToken.IsCancellationRequested)
-                {
-                    _currentRenderFilteredItemsCache = null;
+                    // Invalidate whenever the stored rows change, even if this request was cancelled.
+                    InvalidateFilteredItemsCache();
                 }
 
                 return new ItemsProviderResult<IndexBag<T>>(
@@ -3208,8 +3239,17 @@ namespace MudBlazor
         /// <summary>
         /// Reloads grid data by calling the <see cref="ServerData"/> function.
         /// </summary>
+        /// <remarks>
+        /// When using local <see cref="Items"/>, refreshes the cached filtered and sorted rows.
+        /// </remarks>
         public Task ReloadServerData()
         {
+            InvalidateFilteredItemsCache();
+            if (!HasServerData)
+            {
+                return InvokeAsync(StateHasChanged);
+            }
+
             return InvokeServerLoadFunc();
         }
 
@@ -3230,7 +3270,11 @@ namespace MudBlazor
 
         private void OnFiltersPanelClosed() => CleanupIncompleteFilters();
 
-        internal void CleanupIncompleteFilters() => FilterDefinitions.RemoveAll(p => p.Value == null && ValueRequired(p));
+        internal void CleanupIncompleteFilters()
+        {
+            if (FilterDefinitions.RemoveAll(p => p.Value == null && ValueRequired(p)) > 0)
+                InvalidateFilteredItemsCache();
+        }
         internal void SetFiltersMenuPosition(double top, double left)
         {
             _filtersMenuPosition = (top, left);

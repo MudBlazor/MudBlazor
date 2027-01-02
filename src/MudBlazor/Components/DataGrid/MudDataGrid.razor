@@ -5,10 +5,6 @@
 @using MudBlazor.Resources
 @inject InternalMudLocalizer Localizer
 
-@{
-    _currentRenderFilteredItemsCache = null;
-}
-
 <CascadingValue IsFixed="true" Value="this">@Columns</CascadingValue>
 
 <CascadingValue IsFixed="true" Value="this">

@@ -207,6 +207,7 @@ namespace MudBlazor
             Debug.Assert(DataGrid is not null);
             if (DataGrid.FilterDefinitions.All(x => x.Id != filterDefinition.Id))
                 DataGrid.FilterDefinitions.Add(filterDefinition);
+            DataGrid.InvalidateFilteredItemsCache();
             if (DataGrid.HasServerData)
                 await DataGrid.ReloadServerData();
 
