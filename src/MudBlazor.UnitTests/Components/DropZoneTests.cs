@@ -145,6 +145,121 @@ namespace MudBlazor.UnitTests.Components
             Context.JSInterop.VerifyInvoke("mudDragAndDrop.moveItemByDifference").Arguments[0].Should().Be("custom-item");
         }
 
+        /// <summary>
+        /// Late drag notifications after cancellation cannot commit or revive the transaction.
+        /// </summary>
+        [Test]
+        public async Task CancelTransaction_IgnoresLateDragEvents()
+        {
+            var drops = 0;
+            var cancellations = 0;
+            var comp = Context.Render<MudDropContainer<string>>(p => p.Add(x => x.ItemDropped, _ => drops++));
+            var container = comp.Instance;
+            await comp.InvokeAsync(() => container.StartTransaction("Report", "drafts", 0, () => Task.CompletedTask, () =>
+            {
+                cancellations++;
+                return Task.CompletedTask;
+            }));
+            await comp.InvokeAsync(() => container.UpdateTransactionIndex(1));
+            container.GetTransactionOriginZoneIdentifier().Should().Be("drafts");
+            container.IsTransactionOriginatedFromInside("drafts").Should().BeTrue();
+            container.IsItemMovedDownwards().Should().BeTrue();
+
+            await comp.InvokeAsync(container.CancelTransaction);
+            await comp.InvokeAsync(() => container.UpdateTransactionZone("inbox"));
+            await comp.InvokeAsync(() => container.UpdateTransactionIndex(2));
+            await comp.InvokeAsync(() => container.CommitTransaction("inbox", true));
+            await comp.InvokeAsync(container.CancelTransaction);
+
+            container.GetTransactionOriginZoneIdentifier().Should().BeEmpty();
+            container.IsTransactionOriginatedFromInside("drafts").Should().BeFalse();
+            container.IsItemMovedDownwards().Should().BeFalse();
+            container.GetTransactionIndex().Should().Be(-1);
+            cancellations.Should().Be(1);
+            drops.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Zone-specific item classes override the container defaults until the override is removed.
+        /// </summary>
+        [Test]
+        public async Task ItemClassSelector_ZoneTakesPrecedence()
+        {
+            var comp = Context.Render<MudDropContainer<string>>(p => p
+                .Add(x => x.Items, new[] { "draft" })
+                .Add(x => x.ItemsClassSelector, (item, zone) => $"{zone}-{item}")
+                .AddChildContent<MudDropZone<string>>(z => z
+                    .Add(x => x.Identifier, "reports")
+                    .Add(x => x.ItemsSelector, _ => true)
+                    .Add(x => x.ItemsClassSelector, item => $"local-{item}")));
+
+            comp.Find(".mud-drop-item").ClassList.Should().Contain("local-draft").And.NotContain("reports-draft");
+            await comp.FindComponent<MudDropZone<string>>().SetParametersAndRenderAsync(p => p.Add(x => x.ItemsClassSelector, null));
+            comp.Find(".mud-drop-item").ClassList.Should().Contain("reports-draft").And.NotContain("local-draft");
+        }
+
+        /// <summary>
+        /// A detached handle reports the missing parent instead of rendering an inert drag target.
+        /// </summary>
+        [Test]
+        public void DragHandle_RequiresDropItem()
+        {
+            var render = () => Context.Render<MudDragHandle<string>>();
+            render.Should().Throw<InvalidOperationException>().WithMessage("*MudDragHandle*MudDynamicDropItem*");
+        }
+
+        /// <summary>
+        /// A touch drop from a handle honors the target zone's rule over the container's rule.
+        /// </summary>
+        [TestCase(true, null, true)]
+        [TestCase(false, null, false)]
+        [TestCase(false, true, true)]
+        [TestCase(true, false, false)]
+        public async Task TouchDrop_RespectsTargetRule(bool allowContainer, bool? allowZone, bool moved)
+        {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropIndexOnPosition", _ => true).SetResult("1");
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult("Zone 2");
+            var comp = Context.Render<DropZoneDragHandleTest>();
+            var container = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>();
+            await container.SetParametersAndRenderAsync(p => p.Add(x => x.CanDrop, (_, _) => allowContainer));
+            if (allowZone.HasValue)
+            {
+                var target = comp.FindComponents<MudDropZone<DropZoneDragHandleTest.SimpleDropItem>>()[1];
+                await target.SetParametersAndRenderAsync(p => p.Add(x => x.CanDrop, _ => allowZone.Value));
+            }
+
+            var start = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 2, ClientY = 5 }] };
+            var end = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 40, ClientY = 80 }] };
+            await comp.Find(".mud-drag-handle").TouchStartAsync(start);
+            await comp.Find(".mud-drag-handle").TouchMoveAsync(end);
+            container.Instance.GetTransactionIndex().Should().Be(1);
+            await comp.Find(".mud-drag-handle").TouchEndAsync(end);
+
+            container.Instance.TransactionInProgress().Should().BeFalse();
+            comp.Find(moved ? ".second-drop-zone .content" : ".first-drop-zone .content").TextContent.Should().Be("Item 1");
+        }
+
+        /// <summary>
+        /// Ending a handle drag outside any zone cancels the transaction without moving the item.
+        /// </summary>
+        [Test]
+        public async Task DragHandle_ReleaseOutsideCancels()
+        {
+            var comp = Context.Render<DropZoneDragHandleTest>();
+            var container = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>().Instance;
+            await comp.Find(".mud-drag-handle").DragStartAsync(new DragEventArgs());
+            container.TransactionInProgress().Should().BeTrue();
+            await comp.Find(".mud-drag-handle").DragEndAsync(new DragEventArgs());
+
+            container.TransactionInProgress().Should().BeFalse();
+            container.GetTransactionItem().Should().BeNull();
+            container.GetTransactionCurrentZoneIdentifier().Should().BeEmpty();
+            container.GetTransactionIndex().Should().Be(-1);
+            container.HasTransactionIndexChanged().Should().BeFalse();
+            container.IsOrigin(0, "Zone 1").Should().BeFalse();
+            comp.Find(".first-drop-zone .content").TextContent.Should().Be("Item 1");
+        }
+
         [TestCase(-1, false)]
         [TestCase(0, true)]
         public async Task TouchStart_IgnoresPlaceholderAndDisabledItem(int index, bool disabled)
@@ -1547,27 +1662,26 @@ namespace MudBlazor.UnitTests.Components
             dropItem.GetAttribute("draggable").Should().Be("true");
         }
 
+        /// <summary>
+        /// Only the handle starts a touch drag and releasing outside a zone keeps the item in its original zone.
+        /// </summary>
         [Test]
         public async Task DropZone_DragHandle_Touch()
         {
+            Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true).SetResult(string.Empty);
             var comp = Context.Render<DropZoneDragHandleTest>();
+            var container = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>().Instance;
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 20, ClientY = 30 }] };
 
-            var container = comp.Find(".mud-drop-container");
-            var firstDropZone = container.Children[0];
-            var dropItem = firstDropZone.Children[0];
+            await comp.Find(".first-drop-zone .mud-drop-item").TouchStartAsync(touch);
+            container.TransactionInProgress().Should().BeFalse();
+            await comp.Find(".mud-drag-handle").TouchStartAsync(touch);
+            container.TransactionInProgress().Should().BeTrue();
+            await comp.Find(".mud-drag-handle").TouchEndAsync(touch);
 
-            var dragHandle = dropItem.QuerySelector(".mud-drag-handle");
-            dragHandle.Should().NotBeNull();
-
-            var containerComponent = comp.FindComponent<MudDropContainer<DropZoneDragHandleTest.SimpleDropItem>>();
-
-            // Touching the parent item should NOT start the transaction
-            await dropItem.TouchStartAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 0 }] });
-            containerComponent.Instance.TransactionInProgress().Should().BeFalse();
-
-            // Touching the handle SHOULD start the transaction
-            await dragHandle!.TouchStartAsync(new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 0, ClientY = 0 }] });
-            containerComponent.Instance.TransactionInProgress().Should().BeTrue();
+            container.TransactionInProgress().Should().BeFalse();
+            comp.Find(".first-drop-zone .content").TextContent.Should().Be("Item 1");
+            comp.FindAll(".second-drop-zone .content").Should().BeEmpty();
         }
     }
 }
