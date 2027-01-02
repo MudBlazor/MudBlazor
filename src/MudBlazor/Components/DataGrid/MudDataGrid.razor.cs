@@ -38,7 +38,7 @@ namespace MudBlazor
         private MudForm? _editForm;
         internal int? _rowsPerPage;
         private int _currentPage = 0;
-        private bool _scrollToTopPending;
+        private PageScroll _pendingPageScroll;
         internal bool _groupInitialExpanded = true;
         internal MudVirtualize<IndexBag<T>>? _mudVirtualize;
         private bool _isFirstRendered = false;
@@ -1426,7 +1426,7 @@ namespace MudBlazor
 
                 if (_isFirstRendered)
                 {
-                    _scrollToTopPending = true;
+                    _pendingPageScroll = HasServerData ? PageScroll.AfterServerLoad : PageScroll.AfterRender;
                     InvokeAsync(InvokeServerLoadFunc);
                 }
             }
@@ -1768,6 +1768,13 @@ namespace MudBlazor
 
         #endregion
 
+        private enum PageScroll
+        {
+            None,
+            AfterServerLoad,
+            AfterRender
+        }
+
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             if (firstRender)
@@ -1781,10 +1788,9 @@ namespace MudBlazor
             {
                 PagerStateHasChangedEvent?.Invoke();
 
-                // A server load renders the old rows as loading first, so the scroll waits for the render that shows the new page.
-                if (_scrollToTopPending && !Loading)
+                if (_pendingPageScroll == PageScroll.AfterRender && !Loading)
                 {
-                    _scrollToTopPending = false;
+                    _pendingPageScroll = PageScroll.None;
 
                     // Only the vertical position is reset: the container also scrolls sideways when the columns are wider than the grid.
                     // Without Items or ServerData the container isn't rendered.
@@ -1956,6 +1962,12 @@ namespace MudBlazor
                         // A newer load cancelled this one, and it owns the data and the loading state.
                         return;
                     }
+                    catch
+                    {
+                        Loading = false;
+                        StateHasChanged();
+                        throw;
+                    }
 
                     // Loads can finish out of order, so data from a load that a newer one replaced is stale (#13943).
                     if (token.IsCancellationRequested)
@@ -1996,6 +2008,12 @@ namespace MudBlazor
                     // Data sources often report the cancellation as their own exception type, so the type does not matter.
                     return;
                 }
+                catch
+                {
+                    Loading = false;
+                    StateHasChanged();
+                    throw;
+                }
 
                 // Loads can finish out of order, so data from a load that a newer one replaced is stale (#13943).
                 if (token.IsCancellationRequested)
@@ -2028,6 +2046,10 @@ namespace MudBlazor
                     }
                 }
             }
+
+            // Failed loads also clear Loading, but the old rows should keep their scroll position until a retry succeeds.
+            if (_pendingPageScroll == PageScroll.AfterServerLoad)
+                _pendingPageScroll = PageScroll.AfterRender;
 
             // Group before rendering: with a pager, CurrentPageItems takes the server items directly instead of FilteredItems, which would group them.
             // Rendering first showed the rows ungrouped, and the next render rebuilt every row under its group.
@@ -2874,7 +2896,7 @@ namespace MudBlazor
             await RowsPerPageChanged.InvokeAsync(_rowsPerPage.Value);
 
             if (_isFirstRendered)
-                _scrollToTopPending = true;
+                _pendingPageScroll = HasServerData ? PageScroll.AfterServerLoad : PageScroll.AfterRender;
 
             StateHasChanged();
 
