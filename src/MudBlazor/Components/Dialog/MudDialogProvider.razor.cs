@@ -179,6 +179,20 @@ namespace MudBlazor
                 DismissInstance(reference, result);
         }
 
+        internal bool IsTopMost(Guid id)
+        {
+            for (var i = _dialogs.Count - 1; i >= 0; i--)
+            {
+                var dialog = _dialogs[i];
+                if (!dialog.Result.IsCompleted)
+                {
+                    return dialog.Id == id;
+                }
+            }
+
+            return false;
+        }
+
         internal bool ShouldDismissOnNavigation(IDialogReference dialog, string newUri)
         {
             if (dialog.Options?.CloseOnNavigation == null)

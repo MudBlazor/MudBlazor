@@ -96,6 +96,163 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A single open inline dialog is topmost (#13721).
+        /// </summary>
+        [Test]
+        public async Task IsTopMostWithSingleDialog()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var dialog = Context.Render<MudDialog>(parameters => parameters
+                .Add(p => p.DialogContent, "Inline content"));
+
+            await dialog.InvokeAsync(() => dialog.Instance.ShowAsync("Inline"));
+
+            var instance = (IMudDialogInstance)provider.FindComponent<MudDialogContainer>().Instance;
+            instance.IsTopMost.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Only the last active dialog is topmost as dialogs are opened and closed in any order (#13721).
+        /// </summary>
+        [Test]
+        public async Task IsTopMostTracksActiveDialogStack()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            var firstReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("A"));
+            var first = ((DialogOkCancel)firstReference.Dialog).MudDialog;
+            first.IsTopMost.Should().BeTrue();
+
+            var secondReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("B"));
+            var second = ((DialogOkCancel)secondReference.Dialog).MudDialog;
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeTrue();
+
+            var thirdReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("C"));
+            var third = ((DialogOkCancel)thirdReference.Dialog).MudDialog;
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeFalse();
+            third.IsTopMost.Should().BeTrue();
+
+            await provider.InvokeAsync(third.Cancel);
+
+            thirdReference.Result.IsCompleted.Should().BeTrue();
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeTrue();
+            third.IsTopMost.Should().BeFalse();
+
+            await provider.InvokeAsync(first.Cancel);
+
+            firstReference.Result.IsCompleted.Should().BeTrue();
+            secondReference.Result.IsCompleted.Should().BeFalse();
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeTrue();
+            third.IsTopMost.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Completed dialog references are skipped even when the provider has not removed them (#13721).
+        /// </summary>
+        [Test]
+        public async Task IsTopMostSkipsCompletedReferences()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            var firstReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("A"));
+            var first = ((DialogOkCancel)firstReference.Dialog).MudDialog;
+            var secondReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("B"));
+            var second = ((DialogOkCancel)secondReference.Dialog).MudDialog;
+
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeTrue();
+
+            await provider.InvokeAsync(() =>
+            {
+                secondReference.Dismiss(DialogResult.Cancel()).Should().BeTrue();
+
+                secondReference.Result.IsCompleted.Should().BeTrue();
+                provider.FindComponents<MudDialogContainer>().Should().HaveCount(2);
+                first.IsTopMost.Should().BeTrue();
+                second.IsTopMost.Should().BeFalse();
+
+                firstReference.Dismiss(DialogResult.Cancel()).Should().BeTrue();
+
+                provider.FindComponents<MudDialogContainer>().Should().HaveCount(2);
+                first.IsTopMost.Should().BeFalse();
+                second.IsTopMost.Should().BeFalse();
+            });
+        }
+
+        /// <summary>
+        /// Canceling all dialogs leaves no topmost instance (#13721).
+        /// </summary>
+        [Test]
+        public async Task IsTopMostAfterCancelAll()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            var firstReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("A"));
+            var first = ((DialogOkCancel)firstReference.Dialog).MudDialog;
+            var secondReference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("B"));
+            var second = ((DialogOkCancel)secondReference.Dialog).MudDialog;
+
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeTrue();
+
+            await provider.InvokeAsync(second.CancelAll);
+
+            firstReference.Result.IsCompleted.Should().BeTrue();
+            secondReference.Result.IsCompleted.Should().BeTrue();
+            first.IsTopMost.Should().BeFalse();
+            second.IsTopMost.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A standalone dialog container without a provider is never topmost (#13721).
+        /// </summary>
+        [Test]
+        public void IsTopMostWithoutProvider()
+        {
+            var comp = Context.Render<MudDialogContainer>();
+
+            ((IMudDialogInstance)comp.Instance).IsTopMost.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Disposing the provider and its dialog container clears the topmost state even if the dialog result is pending (#13721).
+        /// </summary>
+        [Test]
+        public async Task IsTopMostAfterDisposal()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+
+            var reference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>());
+            var instance = (IMudDialogInstance)provider.FindComponent<MudDialogContainer>().Instance;
+            instance.IsTopMost.Should().BeTrue();
+            reference.Result.IsCompleted.Should().BeFalse();
+
+            await Context.DisposeComponentsAsync();
+
+            reference.Result.IsCompleted.Should().BeFalse();
+            instance.IsTopMost.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// Existing implementations of the dialog instance interface default to not being topmost (#13721).
+        /// </summary>
+        [Test]
+        public void IsTopMostDefaultInterfaceImplementation()
+        {
+            IMudDialogInstance instance = new CustomDialogInstance();
+
+            instance.IsTopMost.Should().BeFalse();
+        }
+
+        /// <summary>
         /// The title-less ShowAsync overloads forward options and parameters like their titled counterparts.
         /// </summary>
         [Test]
@@ -2267,6 +2424,33 @@ namespace MudBlazor.UnitTests.Components
             {
                 comp.Find(".test-class-dynamic").Should().NotBeNull();
             });
+        }
+
+        private sealed class CustomDialogInstance : IMudDialogInstance
+        {
+            public Guid Id => Guid.Empty;
+
+            public string ElementId => string.Empty;
+
+            public DialogOptions Options => new();
+
+            public string Title => string.Empty;
+
+            public Task SetOptionsAsync(DialogOptions options) => throw new NotSupportedException();
+
+            public Task SetTitleAsync(string title) => throw new NotSupportedException();
+
+            public void Close() => throw new NotSupportedException();
+
+            public void Close(DialogResult dialogResult) => throw new NotSupportedException();
+
+            public void Close<T>(T returnValue) => throw new NotSupportedException();
+
+            public void Cancel() => throw new NotSupportedException();
+
+            public void CancelAll() => throw new NotSupportedException();
+
+            public void StateHasChanged() => throw new NotSupportedException();
         }
     }
     internal class CustomDialogService : DialogService
