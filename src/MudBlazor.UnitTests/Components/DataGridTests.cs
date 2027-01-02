@@ -9560,6 +9560,82 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Hiding or removing the active resize handle must clear the cursor on the grid itself.
+        /// </summary>
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task ColumnResize_RemovingActiveHandleClearsCursor(bool remove)
+        {
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
+            var comp = Context.Render<DataGridHideAndResizeTest>();
+            var grid = comp.FindComponent<MudDataGrid<DataGridHideAndResizeTest.Model>>();
+            await comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            comp.FindAll(".cursor-col-resize").Should().ContainSingle();
+
+            if (remove)
+            {
+                await grid.SetParametersAndRenderAsync(p => p.Add(x => x.Columns, (RenderFragment)(_ => { })));
+                grid.Render();
+                comp.FindAll(".mud-resizer").Should().BeEmpty();
+            }
+            else
+            {
+                await comp.Find("th .mud-menu button").ClickAsync();
+                await comp.FindAll(".mud-menu-item").Single(item => item.TextContent.Trim() == "Hide").ClickAsync();
+                comp.FindAll(".sortable-column-header").Select(h => h.TextContent.Trim()).Should().Equal("Column2", "Column3");
+            }
+
+            comp.FindAll(".cursor-col-resize").Should().BeEmpty();
+            grid.Instance.IsResizing.Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A second click using the same mouse pointer must not interrupt a pair of column width updates.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task ColumnResize_PendingReleaseFinishesBothColumns()
+        {
+            const string measure = "mudElementRef.getBoundingClientRect";
+            Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
+            var comp = Context.Render<DataGridHideAndResizeTest>();
+            IElement Handle() => comp.Find(".mud-resizer");
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            var calls = 0;
+            var pending = Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => ++calls == 2);
+            var release = Handle().PointerUpAsync(new PointerEventArgs { Type = "pointerup", PointerId = 1, ClientX = 120 });
+            pending.Invocations.Should().ContainSingle();
+            comp.FindAll("th")[1].GetAttribute("style").Should().Contain("80px");
+
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 120 });
+            await Handle().PointerUpAsync(new PointerEventArgs { Type = "pointerup", PointerId = 1, ClientX = 120 });
+            pending.SetResult(new Interop.BoundingClientRect { Width = 80, Height = 250 });
+            await release.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            comp.FindAll("th").Take(2).Select(th => th.GetStyle().Single(s => s.Name == "width").Value)
+                .Should().Equal("120px", "80px");
+            comp.FindAll(".cursor-col-resize").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A click without movement keeps automatic widths on both columns.
+        /// </summary>
+        [Test]
+        public async Task ColumnResize_ClickKeepsAutomaticWidths()
+        {
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
+            var comp = Context.Render<DataGridHideAndResizeTest>();
+            await comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            await comp.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+
+            foreach (var header in comp.FindAll("th").Take(2))
+                header.GetStyle().Should().NotContain(s => s.Name == "width");
+        }
+
+        /// <summary>
         /// Cancelling a drag leaves the width alone and permits a new resize on the same header.
         /// </summary>
         [TestCase("pointercancel")]
@@ -9584,7 +9660,7 @@ namespace MudBlazor.UnitTests.Components
             await Handle().PointerUpAsync(new PointerEventArgs { PointerId = 2, ClientX = 80 });
             Handle().ClassList.Should().Contain("mud-resizing");
             if (interruption == "pointercancel")
-                await Handle().PointerCancelAsync(new PointerEventArgs { Type = "pointercancel", PointerId = 1 });
+                await Handle().PointerCancelAsync(new PointerEventArgs { PointerId = 1 });
             else
                 await Handle().PointerMoveAsync(new PointerEventArgs { PointerType = "mouse", PointerId = 1, Buttons = 0, ClientX = 140 });
             Handle().ClassList.Should().NotContain("mud-resizing");
@@ -9676,7 +9752,7 @@ namespace MudBlazor.UnitTests.Components
             await grid.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
             var calls = 0;
             var measure = Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => ++calls == pendingMeasurement);
-            var up = grid.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 130 });
+            var up = grid.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 131 });
             measure.Invocations.Should().ContainSingle();
             await grid.Find(".mud-resizer").DoubleClickAsync();
             measure.SetResult(new Interop.BoundingClientRect { Width = 130, Height = 250 });
