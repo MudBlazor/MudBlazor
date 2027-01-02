@@ -9576,6 +9576,7 @@ namespace MudBlazor.UnitTests.Components
             if (remove)
             {
                 await grid.SetParametersAndRenderAsync(p => p.Add(x => x.Columns, (RenderFragment)(_ => { })));
+                grid.Instance.IsResizing.Should().BeFalse();
                 grid.Render();
                 comp.FindAll(".mud-resizer").Should().BeEmpty();
             }
@@ -9620,6 +9621,37 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A late move back to the starting point must not strand the previous drag width.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task ColumnResize_ReleaseAtOriginFinishesPendingMove()
+        {
+            const string measure = "mudElementRef.getBoundingClientRect";
+            Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => true)
+                .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
+            var comp = Context.Render<MudDataGrid<TestDataItem>>(p => p
+                .Add(x => x.Items, Array.Empty<TestDataItem>())
+                .Add(x => x.Columns, NamePropertyColumnWithTextCell)
+                .Add(x => x.ColumnResizeMode, ResizeMode.Container));
+            IElement Handle() => comp.Find(".mud-resizer");
+            await Handle().PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            await Handle().PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 120, Buttons = 1 });
+            comp.Find("th").GetAttribute("style").Should().Contain("120px");
+
+            var calls = 0;
+            var pending = Context.JSInterop.Setup<Interop.BoundingClientRect>(measure, _ => ++calls == 1);
+            var move = Handle().PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 100, Buttons = 1 });
+            pending.Invocations.Should().ContainSingle();
+            await Handle().PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            pending.SetResult(new Interop.BoundingClientRect { Height = 250 });
+            await move.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            comp.Find("th").GetAttribute("style").Should().Contain("100px");
+            comp.FindAll(".cursor-col-resize").Should().BeEmpty();
+        }
+
+        /// <summary>
         /// A click without movement keeps automatic widths on both columns.
         /// </summary>
         [Test]
@@ -9629,6 +9661,7 @@ namespace MudBlazor.UnitTests.Components
                 .SetResult(new Interop.BoundingClientRect { Width = 100, Height = 250 });
             var comp = Context.Render<DataGridHideAndResizeTest>();
             await comp.Find(".mud-resizer").PointerDownAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
+            await comp.Find(".mud-resizer").PointerMoveAsync(new PointerEventArgs { PointerId = 1, ClientX = 100, ClientY = 15, Buttons = 1 });
             await comp.Find(".mud-resizer").PointerUpAsync(new PointerEventArgs { PointerId = 1, ClientX = 100 });
 
             foreach (var header in comp.FindAll("th").Take(2))

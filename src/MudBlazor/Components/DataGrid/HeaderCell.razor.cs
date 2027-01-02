@@ -30,6 +30,7 @@ namespace MudBlazor
         // Resize state
         private PointerEventArgs? _resizeEvent;
         private bool _finishingResize;
+        private bool _resizeMoved;
         private double _resizeStartX;
         private double _resizeStartWidth;
         private double _resizeNextStartWidth;
@@ -368,6 +369,7 @@ namespace MudBlazor
                 return;
 
             _resizeStartX = args.ClientX;
+            _resizeMoved = false;
             _resizeStartWidth = width;
 
             if (DataGrid.ColumnResizeMode == ResizeMode.Column && Column is not null)
@@ -430,8 +432,11 @@ namespace MudBlazor
             // A native drag can consume pointerup while the handle still has capture.
             if (args.PointerType == "mouse" && args.Buttons == 0)
                 await EndResizeAsync(args.PointerId);
-            else if (_isResizing)
+            else if (_isResizing && (_resizeMoved || args.ClientX != _resizeStartX))
+            {
+                _resizeMoved = true;
                 await HandleResize(args, false);
+            }
         }
 
         private Task OnResizerPointerCancel(PointerEventArgs args) =>
@@ -445,7 +450,7 @@ namespace MudBlazor
                 return;
 
             // A click alone must not pin automatic widths on either column.
-            if (_isResizing && (args.ClientX != _resizeStartX || _resizeEvent.ClientX != _resizeStartX))
+            if (_isResizing && (_resizeMoved || args.ClientX != _resizeStartX))
             {
                 // A second click can reuse this pointer before both column measurements finish.
                 _finishingResize = true;
@@ -457,8 +462,11 @@ namespace MudBlazor
             await EndResizeAsync(args.PointerId);
         }
 
-        private void ClearResize()
+        internal void ClearResize()
         {
+            if (_resizeEvent is null)
+                return;
+
             _resizeEvent = null;
             _finishingResize = false;
             _isResizing = false;
@@ -844,9 +852,7 @@ namespace MudBlazor
 
             if (DataGrid is not null)
             {
-                if (_resizeEvent is not null)
-                    ClearResize();
-
+                ClearResize();
                 DataGrid.SortChangedEvent -= OnGridSortChanged;
             }
         }

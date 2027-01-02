@@ -2119,6 +2119,8 @@ namespace MudBlazor
 
         internal void RemoveColumn(Column<T> column)
         {
+            // Clear the cursor before the grid renders without this header.
+            column.HeaderCell?.ClearResize();
             RenderedColumns.Remove(column);
 
             if (column.Tag?.ToString() == "hierarchy-column")
