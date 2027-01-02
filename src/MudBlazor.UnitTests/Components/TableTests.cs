@@ -17,6 +17,25 @@ namespace MudBlazor.UnitTests.Components
     public class TableTests : BunitTest
     {
         /// <summary>
+        /// Rows without checkboxes can notify a selection change without rerendering.
+        /// </summary>
+        [Test]
+        public async Task StandaloneRow_SelectionWithoutCheckboxDoesNotRerender()
+        {
+            var changes = new List<bool>();
+            var comp = Context.Render<MudSimpleTable>(p => p
+                .AddChildContent<MudTr>(row => row.Add(x => x.CheckedChanged, changes.Add)));
+            var row = comp.FindComponent<MudTr>();
+            var renders = row.RenderCount;
+
+            await row.InvokeAsync(() => row.Instance.SetChecked(true, notify: true));
+
+            changes.Should().Equal(true);
+            row.Instance.Checked.Should().BeTrue();
+            row.RenderCount.Should().Be(renders);
+        }
+
+        /// <summary>
         /// A standalone checkbox reflects both silent and notified changes without a parent render.
         /// </summary>
         [Test]
