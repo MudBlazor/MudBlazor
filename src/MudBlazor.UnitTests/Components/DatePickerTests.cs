@@ -4167,6 +4167,102 @@ namespace MudBlazor.UnitTests.Components
             datePicker.HighlightedDate.Should().Be(new DateTime(2023, 6, expectedDay));
         }
 
+        [TestCase("Enter")]
+        [TestCase("NumpadEnter")]
+        public async Task DatePicker_EnterOnEmptyPicker_PicksToday(string key)
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keys = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.DateChanged, changes.Add));
+
+            await PressKeysAsync(comp, keys, key, key);
+
+            changes.Should().Equal(new DateTime(2023, 6, 15));
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task DatePicker_EnterOnEmptyPickerWithoutPickableToday_PicksNothing(bool todayDisabled)
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.StartMonth, todayDisabled ? (DateTime?)null : new DateTime(2023, 8, 1))
+                .Add(x => x.IsDateDisabledFunc, d => todayDisabled && d.Day == 15)
+                .Add(x => x.DateChanged, changes.Add));
+
+            await PressKeysAsync(comp, keys, "Enter", "Enter");
+
+            changes.Should().BeEmpty();
+            provider.FindAll("div.mud-popover-open").Should().ContainSingle();
+        }
+
+        [Test]
+        public async Task DatePicker_EnterAfterDayClickWithActions_KeepsClickedDay()
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.PickerActions, _ => builder => builder.AddContent(0, "OK"))
+                .Add(x => x.DateChanged, changes.Add));
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+            await provider.FindAll("button.mud-picker-calendar-day").First(x => x.TrimmedText() == "20").ClickAsync();
+
+            await PressKeysAsync(comp, keys, "Enter", " ");
+
+            changes.Should().Equal(new DateTime(2023, 6, 20));
+        }
+
+        [Test]
+        public async Task DatePicker_EnterAfterMouseOpen_PicksToday()
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keys = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.ClosingDelay, 0)
+                .Add(x => x.DateChanged, changes.Add));
+
+            await comp.Find("input").ClickAsync();
+            await PressKeysAsync(comp, keys, "Enter");
+
+            changes.Should().Equal(new DateTime(2023, 6, 15));
+        }
+
+        [Test]
+        public async Task DatePicker_EnterAfterManualInput_KeepsTypedDate()
+        {
+            Context.AddFakeTimeProvider().SetUtcNow(new DateTimeOffset(2023, 6, 15, 12, 0, 0, TimeSpan.Zero));
+            var keys = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Culture, CultureInfo.GetCultureInfo("en-US"))
+                .Add(x => x.Editable, true)
+                .Add(x => x.DateFormat, "yyyy-MM-dd")
+                .Add(x => x.ClosingDelay, 0));
+
+            await comp.Find("input").ChangeAsync(new ChangeEventArgs { Value = "2023-06-20" });
+            await comp.InvokeAsync(comp.Instance.OpenAsync);
+            await PressKeysAsync(comp, keys, "Enter");
+
+            comp.Instance.Date.Should().Be(new DateTime(2023, 6, 20));
+        }
+
         /// <summary>
         /// Reopening after Escape starts the keyboard from the selected date and shows its month, not the day or month left highlighted before Escape.
         /// </summary>
