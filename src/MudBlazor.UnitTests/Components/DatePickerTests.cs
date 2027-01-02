@@ -17,6 +17,56 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DatePickerTests : BunitTest
     {
+        /// <summary>
+        /// Modified arrow keys and unrelated keys leave the year selection and tab stop untouched.
+        /// </summary>
+        [TestCase("Shift")]
+        [TestCase("Control")]
+        [TestCase("Alt")]
+        [TestCase("Meta")]
+        [TestCase("Tab")]
+        public async Task YearList_LeavesBrowserShortcutsAlone(string key)
+        {
+            var comp = RenderYearList();
+            await comp.Find("div.mud-picker-year[tabindex='0']").KeyDownAsync(new KeyboardEventArgs
+            {
+                Key = key == "Tab" ? key : "ArrowDown",
+                ShiftKey = key == "Shift",
+                CtrlKey = key == "Control",
+                AltKey = key == "Alt",
+                MetaKey = key == "Meta"
+            });
+
+            YearTabStop(comp).Should().Be("2025");
+            comp.Find("div.mud-picker-year[aria-checked='true']").TextContent.Trim().Should().Be("2025");
+        }
+
+        /// <summary>
+        /// Backspace skips fixed views and cancelling at the top leaves the bound date unchanged.
+        /// </summary>
+        [TestCase(null)]
+        [TestCase(2024)]
+        public async Task DatePicker_BackspaceSkipsFixedMonth(int? year)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<DateTime?>();
+            var comp = Context.Render<MudDatePicker>(p => p
+                .Add(x => x.Date, new DateTime(2024, 5, 10))
+                .Add(x => x.FixMonth, 5)
+                .Add(x => x.FixYear, year)
+                .Add(x => x.DateChanged, changes.Add));
+
+            await PressKeysAsync(comp, keys, "Enter", "ArrowRight", "Backspace");
+            if (year is null)
+            {
+                provider.Find("div.mud-picker-year[tabindex='0']").TextContent.Trim().Should().Be("2024");
+                await PressKeysAsync(comp, keys, "Backspace");
+            }
+            provider.FindAll(".mud-popover-open").Should().BeEmpty();
+            changes.Should().BeEmpty();
+        }
+
         [Test]
         public void Default()
         {

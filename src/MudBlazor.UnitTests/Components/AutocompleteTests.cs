@@ -19,6 +19,74 @@ namespace MudBlazor.UnitTests.Components
     public class AutocompleteTests : BunitTest
     {
         /// <summary>
+        /// Navigating a list containing only disabled results never highlights or commits a disabled option.
+        /// </summary>
+        [Test]
+        public async Task Keyboard_AllResultsDisabled()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var selected = new List<string>();
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult<IEnumerable<string>>(["Booked", "Reserved"]))
+                .Add(x => x.ItemDisabledFunc, _ => true)
+                .Add(x => x.ValueChanged, selected.Add));
+
+            await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowDown" });
+            provider.FindAll("[role=option]").Should().HaveCount(2);
+            foreach (var key in new[] { "ArrowDown", "ArrowUp" })
+            {
+                await comp.Find("input").KeyDownAsync(new KeyboardEventArgs { Key = key });
+                comp.Find("input").HasAttribute("aria-activedescendant").Should().BeFalse();
+            }
+
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            comp.Instance.Open.Should().BeFalse();
+            selected.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Enter commits free text when the open menu contains only the no-results message.
+        /// </summary>
+        [Test]
+        public async Task NoResults_EnterCommitsFreeText()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            string selected = null;
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.Immediate, false)
+                .Add(x => x.CoerceValue, true)
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.NoItemsTemplate, "No matches")
+                .Add(x => x.SearchFunc, (_, _) => Task.FromResult(Enumerable.Empty<string>()))
+                .Add(x => x.ValueChanged, value => selected = value));
+
+            await comp.Find("input").InputAsync("Kyoto");
+            provider.Find(".mud-popover-open").TextContent.Should().Contain("No matches");
+            selected.Should().BeNull();
+            await comp.Find("input").KeyUpAsync(new KeyboardEventArgs { Key = "Enter" });
+            selected.Should().Be("Kyoto");
+        }
+
+        /// <summary>
+        /// A search that observes cancellation synchronously leaves the next search usable.
+        /// </summary>
+        [Test]
+        public async Task SearchCancellation_AllowsRetry()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var comp = Context.Render<MudAutocomplete<string>>(p => p
+                .Add(x => x.DebounceInterval, 0)
+                .Add(x => x.SearchFunc, (text, _) => text == "K"
+                    ? throw new OperationCanceledException()
+                    : Task.FromResult<IEnumerable<string>>(["Kyoto"])));
+
+            await comp.Find("input").InputAsync("K");
+            comp.Instance.Open.Should().BeFalse();
+            await comp.Find("input").InputAsync("Ky");
+            provider.Find("[role=option]").TextContent.Should().Contain("Kyoto");
+        }
+
+        /// <summary>
         /// Only disabled fields render a disabled adornment button (#14266).
         /// </summary>
         [TestCase(false, false)]

@@ -18,6 +18,27 @@ namespace MudBlazor.UnitTests.Components
     public class SelectTests : BunitTest
     {
         /// <summary>
+        /// Navigating an open menu without any enabled options leaves the selection empty.
+        /// </summary>
+        [Test]
+        public async Task AllOptionsDisabled_NavigationDoesNotSelect()
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(p => p
+                .AddChildContent<MudSelectItem<string>>(item => item.Add(x => x.Value, "Booked").Add(x => x.Disabled, true)));
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            provider.FindAll(".mud-list-item").Should().ContainSingle();
+
+            await PressAsync(select, keys, "ArrowUp");
+            await PressAsync(select, keys, "End");
+            await PressAsync(select, keys, "Home");
+
+            select.Instance.ReadValue.Should().BeNull();
+            provider.FindAll(".mud-selected-item").Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Select owns popup keyboard navigation without installing an interceptor for every option.
         /// </summary>
         [Test]

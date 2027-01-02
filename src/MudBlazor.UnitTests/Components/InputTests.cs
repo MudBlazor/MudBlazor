@@ -10,6 +10,112 @@ namespace MudBlazor.UnitTests.Components;
 [TestFixture]
 public class InputTests : BunitTest
 {
+    /// <summary>
+    /// A JavaScript blur after typing fires once even if the fallback reports the loss of focus twice.
+    /// </summary>
+    [Test]
+    public async Task FallbackBlur_OnlyReportsActiveInputOnce()
+    {
+        var events = new List<string?>();
+        var comp = Context.Render<MudInput<string>>(p => p
+            .Add(x => x.Immediate, true)
+            .Add(x => x.OnBlur, args => events.Add(args.Type)));
+        await comp.Find("input").InputAsync("Paris");
+        await comp.InvokeAsync(comp.Instance.CallOnBlurredAsync);
+        await comp.InvokeAsync(comp.Instance.CallOnBlurredAsync);
+        events.Should().Equal("jsBlur.OnBlur");
+    }
+
+    /// <summary>
+    /// A hidden range displays its custom summary and keeps both form values until editing resumes.
+    /// </summary>
+    [Test]
+    public async Task HiddenRange_PreservesValuesWhenReopened()
+    {
+        var comp = Context.Render<MudRangeInput<string>>(p => p
+            .Add(x => x.InputType, InputType.Hidden)
+            .Add(x => x.Adornment, Adornment.Start)
+            .Add(x => x.AdornmentText, "Route")
+            .Add(x => x.Value, new Range<string>("Paris", "Lyon"))
+            .Add(x => x.Clearable, true)
+            .Add(x => x.Disabled, true)
+            .AddChildContent("Paris to Lyon"));
+
+        comp.Find(".mud-input-adornment").TextContent.Trim().Should().Be("Route");
+        comp.Find("div.mud-input-slot").TextContent.Trim().Should().Be("Paris to Lyon");
+        comp.FindAll("input[type=hidden]").Should().HaveCount(2);
+        comp.FindAll(".mud-input-clear-button").Should().BeEmpty();
+
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.InputType, InputType.Text).Add(x => x.Disabled, false));
+        comp.FindAll("input").Select(input => input.GetAttribute("value")).Should().Equal("Paris", "Lyon");
+        comp.FindAll(".mud-input-clear-button").Should().ContainSingle();
+    }
+
+    /// <summary>
+    /// Repeating unchanged endpoint values does not publish duplicate range changes.
+    /// </summary>
+    [Test]
+    public async Task RangeChanges_IgnoreUnchangedEndpoints()
+    {
+        var changes = 0;
+        var comp = Context.Render<MudRangeInput<string>>(p => p.Add(x => x.ValueChanged, _ => changes++));
+        await comp.FindAll("input")[0].ChangeAsync("Paris");
+        await comp.FindAll("input")[1].ChangeAsync("Lyon");
+        var count = changes;
+        count.Should().BePositive();
+        await comp.FindAll("input")[0].ChangeAsync("Paris");
+        await comp.FindAll("input")[1].ChangeAsync("Lyon");
+
+        changes.Should().Be(count);
+        comp.Instance.TextStart.Should().Be("Paris");
+        comp.Instance.TextEnd.Should().Be("Lyon");
+    }
+
+    /// <summary>
+    /// Selection and blur are forwarded to the input displaying the value.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    public async Task TextCommandsTargetTheRenderedInput(bool autocomplete)
+    {
+        IRenderedComponent<MudBaseInput<string>> comp = autocomplete
+            ? Context.Render<MudAutocomplete<string>>(p => p.Add(x => x.Value, "Madrid"))
+            : Context.Render<MudSelect<string>>(p => p.Add(x => x.Value, "Madrid"));
+        var input = comp.FindComponent<MudInput<string>>().Instance.ElementReference;
+
+        await comp.InvokeAsync(async () =>
+        {
+            await comp.Instance.SelectAsync();
+            await comp.Instance.SelectRangeAsync(1, 4);
+            await comp.Instance.BlurAsync();
+        });
+
+        Context.JSInterop.Invocations["mudElementRef.select"].Last().Arguments.Should().Equal(input);
+        Context.JSInterop.Invocations["mudElementRef.selectRange"].Last().Arguments.Should().Equal(input, 1, 4);
+        Context.JSInterop.Invocations["mudElementRef.blur"].Last().Arguments.Should().Equal(input);
+    }
+
+    /// <summary>
+    /// A live textarea remeasures on style changes, updates sizing limits and stops observing in fixed mode.
+    /// </summary>
+    [Test]
+    public async Task AutoSizing_UpdatesAndDisconnectsOnParameterChanges()
+    {
+        var comp = Context.Render<MudInput<string>>(p => p.Add(x => x.Lines, 2));
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Sizing, InputSizing.Auto));
+        comp.Find("textarea").GetAttribute("rows").Should().Be("2");
+
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Class, "large-print"));
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.MaxLines, 6).Add(x => x.Lines, 3));
+        comp.Find("textarea").GetAttribute("rows").Should().Be("3");
+        Context.JSInterop.Invocations["mudInputSizing.updateParams"].Single().Arguments[1].Should().Be(6);
+
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Sizing, InputSizing.Fixed));
+        await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, "Updated"));
+        Context.JSInterop.Invocations.Select(x => x.Identifier).Where(x => x.StartsWith("mudInputSizing.", StringComparison.Ordinal))
+            .Should().Equal("mudInputSizing.init", "mudInputSizing.adjustHeight", "mudInputSizing.updateParams", "mudInputSizing.destroy");
+    }
+
     [Test]
     public async Task ReadOnlyShouldNotHaveClearButton()
     {

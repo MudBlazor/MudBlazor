@@ -17,6 +17,33 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DateRangePickerTests : BunitTest
     {
+        /// <summary>
+        /// Selection and focus commands target the requested endpoint and forward both range offsets.
+        /// </summary>
+        [Test]
+        public async Task RangeSelection_TargetsTheCorrectInput()
+        {
+            var comp = Context.Render<MudDateRangePicker>(p => p.Add(x => x.Editable, true));
+            await comp.InvokeAsync(async () =>
+            {
+                await comp.Instance.FocusStartAsync();
+                await comp.Instance.SelectStartAsync();
+                await comp.Instance.SelectRangeStartAsync(1, 3);
+                await comp.Instance.FocusEndAsync();
+                await comp.Instance.SelectEndAsync();
+                await comp.Instance.SelectRangeEndAsync(4, 6);
+            });
+
+            var focus = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"];
+            var start = focus[0].Arguments[0];
+            var end = focus[1].Arguments[0];
+            end.Should().NotBe(start);
+            Context.JSInterop.Invocations["mudElementRef.select"].Select(call => call.Arguments[0]).Should().Equal(start, end);
+            var ranges = Context.JSInterop.Invocations["mudElementRef.selectRange"];
+            ranges[0].Arguments.Should().Equal(start, 1, 3);
+            ranges[1].Arguments.Should().Equal(end, 4, 6);
+        }
+
         [Test]
         public void Default()
         {
@@ -2228,23 +2255,25 @@ namespace MudBlazor.UnitTests.Components
             comp.Instance.DateRange.Start.Should().Be(comp.Instance.DateRange.End);
         }
 
+        /// <summary>
+        /// Blur releases both endpoints of the range, whichever input was focused last.
+        /// </summary>
         [Test]
         public async Task DateRangePicker_Blur()
         {
-            var comp = Context.Render<MudDateRangePicker>(parameters => parameters
-                    .Add(picker => picker.ReadOnly, false)
-                    .Add(picker => picker.Editable, true));
+            var comp = Context.Render<MudDateRangePicker>(p => p.Add(x => x.Editable, true));
+            await comp.InvokeAsync(async () =>
+            {
+                await comp.Instance.FocusStartAsync();
+                await comp.Instance.FocusEndAsync();
+            });
+            var inputs = Context.JSInterop.Invocations["Blazor._internal.domWrapper.focus"].Select(call => call.Arguments[0]).ToList();
+            inputs.Should().HaveCount(2).And.OnlyHaveUniqueItems();
 
-            var input = comp.Find("input");
-
-            await comp.Instance.FocusStartAsync();
-
-            // the input is actually never focused because the test is run in a headless browser
-            //comp.Find("input").IsFocused.Should().BeTrue();
-
-            await comp.Instance.BlurAsync();
-
-            comp.Find("input").IsFocused.Should().BeFalse();
+            var blurs = Context.JSInterop.Invocations["mudElementRef.blur"].Count;
+            await comp.InvokeAsync(async () => await comp.Instance.BlurAsync());
+            Context.JSInterop.Invocations["mudElementRef.blur"].Skip(blurs).Select(call => call.Arguments[0])
+                .Should().BeEquivalentTo(inputs);
         }
 
         [Test]

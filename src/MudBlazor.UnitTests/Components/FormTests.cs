@@ -22,6 +22,116 @@ namespace MudBlazor.UnitTests.Components
     public class FormTests : BunitTest
     {
         /// <summary>
+        /// A failed model validator surfaces its message and a successful retry clears the field error.
+        /// </summary>
+        [Test]
+        public async Task AsyncModelValidation_RecoversFromFailure()
+        {
+            var model = new { Name = "Ada" };
+            var comp = Context.Render<FormWithSingleTextField>();
+            await comp.FindComponent<MudForm>().SetParametersAndRenderAsync(p => p.Add(x => x.Model, model));
+            var field = comp.FindComponent<MudTextField<string>>();
+            var available = false;
+            Func<object, string, Task<IEnumerable<string>>> validate = (_, property) => available
+                ? Task.FromResult(Enumerable.Empty<string>())
+                : Task.FromException<IEnumerable<string>>(new InvalidOperationException($"{property} unavailable"));
+            await field.SetParametersAndRenderAsync(p => p.Add(x => x.For, () => model.Name).Add(x => x.Validation, validate));
+
+            await field.InvokeAsync(field.Instance.ValidateAsync);
+            field.Instance.GetState(x => x.ErrorText).Should().Be("Error in validation func: Name unavailable");
+
+            available = true;
+            await field.InvokeAsync(field.Instance.ValidateAsync);
+            field.Instance.GetState(x => x.Error).Should().BeFalse();
+            field.Instance.ValidationErrors.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// A false asynchronous predicate reports the default validation error until the value is corrected.
+        /// </summary>
+        [Test]
+        public async Task AsyncPredicate_RequiresMatchingValue()
+        {
+            Func<string, Task<bool>> validate = value => Task.FromResult(value == "approved");
+            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Validation, validate));
+
+            await field.Find("input").ChangeAsync("pending");
+            field.Instance.ValidationErrors.Should().Equal("Invalid");
+            await field.Find("input").ChangeAsync("approved");
+            field.Instance.ValidationErrors.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// An async validator can return multiple errors, and stale errors cannot replace a newer valid result.
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task AsyncValidation_MultipleMessagesRespectTheLatestValue()
+        {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pending = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<IEnumerable<string>> Validate(string value)
+            {
+                if (value != "old")
+                    return Task.FromResult<IEnumerable<string>>(value == "invalid" ? ["Too short", "", "Missing digit"] : []);
+
+                started.TrySetResult();
+                return pending.Task;
+            }
+
+            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Validation, (Func<string, Task<IEnumerable<string>>>)Validate));
+
+            await field.Find("input").ChangeAsync("invalid");
+            field.Instance.ValidationErrors.Should().Equal("Too short", "Missing digit");
+            field.Instance.GetState(x => x.ErrorText).Should().Be("Too short");
+
+            var token = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var old = field.Find("input").ChangeAsync("old");
+            await started.Task.WaitAsync(token);
+            await field.Find("input").ChangeAsync("corrected1");
+            pending.SetResult(["Stale error"]);
+            await old.WaitAsync(token);
+
+            field.Instance.ValidationErrors.Should().BeEmpty();
+            field.Instance.GetState(x => x.Error).Should().BeFalse();
+        }
+
+        /// <summary>
+        /// A failing validation delegate surfaces its message and a corrected value clears it.
+        /// </summary>
+        [TestCaseSource(nameof(FailingValidators))]
+        public async Task Validation_RecoversFromDelegateException(object validation)
+        {
+            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Validation, validation));
+            await field.Find("input").ChangeAsync("bad");
+            field.Instance.ValidationErrors.Should().ContainSingle().Which.Should().Contain("Service unavailable");
+
+            await field.Find("input").ChangeAsync("good");
+            field.Instance.ValidationErrors.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Each supported field validator signature reports failures through the same validation state.
+        /// </summary>
+        private static IEnumerable<TestCaseData> FailingValidators()
+        {
+            static bool IsValid(string value) => value == "bad" ? throw new InvalidOperationException("Service unavailable") : true;
+            static string Message(string value) => IsValid(value) ? null : "Invalid";
+            static IEnumerable<string> Messages(string value) => IsValid(value) ? [] : ["Invalid"];
+            yield return new TestCaseData((Func<string, bool>)IsValid).SetArgDisplayNames("bool");
+            yield return new TestCaseData((Func<string, string>)Message).SetArgDisplayNames("string");
+            yield return new TestCaseData((Func<string, IEnumerable<string>>)Messages).SetArgDisplayNames("messages");
+
+            static Task<T> ValidateAsync<T>(string value, T valid) => value == "bad"
+                ? Task.FromException<T>(new InvalidOperationException("Service unavailable"))
+                : Task.FromResult(valid);
+
+            yield return new TestCaseData((Func<string, Task<bool>>)(value => ValidateAsync(value, true))).SetArgDisplayNames("async bool");
+            yield return new TestCaseData((Func<string, Task<string>>)(value => ValidateAsync<string>(value, null))).SetArgDisplayNames("async string");
+            yield return new TestCaseData((Func<string, Task<IEnumerable<string>>>)(value => ValidateAsync<IEnumerable<string>>(value, []))).SetArgDisplayNames("async messages");
+        }
+
+        /// <summary>
         /// Setting the required textfield's value should set IsValid true
         /// Clearing the value of a required textfield should set form's IsValid to false.
         /// </summary>
@@ -442,42 +552,38 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// Validate that first async validation call returning after second call will not override result of second call
+        /// An older failed validation cannot overwrite a newer valid value.
         /// </summary>
         [Test]
+        [CancelAfter(5000)]
         public async Task FormAsyncValidation()
         {
-            const int ValidDelay = 100;
-            const int InvalidDelay = 200;
-            var validationFunc = new Func<string, Task<string>>(async s =>
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var pending = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            Task<string> Validate(string value)
             {
-                if (s == null)
-                {
-                    return null;
-                }
+                if (value != "pending")
+                    return Task.FromResult(value == "bad" ? "invalid" : null);
 
-                var valid = s == "abc";
-                await Task.Delay(valid ? ValidDelay : InvalidDelay);
-                return valid ? null : "invalid";
-            });
-            var comp = Context.Render<FormValidationTest>(parameters => parameters.Add(p => p.Validation, validationFunc));
-            var textFieldComp = comp.FindComponent<MudTextField<string>>();
-            var textField = textFieldComp.Instance;
+                started.TrySetResult();
+                return pending.Task;
+            }
 
-            IElement TextFieldInput() => textFieldComp.Find("input");
-            // validate initial field state
-            textField.ValidationErrors.Should().BeEmpty();
-            // make sure error can be detected
-            await TextFieldInput().ChangeAsync("def");
-            await comp.WaitForAssertionAsync(() => textField.ValidationErrors.Should().ContainSingle("invalid"), TimeSpan.FromSeconds(5));
-            // make sure success can be detected
-            await TextFieldInput().ChangeAsync("abc");
-            await comp.WaitForAssertionAsync(() => textField.ValidationErrors.Should().BeEmpty(), TimeSpan.FromSeconds(5));
-            // send invalid value, then valid value
-            await TextFieldInput().ChangeAsync("def");
-            await TextFieldInput().ChangeAsync("abc");
-            // validate that first call result (invalid, longer return time) will not overwrite second call result (valid, shorter return time)
-            await comp.WaitForAssertionAsync(() => textField.ValidationErrors.Should().BeEmpty(), TimeSpan.FromSeconds(5));
+            var comp = Context.Render<FormValidationTest>(p => p.Add(x => x.Validation, (Func<string, Task<string>>)Validate));
+            var field = comp.FindComponent<MudTextField<string>>();
+            await field.Find("input").ChangeAsync("bad");
+            field.Instance.ValidationErrors.Should().Equal("invalid");
+
+            var token = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            var older = field.Find("input").ChangeAsync("pending");
+            await started.Task.WaitAsync(token);
+            await field.Find("input").ChangeAsync("valid");
+            field.Instance.ValidationErrors.Should().BeEmpty();
+
+            pending.SetResult("stale error");
+            await older.WaitAsync(token);
+            field.Instance.ValidationErrors.Should().BeEmpty();
+            field.Instance.GetState(x => x.Value).Should().Be("valid");
         }
 
         /// <summary>
