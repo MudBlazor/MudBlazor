@@ -36,16 +36,6 @@ namespace MudBlazor
                 .AddStyle(Style)
                 .Build();
 
-        internal Direction ConvertDirection(Direction direction)
-        {
-            return direction switch
-            {
-                Direction.Start => RightToLeft ? Direction.Right : Direction.Left,
-                Direction.End => RightToLeft ? Direction.Left : Direction.Right,
-                _ => direction
-            };
-        }
-
         /// <summary>
         /// Displays text Right-to-Left.
         /// </summary>

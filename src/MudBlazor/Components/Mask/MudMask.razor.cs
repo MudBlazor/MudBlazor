@@ -356,13 +356,6 @@ namespace MudBlazor
 
         protected internal override InputType GetInputType() => InputType;
 
-        private string GetCounterText() => Counter switch
-        {
-            null => string.Empty,
-            0 => string.IsNullOrEmpty(ReadText) ? "0" : $"{ReadText.Length}",
-            _ => (string.IsNullOrEmpty(ReadText) ? "0" : $"{ReadText.Length}") + $" / {Counter}"
-        };
-
         private bool ShowClearButton()
         {
             if (SubscribeToParentForm)
