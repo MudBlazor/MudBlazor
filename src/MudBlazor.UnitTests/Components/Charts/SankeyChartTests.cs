@@ -76,8 +76,18 @@ namespace MudBlazor.UnitTests.Charts
             var edges = GetEdges();
             var chart = RenderSankey(edges);
             var nodeNames = edges.SelectMany(e => new[] { e.Source, e.Target }).Distinct().ToList();
-            chart.FindAll("svg.mud-chart-sankey > rect").Should().HaveCount(nodeNames.Count);
-            chart.FindAll("svg.mud-chart-sankey > path").Should().HaveCount(edges.Count);
+            var nodes = chart.FindAll("svg.mud-chart-sankey > rect");
+            var paths = chart.FindAll("svg.mud-chart-sankey > path");
+            nodes.Should().HaveCount(nodeNames.Count);
+            paths.Should().HaveCount(edges.Count);
+
+            // Flows overlap each node by 0.01 to avoid a visible seam.
+            paths.Select(path => path.GetAttribute("d")).Should().Contain(
+                "M19.99,18 C167.5,18 167.5,12 315.01,12 L315.01,116.6667 C167.5,116.6667 167.5,122.6667 19.99,122.6667 Z");
+            var middleNode = nodes.Single(node => node.GetAttribute("x") == "315" && node.GetAttribute("y") == "128.6667");
+            middleNode.GetAttribute("width").Should().Be("10");
+            middleNode.GetAttribute("height").Should().Be("104.6667");
+
             chart.FindAll("defs [id^='gradient_']").Should().HaveCount(edges.Count);
             chart.FindAll("g.svg-tooltip tspan").Select(t => t.TextContent).Should().BeEquivalentTo(
                 ["Dogs (30)", "Dachshund (10)", "Bernese (10)", "Chihuahua (10)", "Good boy (20)", "Pure evil (10)"]);

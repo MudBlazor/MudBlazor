@@ -38,7 +38,9 @@ namespace MudBlazor.UnitTests.Charts
             await chart.SetParametersAndRenderAsync(p => p.Add(x => x.ChartOptions, Options(Justify.FlexEnd)));
             var end = Positions();
 
-            middle.Should().HaveCount(count).And.BeInAscendingOrder();
+            foreach (var positions in new[] { start, middle, end })
+                positions.Should().HaveCount(count).And.OnlyHaveUniqueItems().And.BeInAscendingOrder();
+
             for (var i = 0; i < count; i++)
                 middle[i].Should().BeGreaterThan(start[i]).And.BeLessThan(end[i]);
         }
