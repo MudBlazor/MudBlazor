@@ -52,6 +52,7 @@ namespace MudBlazor.UnitTests.Components
             var systemDarkMode = await comp.InvokeAsync(() => comp.Instance.GetSystemDarkModeAsync());
 
             systemDarkMode.Should().BeTrue();
+            comp.Instance.GetState(x => x.IsDarkMode).Should().BeFalse();
             comp.Markup.Should().Contain("--mud-native-html-color-scheme: light;");
         }
 

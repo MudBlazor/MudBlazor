@@ -47,12 +47,17 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.AutoCycleTime, interval)
                 .Add(x => x.AutoCycle, true));
 
+            await comp.InvokeAsync(() => clock.Advance(TimeSpan.FromSeconds(2)));
             await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoCycle, false));
             await comp.InvokeAsync(() => clock.Advance(interval));
             comp.Instance.SelectedIndex.Should().Be(0);
 
             await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoCycle, true));
-            await comp.InvokeAsync(() => clock.Advance(interval));
+            var lastMillisecond = TimeSpan.FromMilliseconds(1);
+            await comp.InvokeAsync(() => clock.Advance(interval - lastMillisecond));
+            comp.Instance.SelectedIndex.Should().Be(0);
+
+            await comp.InvokeAsync(() => clock.Advance(lastMillisecond));
             await comp.WaitForAssertionAsync(() => comp.Instance.SelectedIndex.Should().Be(1));
         }
 
