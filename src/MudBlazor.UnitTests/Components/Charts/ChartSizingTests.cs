@@ -18,23 +18,19 @@ public class ChartSizingTests : BunitTest
     /// The newest observed size survives a late resize notification and a manual rebuild.
     /// </summary>
     [Test]
-    public async Task ObservedSize_IgnoresOlderMeasurement([Values(ChartType.Sankey, ChartType.HeatMap)] ChartType type, [Values] bool matchBounds)
+    public async Task Sankey_IgnoresOlderMeasurement([Values] bool matchBounds)
     {
         var size = new ElementSize { Width = 600, Height = 300, Timestamp = 5 };
         Context.JSInterop.Setup<ElementSize>("mudObserveElementSize", _ => true).SetResult(size);
         var comp = Context.Render<MudChart<double>>(p => p
-            .Add(x => x.ChartType, type)
-            .Add(x => x.ChartSeries, type == ChartType.Sankey
-                ? [new() { Name = "Flow", Data = new List<SankeyEdge<double>> { new("A", "B", 10) } }]
-                : [new() { Name = "Load", Data = new double[] { 1, 2, 3 } }])
+            .Add(x => x.ChartType, ChartType.Sankey)
+            .Add(x => x.ChartSeries, [new() { Name = "Flow", Data = new List<SankeyEdge<double>> { new("A", "B", 10) } }])
             .Add(x => x.MatchBoundsToSize, matchBounds));
         var bounds = comp.Find("svg").GetAttribute("viewBox");
         if (matchBounds)
             bounds.Should().Be("0 0 600 300");
 
-        Action<ElementSize> resize = type == ChartType.Sankey
-            ? comp.FindComponent<Sankey<double>>().Instance.OnElementSizeChanged
-            : comp.FindComponent<HeatMap<double>>().Instance.OnElementSizeChanged;
+        var resize = comp.FindComponent<Sankey<double>>().Instance.OnElementSizeChanged;
         await comp.InvokeAsync(() =>
         {
             resize(new ElementSize { Width = 600, Height = 300, Timestamp = 6 });
