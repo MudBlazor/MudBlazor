@@ -386,5 +386,54 @@ namespace MudBlazor.UnitTests.Components
             AggregateDefinition<MeasurementModel>.SimpleMax("0.############################", culture).GetValue(length, items).Should().Be("Max 0.7");
             AggregateDefinition<MeasurementModel>.SimpleSum("0.############################", culture).GetValue(width, items).Should().Be("Sum 0.8");
         }
+
+        /// <summary>
+        /// Columns sharing one aggregate but converting the same property to different types each show their own total, in either column order.
+        /// </summary>
+        [Test]
+        public void AggregateDefinition_SharedAcrossConversions_KeepsSeparateTotals([Values] bool reverseColumns)
+        {
+            var items = new List<AccountingModel> { new(1, 1, 1.5M), new(2, 2, 2.5M) };
+            Expression<Func<AccountingModel, int>> whole = model => (int)model.Salary;
+            Expression<Func<AccountingModel, decimal?>> exact = model => model.Salary;
+            var columns = new List<(LambdaExpression Property, string Total)> { (whole, "Sum 3"), (exact, "Sum 4.0") };
+            var sum = AggregateDefinition<AccountingModel>.SimpleSum(null, CultureInfo.InvariantCulture);
+            if (reverseColumns)
+            {
+                columns.Reverse();
+            }
+
+            foreach (var (property, total) in columns)
+            {
+                sum.GetValue(property, items).Should().Be(total);
+            }
+        }
+
+        private sealed class Net;
+        private sealed class Tax;
+
+        private sealed record Invoice(decimal Price, decimal SalesTax)
+        {
+            public decimal Amount<T>() => typeof(T) == typeof(Tax) ? SalesTax : Price;
+        }
+
+        /// <summary>
+        /// A shared aggregate keeps separate totals for different type arguments, even after the rows change.
+        /// </summary>
+        [Test]
+        public void AggregateDefinition_SharedAcrossGenericMethods_KeepsSeparateTotals([Values] bool taxFirst)
+        {
+            var items = new List<Invoice> { new(100, 5), new(200, 10) };
+            Expression<Func<Invoice, decimal>> net = row => row.Amount<Net>();
+            Expression<Func<Invoice, decimal>> tax = row => row.Amount<Tax>();
+            var sum = AggregateDefinition<Invoice>.SimpleSum();
+
+            sum.GetValue(taxFirst ? tax : net, items).Should().Be(taxFirst ? "Sum 15" : "Sum 300");
+            sum.GetValue(taxFirst ? net : tax, items).Should().Be(taxFirst ? "Sum 300" : "Sum 15");
+
+            items.Add(new(50, 3));
+            sum.GetValue(net, items).Should().Be("Sum 350");
+            sum.GetValue(tax, items).Should().Be("Sum 18");
+        }
     }
 }

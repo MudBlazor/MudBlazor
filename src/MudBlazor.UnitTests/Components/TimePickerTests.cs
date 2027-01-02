@@ -12,6 +12,23 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class TimePickerTests : BunitTest
     {
+        /// <summary>
+        /// A custom time separator controls display, while both local and invariant pasted values are accepted.
+        /// </summary>
+        [Test]
+        public void TimeConverter_AcceptsLocalAndInvariantInput()
+        {
+            var culture = (CultureInfo)CultureInfo.InvariantCulture.Clone();
+            culture.DateTimeFormat.TimeSeparator = ".";
+            var converter = new TimeSpanConverter { Culture = () => culture };
+            var time = new TimeSpan(17, 45, 0);
+
+            converter.Convert(time).Should().Be("17.45");
+            converter.ConvertBack("17.45").Should().Be(time);
+            converter.ConvertBack("17:45").Should().Be(time);
+            converter.ConvertBack("05:45 PM").Should().Be(time);
+        }
+
         public async Task<IRenderedComponent<SimpleTimePickerTest>> OpenPicker(Action<ComponentParameterCollectionBuilder<SimpleTimePickerTest>> parameterBuilder = null)
         {
             IRenderedComponent<SimpleTimePickerTest> comp;
@@ -525,6 +542,31 @@ namespace MudBlazor.UnitTests.Components
             await contextMenu.Should().NotThrowAsync();
         }
 
+        /// <summary>
+        /// The clock numbers render as plain elements with the classes and transform a MudText gave them, so no text component renders per number.
+        /// </summary>
+        [Test]
+        public void StaticClock_RendersNumbersWithoutTextComponents()
+        {
+            var comp = Context.Render<MudTimePicker>(parameters => parameters
+                .Add(p => p.PickerVariant, PickerVariant.Static)
+                .Add(p => p.Time, new TimeSpan(14, 25, 0)));
+
+            comp.FindComponents<MudText>().Select(text => text.Instance.Class ?? string.Empty).Should().NotContain(c => c.Contains("mud-clock-number"));
+
+            var numbers = comp.FindAll(".mud-clock-number");
+            numbers.Should().HaveCount(36);
+            numbers.Should().AllSatisfy(number =>
+            {
+                number.TagName.Should().Be("P");
+                number.GetAttribute("style").Should().StartWith("transform: translate(");
+            });
+            numbers.Single(n => n.TextContent == "14").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number mud-theme-primary");
+            numbers.Single(n => n.TextContent == "13").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
+            numbers.Single(n => n.TextContent == "02").ClassName.Should().Be("mud-typography mud-typography-body2 mud-clock-number");
+            numbers.Single(n => n.TextContent == "25").ClassName.Should().Be("mud-typography mud-typography-body1 mud-clock-number");
+        }
+
         [Test]
         public async Task StaticReadOnly_ShouldNotChangeTime()
         {
@@ -898,6 +940,65 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// An arrow shortcut for an excluded unit leaves the time and the visible dial alone, even at a rollover.
+        /// </summary>
+        [TestCase(TimeEditMode.OnlyHours, "ArrowRight", 30, false, false)]
+        [TestCase(TimeEditMode.OnlyHours, "ArrowLeft", 0, true, false)]
+        [TestCase(TimeEditMode.OnlyMinutes, "ArrowUp", 30, false, false)]
+        [TestCase(TimeEditMode.OnlyMinutes, "ArrowDown", 30, true, false)]
+        [TestCase(TimeEditMode.OnlyMinutes, "ArrowLeft", 30, false, true)]
+        [TestCase(TimeEditMode.OnlyMinutes, "ArrowRight", 30, true, true)]
+        public async Task TimeEditMode_IgnoresExcludedArrowKeys(TimeEditMode mode, string key, int minute, bool shift, bool ctrl)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var provider = Context.Render<MudPopoverProvider>();
+            var changes = new List<TimeSpan?>();
+            var initial = new TimeSpan(8, minute, 0);
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.TimeEditMode, mode)
+                .Add(x => x.Time, initial)
+                .Add(x => x.TimeChanged, changes.Add));
+
+            await PressAsync(comp, keys, "ArrowDown");
+            await PressAsync(comp, keys, key, shift: shift, ctrl: ctrl);
+
+            var dial = mode == TimeEditMode.OnlyHours ? "hour" : "minute";
+            provider.Find($".mud-time-picker-{dial}").ClassList.Should().NotContain("mud-time-picker-dial-hidden");
+            comp.Instance.TimeIntermediate.Should().Be(initial);
+
+            await PressAsync(comp, keys, "Enter");
+
+            comp.Instance.Time.Should().Be(initial);
+            changes.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// In minutes-only mode, stepping past either end of the dial wraps the minutes within the same hour.
+        /// </summary>
+        [TestCase("ArrowRight", 59, false, 0)]
+        [TestCase("ArrowRight", 55, true, 0)]
+        [TestCase("ArrowLeft", 0, false, 59)]
+        [TestCase("ArrowLeft", 3, true, 58)]
+        public async Task TimeEditMode_OnlyMinutes_WrapsWithinHour(string key, int minute, bool shift, int expectedMinute)
+        {
+            var keys = Context.AddKeyInterceptorService();
+            var changes = new List<TimeSpan?>();
+            var comp = Context.Render<MudTimePicker>(p => p
+                .Add(x => x.TimeEditMode, TimeEditMode.OnlyMinutes)
+                .Add(x => x.Time, new TimeSpan(23, minute, 0))
+                .Add(x => x.AmPm, true)
+                .Add(x => x.TimeChanged, changes.Add));
+
+            await PressAsync(comp, keys, "ArrowDown");
+            await PressAsync(comp, keys, key, shift: shift);
+            changes.Should().BeEmpty();
+
+            await PressAsync(comp, keys, "Enter");
+
+            changes.Should().Equal(new TimeSpan(23, expectedMinute, 0));
+        }
+
+        /// <summary>
         /// Opening and closing the clock from the keyboard raises PickerOpened and PickerClosed once each, whichever keys do it.
         /// </summary>
         [TestCase("ArrowDown", "Escape")]
@@ -938,8 +1039,8 @@ namespace MudBlazor.UnitTests.Components
             provider.Find(".mud-time-picker-hour").ClassList.Should().NotContain("mud-time-picker-dial-hidden");
         }
 
-        private static Task PressAsync(IRenderedComponent<MudTimePicker> comp, KeyInterceptorService keys, string key, bool shift = false, bool alt = false) =>
-            comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, AltKey = alt, Type = "keydown" }));
+        private static Task PressAsync(IRenderedComponent<MudTimePicker> comp, KeyInterceptorService keys, string key, bool shift = false, bool alt = false, bool ctrl = false) =>
+            comp.InvokeAsync(() => keys.OnKeyDown(comp.Instance.ElementId, new KeyboardEventArgs { Key = key, ShiftKey = shift, AltKey = alt, CtrlKey = ctrl, Type = "keydown" }));
 
         /// <summary>
         /// Escape on a picker without a time also resets the clock, so the arrow keys don't step from the dropped hour.

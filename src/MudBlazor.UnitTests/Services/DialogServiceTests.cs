@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using AwesomeAssertions;
+using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Moq;
@@ -13,6 +14,22 @@ namespace MudBlazor.UnitTests.Services;
 [TestFixture]
 public class DialogServiceTests
 {
+    /// <summary>
+    /// Invalid component types fail before a dialog can be added to the provider.
+    /// </summary>
+    [Test]
+    public async Task ShowAsync_RejectsNonComponent()
+    {
+        await using var context = new BunitContext();
+        context.AddTestServices();
+        var provider = context.Render<MudDialogProvider>();
+        var service = context.Services.GetRequiredService<IDialogService>();
+
+        var show = () => provider.InvokeAsync(() => service.ShowAsync(typeof(string)));
+        await show.Should().ThrowAsync<ArgumentException>().WithMessage("*System.String*IComponent*");
+        provider.FindAll(".mud-dialog-container").Should().BeEmpty();
+    }
+
     [Test]
     public void ParameterlessConstructor_IsEmittedInMetadata()
     {

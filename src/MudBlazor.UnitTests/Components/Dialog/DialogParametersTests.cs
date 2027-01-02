@@ -12,6 +12,18 @@ namespace MudBlazor.UnitTests.Components.Dialog;
 [TestFixture]
 public sealed class DialogParametersTests
 {
+    /// <summary>
+    /// A parameter explicitly set to null must be distinguishable from a missing parameter.
+    /// </summary>
+    [Test]
+    public void DialogParameters_IndexerDistinguishesNullFromMissing()
+    {
+        var parameters = new DialogParameters { ["Title"] = null };
+        parameters["Title"].Should().BeNull();
+        var readMissing = () => parameters["Message"];
+        readMissing.Should().Throw<KeyNotFoundException>().WithMessage("*Message*");
+    }
+
     [Test]
     public void DialogParametersGeneric_Add_ShouldAddGenericParameter()
     {

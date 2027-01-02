@@ -12,20 +12,10 @@ namespace MudBlazor.UnitTests.Shared.Extensions;
 
 internal static class BunitContextExtensions
 {
-    private static KeyInterceptorService GetKeyInterceptorService()
+    public static KeyInterceptorService AddKeyInterceptorService(this BunitContext context, IJSRuntime? jsRuntime = null)
     {
-        var jsRuntimeMock = new Mock<IJSRuntime>();
-        var keyInterceptorService = new KeyInterceptorService(NullLogger<KeyInterceptorService>.Instance, jsRuntimeMock.Object);
-
-        return keyInterceptorService;
-    }
-
-    public static KeyInterceptorService AddKeyInterceptorService(this BunitContext context)
-    {
-        var service = GetKeyInterceptorService();
-
+        var service = new KeyInterceptorService(NullLogger<KeyInterceptorService>.Instance, jsRuntime ?? Mock.Of<IJSRuntime>());
         context.Services.AddScoped<IKeyInterceptorService>(_ => service);
-
         return service;
     }
 }

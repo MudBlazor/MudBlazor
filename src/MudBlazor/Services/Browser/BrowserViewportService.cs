@@ -75,6 +75,12 @@ internal sealed class BrowserViewportService : IBrowserViewportService
     [JSInvokable]
     public Task RaiseOnResized(BrowserWindowSize browserWindowSize, Breakpoint breakpoint, Guid javaScriptListenerId)
     {
+        // A listener awaiting cancellation can still report the previous page's size.
+        if (!_listenersByOptions.Any(pair => pair.Value.Id == javaScriptListenerId))
+        {
+            return Task.CompletedTask;
+        }
+
         _latestWindowSize = browserWindowSize;
         _latestBreakpoint = breakpoint;
 
@@ -449,14 +455,27 @@ internal sealed class BrowserViewportService : IBrowserViewportService
         }
     }
 
-    private async Task ReleaseListenerAsync(JsListenerEntry listener)
+    private Task ReleaseListenerAsync(JsListenerEntry listener)
     {
         if (!listener.ReleaseRef())
         {
-            return;
+            return Task.CompletedTask;
         }
 
         _listenersByOptions.TryRemove(new KeyValuePair<ResizeOptions, JsListenerEntry>(listener.Options, listener));
+        if (listener.ListenCompletedTask.IsCompleted)
+        {
+            return CancelListenerAsync(listener);
+        }
+
+        // Blazor Server disposes components before the service can cancel an unanswered registration.
+        // Let the component finish disposing and clean up a late registration on this context.
+        CancelListenerAsync(listener).CatchAndLog();
+        return Task.CompletedTask;
+    }
+
+    private async Task CancelListenerAsync(JsListenerEntry listener)
+    {
         await listener.ListenCompletedTask.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext);
 
         if (listener.IsStarted && !IsDisposed)

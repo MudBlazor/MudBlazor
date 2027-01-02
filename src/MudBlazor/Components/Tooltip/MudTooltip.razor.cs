@@ -42,8 +42,8 @@ namespace MudBlazor
             .AddClass("mud-tooltip-default", Color == Color.Default)
             .AddClass($"mud-tooltip-{ConvertPlacement().ToStringFast(true)}")
             .AddClass("mud-tooltip-arrow", Arrow)
-            .AddClass($"mud-border-{Color.ToStringFast(true)}", Arrow && Color != Color.Default)
-            .AddClass($"mud-theme-{Color.ToStringFast(true)}", Color != Color.Default)
+            .AddClass(Arrow && Color != Color.Default, $"mud-border-{Color.ToStringFast(true)}")
+            .AddClass(Color != Color.Default, $"mud-theme-{Color.ToStringFast(true)}")
             .AddClass(Class)
             .Build();
 
@@ -138,20 +138,22 @@ namespace MudBlazor
         public bool Inline { get; set; } = true;
 
         /// <summary>
-        /// Any CSS styles applied to the tooltip.
+        /// The CSS styles applied to the element that wraps the child content.
         /// </summary>
         /// <remarks>
         /// Defaults to <c>null</c>.
+        /// Use <see cref="MudComponentBase.Style"/> to style the tooltip popup.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Tooltip.Appearance)]
         public string? RootStyle { get; set; }
 
         /// <summary>
-        /// Any CSS classes applied to the tooltip.
+        /// The CSS classes applied to the element that wraps the child content.
         /// </summary>
         /// <remarks>
         /// Defaults to <c>null</c>.
+        /// Use <see cref="MudComponentBase.Class"/> to style the tooltip popup.
         /// </remarks>
         [Parameter]
         [Category(CategoryTypes.Tooltip.Appearance)]

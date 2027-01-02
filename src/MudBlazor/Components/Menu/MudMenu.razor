@@ -2,7 +2,7 @@
 @inherits MudComponentBase
 
 <div id="@FieldId"
-     @attributes="UserAttributes"
+     @attributes="UserAttributesOrNull"
      class="@Classname"
      style="@Style"
      @onpointerenter="@PointerEnterAsync"
@@ -20,7 +20,8 @@
     {
         @if (ParentMenu is null)
         {
-            <div @onkeydown="HandleActivatorKeydown"
+            <div @ref="_customActivatorRef"
+                 @onkeydown="HandleActivatorKeydown"
                  disabled="@Disabled"
                  class="@ActivatorClassname"
                  tabindex="0"

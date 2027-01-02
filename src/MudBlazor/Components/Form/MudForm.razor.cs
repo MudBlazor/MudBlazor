@@ -26,7 +26,7 @@ namespace MudBlazor
 
         protected string Classname =>
             new CssBuilder("mud-form")
-                .AddClass($"gap-{Spacing}", Spacing >= 0)
+                .AddClass(Spacing >= 0, $"gap-{Spacing}")
                 .AddClass(Class)
                 .Build();
 
@@ -490,11 +490,11 @@ namespace MudBlazor
         /// <param name="formControl"></param>
         void IForm.Update(IFormComponent formControl) => EvaluateForm();
 
-        private Dictionary<string, object?> GetAttributes()
+        private Dictionary<string, object?>? GetAttributes()
         {
             if (!OnEnterPressed.HasDelegate)
             {
-                return UserAttributes;
+                return UserAttributesOrNull;
             }
 
             return new Dictionary<string, object?>(UserAttributes)

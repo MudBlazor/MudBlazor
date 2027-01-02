@@ -17,6 +17,45 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class ThemeProviderTests : BunitTest
     {
+        /// <summary>
+        /// An unset default family leaves variants empty while explicit families keep their CSS quoting.
+        /// </summary>
+        [Test]
+        public async Task Typography_ExplicitFamiliesOverrideAnUnsetDefault()
+        {
+            var theme = new MudTheme();
+            var typography = theme.Typography;
+            typography.Default.FontFamily = null;
+            var comp = Context.Render<MudThemeProvider>(p => p.Add(x => x.Theme, theme));
+
+            comp.Markup.Should().Contain("--mud-typography-default-family: ;").And.Contain("--mud-typography-body1-family: ;");
+            BaseTypography[] variants = [typography.H1, typography.H2, typography.H3, typography.H4, typography.H5, typography.H6,
+                typography.Subtitle1, typography.Subtitle2, typography.Body1, typography.Body2, typography.Button, typography.Caption, typography.Overline];
+            foreach (var variant in variants)
+            {
+                variant.FontFamily = ["Open Sans", "serif"];
+            }
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Theme, theme));
+
+            comp.Markup.Should().Contain("-family: 'Open Sans', serif;", Exactly.Times(variants.Length));
+        }
+
+        /// <summary>
+        /// Reading the browser preference does not change an explicitly chosen theme.
+        /// </summary>
+        [Test]
+        public async Task SystemDarkModeQuery_DoesNotReplaceExplicitMode()
+        {
+            Context.JSInterop.Setup<bool>("mudThemeProvider.isDarkMode").SetResult(true);
+            var comp = Context.Render<MudThemeProvider>(p => p.Add(x => x.ObserveSystemDarkModeChange, false).Add(x => x.IsDarkMode, false));
+
+            var systemDarkMode = await comp.InvokeAsync(() => comp.Instance.GetSystemDarkModeAsync());
+
+            systemDarkMode.Should().BeTrue();
+            comp.Instance.GetState(x => x.IsDarkMode).Should().BeFalse();
+            comp.Markup.Should().Contain("--mud-native-html-color-scheme: light;");
+        }
+
         [Test]
         [TestCase("en-us")]
         [TestCase("de-DE")]

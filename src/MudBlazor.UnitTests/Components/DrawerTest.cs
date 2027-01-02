@@ -17,6 +17,63 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class DrawerTest : BunitTest
     {
+        /// <summary>
+        /// Start and end drawers follow a runtime change in reading direction.
+        /// </summary>
+        [TestCase(Anchor.Start, "left", "right")]
+        [TestCase(Anchor.End, "right", "left")]
+        public async Task LogicalAnchor_FollowsDirectionChange(Anchor anchor, string initial, string mirrored)
+        {
+            var drawer = Context.Render<MudRTLProvider>(p => p
+                .Add(x => x.RightToLeft, false)
+                .AddChildContent<MudDrawer>(d => d
+                    .Add(x => x.Anchor, anchor)
+                    .Add(x => x.Variant, DrawerVariant.Persistent)
+                    .Add(x => x.Open, true)));
+            drawer.Find("aside").ClassList.Should().Contain($"mud-drawer-pos-{initial}");
+            await drawer.SetParametersAndRenderAsync(p => p.Add(x => x.RightToLeft, true));
+            drawer.Find("aside").ClassList.Should().Contain($"mud-drawer-pos-{mirrored}").And.NotContain($"mud-drawer-pos-{initial}");
+        }
+
+        /// <summary>
+        /// Changing the responsive breakpoint takes effect without waiting for a viewport resize.
+        /// </summary>
+        [Test]
+        public async Task ResponsiveDrawer_ChangesBreakpointWithoutResize()
+        {
+            AddBrowserViewportService();
+            var drawer = Context.Render<MudDrawer>(p => p
+                .Add(x => x.Variant, DrawerVariant.Responsive)
+                .Add(x => x.Breakpoint, Breakpoint.Md)
+                .Add(x => x.Open, true));
+            drawer.Find("aside").ClassList.Should().Contain("mud-drawer--open");
+            await drawer.SetParametersAndRenderAsync(p => p.Add(x => x.Breakpoint, Breakpoint.None));
+            drawer.Find("aside").ClassList.Should().Contain("mud-drawer--closed");
+            await drawer.SetParametersAndRenderAsync(p => p.Add(x => x.Breakpoint, Breakpoint.Always));
+            drawer.Find("aside").ClassList.Should().Contain("mud-drawer--open");
+        }
+
+        /// <summary>
+        /// A horizontal drawer measures its content again on opening, including changes made while closed.
+        /// </summary>
+        [TestCase(Anchor.Top)]
+        [TestCase(Anchor.Bottom)]
+        public async Task Drawer_ReopeningUsesCurrentContentHeight(Anchor anchor)
+        {
+            var bounds = new Interop.BoundingClientRect { Height = 125 };
+            Context.JSInterop.Setup<Interop.BoundingClientRect>("mudElementRef.getBoundingClientRect", _ => true).SetResult(bounds);
+            var drawer = Context.Render<MudDrawer>(p => p
+                .Add(x => x.Anchor, anchor)
+                .Add(x => x.Variant, DrawerVariant.Temporary)
+                .Add(x => x.Open, false));
+
+            string Height() => drawer.Find("aside").GetStyle().Single(x => x.Name == "--mud-drawer-height").Value;
+            Height().Should().Be("125px");
+            bounds.Height = 220;
+            await drawer.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
+            Height().Should().Be("220px");
+        }
+
         private static BrowserViewportService GetBrowserViewportService(BrowserWindowSize browserWindowSize)
         {
             var jsRuntimeMock = new Mock<IJSRuntime>();
@@ -879,6 +936,25 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.Variant, DrawerVariant.Persistent));
 
             browserViewportService.GetInternalSubscription(mudDrawerComponent.Instance).Should().BeNull();
+        }
+
+        /// <summary>
+        /// A drawer can finish disposing before the circuit cancels a pending viewport registration (#14692).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task Dispose_WhileViewportRegistrationIsPending_DoesNotWaitForBrowser()
+        {
+            var listen = Context.JSInterop.SetupVoid("mudResizeListenerFactory.listenForResize", _ => true);
+            var drawer = Context.Render<MudDrawer>();
+            listen.Invocations.Should().ContainSingle();
+
+            var disposal = await drawer.InvokeAsync(() => drawer.Instance.DisposeAsync());
+            var disposedBeforeReply = disposal.IsCompletedSuccessfully;
+            listen.SetVoidResult();
+            await disposal.AsTask().WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            disposedBeforeReply.Should().BeTrue();
         }
 
         /// <summary>

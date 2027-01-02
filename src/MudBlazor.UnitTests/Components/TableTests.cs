@@ -35,6 +35,25 @@ namespace MudBlazor.UnitTests.Components
             rowIds[3].Should().EndWith("_row_3");
         }
 
+        /// <summary>
+        /// Row lookup uses the filtered order of a lazy source and returns -1 for missing items.
+        /// </summary>
+        [Test]
+        public async Task TableRowIndex_ExcludesMissingAndFilteredItems()
+        {
+            var table = Context.Render<MudTable<int>>();
+            Task<int> IndexOf(int item) => table.InvokeAsync(() => table.Instance.GetFilteredItemIndex(item));
+
+            (await IndexOf(4)).Should().Be(-1);
+
+            await table.SetParametersAndRenderAsync(p => p
+                .Add(x => x.Items, Enumerable.Range(1, 5))
+                .Add(x => x.Filter, item => item % 2 == 0));
+
+            (await IndexOf(4)).Should().Be(1);
+            (await IndexOf(3)).Should().Be(-1);
+        }
+
         [Test]
         public async Task CustomTableClass()
         {
@@ -390,28 +409,28 @@ namespace MudBlazor.UnitTests.Components
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("C");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("A");
             // descending -> unsorted
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
             // unsorted -> ascending
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
 
             comp = Context.Render<TableInitialSortDirectionTest>(parameters => parameters
                 .Add(p => p.InitialSortDirection, SortDirection.Ascending));
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
 
             comp = Context.Render<TableInitialSortDirectionTest>(parameters => parameters
                 .Add(p => p.InitialSortDirection, SortDirection.None));
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync();
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync();
             comp.FindAll("td")[0].TextContent.Trim().Should().Be("A");
             comp.FindAll("td")[1].TextContent.Trim().Should().Be("B");
             comp.FindAll("td")[2].TextContent.Trim().Should().Be("C");
@@ -505,10 +524,10 @@ namespace MudBlazor.UnitTests.Components
         };
 
         private static IElement FindSortLabel(IRenderedComponent<MudTable<SortPerson>> comp, string column)
-            => comp.FindAll("span.mud-table-sort-label").Single(x => x.TextContent.Trim() == column);
+            => comp.FindAll(".mud-table-sort-label").Single(x => x.TextContent.Trim() == column);
 
         private static IEnumerable<string> SortedColumns(IRenderedComponent<MudTable<SortPerson>> comp)
-            => comp.FindAll("span.mud-table-sort-label")
+            => comp.FindAll(".mud-table-sort-label")
                 .Where(x => x.QuerySelector(".mud-direction-asc, .mud-direction-desc") is not null)
                 .Select(x => x.TextContent.Trim());
 
@@ -539,7 +558,7 @@ namespace MudBlazor.UnitTests.Components
             await comp.SetParametersAndRenderAsync(p => p
                 .Add(x => x.HeaderContent, SortHeader(("Name", SortDirection.Ascending), ("Age", SortDirection.None), ("City", SortDirection.Ascending))));
 
-            comp.FindAll("span.mud-table-sort-label").Count.Should().Be(3);
+            comp.FindAll(".mud-table-sort-label").Count.Should().Be(3);
             SortedColumns(comp).Should().Equal(sortedColumns);
             RowNames(comp).Should().Equal(names);
         }
@@ -1352,25 +1371,41 @@ namespace MudBlazor.UnitTests.Components
             tableComponent.Instance.SelectedItems?.Count.Should().Be(0);
         }
 
+        /// <summary>
+        /// Clicking the same body row twice toggles both the checkbox and the bound selection.
+        /// </summary>
         [Test]
-        public async Task TableMultiSelection_CheckboxAndRowClick()
+        public async Task TableMultiSelection_RowClickTogglesSelection()
         {
             var comp = Context.Render<TableMultiSelection_CheckboxAndRowClickTest>();
-            var checkboxes = comp.FindComponent<MudTable<int>>().FindAll("input").ToArray();
-            var table = comp.FindComponent<MudTable<int>>().Instance;
 
-            foreach (var cbx in checkboxes)
+            await comp.FindAll("tbody tr")[1].ClickAsync();
+            comp.FindAll("tbody tr input")[1].HasAttribute("checked").Should().BeTrue();
+            comp.FindComponent<MudTable<int>>().Instance.SelectedItems.Should().Equal(1);
+
+            await comp.FindAll("tbody tr")[1].ClickAsync();
+            comp.FindAll("tbody tr input")[1].HasAttribute("checked").Should().BeFalse();
+            comp.FindComponent<MudTable<int>>().Instance.SelectedItems.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Toggling row checkboxes adds and removes exactly their bound values.
+        /// </summary>
+        [Test]
+        public async Task TableMultiSelection_CheckboxesUpdateSelection()
+        {
+            var comp = Context.Render<TableMultiSelection_CheckboxAndRowClickTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            for (var i = 0; i < 3; i++)
             {
-                await cbx.ChangeAsync(true);
+                await comp.FindAll("tbody tr input")[i].ChangeAsync(true);
+                table.Instance.SelectedItems.Should().BeEquivalentTo(Enumerable.Range(0, i + 1));
             }
-
-            table.SelectedItems.Count.Should().Be(3);
-
-            foreach (var cbx in checkboxes)
+            for (var i = 0; i < 3; i++)
             {
-                await cbx.ChangeAsync(false);
+                await comp.FindAll("tbody tr input")[i].ChangeAsync(false);
+                table.Instance.SelectedItems.Should().BeEquivalentTo(Enumerable.Range(i + 1, 2 - i));
             }
-            table.SelectedItems.Count.Should().Be(0);
         }
 
         [Test]
@@ -1385,6 +1420,142 @@ namespace MudBlazor.UnitTests.Components
                 await row.ClickAsync();
             }
             table.SelectedItems.Count.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Selecting an inner group under an expandable parent affects only that group's rows.
+        /// </summary>
+        [Test]
+        public async Task NestedGroups_SelectAndClearOneBrand()
+        {
+            var comp = Context.Render<TableGroupingTest>();
+            var table = comp.FindComponent<MudTable<TableGroupingTest.RacingCar>>();
+            var group = new TableGroupDefinition<TableGroupingTest.RacingCar>(car => car.Category)
+            {
+                GroupName = "Category",
+                Expandable = true,
+                InnerGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(car => car.Brand)
+                {
+                    GroupName = "Brand",
+                    GroupHeaderClass = "brand"
+                }
+            };
+            await table.SetParametersAndRenderAsync(p => p.Add(x => x.GroupBy, group));
+            var brand = table.FindComponents<MudTableGroupRow<TableGroupingTest.RacingCar>>()
+                .First(row => row.Instance.GroupDefinition == group.InnerGroup);
+            var cars = brand.Instance.Items.ToArray();
+            cars.Should().NotBeEmpty();
+            brand.Find("tr.brand").QuerySelectorAll("button.mud-table-row-expander").Should().BeEmpty();
+
+            await brand.InvokeAsync(() => brand.Instance.SetChecked(true, notify: true));
+            table.Instance.SelectedItems.Should().BeEquivalentTo(cars);
+            await brand.InvokeAsync(() => brand.Instance.SetChecked(false, notify: true));
+            table.Instance.SelectedItems.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Invalid page requests return no rows and do not disturb the next page of filtered results.
+        /// </summary>
+        [TestCase(-1, 2)]
+        [TestCase(0, 0)]
+        public void TablePaging_InvalidPageLeavesFilteredRowsIntact(int index, int size)
+        {
+            var table = Context.Render<TestableMudTable<int>>(p => p
+                .Add(x => x.Items, [1, 2, 3, 4, 5, 6])
+                .Add(x => x.Filter, value => value % 2 == 0));
+
+            table.Instance.Page(index, size).Should().BeEmpty();
+            table.Instance.Page(1, 2).Should().Equal(6);
+        }
+
+        /// <summary>
+        /// A standalone sort label places its child after the icon and cycles directions without a table context.
+        /// </summary>
+        [Test]
+        public async Task SortLabel_StandaloneTogglesDirection()
+        {
+            var directions = new List<SortDirection>();
+            var comp = Context.Render<MudTableSortLabel<string>>(p => p
+                .Add(x => x.AppendIcon, true)
+                .Add(x => x.SortDirectionChanged, directions.Add)
+                .AddChildContent("<span>Price</span>"));
+
+            comp.Find("button > svg + span").TextContent.Should().Be("Price");
+            await comp.Find("button").ClickAsync();
+            await comp.Find("button").ClickAsync();
+            await comp.Find("button").ClickAsync();
+            directions.Should().Equal(SortDirection.Ascending, SortDirection.Descending, SortDirection.Ascending);
+        }
+
+        /// <summary>
+        /// The footer checkbox tracks partial selection and can both select and clear all rows.
+        /// </summary>
+        [Test]
+        public async Task FooterCheckbox_SynchronizesWithRows()
+        {
+            var comp = Context.Render<MudTable<int>>(p => p
+                .Add(x => x.Items, [3, 5])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Columns, value => builder =>
+                {
+                    builder.OpenElement(0, "td");
+                    builder.AddContent(1, value);
+                    builder.CloseElement();
+                }));
+            var footer = comp.FindComponent<MudTFootRow>();
+            await comp.Find("tbody input").ChangeAsync(true);
+            footer.Instance.Checked.Should().BeNull();
+            comp.Instance.SelectedItems.Should().Equal(3);
+
+            await comp.Find("tfoot input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([3, 5]);
+            footer.Instance.Checked.Should().BeTrue();
+
+            await footer.InvokeAsync(() => footer.Instance.SetChecked(false, notify: true));
+            comp.Instance.SelectedItems.Should().BeEmpty();
+            comp.FindComponents<MudTr>().Should().OnlyContain(row => row.Instance.Checked == false);
+        }
+
+        /// <summary>
+        /// A column template receives a usable placeholder for headers and footers before any rows arrive.
+        /// </summary>
+        [Test]
+        public async Task Columns_RenderBeforeAndAfterItemsArrive()
+        {
+            var comp = Context.Render<MudTable<List<string>>>(p => p
+                .Add(x => x.Columns, row => builder =>
+                {
+                    builder.OpenElement(0, "td");
+                    builder.AddContent(1, row.Count);
+                    builder.CloseElement();
+                }));
+            var item = new List<string> { "A", "B" };
+            comp.Instance.ContainsItem(item).Should().BeFalse();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, Array.Empty<List<string>>()));
+            comp.Find("thead").TextContent.Trim().Should().Be("0");
+            comp.Find("tfoot").TextContent.Trim().Should().Be("0");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, [item]));
+
+            comp.Instance.ContainsItem(item).Should().BeTrue();
+            comp.Instance.ContainsItem(null).Should().BeFalse();
+            comp.Find("tbody").TextContent.Trim().Should().Be("2");
+        }
+
+        /// <summary>
+        /// Rebinding an equivalent item should not publish another selection change.
+        /// </summary>
+        [Test]
+        public async Task TableSelection_IgnoresEquivalentValues()
+        {
+            var changes = new List<string>();
+            var comp = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Comparer, StringComparer.OrdinalIgnoreCase)
+                .Add(x => x.SelectedItemChanged, changes.Add));
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItem, "Alpha"));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItem, "ALPHA"));
+            changes.Should().Equal("Alpha");
+            comp.Instance.SelectedItem.Should().Be("Alpha");
         }
 
         [Test]
@@ -2065,25 +2236,25 @@ namespace MudBlazor.UnitTests.Components
             var comp = Context.Render<TableServerSideDataTest5>();
             comp.Find("#counter").TextContent.Should().Be("1"); //initial counter
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("2");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("3");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("4");
 
             await comp.Find("#reseter").ClickAsync(); //reset counter and test again
             comp.Find("#counter").TextContent.Should().Be("0");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("1");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("2");
 
-            await comp.Find("span.mud-clickable.mud-table-sort-label").ClickAsync(); // sort
+            await comp.Find(".mud-clickable.mud-table-sort-label").ClickAsync(); // sort
             comp.Find("#counter").TextContent.Should().Be("3");
         }
 
@@ -4394,6 +4565,23 @@ namespace MudBlazor.UnitTests.Components
             icon.ClassList.Contains("mud-direction-desc").Should().Be(direction == SortDirection.Descending);
         }
 
+        /// <summary>
+        /// Sort labels use native keyboard activation without submitting an enclosing form (#13408).
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public void TableSortLabelRendersButton(bool enabled)
+        {
+            var comp = Context.Render<MudTableSortLabel<string>>(parameters => parameters
+                .Add(p => p.Enabled, enabled)
+                .AddChildContent("Name"));
+
+            var button = comp.Find("button.mud-table-sort-label");
+            button.GetAttribute("type").Should().Be("button");
+            button.HasAttribute("disabled").Should().Be(!enabled);
+            button.TextContent.Trim().Should().Be("Name");
+        }
+
         [Test]
         public void TableSortLabelFullWidthAddsFullWidthClass()
         {
@@ -4401,7 +4589,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.FullWidth, true)
             );
 
-            comp.Find("span.mud-table-sort-label").ClassList.Should().Contain("mud-table-sort-label-full-width");
+            comp.Find(".mud-table-sort-label").ClassList.Should().Contain("mud-table-sort-label-full-width");
         }
 
         [Test]
@@ -4409,7 +4597,7 @@ namespace MudBlazor.UnitTests.Components
         {
             var comp = Context.Render<MudTableSortLabel<string>>();
 
-            comp.Find("span.mud-table-sort-label").ClassList.Should().NotContain("mud-table-sort-label-full-width");
+            comp.Find(".mud-table-sort-label").ClassList.Should().NotContain("mud-table-sort-label-full-width");
         }
 
         private Mock<IScrollManager> _mockScrollManager = null!;
@@ -4935,6 +5123,7 @@ namespace MudBlazor.UnitTests.Components
         private sealed class TestableMudTable<T> : MudTable<T>
         {
             public bool IsRowChecked(T item) => IsCheckedRow(item);
+            public IEnumerable<T> Page(int index, int size) => GetItemsOfPage(index, size);
         }
 
         private sealed class CountingIntComparer : IEqualityComparer<int>

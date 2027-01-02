@@ -149,7 +149,7 @@ namespace MudBlazor
             builder.AddAttribute(3, "href", Href);
             builder.AddAttribute(4, "target", Target);
             builder.AddAttribute(5, "role", "menuitem");
-            builder.AddMultipleAttributes(6, UserAttributes!);
+            builder.AddMultipleAttributes(6, UserAttributesOrNull!);
             builder.AddAttribute(7, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, OnClickHandlerAsync));
             builder.AddAttribute(8, "tabindex", GetDisabled() ? "-1" : "0");
             builder.AddAttribute(9, "aria-disabled", GetDisabled() ? "true" : "false");
@@ -192,11 +192,15 @@ namespace MudBlazor
             }
 
             var pendingMenu = AutoClose && OnClick.HasDelegate ? ParentMenu?.GetRootMenu() : null;
-            if (pendingMenu is not null && !pendingMenu.TryBeginItemClick())
+            var action = pendingMenu?.BeginItemClick();
+            if (pendingMenu is not null && action is null)
                 return;
 
             try
             {
+                if (pendingMenu is not null && action is not null)
+                    await pendingMenu.HideItemClickPopoversAsync(action, fromKeyboard);
+
                 if (OnClick.HasDelegate)
                 {
                     // Let the activation key finish before an action moves focus into a new dialog.
@@ -213,14 +217,19 @@ namespace MudBlazor
                     UriHelper.NavigateTo(Href, forceLoad: ForceLoad);
                 }
 
-                if (AutoClose && ParentMenu is not null)
+                if (pendingMenu is not null && action is not null)
+                {
+                    await pendingMenu.CompleteItemClickAsync(action);
+                }
+                else if (AutoClose && ParentMenu is not null)
                 {
                     await ParentMenu.CloseAllMenusAsync();
                 }
             }
             finally
             {
-                pendingMenu?.EndItemClick();
+                if (pendingMenu is not null && action is not null)
+                    await pendingMenu.EndItemClickAsync(action);
             }
         }
 

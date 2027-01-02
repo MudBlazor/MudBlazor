@@ -6,7 +6,7 @@
     <div role="separator"
          aria-orientation="@(Vertical ? "vertical" : null)"
          aria-labelledby="@LabelId"
-         @attributes="UserAttributes"
+         @attributes="UserAttributesOrNull"
          class="@WrapperClassname"
          style="@Style">
         <hr class="@Classname" aria-hidden="true"/>
@@ -16,5 +16,5 @@
 }
 else
 {
-    <hr @attributes="UserAttributes" class="@Classname" style="@Style" />
+    <hr @attributes="UserAttributesOrNull" class="@Classname" style="@Style" />
 }

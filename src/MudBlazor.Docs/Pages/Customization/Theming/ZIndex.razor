@@ -1,26 +1,67 @@
 ﻿@page "/customization/z-index"
+
 <DocsPage>
-    <DocsPageHeader Title="z-index" MetaDescription="Check the default stacking order of MudBlazor components and customize z-index values in your theme.">
-        <Description>The z-index CSS property specifies a stack order of your elements to help you arrange the content.</Description>
-    </DocsPageHeader>
+    <DocsPageHeader Title="Z-index" SubTitle="Control the vertical stacking order of drawers, popovers, app bars, dialogs, snackbars, and tooltips." MetaDescription="Check the default stacking order of MudBlazor components and customize z-index values in your theme." />
     <DocsPageContent>
+
         <DocsPageSection>
-            <SectionHeader Title="MudBlazor z-index's">
-                <Description>This is the z-order that is utilized by MudBlazor by default. Either design your application around it or change it in your theme.</Description>
+            <SectionHeader Title="Default stacking order">
+                <Description>
+                    MudBlazor layers floating components in 100-unit increments so modals, notifications, and tooltips stay above navigation chrome.
+                    Design custom overlays around this scale or override individual values in your theme.
+                </Description>
             </SectionHeader>
-            <ul class="docs-list mx-2">
-                <li><MudText HtmlTag="span">Drawer</MudText></li>
-                <li><MudText HtmlTag="span">Popover</MudText></li>
-                <li><MudText HtmlTag="span">AppBar</MudText></li>
-                <li><MudText HtmlTag="span">Dialog</MudText></li>
-                <li><MudText HtmlTag="span">Snackbar</MudText></li>
-                <li><MudText HtmlTag="span">Tooltip</MudText></li>
-            </ul>
-            <MudText Class="mt-4 mb-16">These values can be changed in the <CodeInline>MudTheme</CodeInline> class, where <MudLink Href="/customization/default-theme" Color="Color.Secondary">the defaults</MudLink> are displayed under z-index.</MudText>
+            <MudSimpleTable Dense="true" Elevation="0" Outlined="true" Class="mt-2">
+                <thead>
+                    <tr>
+                        <th>Layer</th>
+                        <th>Default value</th>
+                        <th>CSS variable</th>
+                        <th>Used by</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var layer in _layers)
+                    {
+                        <tr>
+                            <td><CodeInline>@layer.Name</CodeInline></td>
+                            <td><b>@layer.Value</b></td>
+                            <td><CodeInline>@layer.CssVar</CodeInline></td>
+                            <td>@layer.Description</td>
+                        </tr>
+                    }
+                </tbody>
+            </MudSimpleTable>
+            <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Class="mt-4">
+                <CodeInline>MudOverlay</CodeInline> defaults to a <CodeInline>ZIndex</CodeInline> of <CodeInline>5</CodeInline>, placing it below <CodeInline>Drawer</CodeInline> and <CodeInline>AppBar</CodeInline> unless overridden.
+                You can also inspect these values in <MudLink Href="/customization/default-theme#mudtheme-zindex">Default theme</MudLink>.
+            </MudAlert>
         </DocsPageSection>
+
         <DocsPageSection>
-            <MudDivider Class="my-16" Style="opacity:0;" />
-            @*You are cool like a swimming pool!*@
+            <SectionHeader Title="Customizing z-index values">
+                <Description>
+                    Override any layer on <CodeInline>MudTheme.ZIndex</CodeInline> when integrating with third-party libraries or custom fixed headers.
+                </Description>
+            </SectionHeader>
+            <SectionContent Code="@nameof(ZIndexCustomExample)" />
         </DocsPageSection>
+
     </DocsPageContent>
 </DocsPage>
+
+@code {
+    private static readonly MudBlazor.ZIndex _defaults = new();
+
+    private static readonly ZIndexLayer[] _layers =
+    [
+        new("Drawer", _defaults.Drawer, "--mud-zindex-drawer", "Side navigation drawers"),
+        new("Popover", _defaults.Popover, "--mud-zindex-popover", "Menus, selects, pickers, and popovers"),
+        new("AppBar", _defaults.AppBar, "--mud-zindex-appbar", "Top and bottom application bars"),
+        new("Dialog", _defaults.Dialog, "--mud-zindex-dialog", "Modal dialogs and message boxes"),
+        new("Snackbar", _defaults.Snackbar, "--mud-zindex-snackbar", "Toast notifications"),
+        new("Tooltip", _defaults.Tooltip, "--mud-zindex-tooltip", "Hover and focus tooltips")
+    ];
+
+    private sealed record ZIndexLayer(string Name, int Value, string CssVar, string Description);
+}

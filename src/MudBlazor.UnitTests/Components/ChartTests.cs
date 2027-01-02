@@ -19,13 +19,146 @@ namespace MudBlazor.UnitTests.Components
     public class ChartTests : BunitTest
     {
         /// <summary>
-        /// single checkbox, initialized false, check -  uncheck
+        /// Series tooltip overrides work without axis labels and missing column labels resolve to empty text.
+        /// </summary>
+        [Test]
+        public async Task HeatMap_SeriesTooltipWithPartialLabels()
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.HeatMap)
+                .Add(x => x.ChartLabels, ["Monday"])
+                .Add(x => x.ChartSeries, [new()
+                {
+                    Name = "Visits",
+                    Data = new([12, 18]),
+                    TooltipTitleFormat = "{{SERIES_NAME}}={{Y_VALUE}}",
+                    TooltipSubtitleFormat = "Day [{{X_VALUE}}]"
+                }])
+                .Add(x => x.ChartOptions, new HeatMapChartOptions
+                {
+                    ShowToolTips = true,
+                    ShowLegend = false,
+                    XAxisLabelPosition = XAxisLabelPosition.None,
+                    YAxisLabelPosition = YAxisLabelPosition.None
+                }));
+
+            chart.FindAll(".mud-charts-xaxis, .mud-charts-yaxis, .mud-chart-heatmap-legend").Should().BeEmpty();
+            await chart.Find(".mud-chart-cell rect").MouseOverAsync();
+            chart.FindComponent<ChartTooltip>().Instance.Subtitle.Should().Be("Day [Monday]");
+            await chart.FindAll(".mud-chart-cell rect")[1].MouseOverAsync();
+            var tooltip = chart.FindComponent<ChartTooltip>().Instance;
+            tooltip.Title.Should().Be("Visits=18");
+            tooltip.Subtitle.Should().Be("Day []");
+        }
+
+        /// <summary>
+        /// A five-color heat map keeps the supplied scale and exposes its endpoints on hover.
+        /// </summary>
+        [TestCase(Position.Start)]
+        [TestCase(Position.End)]
+        [TestCase(Position.Top)]
+        [TestCase(Position.Bottom)]
+        public async Task HeatMap_LegendShowsScaleEndpoints(Position position)
+        {
+            string[] palette = ["rgb(16,32,64)", "rgb(32,64,128)", "rgb(48,96,144)", "rgb(64,128,160)", "rgb(80,160,192)"];
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.HeatMap)
+                .Add(x => x.LegendPosition, position)
+                .Add(x => x.ChartSeries, [new() { Name = "Visits", Data = new([10, 50]) }])
+                .Add(x => x.ChartOptions, new HeatMapChartOptions
+                {
+                    ShowToolTips = true,
+                    ShowLegend = true,
+                    ShowLegendLabels = false,
+                    ChartPalette = palette
+                }));
+
+            const string Rect = ".mud-chart-heatmap-legend rect";
+            chart.FindAll(Rect).Select(r => r.GetAttribute("fill")).Should().Equal(palette);
+            await chart.Find(Rect).MouseOverAsync();
+            chart.FindComponent<ChartTooltip>().Instance.Title.Should().Be("10");
+            await chart.Find(Rect).MouseOutAsync();
+            chart.FindComponents<ChartTooltip>().Should().BeEmpty();
+            await chart.FindAll(Rect).Last().MouseOverAsync();
+            chart.FindComponent<ChartTooltip>().Instance.Title.Should().Be("50");
+        }
+
+        /// <summary>
+        /// Converting shared chart options preserves the palette when the chart type changes.
+        /// </summary>
+        [TestCase(ChartType.Timeseries)]
+        [TestCase(ChartType.Rose)]
+        [TestCase(ChartType.Radar)]
+        [TestCase(ChartType.Sankey)]
+        [TestCase(ChartType.ScatterPlot)]
+        public async Task ChartTypeChange_RetainsSharedPalette(ChartType type)
+        {
+            var chart = Context.Render<MudChart<double>>(p => p.Add(x => x.ChartType, ChartType.Radar));
+            var previous = chart.Instance.ChartReference;
+            var palette = new[] { "#abc123", "#def456" };
+            await chart.SetParametersAndRenderAsync(p => p
+                .Add(x => x.ChartType, type)
+                .Add(x => x.ChartOptions, new ChartOptions { ChartPalette = palette }));
+
+            chart.Instance.ChartReference.LegendPalette.Should().Equal(palette);
+            if (type != ChartType.Radar)
+                chart.Instance.ChartReference.Should().NotBeSameAs(previous);
+        }
+
+        /// <summary>
+        /// A partially sized cell uses the available space for its other dimension and stays clickable.
+        /// </summary>
+        [TestCase(32, null)]
+        [TestCase(null, 24)]
+        public async Task HeatMap_ScaledCellPreservesSelection(int? width, int? height)
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.HeatMap)
+                .Add(x => x.ChartSeries, [new() { Name = "Energy", Data = new([1, 2]) }])
+                .AddChildContent<MudHeatMapCell<double>>(cell => cell
+                    .Add(x => x.Row, 0).Add(x => x.Column, 1)
+                    .Add(x => x.Width, width).Add(x => x.Height, height)
+                    .AddChildContent("<text>Peak</text>")));
+
+            var svg = chart.Find(".mud-chart-cell svg");
+            var expectedWidth = width?.ToString(CultureInfo.InvariantCulture) ?? svg.GetAttribute("width");
+            var expectedHeight = height?.ToString(CultureInfo.InvariantCulture) ?? svg.GetAttribute("height");
+            svg.GetAttribute("viewBox").Should().Be($"0 0 {expectedWidth} {expectedHeight}");
+            svg.TextContent.Trim().Should().Be("Peak");
+            await svg.ClickAsync();
+            chart.FindComponent<HeatMap<double>>().Instance.SelectedCell.Should().Be((0, 1));
+        }
+
+        /// <summary>
+        /// A custom tooltip uses the hovered column, its value and the position supplied by the caller.
+        /// </summary>
+        [Test]
+        public async Task HeatMap_CustomTooltipUsesHoveredCell()
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.HeatMap)
+                .Add(x => x.ChartSeries, [new() { Name = "Energy", Data = new([4, 7]) }])
+                .Add(x => x.ChartLabels, ["Mon", "Tue"])
+                .Add(x => x.ChartOptions, new HeatMapChartOptions { ShowToolTips = true })
+                .Add(x => x.TooltipPositionFunc, _ => (15, 25))
+                .Add(x => x.TooltipTemplate, context => builder =>
+                    builder.AddContent(0, $"{context.Segment.LabelXValue} {context.Segment.LabelYValue}")));
+
+            await chart.FindAll(".mud-chart-cell rect")[1].MouseOverAsync();
+            var tooltip = chart.Find(".mud-chart-tooltip");
+            tooltip.GetAttribute("transform").Should().Be("translate(15, 25)");
+            tooltip.TextContent.Trim().Should().Be("Tue 7");
+            await chart.FindAll(".mud-chart-cell rect")[1].MouseOutAsync();
+            chart.FindAll(".mud-chart-tooltip").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Clicking pie slices updates the selected index from its unselected state.
         /// </summary>
         [Test]
         public async Task PieChartSelection()
         {
             var comp = Context.Render<PieChartSelectionTest>();
-            // print the generated html
             comp.Find("h6").InnerHtml.Trim().Should().Be("Selected portion of the chart: -1");
             // now click something and see that the selected index changes:
             await comp.FindAll("path.mud-chart-serie")[0].ClickAsync();
@@ -369,7 +502,9 @@ namespace MudBlazor.UnitTests.Components
             cells.Count.Should().Be(2); // Only visible series should render
         }
 
-        [Test]
+        /// <summary>
+        /// The entire legend sits outside the heatmap cells on the requested side.
+        /// </summary>
         [TestCase(Position.Top)]
         [TestCase(Position.Bottom)]
         [TestCase(Position.Left)]
@@ -394,13 +529,32 @@ namespace MudBlazor.UnitTests.Components
                 .Add(p => p.LegendPosition, position)
             );
 
-            // Verify legend exists and is positioned correctly
-            var legends = comp.FindAll(".mud-chart-heatmap-legend");
-            legends.Should().NotBeEmpty();
+            var vertical = position is Position.Top or Position.Bottom;
+            var cells = comp.FindAll(".mud-chart-cell rect").Select(Bounds).ToArray();
+            var legend = comp.FindAll(".mud-chart-heatmap-legend rect").Select(Bounds).ToArray();
+            cells.Should().NotBeEmpty();
+            legend.Should().NotBeEmpty();
+            if (position is Position.Top or Position.Left)
+                legend.Max(box => box.End).Should().BeLessThan(cells.Min(box => box.Start));
+            else
+                legend.Min(box => box.Start).Should().BeGreaterThan(cells.Max(box => box.End));
 
-            // Verify "Less" and "More" labels are present
-            comp.Markup.Should().Contain("Less");
-            comp.Markup.Should().Contain("More");
+            var labels = comp.FindAll("svg text").Select(label => label.TextContent.Trim());
+            labels.Should().Contain("Less").And.Contain("More");
+
+            // Each swatch is translated within the legend, which is itself translated within the chart.
+            (double Start, double End) Bounds(IElement rect)
+            {
+                var start = double.Parse(rect.GetAttribute(vertical ? "y" : "x")!, CultureInfo.InvariantCulture);
+                var length = double.Parse(rect.GetAttribute(vertical ? "height" : "width")!, CultureInfo.InvariantCulture);
+                for (var group = rect.ParentElement; group?.LocalName == "g"; group = group.ParentElement)
+                {
+                    if (group.GetAttribute("transform") is { } transform)
+                        start += double.Parse(transform.Split('(', ',', ')')[vertical ? 2 : 1], CultureInfo.InvariantCulture);
+                }
+
+                return (start, start + length);
+            }
         }
 
         [Test]

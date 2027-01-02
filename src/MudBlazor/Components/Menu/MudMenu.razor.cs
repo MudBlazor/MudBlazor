@@ -30,17 +30,23 @@ namespace MudBlazor
         private CancellationTokenSource? _leaveCts;
         private int _focusedIndex = -1;
         private bool _disposed;
-        private bool _itemClickPending;
+        private object? _pendingItemAction;
+        private List<string>? _pendingItemWrapperIds;
+        private bool _keyInterceptorSubscribed;
         private MudButton? _buttonActivator;
         private MudMenuItem? _menuItemActivator;
         private MudIconButton? _iconButtonActivator;
         private ElementReference _menuWrapperRef;
+        private ElementReference _customActivatorRef;
         private readonly List<object> _menuItems = [];
         private readonly HashSet<object> _registeredItems = [];
         private readonly string _elementId = Identifier.Create("menu");
         private readonly string _listId = Identifier.Create("menu-list");
         private DateTimeOffset _lastKeyboardActivation = DateTimeOffset.MinValue;
         private readonly MenuContext _menuContext;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = null!;
 
         [Inject]
         private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
@@ -78,10 +84,10 @@ namespace MudBlazor
                 .AddClass(PopoverClass)
                 .AddClass("mud-popover-nested", ParentMenu is not null)
                 .AddClass("mud-popover-position-override", PositionAtCursor)
-                .AddClass("d-none", IsItemClickPending)
+                .AddClass("mud-menu-action-hidden", IsItemClickPending)
                 .Build();
 
-        private bool IsItemClickPending => _itemClickPending || ParentMenu?.IsItemClickPending == true;
+        private bool IsItemClickPending => _pendingItemAction is not null || ParentMenu?.IsItemClickPending == true;
         private bool IsExpanded => _openState.Value && !IsItemClickPending;
 
         /// <summary>
@@ -551,8 +557,9 @@ namespace MudBlazor
             _registeredItems.Clear();
             await Task.Yield();
 
-            if (_openState.Value)
+            if (_keyInterceptorSubscribed)
             {
+                _keyInterceptorSubscribed = false;
                 try
                 {
                     await KeyInterceptorService.UnsubscribeAsync(_elementId);
@@ -586,21 +593,81 @@ namespace MudBlazor
 
         internal MudMenu GetRootMenu() => ParentMenu?.GetRootMenu() ?? this;
 
-        internal bool TryBeginItemClick()
+        internal object? BeginItemClick()
         {
-            if (_itemClickPending)
-                return false;
+            if (_pendingItemAction is not null)
+                return null;
 
-            _itemClickPending = true;
-            RenderItemClickVisibility();
-            return true;
+            _pendingItemAction = new object();
+            return _pendingItemAction;
         }
 
-        internal void EndItemClick()
+        internal async ValueTask HideItemClickPopoversAsync(object action, bool fromKeyboard)
         {
-            _itemClickPending = false;
+            if (fromKeyboard)
+            {
+                // Moving focus during Enter can send the activator a synthetic click from the same key.
+                _lastKeyboardActivation = TimeProvider.GetUtcNow();
+                await FocusActivatorAsync();
+            }
+
+            if (_pendingItemAction != action || _disposed)
+                return;
+
+            RenderItemClickVisibility();
+            var wrapperIds = new List<string>();
+            CollectOpenMenuIds(wrapperIds);
+
+            _pendingItemWrapperIds = wrapperIds;
+            // Apply visibility before the callback can call window.print().
+            // In WebAssembly, synchronous interop keeps the pointer's browser activation.
+            await SetMenuActionHiddenAsync(wrapperIds, true);
+        }
+
+        private async ValueTask SetMenuActionHiddenAsync(List<string> wrapperIds, bool hidden)
+        {
+            try
+            {
+                if (JsRuntime is IJSInProcessRuntime inProcess)
+                    inProcess.InvokeVoid("mudPopover.setMenuActionHidden", wrapperIds, hidden);
+                else
+                    await JsRuntime.InvokeVoidAsync("mudPopover.setMenuActionHidden", wrapperIds, hidden);
+            }
+            catch (JSException)
+            {
+                // Rendering still updates the menu when the browser interop is unavailable.
+            }
+        }
+
+        private void CollectOpenMenuIds(List<string> ids)
+        {
+            if (!_openState.Value)
+                return;
+
+            ids.Add(_elementId);
+            foreach (var child in _subMenus)
+                child.CollectOpenMenuIds(ids);
+        }
+
+        internal async Task CompleteItemClickAsync(object action)
+        {
+            if (_pendingItemAction == action && !_disposed)
+                await CloseAllMenusAsync();
+        }
+
+        internal async Task EndItemClickAsync(object action)
+        {
+            if (_pendingItemAction != action)
+                return;
+
+            var wrapperIds = _pendingItemWrapperIds;
+            _pendingItemWrapperIds = null;
+            _pendingItemAction = null;
             if (!_disposed && _openState.Value)
                 RenderItemClickVisibility();
+
+            if (wrapperIds is not null && !_disposed)
+                await SetMenuActionHiddenAsync(wrapperIds, false);
         }
 
         private void RenderItemClickVisibility()
@@ -648,6 +715,13 @@ namespace MudBlazor
             // Wait for rendering to finish so the element with the ID is in the DOM
             await Task.Yield();
 
+            // The menu can close or be removed while waiting for the render.
+            if (_disposed || !_openState.Value)
+            {
+                return;
+            }
+
+            _keyInterceptorSubscribed = true;
             await SubscribeToMenuKeyInterceptorAsync();
         }
 
@@ -693,7 +767,7 @@ namespace MudBlazor
         /// </param>
         public Task ToggleMenuAsync(EventArgs args)
         {
-            if (Disabled || IsItemClickPending)
+            if (Disabled)
             {
                 return Task.CompletedTask;
             }
@@ -703,7 +777,7 @@ namespace MudBlazor
                 // Determine if the click matches the expected activation event.
                 // This indicates it's a synthetic click following Enter/Space
                 var timeSinceKeyboard = TimeProvider.GetUtcNow() - _lastKeyboardActivation;
-                if (timeSinceKeyboard.TotalMilliseconds < 50)
+                if (mouseEventArgs.Detail == 0 && timeSinceKeyboard.TotalMilliseconds < 50)
                 {
                     return Task.CompletedTask;
                 }
@@ -716,6 +790,12 @@ namespace MudBlazor
                 {
                     return Task.CompletedTask;
                 }
+            }
+
+            if (_pendingItemAction is { } action)
+            {
+                _focusedIndex = -1;
+                return EndItemClickAsync(action);
             }
 
             // Toggle the menu's state; close if open, open if closed.
@@ -885,6 +965,12 @@ namespace MudBlazor
                 _leaveCts?.Dispose();
 
                 ParentMenu?.UnregisterChild(this);
+
+                // A menu removed while open, such as by navigating away, never runs CloseMenuAsync.
+                if (_keyInterceptorSubscribed)
+                {
+                    _ = KeyInterceptorService.UnsubscribeAsync(_elementId);
+                }
             }
         }
 
@@ -1216,6 +1302,10 @@ namespace MudBlazor
                     else if (_iconButtonActivator is not null)
                     {
                         await _iconButtonActivator.FocusAsync();
+                    }
+                    else if (_customActivatorRef.Context is not null)
+                    {
+                        await _customActivatorRef.FocusAsync();
                     }
                 }
                 else

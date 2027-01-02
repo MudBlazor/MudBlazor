@@ -19,6 +19,7 @@ namespace MudBlazor
         private bool _isSwipeOnProgress;
         private bool _preventDefaultChanged;
         private ElementReference _componentRef;
+        private EventCallback<PointerEventArgs>? _pointerMoveCallback;
 
         /// <summary>
         /// The content within this swipe area.
@@ -129,13 +130,18 @@ namespace MudBlazor
             _yDownway = arg.ClientY;
         }
 
+        private EventCallback<PointerEventArgs> PointerMoveCallback => _pointerMoveCallback ??= CreatePointerMoveCallback();
+
+        private EventCallback<PointerEventArgs> CreatePointerMoveCallback()
+        {
+            // Keep Blazor's normal rendering during a drag, but skip it for idle pointer moves.
+            var drag = EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync);
+            return EventCallback.Factory.Create(this, this.AsNonRenderingEventHandler<PointerEventArgs>(
+                e => _isSwipeOnProgress ? drag.InvokeAsync(e) : Task.CompletedTask));
+        }
+
         private async Task OnPointerMoveAsync(PointerEventArgs arg)
         {
-            if (!_isSwipeOnProgress)
-            {
-                return;
-            }
-
             var xDiff = (_xDownway - arg.ClientX) ?? 0;
             var yDiff = (_yDownway - arg.ClientY) ?? 0;
 

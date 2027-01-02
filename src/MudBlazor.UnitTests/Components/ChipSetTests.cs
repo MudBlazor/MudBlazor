@@ -12,6 +12,41 @@ namespace MudBlazor.UnitTests.Components
     public class ChipSetTests : BunitTest
     {
         /// <summary>
+        /// A single selection is re-evaluated when its comparer changes and ignores a multi-selection update.
+        /// </summary>
+        [Test]
+        public async Task SingleSelection_ChangingComparerRematchesChip()
+        {
+            var comp = Context.Render<MudChipSet<string>>(p => p
+                .Add(x => x.SelectedValue, "paris")
+                .AddChildContent<MudChip<string>>(chip => chip.Add(x => x.Value, "Paris"))
+                .AddChildContent<MudChip<string>>(chip => chip.Add(x => x.Value, "Lyon")));
+            comp.FindAll(".mud-chip-selected").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Comparer, StringComparer.OrdinalIgnoreCase));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, ["Lyon"]));
+            comp.Find(".mud-chip-selected").TextContent.Trim().Should().Be("Paris");
+        }
+
+        /// <summary>
+        /// Clearing the multi-selection removes all highlights and a single-value update cannot replace it.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_CanBeClearedByParent()
+        {
+            var comp = Context.Render<MudChipSet<string>>(p => p
+                .Add(x => x.SelectionMode, SelectionMode.MultiSelection)
+                .Add(x => x.SelectedValues, ["Paris"])
+                .AddChildContent<MudChip<string>>(chip => chip.Add(x => x.Value, "Paris"))
+                .AddChildContent<MudChip<string>>(chip => chip.Add(x => x.Value, "Lyon")));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValue, "Lyon"));
+            comp.Find(".mud-chip-selected").TextContent.Trim().Should().Be("Paris");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, null));
+            comp.FindAll(".mud-chip-selected").Should().BeEmpty();
+        }
+
+        /// <summary>
         /// Clicking a chip selects it, clicking again de-selects it. Clicking one chip de-selects the other
         /// </summary>
         [Test]

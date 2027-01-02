@@ -1,0 +1,14 @@
+@namespace MudBlazor.Docs.Examples
+
+<MudThemeProvider Theme="_theme" />
+
+@code {
+    private readonly MudTheme _theme = new()
+    {
+        ZIndex = new ZIndex()
+        {
+            // Keep dialogs above a custom fixed header at 1420.
+            Dialog = 1450
+        }
+    };
+}

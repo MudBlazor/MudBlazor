@@ -18,6 +18,49 @@ namespace MudBlazor.UnitTests.Services.KeyInterceptor;
 [TestFixture]
 public class KeyInterceptorServiceTests
 {
+    /// <summary>
+    /// A key-up binding checks the current condition on release and ignores unrelated event kinds.
+    /// </summary>
+    [Test]
+    public async Task Dispatch_KeyUpHonorsCurrentCondition()
+    {
+        var enabled = false;
+        var commits = 0;
+        var (_, keyUp) = KeyMapBuilder.Create().OnKeyUp("Enter", () =>
+        {
+            commits++;
+            return Task.CompletedTask;
+        }, () => enabled).Build();
+        await using var service = new KeyInterceptorService(NullLogger<KeyInterceptorService>.Instance, Mock.Of<IJSRuntime>());
+        await service.SubscribeAsync("editor", new KeyInterceptorOptions(), keyUp: keyUp);
+        var enter = new KeyboardEventArgs { Key = "Enter" };
+        await service.DispatchAsync("editor", KeyEventKind.Up, enter);
+        commits.Should().Be(0);
+
+        enabled = true;
+        await service.DispatchAsync("editor", KeyEventKind.Down, enter);
+        commits.Should().Be(0);
+        await service.DispatchAsync("editor", KeyEventKind.Up, enter);
+        commits.Should().Be(1);
+    }
+
+    /// <summary>
+    /// Late component registration and cleanup after service disposal leave no JavaScript listeners.
+    /// </summary>
+    [Test]
+    public async Task Dispose_LateSubscriptionsAreIgnored()
+    {
+        var runtime = new Mock<IJSRuntime>();
+        var service = new KeyInterceptorService(NullLogger<KeyInterceptorService>.Instance, runtime.Object);
+        var observer = new KeyInterceptorObserverMock("editor");
+        await service.DisposeAsync();
+        await service.SubscribeAsync(observer, new KeyInterceptorOptions());
+        await service.UnsubscribeAsync(observer);
+
+        runtime.VerifyNoOtherCalls();
+        service.ObserversCount.Should().Be(0);
+    }
+
     [Test]
     public async Task SubscribeAsync_WithObserver_ShouldSubscribe()
     {

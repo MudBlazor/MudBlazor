@@ -62,7 +62,7 @@
                                          id="@_id"
                                          @onpointerdown="OnColorOverlayClick"
                                          @onpointerup="OnColorOverlayClick"
-                                         @onpointermove="@(DragEffect ? EventCallback.Factory.Create<PointerEventArgs>(this, OnPointerMoveAsync) : default)"
+                                         @onpointermove="@(DragEffect ? PointerMoveCallback : default)"
                                          @onpointerleave="OnPointerLeaveAsync">
                                         <svg class="mud-picker-color-selector"
                                              height="26"

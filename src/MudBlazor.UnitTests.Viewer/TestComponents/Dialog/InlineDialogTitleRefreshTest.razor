@@ -1,4 +1,6 @@
-﻿<div class="d-flex">
+﻿@inject TimeProvider TimeProvider
+
+<div class="d-flex">
     <MudButton OnClick="OpenDialog" Variant="Variant.Filled" Color="Color.Primary">
         Show Dialog
     </MudButton>
@@ -18,6 +20,9 @@
 @code {
     public static string __description__ = "Dialog title should update along with Progress Bar content";
 
+    public static readonly TimeSpan ProgressInterval = TimeSpan.FromMilliseconds(150);
+    public static readonly TimeSpan CompletionDelay = TimeSpan.FromSeconds(2);
+
     private readonly DialogOptions _dialogOptions = new() { FullWidth = true };
     private int DialogProgress { get; set; } = 0;
     private bool DialogVisible { get; set; } = false;
@@ -29,14 +34,13 @@
 
         for (int i = 0; i <= 10; i++)
         {
-            await Task.Delay(150); // Simulate some work
+            await Task.Delay(ProgressInterval, TimeProvider);
             DialogProgress = i * 10; // Simulate progress update
             DialogTitle = $"Progress: {DialogProgress}%";
             StateHasChanged();
         }
 
-        // Keep dialog open for a bit to observe final title
-        await Task.Delay(2000);
+        await Task.Delay(CompletionDelay, TimeProvider);
 
         DialogVisible = false;
         DialogProgress = 0;

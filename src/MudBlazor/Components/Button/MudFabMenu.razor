@@ -10,7 +10,7 @@
      @onmouseenter="@(() => OnMouseEnterLeaveAsync(true))"
      @onmouseleave="@(() => OnMouseEnterLeaveAsync(false))"
      @ontouchstart="@OnTouchStart"
-     @attributes="UserAttributes"
+     @attributes="UserAttributesOrNull"
      role="menu">
     <div class="@ClassnameMenu" style="@MenuStyle" @onclick="@OnMenuClickAsync" @onclick:stopPropagation="@(!@ClickPropagation)">
         <CascadingValue Value="@this">

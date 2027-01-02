@@ -372,31 +372,17 @@ namespace UtilityTests
             result.Should().Be("mud-root mud-active-1");
         }
 
-        /// <summary>
-        /// Verifies that null or empty class values do not introduce extra spaces between classes.
-        /// </summary>
-        [Test]
-        public void AddClass_With_Null_Or_Empty_Does_Not_Add_Extra_Spaces()
+        [TestCase(null, "first second")]
+        [TestCase("", "first second")]
+        [TestCase("prefix-", "first prefix-second")]
+        public void AddClass_BeforeRawValue_PreservesSeparator(string? optionalClass, string expected)
         {
             var result = new CssBuilder("first")
-                .AddClass((string?)null)
-                .AddClass(string.Empty)
-                .AddClass("second")
-                .AddClass((string?)null)
-                .Build();
-
-            result.Should().Be("first second");
-        }
-
-        [Test]
-        public void AddClass_With_Null_Before_AddValue_Does_Not_Insert_Separator()
-        {
-            var result = new CssBuilder("first")
-                .AddClass((string?)null)
+                .AddClass(optionalClass)
                 .AddValue("second")
                 .Build();
 
-            result.Should().Be("firstsecond");
+            result.Should().Be(expected);
         }
 
         /// <summary>

@@ -78,23 +78,9 @@ public static class SitemapGenerator
         // Add API pages for all documented MudBlazor types that resolve cleanly via /api/{TypeName}.
         foreach (var documentedType in ApiDocumentation.Types.Values)
         {
-            var tickIndex = documentedType.Name.IndexOf('`');
-            var cleanCandidate = (tickIndex >= 0 ? documentedType.Name[..tickIndex] : documentedType.Name).ToLowerInvariant();
-            var rawCandidate = documentedType.Name.ToLowerInvariant();
-
-            string? routeSegment = null;
-            if (ApiDocumentation.GetType(cleanCandidate) == documentedType)
+            if (GetApiRoute(documentedType) is { } apiRoute)
             {
-                routeSegment = Uri.EscapeDataString(cleanCandidate);
-            }
-            else if (ApiDocumentation.GetType(rawCandidate) == documentedType)
-            {
-                routeSegment = Uri.EscapeDataString(rawCandidate);
-            }
-
-            if (routeSegment is not null)
-            {
-                routes.Add($"/api/{routeSegment}");
+                routes.Add(apiRoute);
             }
         }
 
@@ -102,6 +88,29 @@ public static class SitemapGenerator
             .OrderBy(route => route == "/" ? string.Empty : route, StringComparer.OrdinalIgnoreCase)
             .Select(route => route == "/" ? $"{BaseUrl}/" : $"{BaseUrl}{route}")
             .ToList();
+    }
+
+    /// <summary>
+    /// Returns the canonical lowercase relative API route (for example, <c>/api/muddatagrid</c> or <c>/api/tablecontext%601</c>)
+    /// for a documented type, or <c>null</c> if the type cannot be resolved via <see cref="ApiDocumentation.GetType(string)"/>.
+    /// </summary>
+    internal static string? GetApiRoute(DocumentedType documentedType)
+    {
+        var tickIndex = documentedType.Name.IndexOf('`');
+        var cleanCandidate = (tickIndex >= 0 ? documentedType.Name[..tickIndex] : documentedType.Name).ToLowerInvariant();
+        var rawCandidate = documentedType.Name.ToLowerInvariant();
+
+        if (ApiDocumentation.GetType(cleanCandidate) == documentedType)
+        {
+            return $"/api/{Uri.EscapeDataString(cleanCandidate)}";
+        }
+
+        if (ApiDocumentation.GetType(rawCandidate) == documentedType)
+        {
+            return $"/api/{Uri.EscapeDataString(rawCandidate)}";
+        }
+
+        return null;
     }
 
     private static HashSet<string> GetMenuRoutes(IMenuService menuService)

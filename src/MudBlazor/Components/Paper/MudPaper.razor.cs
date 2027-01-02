@@ -17,7 +17,7 @@ public partial class MudPaper : MudComponentBase
         new CssBuilder("mud-paper")
             .AddClass($"mud-paper-outlined", Outlined)
             .AddClass($"mud-paper-square", Square)
-            .AddClass($"mud-elevation-{Elevation}", !Outlined)
+            .AddClass(!Outlined, $"mud-elevation-{Elevation}")
             .AddClass(Class)
             .Build();
 

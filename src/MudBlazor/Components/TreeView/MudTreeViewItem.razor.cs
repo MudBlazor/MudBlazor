@@ -811,22 +811,6 @@ namespace MudBlazor
 
         private string? GetIcon() => GetExpanded() && !string.IsNullOrWhiteSpace(IconExpanded) ? IconExpanded : Icon;
 
-        internal IEnumerable<MudTreeViewItem<T>> GetSelectedItems()
-        {
-            if (IsSelected())
-            {
-                yield return this;
-            }
-
-            foreach (var treeItem in _childItems)
-            {
-                foreach (var selected in treeItem.GetSelectedItems())
-                {
-                    yield return selected;
-                }
-            }
-        }
-
         internal Task TryInvokeServerLoadFunc() => TryInvokeServerLoadFunc(reservedVersion: null);
 
         /// <summary>

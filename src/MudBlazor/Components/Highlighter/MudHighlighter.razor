@@ -42,7 +42,7 @@ else if (_fragments.Length > 0)
     {
         if (IsMatch(fragment))
         {
-            <mark class="@Class" style="@Style" @attributes="@UserAttributes">@fragment</mark>
+            <mark class="@Class" style="@Style" @attributes="@UserAttributesOrNull">@fragment</mark>
         }
         else
         {

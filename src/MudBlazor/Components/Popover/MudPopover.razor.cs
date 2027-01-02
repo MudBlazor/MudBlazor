@@ -20,10 +20,10 @@ namespace MudBlazor
                 .AddClass($"mud-popover-{TransformOrigin.ToStringFast(true)}")
                 .AddClass($"mud-popover-anchor-{AnchorOrigin.ToStringFast(true)}")
                 .AddClass($"mud-popover-overflow-{GetOverflowBehavior().ToStringFast(true)}")
-                .AddClass($"mud-popover-{RelativeWidth.ToStringFast(true)}-width", RelativeWidth != DropdownWidth.Ignore)
+                .AddClass(RelativeWidth != DropdownWidth.Ignore, $"mud-popover-{RelativeWidth.ToStringFast(true)}-width")
                 .AddClass($"mud-paper", Paper)
                 .AddClass($"mud-paper-square", Paper && Square)
-                .AddClass($"mud-elevation-{Elevation}", Paper && DropShadow)
+                .AddClass(Paper && DropShadow, $"mud-elevation-{Elevation}")
                 .AddClass($"overflow-y-auto", MaxHeight != null)
                 .AddClass(Class)
                 .Build();
@@ -35,16 +35,6 @@ namespace MudBlazor
                 .AddStyle("max-height", MaxHeight.ToPx(), MaxHeight != null)
                 .AddStyle(Style)
                 .Build();
-
-        internal Direction ConvertDirection(Direction direction)
-        {
-            return direction switch
-            {
-                Direction.Start => RightToLeft ? Direction.Right : Direction.Left,
-                Direction.End => RightToLeft ? Direction.Left : Direction.Right,
-                _ => direction
-            };
-        }
 
         /// <summary>
         /// Displays text Right-to-Left.

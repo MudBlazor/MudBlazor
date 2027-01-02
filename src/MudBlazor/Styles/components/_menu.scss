@@ -107,3 +107,8 @@
     visibility: hidden;
   }
 }
+
+.mud-popover.mud-menu-action-hidden,
+.mud-popover:has(.mud-menu-list-wrapper[data-mud-menu-action-hidden]) {
+  display: none !important;
+}

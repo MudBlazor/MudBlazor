@@ -911,6 +911,12 @@ export const mudpopoverHelper = {
  * Coordinates helper-driven positioning with open/close state transitions.
  */
 export default class MudPopover {
+    setMenuActionHidden(wrapperIds: string[], hidden: boolean): void {
+        for (const id of wrapperIds) {
+            document.getElementById(id)?.toggleAttribute("data-mud-menu-action-hidden", hidden);
+        }
+    }
+
     map: Record<string, PopoverEntry>;
     contentObserver: MutationObserver | null;
     currentMainProvider: Element | null;

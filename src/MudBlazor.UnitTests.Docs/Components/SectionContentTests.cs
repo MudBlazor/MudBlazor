@@ -113,6 +113,75 @@ public class SectionContentTests : BunitTest
         comp.Find("[aria-label='Copy code to clipboard']").Should().NotBeNull();
     }
 
+    /// <summary>
+    /// Rendered examples longer than <see cref="SectionContent.AutoCollapseLineThreshold"/> lines start collapsed
+    /// when <see cref="SectionContent.ShowCode"/> is not set explicitly.
+    /// </summary>
+    [Test]
+    public void LongExample_AutoCollapsesWhenShowCodeOmitted()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(DataGridGroupingMultiLevelExample))
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source").ClassList.Should().NotContain("show-code");
+        comp.Find(".docs-section-source-container").TextContent.Should().BeEmpty();
+    }
+
+    /// <summary>
+    /// Short rendered examples start expanded when <see cref="SectionContent.ShowCode"/> is not set explicitly.
+    /// </summary>
+    [Test]
+    public void ShortExample_ExpandsByDefaultWhenShowCodeOmitted()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(ButtonFilledExample))
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source").ClassList.Should().Contain("show-code");
+        comp.Find(".docs-section-source-container").TextContent.Should().Contain("MudButton");
+    }
+
+    /// <summary>
+    /// Setting <see cref="SectionContent.ShowCode"/> explicitly to <c>true</c> overrides auto-collapse on long examples.
+    /// </summary>
+    [Test]
+    public void LongExample_ExplicitShowCodeTrue_StaysExpanded()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(DataGridGroupingMultiLevelExample))
+            .Add(x => x.ShowCode, true)
+            .Add(x => x.ChildContent, (RenderFragment)(builder => builder.AddContent(0, "Example"))));
+
+        comp.Find(".docs-section-source").ClassList.Should().Contain("show-code");
+        comp.Find(".docs-section-source-container").TextContent.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// Code-only snippets without rendered <see cref="SectionContent.ChildContent"/> always start expanded regardless of length.
+    /// </summary>
+    [Test]
+    public void LongCodeOnlySnippet_StaysExpandedWhenShowCodeOmitted()
+    {
+        Context.Services.AddSingleton(new Mock<IJsApiService>().Object);
+        Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
+        var comp = Context.Render<SectionContent>(parameters => parameters
+            .Add(x => x.Code, nameof(DataGridGroupingMultiLevelExample)));
+
+        comp.Find(".docs-section-source").ClassList.Should().Contain("show-code");
+        comp.Find(".docs-section-source-container").TextContent.Should().NotBeEmpty();
+    }
+
     private async Task<string> RunOnTryMudBlazorAsync(string code)
     {
         string url = null;
@@ -122,6 +191,7 @@ public class SectionContentTests : BunitTest
             .Returns(ValueTask.CompletedTask);
         Context.Services.AddSingleton(jsApiService.Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
+        Context.SetRendererInfo(new RendererInfo("WebAssembly", isInteractive: true));
 
         var comp = Context.Render<SectionContent>(parameters => parameters
             .Add(x => x.Code, code)

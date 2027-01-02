@@ -15,6 +15,20 @@ namespace MudBlazor.UnitTests.Components
     public class ListTests : BunitTest
     {
         /// <summary>
+        /// A parent can clear selected values across nested lists with a single null update.
+        /// </summary>
+        [Test]
+        public async Task MultiSelection_ClearsNestedValues()
+        {
+            var comp = Context.Render<ListMultiSelectionTest>(p => p.Add(x => x.SelectedValues, ["Milk", "Cafe Latte"]));
+            CheckBoxValue(comp, "Milk").Should().BeTrue();
+            CheckBoxValue(comp, "Cafe Latte").Should().BeTrue();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, null));
+            CheckBoxValue(comp, "Milk").Should().BeFalse();
+            CheckBoxValue(comp, "Cafe Latte").Should().BeFalse();
+        }
+
+        /// <summary>
         /// List items install their own key interceptor by default.
         /// </summary>
         [Test]
@@ -106,6 +120,46 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.SetParametersAndRenderAsync(parameters => parameters
                 .Add(x => x.KeyboardEnabled, false));
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
+        public async Task ListItem_DisposedDuringIdChange_DoesNotSubscribeToNewId()
+        {
+            var disconnect = Context.JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
+            var service = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            var attributes = new Dictionary<string, object?> { ["id"] = "first" };
+            var item = Context.Render<MudListItem<string>>(p => p.Add(x => x.UserAttributes, attributes));
+            service.ObserversCount.Should().Be(1);
+
+            await item.InvokeAsync(async () =>
+            {
+                // Hold the after-render task so the assertion runs after the ID change resumes.
+                attributes["id"] = "second";
+                var changing = ((IHandleAfterRender)item.Instance).OnAfterRenderAsync();
+                service.ObserversCount.Should().Be(0);
+                item.Instance.Dispose();
+                disconnect.SetVoidResult();
+                await changing;
+            });
+
+            service.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A list item removed while its key subscribe is still connecting leaves no subscription behind (#13855).
+        /// </summary>
+        [Test]
+        public async Task ListItem_DisposedWhileSubscribing_RemovesKeySubscription()
+        {
+            var connect = Context.JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
+            var keyInterceptorService = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            Context.Render<MudListItem<string>>();
+
+            keyInterceptorService.ObserversCount.Should().Be(1);
+            await Context.DisposeComponentsAsync();
+            connect.SetVoidResult();
+
             keyInterceptorService.ObserversCount.Should().Be(0);
         }
 

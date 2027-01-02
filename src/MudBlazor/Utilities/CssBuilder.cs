@@ -83,16 +83,13 @@ namespace MudBlazor.Utilities
         /// <returns>The <see cref="CssBuilder"/> instance.</returns>
         public CssBuilder AddClass(string? value)
         {
-            if (!string.IsNullOrEmpty(value))
+            // AddValue appends raw text, so even an empty class needs to separate it from the previous class.
+            if (_stringBuilder.Length > 0)
             {
-                if (_stringBuilder.Length > 0)
-                {
-                    _stringBuilder.Append(' ');
-                }
-
-                _stringBuilder.Append(value);
+                _stringBuilder.Append(' ');
             }
 
+            _stringBuilder.Append(value);
             return this;
         }
 

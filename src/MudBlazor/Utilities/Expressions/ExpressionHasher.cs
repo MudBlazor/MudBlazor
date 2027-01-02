@@ -106,7 +106,8 @@ internal static class ExpressionHasher
 
         protected override Expression VisitMethodCall(MethodCallExpression node)
         {
-            UpdateHash(node.Method);
+            // The method name and declaring type alone miss overloads and generic type arguments.
+            _hashCode.Add(node.Method);
             return base.VisitMethodCall(node);
         }
 
@@ -126,6 +127,13 @@ internal static class ExpressionHasher
         {
             UpdateHash(node.Type);
             return base.VisitParameter(node);
+        }
+
+        protected override Expression VisitUnary(UnaryExpression node)
+        {
+            // Conversions of the same member can differ only by target type, such as (int)x.Price and (decimal?)x.Price.
+            _hashCode.Add(node.Type);
+            return base.VisitUnary(node);
         }
 
         protected override Expression VisitTypeBinary(TypeBinaryExpression node)

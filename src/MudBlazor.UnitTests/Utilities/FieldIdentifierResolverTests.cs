@@ -17,6 +17,19 @@ namespace MudBlazor.UnitTests.Utilities
     [TestFixture]
     public class FieldIdentifierResolverTests
     {
+        /// <summary>
+        /// Boxing a value in an object-valued expression keeps the original property and its owner.
+        /// </summary>
+        [Test]
+        public void TryCreate_BoxedPropertyPreservesField()
+        {
+            var person = new Person();
+            Expression<Func<object>> accessor = () => person.Addresses.Count;
+            FieldIdentifierResolver.TryCreate(accessor, out var field).Should().BeTrue();
+            field.Model.Should().BeSameAs(person.Addresses);
+            field.FieldName.Should().Be(nameof(person.Addresses.Count));
+        }
+
         private class Address
         {
             public string? Street { get; set; }

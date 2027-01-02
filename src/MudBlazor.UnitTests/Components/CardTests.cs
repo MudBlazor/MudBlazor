@@ -12,6 +12,24 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class CardTests : BunitTest
     {
+        /// <summary>
+        /// Replacing the action slot leaves the avatar and title in their own header regions.
+        /// </summary>
+        [Test]
+        public async Task CardHeader_UpdatesActionsIndependently()
+        {
+            var header = Context.Render<MudCardHeader>(p => p
+                .Add(x => x.CardHeaderAvatar, "AM")
+                .Add(x => x.CardHeaderContent, "Alex Morgan")
+                .Add<MudButton>(x => x.CardHeaderActions, button => button.AddChildContent("Edit")));
+            header.Find(".mud-card-header-actions button").TrimmedText().Should().Be("Edit");
+
+            await header.SetParametersAndRenderAsync(p => p.Add(x => x.CardHeaderActions, "Saved"));
+            header.Find(".mud-card-header-actions").TrimmedText().Should().Be("Saved");
+            header.Find(".mud-card-header-avatar").TrimmedText().Should().Be("AM");
+            header.Find(".mud-card-header-content").TrimmedText().Should().Be("Alex Morgan");
+        }
+
         [Test]
         public async Task CardChildContent()
         {

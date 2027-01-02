@@ -24,7 +24,7 @@ namespace MudBlazor
         private readonly string _tableId = Identifier.Create("mudtable_");
         private T? _selectedItem;
         private IEnumerable<T>? _items;
-        private IEnumerable<T>? _preEditSort;
+        private IList<T>? _preEditSort;
         private IEqualityComparer<T>? _comparer;
         private TableGroupDefinition<T>? _groupBy;
         private bool _currentRenderFilteredItemsCached;
@@ -585,13 +585,15 @@ namespace MudBlazor
         /// <remarks>
         /// When <see cref="ServerData"/> is set, the latest items are returned.  When <see cref="Filter"/> is set, filtered items are returned.
         /// </remarks>
-        public IEnumerable<T> FilteredItems
+        public IEnumerable<T> FilteredItems => FilteredItemList;
+
+        private IList<T> FilteredItemList
         {
             get
             {
                 if (_currentRenderFilteredItemsCached)
                 {
-                    return _preEditSort ?? [];
+                    return _preEditSort ?? Array.Empty<T>();
                 }
 
                 if (Editing && HasPreEditSort)
@@ -618,7 +620,7 @@ namespace MudBlazor
                     FilteringRunCount++;
                 }
 
-                return _preEditSort ?? [];
+                return _preEditSort ?? Array.Empty<T>();
             }
         }
 
@@ -757,27 +759,7 @@ namespace MudBlazor
         /// <remarks>
         /// Equivalent to <c>FilteredItems.ToList().IndexOf(item)</c> without copying the filtered list, which the row markup would otherwise do once per rendered row.
         /// </remarks>
-        internal int GetFilteredItemIndex(T item)
-        {
-            var filteredItems = FilteredItems;
-            if (filteredItems is IList<T> list)
-            {
-                return list.IndexOf(item);
-            }
-
-            var index = 0;
-            foreach (var candidate in filteredItems)
-            {
-                if (EqualityComparer<T>.Default.Equals(candidate, item))
-                {
-                    return index;
-                }
-
-                index++;
-            }
-
-            return -1;
-        }
+        internal int GetFilteredItemIndex(T item) => FilteredItemList.IndexOf(item);
 
         /// <summary>
         /// Gets whether <see cref="Items"/> contains the specified item.

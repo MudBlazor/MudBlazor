@@ -12,7 +12,7 @@
 <CascadingValue IsFixed="true" Value="this">@Columns</CascadingValue>
 
 <CascadingValue IsFixed="true" Value="this">
-    <div @attributes="UserAttributes" class="@Classname" style="@Stylename">
+    <div @attributes="UserAttributesOrNull" class="@Classname" style="@Stylename">
         @if (Items != null || HasServerData)
         {
             @if (ToolBarContent != null)

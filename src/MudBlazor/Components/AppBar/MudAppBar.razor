@@ -15,14 +15,14 @@ else
 
 @code {
     private RenderFragment Header =>
-        @<header @attributes="@UserAttributes" class="@Classname" style="@Style">
+        @<header @attributes="@UserAttributesOrNull" class="@Classname" style="@Style">
             <MudToolBar Dense="@Dense" Gutters="@Gutters" Class="@ToolBarClassname" WrapContent="@WrapContent">
                 @ChildContent
             </MudToolBar>
         </header>;
 
     private RenderFragment Footer =>
-        @<footer @attributes="@UserAttributes" class="@Classname" style="@Style">
+        @<footer @attributes="@UserAttributesOrNull" class="@Classname" style="@Style">
             <MudToolBar Dense="@Dense" Gutters="@Gutters" Class="@ToolBarClassname" WrapContent="@WrapContent">
                 @ChildContent
             </MudToolBar>

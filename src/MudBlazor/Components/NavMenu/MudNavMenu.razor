@@ -2,7 +2,7 @@
 @inherits MudComponentBase
 
 <nav id="@NavigationContext?.MenuId"
-     @attributes="UserAttributes"
+     @attributes="UserAttributesOrNull"
      class="@Classname"
      style="@Style">
     <CascadingValue Value="@this" IsFixed="true">

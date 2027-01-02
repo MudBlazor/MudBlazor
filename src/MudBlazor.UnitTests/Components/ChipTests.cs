@@ -56,6 +56,40 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task Chip_ReEnabledDuringDisconnect_RestoresKeySubscription()
+        {
+            var disconnect = Context.JSInterop.SetupVoid("mudKeyInterceptor.disconnect", _ => true);
+            var service = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            var chip = Context.Render<MudChip<string>>(p => p.Add(x => x.OnClick, () => { }));
+            service.ObserversCount.Should().Be(1);
+
+            await chip.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, true));
+            service.ObserversCount.Should().Be(0);
+            await chip.SetParametersAndRenderAsync(p => p.Add(x => x.Disabled, false));
+            disconnect.SetVoidResult();
+
+            service.ObserversCount.Should().Be(1);
+        }
+
+        /// <summary>
+        /// A chip removed while its key subscribe is still connecting leaves no subscription behind (#13855).
+        /// </summary>
+        [Test]
+        public async Task Chip_DisposedWhileSubscribing_RemovesKeySubscription()
+        {
+            var connect = Context.JSInterop.SetupVoid("mudKeyInterceptor.connect", _ => true);
+            var keyInterceptorService = Context.AddKeyInterceptorService(Context.JSInterop.JSRuntime);
+            Context.Render<MudChip<string>>(parameters => parameters
+                .Add(p => p.OnClick, () => { }));
+
+            keyInterceptorService.ObserversCount.Should().Be(1);
+            await Context.DisposeComponentsAsync();
+            connect.SetVoidResult();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
         public async Task Chip_KeyInterceptorSubscription_ShouldFollowParameterTransitions()
         {
             var keyInterceptorService = Context.AddKeyInterceptorService();

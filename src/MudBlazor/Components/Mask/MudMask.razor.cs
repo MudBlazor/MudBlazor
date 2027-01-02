@@ -43,9 +43,9 @@ namespace MudBlazor
         protected string Classname =>
             new CssBuilder("mud-input")
                 .AddClass($"mud-input-{Variant.ToStringFast(true)}")
-                .AddClass($"mud-input-{Variant.ToStringFast(true)}-with-label", !string.IsNullOrEmpty(Label))
-                .AddClass($"mud-input-adorned-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
-                .AddClass($"mud-input-margin-{Margin.ToStringFast(true)}", Margin != Margin.None)
+                .AddClass(!string.IsNullOrEmpty(Label), $"mud-input-{Variant.ToStringFast(true)}-with-label")
+                .AddClass(Adornment != Adornment.None, $"mud-input-adorned-{Adornment.ToStringFast(true)}")
+                .AddClass(Margin != Margin.None, $"mud-input-margin-{Margin.ToStringFast(true)}")
                 .AddClass("mud-input-underline", Underline && Variant != Variant.Outlined)
                 .AddClass("mud-shrink", !string.IsNullOrEmpty(ReadText) || Adornment == Adornment.Start || !string.IsNullOrWhiteSpace(Placeholder) || ShrinkLabel)
                 .AddClass("mud-disabled", GetDisabledState())
@@ -58,15 +58,15 @@ namespace MudBlazor
             new CssBuilder("mud-input-slot")
                 .AddClass("mud-input-root")
                 .AddClass($"mud-input-root-{Variant.ToStringFast(true)}")
-                .AddClass($"mud-input-root-adorned-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
-                .AddClass($"mud-input-root-margin-{Margin.ToStringFast(true)}", Margin != Margin.None)
+                .AddClass(Adornment != Adornment.None, $"mud-input-root-adorned-{Adornment.ToStringFast(true)}")
+                .AddClass(Margin != Margin.None, $"mud-input-root-margin-{Margin.ToStringFast(true)}")
                 .AddClass("mud-ltr", GetInputType() == InputType.Email || GetInputType() == InputType.Telephone)
                 .AddClass(Class)
                 .Build();
 
         protected string AdornmentClassname =>
             new CssBuilder()
-                .AddClass($"mud-input-adornment-{Adornment.ToStringFast(true)}", Adornment != Adornment.None)
+                .AddClass(Adornment != Adornment.None, $"mud-input-adornment-{Adornment.ToStringFast(true)}")
                 .AddClass($"mud-text", !string.IsNullOrEmpty(AdornmentText))
                 .AddClass($"mud-input-root-filled-shrink", Variant == Variant.Filled)
                 .Build();
@@ -355,13 +355,6 @@ namespace MudBlazor
         }
 
         protected internal override InputType GetInputType() => InputType;
-
-        private string GetCounterText() => Counter switch
-        {
-            null => string.Empty,
-            0 => string.IsNullOrEmpty(ReadText) ? "0" : $"{ReadText.Length}",
-            _ => (string.IsNullOrEmpty(ReadText) ? "0" : $"{ReadText.Length}") + $" / {Counter}"
-        };
 
         private bool ShowClearButton()
         {

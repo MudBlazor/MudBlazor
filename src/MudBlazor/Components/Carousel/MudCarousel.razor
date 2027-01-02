@@ -4,7 +4,7 @@
 @typeparam TData
 @inject InternalMudLocalizer Localizer
 
-<section @attributes="UserAttributes" aria-roledescription="carousel" class="@Classname" style="@Style">
+<section @attributes="UserAttributesOrNull" aria-roledescription="carousel" class="@Classname" style="@Style">
     <CascadingValue Value="this">
 
         <MudSwipeArea OnSwipeEnd="OnSwipeEnd" Class="mud-carousel-swipe">

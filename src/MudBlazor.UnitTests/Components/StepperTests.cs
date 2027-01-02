@@ -13,6 +13,44 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class StepperTests : BunitTest
     {
+        /// <summary>
+        /// Reset clears progress, preserving errors unless the caller requests their removal.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task Reset_ControlsErrorRetention(bool resetErrors)
+        {
+            var comp = Context.Render<MudStepper>(p => p
+                .AddChildContent<MudStep>(step => step.Add(x => x.Title, "Details"))
+                .AddChildContent<MudStep>(step => step.Add(x => x.Title, "Confirm")));
+            var steps = comp.Instance.Steps;
+            await comp.InvokeAsync(comp.Instance.NextStepAsync);
+            await comp.InvokeAsync(() => steps[1].SetHasErrorAsync(true));
+            steps[0].Completed.Should().BeTrue();
+            steps[1].HasError.Should().BeTrue();
+
+            await comp.InvokeAsync(() => comp.Instance.ResetAsync(resetErrors));
+
+            steps[0].IsActive.Should().BeTrue();
+            steps[0].Completed.Should().BeFalse();
+            steps[1].HasError.Should().Be(!resetErrors);
+        }
+
+        /// <summary>
+        /// Navigation and reset before the first step arrives leave the stepper ready for new content.
+        /// </summary>
+        [Test]
+        public async Task EmptyStepper_InitializesAfterNavigation()
+        {
+            var comp = Context.Render<MudStepper>();
+            await comp.InvokeAsync(comp.Instance.NextStepAsync);
+            await comp.InvokeAsync(() => comp.Instance.ResetAsync());
+            comp.Instance.Steps.Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(p => p.AddChildContent<MudStep>(step => step.Add(x => x.Title, "Details")));
+            comp.Instance.Steps.Single().IsActive.Should().BeTrue();
+        }
+
         [Test]
         public void StepperContent_ShouldDisplayActiveStepContent()
         {

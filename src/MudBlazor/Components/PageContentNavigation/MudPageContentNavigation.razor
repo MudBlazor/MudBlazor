@@ -2,7 +2,7 @@
 @using Microsoft.AspNetCore.Components.Routing
 @inherits MudComponentBase
 
-<div class="@GetPanelClass()" @attributes="UserAttributes">
+<div class="@GetPanelClass()" @attributes="UserAttributesOrNull">
     @if (_sections.Count > 1)
     {
         <MudNavMenu Class="pl-4" aria-label="@ResolvedHeadline()">

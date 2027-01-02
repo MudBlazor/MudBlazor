@@ -13,7 +13,7 @@ public partial class MudFabMenu : MudFab
 {
     private new string Classname => new CssBuilder("mud-fab-menu-container")
         .AddClass("fixed", Fixed)
-        .AddClass($"mud-fab-anchor-{Anchor.ToStringFast(true)}", Fixed)
+        .AddClass(Fixed, $"mud-fab-anchor-{Anchor.ToStringFast(true)}")
         .AddClass($"align-{AlignItems.ToStringFast(true)}")
         .AddClass(Class)
         .Build();
@@ -23,7 +23,7 @@ public partial class MudFabMenu : MudFab
         .AddClass("mud-fab-menu-dampen", DampenItemsBackgroundColor)
         .AddClass($"mud-fab-menu-direction-{Direction.ToStringFast(true)}")
         .AddClass($"align-{AlignItems.ToStringFast(true)}")
-        .AddClass($"mud-fab-menu-{Size.ToString().ToLower()}", !string.IsNullOrEmpty(Label))
+        .AddClass(!string.IsNullOrEmpty(Label), $"mud-fab-menu-{Size.ToString().ToLower()}")
         .AddClass(MenuClass)
         .Build();
 

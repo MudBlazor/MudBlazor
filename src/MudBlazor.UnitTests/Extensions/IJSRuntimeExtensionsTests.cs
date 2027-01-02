@@ -18,6 +18,7 @@ namespace MudBlazor.UnitTests
         {
 #if !DEBUG
             new object[] { new JSException("only testing") },
+            new object[] { new ObjectDisposedException("circuit") },
 #endif
             new object[] { new TaskCanceledException() },
             new object[] { new JSDisconnectedException("only testing") },
@@ -39,6 +40,23 @@ namespace MudBlazor.UnitTests
 
             await act.Should().NotThrowAsync();
             runtimeMock.Verify();
+        }
+
+        /// <summary>
+        /// The overload that forwards a cancellation token also handles an interrupted interop call.
+        /// </summary>
+        [TestCaseSource(nameof(_caughtExceptions))]
+        public async Task InvokeVoidAsyncIgnoreErrors_WithTokenSwallowsExpectedFailures(Exception failure)
+        {
+            using var source = new CancellationTokenSource();
+            var runtime = new Mock<IJSRuntime>(MockBehavior.Strict);
+            runtime.Setup(x => x.InvokeAsync<IJSVoidResult>("close", source.Token, It.IsAny<object[]>()))
+                .Throws(failure)
+                .Verifiable();
+
+            await runtime.Object.InvokeVoidAsyncIgnoreErrors("close", source.Token);
+
+            runtime.Verify();
         }
 
         /// <summary>

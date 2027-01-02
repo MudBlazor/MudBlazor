@@ -10,6 +10,33 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class MessageBoxTests : BunitTest
     {
+        /// <summary>
+        /// Custom action fragments return the same results as the built-in buttons and an explicit close cancels.
+        /// </summary>
+        [TestCase("Save", true)]
+        [TestCase("Discard", false)]
+        [TestCase("Cancel", null)]
+        [TestCase(null, null)]
+        [CancelAfter(5000)]
+        public async Task InlineMessageBox_CustomActionsReturnTheChosenResult(string choice, bool? expected)
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var box = Context.Render<MudMessageBox>(p => p
+                .Add<MudButton>(x => x.YesButton, button => button.AddChildContent("Save"))
+                .Add<MudButton>(x => x.NoButton, button => button.AddChildContent("Discard"))
+                .Add<MudButton>(x => x.CancelButton, button => button.AddChildContent("Cancel")));
+            Task<bool?> result = null!;
+            await box.InvokeAsync(() => { result = box.Instance.ShowAsync(); });
+
+            if (choice is null)
+                await box.InvokeAsync(box.Instance.Close);
+            else
+                await provider.FindAll(".mud-dialog-actions button").Single(b => b.TrimmedText() == choice).ClickAsync();
+
+            (await result.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken)).Should().Be(expected);
+            provider.FindAll(".mud-dialog").Should().BeEmpty();
+        }
+
         [Test, CancelAfter(3000)]
         [TestCase(0, null)]
         [TestCase(1, false)]

@@ -13,6 +13,29 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class CollapseTests : BunitTest
     {
+        /// <summary>
+        /// Each transition completes once even if more transition-end events arrive after it settles.
+        /// </summary>
+        [Test]
+        public async Task Collapse_FinishesEachTransitionOnce()
+        {
+            var completed = 0;
+            var comp = Context.Render<MudCollapse>(p => p.Add(x => x.OnAnimationEnd, () => completed++));
+            Task Finish() => comp.Find(".mud-collapse-container").TriggerEventAsync("ontransitionend", EventArgs.Empty);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Expanded, true));
+            await Finish();
+            await Finish();
+            comp.Find(".mud-collapse-container").ClassList.Should().Contain("mud-collapse-entered");
+            completed.Should().Be(1);
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Expanded, false));
+            await Finish();
+            await Finish();
+            comp.Find(".mud-collapse-container").ClassList.Should().Contain("invisible");
+            completed.Should().Be(2);
+        }
+
         [Test]
         public async Task Collapse_TwoWayBinding_Test1()
         {

@@ -21,6 +21,96 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class TreeViewTests : BunitTest
     {
+        /// <summary>
+        /// Clearing bound values resets checkboxes and backing data even for non-indexed roots and a valueless parent.
+        /// </summary>
+        [TestCase(true)]
+        [TestCase(false)]
+        public async Task VirtualizedQueue_ClearBoundSelection(bool autoSelectParent)
+        {
+            var leaf = new TreeItemData<string> { Value = "File", Text = "File" };
+            var folder = new TreeItemData<string> { Expanded = true, Children = [leaf] };
+            var items = new Queue<ITreeItemData<string>>([folder]);
+            var comp = RenderDataTree(items, SelectionMode.MultiSelection);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoSelectParent, autoSelectParent).Add(x => x.Items, items));
+            await FindTreeItem(comp, "File").QuerySelector("div.mud-treeview-item-checkbox")!.ClickAsync();
+            leaf.Selected.Should().BeTrue();
+            folder.Selected.Should().BeFalse();
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, new[] { "File" }));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedValues, null));
+            leaf.Selected.Should().BeFalse();
+            GetCheckBoxState(comp, "File").Should().Be("mud-checkbox-false");
+        }
+
+        /// <summary>
+        /// Selecting a visible row by parameter reveals the same value in a collapsed branch.
+        /// </summary>
+        [TestCase(SelectionMode.SingleSelection)]
+        [TestCase(SelectionMode.MultiSelection)]
+        public async Task VirtualizedRow_SelectExpandsMatchingBranch(SelectionMode mode)
+        {
+            var visible = new TreeItemData<string> { Value = "report", Text = "Recent report" };
+            var nested = new TreeItemData<string> { Value = "report", Text = "Saved report" };
+            var folder = new TreeItemData<string> { Value = "folder", Text = "Folder", Children = [nested] };
+            var comp = RenderDataTree([visible, folder], mode);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.AutoExpand, true));
+            GetVirtualizedValues(comp).Should().Equal("report", "folder");
+
+            var row = comp.FindComponents<MudTreeViewItem<string>>().Single(x => x.Instance.Value == "report");
+            await row.SetParametersAndRenderAsync(p => p.Add(x => x.Selected, true));
+
+            GetVirtualizedValues(comp).Should().Equal("report", "folder", "report");
+            visible.Selected.Should().BeTrue();
+            nested.Selected.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// A click after an in-place queue replacement must discard the removed item's selection.
+        /// </summary>
+        [Test]
+        public async Task TreeViewVirtualize_ReplacedQueueItem_DropsStaleSelectionOnClick()
+        {
+            var first = new TreeItemData<string> { Value = "First", Text = "First" };
+            var items = new Queue<ITreeItemData<string>>([first, new TreeItemData<string> { Value = "Second", Text = "Second" }]);
+            var comp = RenderDataTree(items, SelectionMode.MultiSelection);
+            await FindTreeItem(comp, "First").QuerySelector("div.mud-treeview-item-checkbox")!.ClickAsync();
+
+            items.Dequeue();
+            items.Enqueue(new TreeItemData<string> { Value = "Third", Text = "Third" });
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, items));
+            GetVirtualizedValues(comp).Should().Equal("Second", "Third");
+            await FindTreeItem(comp, "Third").QuerySelector("div.mud-treeview-item-checkbox")!.ClickAsync();
+
+            items.Enqueue(new TreeItemData<string> { Value = first.Value, Text = first.Text });
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, items));
+            GetCheckBoxState(comp, "First").Should().Be("mud-checkbox-false");
+            GetCheckBoxState(comp, "Third").Should().Be("mud-checkbox-true");
+        }
+
+        /// <summary>
+        /// Updating the row's Selected parameter must keep the backing child and the parent checkbox in sync.
+        /// </summary>
+        [Test]
+        public async Task TreeViewVirtualize_RowSelectionSurvivesParentOptionChange()
+        {
+            var child = new TreeItemData<string> { Value = "Child", Text = "Child" };
+            var folder = new TreeItemData<string> { Value = "Folder", Text = "Folder", Expanded = true, Children = [child] };
+            var comp = RenderDataTree([folder], SelectionMode.MultiSelection);
+            var row = comp.FindComponents<MudTreeViewItem<string>>().Single(x => x.Instance.Value == "Child");
+
+            await row.SetParametersAndRenderAsync(p => p.Add(x => x.Selected, true));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, true));
+            child.Selected.Should().BeTrue();
+            GetCheckBoxState(comp, "Child").Should().Be("mud-checkbox-true");
+            GetCheckBoxState(comp, "Folder").Should().Be("mud-checkbox-null");
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.ReadOnly, false));
+            await row.SetParametersAndRenderAsync(p => p.Add(x => x.Selected, false));
+            child.Selected.Should().BeFalse();
+            GetCheckBoxState(comp, "Folder").Should().Be("mud-checkbox-false");
+        }
+
         private readonly VirtualizeCallbackRuntime _virtualizeCallbacks = new();
 
         /// <summary>

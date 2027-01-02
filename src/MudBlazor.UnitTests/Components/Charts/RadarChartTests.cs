@@ -17,6 +17,28 @@ namespace MudBlazor.UnitTests.Charts;
 [TestFixture]
 public class RadarChartTests : BunitTest
 {
+    /// <summary>
+    /// Removing the last readings clears the radar axes and their formatted labels.
+    /// </summary>
+    [Test]
+    public async Task Radar_ClearsCustomAxisValuesWhenDataEmpties()
+    {
+        var chart = Context.Render<Radar<double>>(p => p
+            .Add(x => x.ChartLabels, ["Mon", "Tue", "Wed"])
+            .Add(x => x.ChartSeries, [new() { Name = "Load", Data = new([10, 20, 30]) }])
+            .Add(x => x.ChartOptions, new RadarChartOptions
+            {
+                ShowAxisValues = true,
+                GridLevels = 3,
+                AggregationOption = AggregationOption.GroupByLabel,
+                AxisToStringFunc = value => $"{value}%"
+            }));
+        chart.FindAll(".mud-chart-axis-value").Select(t => t.TextContent).Should().Contain("30%");
+
+        await chart.SetParametersAndRenderAsync(p => p.Add(x => x.ChartSeries, [new() { Name = "Load", Data = Array.Empty<double>() }]));
+        chart.FindAll(".mud-chart-axis-value, .mud-chart-axis-line").Should().BeEmpty();
+    }
+
     [Test]
     public void RadarChart_BasicRendering_NoData()
     {

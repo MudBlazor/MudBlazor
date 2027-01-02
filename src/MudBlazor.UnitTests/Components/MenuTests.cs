@@ -20,6 +20,38 @@ namespace MudBlazor.UnitTests.Components
     public class MenuTests : BunitTest
     {
         /// <summary>
+        /// Moving back from the second item with ArrowUp activates the first item on Enter.
+        /// </summary>
+        [Test]
+        public async Task ArrowUp_ReturnsToPreviousItem()
+        {
+            var comp = Context.Render<MenuKeydownTest>();
+            await comp.Find(".mud-menu-button-activator").ClickAsync();
+            foreach (var key in new[] { "ArrowDown", "ArrowDown", "ArrowUp", "Enter" })
+            {
+                await comp.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = key });
+            }
+            comp.Instance.LastInvokedIndex.Should().Be(1);
+        }
+
+        /// <summary>
+        /// A disabled menu ignores requests to open until the parent enables it.
+        /// </summary>
+        [Test]
+        public async Task DisabledMenu_IgnoresProgrammaticOpen()
+        {
+            var comp = Context.Render<MenuKeydownTest>(p => p.Add(x => x.DisableMenu, true));
+            var menu = comp.FindComponent<MudMenu>();
+            await menu.InvokeAsync(() => menu.Instance.OpenMenuAsync(EventArgs.Empty));
+            menu.Instance.GetState(x => x.Open).Should().BeFalse();
+            comp.FindAll(".mud-popover-open").Should().BeEmpty();
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.DisableMenu, false));
+            await menu.InvokeAsync(() => menu.Instance.OpenMenuAsync(EventArgs.Empty));
+            comp.FindAll(".mud-popover-open").Should().ContainSingle();
+        }
+
+        /// <summary>
         /// A left-click menu must not register a contextmenu DOM listener, so a right-click cannot cost a round-trip.
         /// </summary>
         [Test]
@@ -941,22 +973,27 @@ namespace MudBlazor.UnitTests.Components
             last.Should().Be(1);
         }
 
+        /// <summary>
+        /// ArrowUp on the activator focuses the last item and Enter invokes that item and closes the menu.
+        /// </summary>
         [Test]
         public async Task Menu_ArrowUp_FocusLastItem()
         {
             var comp = Context.Render<MenuKeydownTest>();
+            await comp.Find(".mud-menu-button-activator").ClickAsync();
+            var last = comp.FindComponents<MudMenuItem>().Single(item => item.Find("p").TextContent.Trim() == "6");
+            const string focus = "Blazor._internal.domWrapper.focus";
+            var before = Context.JSInterop.Invocations[focus].Count;
 
-            await comp.Find(".mud-menu-button-activator").ClickAsync(new MouseEventArgs());
+            await comp.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "ArrowUp" });
 
-            var allFocusableItems = comp.FindAll(".mud-menu-item[tabindex='0']");
+            Context.JSInterop.Invocations[focus].Skip(before).Single().Arguments[0].Should().Be(last.Instance.ElementReference);
+            comp.Instance.LastInvokedIndex.Should().BeNull();
 
-            if (allFocusableItems.Count > 0)
-            {
-                var lastItem = allFocusableItems.Last();
-                await lastItem.ClickAsync(new MouseEventArgs());
-            }
+            await comp.Find("[data-testid='menu-wrapper']").KeyDownAsync(new KeyboardEventArgs { Key = "Enter" });
 
             comp.Instance.LastInvokedIndex.Should().Be(6);
+            comp.FindAll(".mud-popover-open").Should().BeEmpty();
         }
 
         [Test]
@@ -1881,6 +1918,57 @@ namespace MudBlazor.UnitTests.Components
         }
 
         [Test]
+        public async Task Menu_ClosedByParameter_RemovesKeySubscription()
+        {
+            var service = Context.AddKeyInterceptorService();
+            Context.Render<MudPopoverProvider>();
+            var menu = Context.Render<MudMenu>(p => p.Add(x => x.Open, false));
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, true));
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(1));
+
+            await menu.SetParametersAndRenderAsync(p => p.Add(x => x.Open, false));
+
+            await menu.WaitForAssertionAsync(() => service.ObserversCount.Should().Be(0));
+        }
+
+        /// <summary>
+        /// A menu removed while open, for example by navigating away, drops its key subscription so the service no longer holds the menu (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpen_RemovesKeySubscription()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            await comp.Find("button.mud-button-root").ClickAsync();
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-popover-open").Count.Should().Be(1));
+            keyInterceptorService.ObserversCount.Should().Be(1);
+
+            await Context.DisposeComponentsAsync();
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        /// <summary>
+        /// A menu disposed after it starts opening but before it subscribes to keys never subscribes (#13855).
+        /// </summary>
+        [Test]
+        public async Task Menu_DisposedWhileOpening_DoesNotSubscribe()
+        {
+            var keyInterceptorService = Context.AddKeyInterceptorService();
+            var comp = Context.Render<MenuTest1>();
+            var menu = comp.FindComponent<MudMenu>().Instance;
+
+            await comp.InvokeAsync(async () =>
+            {
+                var opening = menu.OpenMenuAsync(EventArgs.Empty);
+                menu.Dispose();
+                await opening;
+            });
+
+            keyInterceptorService.ObserversCount.Should().Be(0);
+        }
+
+        [Test]
         public async Task FocusItemAsync_AfterDispose_DoesNotInvokeFocusInterop()
         {
             // https://github.com/MudBlazor/MudBlazor/issues/12184
@@ -1984,7 +2072,7 @@ namespace MudBlazor.UnitTests.Components
             try
             {
                 await dialogs.WaitForAssertionAsync(() => dialogs.Find(".mud-dialog").Should().NotBeNull());
-                popovers.Find(".mud-popover-open").ClassList.Contains("d-none").Should().Be(autoClose);
+                popovers.Find(".mud-popover-open").ClassList.Contains("mud-menu-action-hidden").Should().Be(autoClose);
                 popovers.Find(".mud-menu-item").TextContent.Should().Contain("Open dialog");
             }
             finally
@@ -2055,7 +2143,7 @@ namespace MudBlazor.UnitTests.Components
             var click = popovers.Find(".mud-menu-item").ClickAsync();
             try
             {
-                await popovers.WaitForAssertionAsync(() => popovers.Find(".mud-popover-open").ClassList.Should().Contain("d-none"));
+                await popovers.WaitForAssertionAsync(() => popovers.Find(".mud-popover-open").ClassList.Should().Contain("mud-menu-action-hidden"));
                 await menu.Find(".mud-menu-button-activator").KeyDownAsync(new KeyboardEventArgs { Key = "Escape" });
                 popovers.Find(".mud-menu-item").TextContent.Should().Contain("Export");
             }
@@ -2066,6 +2154,43 @@ namespace MudBlazor.UnitTests.Components
             }
 
             popovers.FindAll(".mud-popover-open").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Reopening a hidden menu makes its actions available and an earlier action does not close it (#13571).
+        /// </summary>
+        [Test]
+        [CancelAfter(5000)]
+        public async Task MenuItem_PendingAction_CanReopenMenu()
+        {
+            var popovers = Context.Render<MudPopoverProvider>();
+            var pendingAction = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var menu = Context.Render<MudMenu>(parameters => parameters
+                .Add(p => p.Label, "Actions")
+                .Add(p => p.ChildContent, builder =>
+                {
+                    builder.OpenComponent<MudMenuItem>(0);
+                    builder.AddComponentParameter(1, nameof(MudMenuItem.Label), "Export");
+                    builder.AddComponentParameter(2, nameof(MudMenuItem.OnClick), EventCallback.Factory.Create<MouseEventArgs>(this, () => pendingAction.Task));
+                    builder.CloseComponent();
+                }));
+
+            var activator = menu.Find(".mud-menu-button-activator");
+            await activator.ClickAsync();
+            var click = popovers.Find(".mud-menu-item").ClickAsync();
+            try
+            {
+                await popovers.WaitForAssertionAsync(() => activator.GetAttribute("aria-expanded").Should().Be("false"));
+                await activator.ClickAsync();
+                await popovers.WaitForAssertionAsync(() => popovers.Find(".mud-popover-open").ClassList.Should().NotContain("mud-menu-action-hidden"));
+            }
+            finally
+            {
+                pendingAction.TrySetResult();
+                await click.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            }
+
+            activator.GetAttribute("aria-expanded").Should().Be("true");
         }
 
         /// <summary>

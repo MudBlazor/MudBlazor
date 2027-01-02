@@ -22,6 +22,20 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class NumericFieldTests : BunitTest
     {
+        /// <summary>
+        /// The counter tracks the displayed number as the field is populated and cleared.
+        /// </summary>
+        [TestCase(0, "3", "0")]
+        [TestCase(8, "3 / 8", "0 / 8")]
+        public async Task NumericCounter_FollowsDisplayedValue(int limit, string filled, string empty)
+        {
+            var comp = Context.Render<MudNumericField<int?>>(p => p.Add(x => x.Counter, limit));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, 123));
+            comp.FindComponent<MudInputControl>().Instance.CounterText.Should().Be(filled);
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Value, null));
+            comp.FindComponent<MudInputControl>().Instance.CounterText.Should().Be(empty);
+        }
+
         // TestCaseSource does not know about "Nullable<T>" so having values as Nullable<T> does not make sense here
         static object[] TypeCases =
         {

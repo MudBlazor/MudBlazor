@@ -31,6 +31,7 @@
             <div class="mud-picker-time-container">
                 <div class="mud-picker-time-clock">
                     <div tabindex="-1" class="mud-picker-time-clock-mask" @ref="ClockElementReference" @oncontextmenu="SuppressContextMenuHandler" @oncontextmenu:preventDefault>
+                        @* Use plain markup to avoid rendering a component for each number on every drag step. *@
                         <div class="@GetClockPinColor()"></div>
                         <div class="@GetClockPointerColor()" style="height: @GetPointerHeight(); transform: @GetPointerRotation()">
                             <div class="@GetClockPointerThumbColor()"></div>
@@ -43,7 +44,7 @@
                                 {
                                     var _i = i;
                                     var angle = (6 - _i) * 30;
-                                    <MudText Class="@GetNumberColor(_i)" Style="@GetTransform(angle, 109, 0, 5)">@_i</MudText>
+                                    <p class="mud-typography mud-typography-body1 @GetNumberColor(_i)" style="@GetTransform(angle, 109, 0, 5)">@_i</p>
                                 }
                                 for (int i = 1; i <= 12; ++i)
                                 {
@@ -58,14 +59,14 @@
                                 {
                                     var _i = i;
                                     var angle = (6 - _i) * 30;
-                                    <MudText Class="@GetNumberColor((_i + 12) % 24)" Style="@GetTransform(angle, 109, 0, 5)">@(((_i + 12) % 24).ToString("D2"))</MudText>
+                                    <p class="mud-typography mud-typography-body1 @GetNumberColor((_i + 12) % 24)" style="@GetTransform(angle, 109, 0, 5)">@(((_i + 12) % 24).ToString("D2"))</p>
                                 }
                                 @*Hours from 1 to 12*@
                                 for (int i = 1; i <= 12; ++i)
                                 {
                                     var _i = i;
                                     var angle = (6 - _i) * 30;
-                                    <MudText Class="@GetNumberColor(_i)" Typo="Typo.body2" Style="@GetTransform(angle, 74, 0, 40)">@(_i.ToString("D2"))</MudText>
+                                    <p class="mud-typography mud-typography-body2 @GetNumberColor(_i)" style="@GetTransform(angle, 74, 0, 40)">@(_i.ToString("D2"))</p>
                                 }
                                 for (int i = 1; i <= 12; ++i)
                                 {
@@ -83,7 +84,7 @@
                             {
                                 var _i = i;
                                 var angle = (6 - _i) * 30;
-                                <MudText Class="@GetNumberColor(_i * 5)" Style="@GetTransform(angle, 109, 0, 5)">@((_i * 5).ToString("D2"))</MudText>
+                                <p class="mud-typography mud-typography-body1 @GetNumberColor(_i * 5)" style="@GetTransform(angle, 109, 0, 5)">@((_i * 5).ToString("D2"))</p>
                             }
                             @for (int i = 0; i < 60; ++i)
                             {

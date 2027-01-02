@@ -4,7 +4,7 @@
 @inherits MudComponentBase
 @inject InternalMudLocalizer Localizer
 
-<tr class="@Classname" @onclick="@OnRowClick" style="@Style" @attributes="@UserAttributes">
+<tr class="@Classname" @onclick="@OnRowClick" style="@Style" @attributes="@UserAttributesOrNull">
     @if (Context.DisplayApplyButtonAtStart(IgnoreEditable) || Context.DisplayEditButtonAtStart(IgnoreEditable))
     {
         <MudTh />

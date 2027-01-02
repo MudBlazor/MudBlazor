@@ -6,7 +6,7 @@
 
 @if (!IsOverlayChart)
 {
-    <div @attributes="UserAttributes" class="@Classname">
+    <div @attributes="UserAttributesOrNull" class="@Classname">
         <BaseAxisChart T="T"
                        TChartOptions="TimeSeriesChartOptions"
                        AxisChanged="OnAxisChanged"

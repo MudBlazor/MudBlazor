@@ -12,6 +12,22 @@ namespace MudBlazor.UnitTests.Services.Localization;
 [TestFixture(Description = "Similar to InternalMudLocalizerTests but more narrow focusing on IgnoreDefaultEnglish cases.")]
 public class DefaultLocalizationInterceptorTests
 {
+    /// <summary>
+    /// Built-in resources enumerate in English without changing the caller's UI culture.
+    /// </summary>
+    [TestCase(true)]
+    [TestCase(false)]
+    [SetUICulture("fr-FR")]
+    [NonParallelizable]
+    public void EnumeratingBuiltInResources_RestoresUICulture(bool includeParents)
+    {
+        var reader = AbstractLocalizationInterceptor.DefaultLanguageResourceReader(NullLoggerFactory.Instance);
+        var strings = reader.GetAllStrings(includeParents);
+
+        strings.Single(s => s.Name == LanguageResource.MudDataGrid_Clear).Value.Should().Be("Clear");
+        CultureInfo.CurrentUICulture.Name.Should().Be("fr-FR");
+    }
+
     [Test]
     public void NullMudLocalizer_IgnoreDefaultEnglishTrue_ReturnsDefaultEnglish()
     {
