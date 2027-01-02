@@ -1,0 +1,286 @@
+@namespace MudBlazor.UnitTests.TestComponents.Tabs
+
+<MudTabs @ref="Tabs"
+         ActivePanelIndex="_activeIndex"
+         ActivePanelIndexChanged="IndexChangedCallback"
+         SortDirection="_sortDirection"
+         Disabled="_wholeDisabled"
+         EnableDragAndDrop="@(Scenario == ScenarioKind.DragReorder)">
+    @foreach (var name in _names)
+    {
+        <MudTabPanel @key="name" Text="@name" Disabled="@_disabledNames.Contains(name)">
+            @if (name == _childPanel)
+            {
+                <TabsSelectionChild OnInitializedAction="ChildInitialized" OnClickAction="ChildClicked" />
+            }
+            <MudText Class="selection-content">Content of @name</MudText>
+        </MudTabPanel>
+    }
+</MudTabs>
+
+<button class="scenario-action"
+        disabled="@(Scenario == ScenarioKind.ParentAddSelect && _names.Contains("Beta"))"
+        @onclick="RunActionAsync">Run scenario</button>
+<button class="toggle-disabled" @onclick="ToggleWholeDisabled">Toggle control disabled</button>
+
+@code {
+    public enum ScenarioKind
+    {
+        SortInsert,
+        ParentAddSelect,
+        CallbackAdd,
+        AddClear,
+        ChildInitAdd,
+        ReplaceSelect,
+        ReplaceSelectAsync,
+        OneWayAddSelect,
+        DisabledLoad,
+        ChildRemove,
+        ChildAdd,
+        InitialSortDisabled,
+        ReplaceInitialSortDisabled,
+        WholeDisabledAdd,
+        IgnoreDisabledAdd,
+        RemoveFirstSelectLast,
+        RemoveClear,
+        AppendClear,
+        LogCallbackAddSelect,
+        EmptyLoadZero,
+        SelectedRemovalFallback,
+        DragReorder
+    }
+
+    [Parameter]
+    public ScenarioKind Scenario { get; set; }
+
+    public MudTabs? Tabs { get; private set; }
+    public List<int> ReportedIndexes { get; } = [];
+    public int ActiveIndex => _activeIndex;
+    public IReadOnlyList<string> Names => _names;
+    public bool WholeDisabled => _wholeDisabled;
+
+    private readonly List<string> _names = [];
+    private readonly HashSet<string> _disabledNames = [];
+    private SortDirection _sortDirection = SortDirection.Ascending;
+    private int _activeIndex;
+    private bool _wholeDisabled;
+    private bool _noCallback;
+    private bool _callbackOnlyLogs;
+    private bool _parentSelectionMade;
+    private bool _disabledSelectionMade;
+    private string? _childPanel;
+
+    private EventCallback<int> IndexChangedCallback => _noCallback
+        ? default
+        : EventCallback.Factory.Create<int>(this, OnIndexChanged);
+
+    protected override void OnInitialized()
+    {
+        _names.AddRange(["B", "C"]);
+
+        switch (Scenario)
+        {
+            case ScenarioKind.ReplaceSelect:
+            case ScenarioKind.ReplaceSelectAsync:
+                _names.Add("D");
+                break;
+            case ScenarioKind.ChildInitAdd:
+            case ScenarioKind.ChildRemove:
+            case ScenarioKind.ChildAdd:
+                _childPanel = "C";
+                break;
+            case ScenarioKind.DisabledLoad:
+                _names.Clear();
+                _activeIndex = -1;
+                break;
+            case ScenarioKind.EmptyLoadZero:
+                _names.Clear();
+                break;
+            case ScenarioKind.InitialSortDisabled:
+                _names.Clear();
+                _names.AddRange(["A", "C", "B"]);
+                _disabledNames.Add("C");
+                _activeIndex = 1;
+                break;
+            case ScenarioKind.ReplaceInitialSortDisabled:
+                _names.Clear();
+                _names.AddRange(["A", "B", "C"]);
+                _disabledNames.Add("B");
+                _activeIndex = 1;
+                break;
+            case ScenarioKind.WholeDisabledAdd:
+                _wholeDisabled = true;
+                break;
+            case ScenarioKind.IgnoreDisabledAdd:
+                break;
+            case ScenarioKind.RemoveFirstSelectLast:
+                _names.Clear();
+                _names.AddRange(["A", "B", "C"]);
+                break;
+            case ScenarioKind.SelectedRemovalFallback:
+                _names.Clear();
+                _names.AddRange(["A", "B", "C"]);
+                break;
+            case ScenarioKind.OneWayAddSelect:
+                _noCallback = true;
+                break;
+            case ScenarioKind.LogCallbackAddSelect:
+                _callbackOnlyLogs = true;
+                break;
+        }
+    }
+
+    public async Task RunActionAsync()
+    {
+        switch (Scenario)
+        {
+            case ScenarioKind.SortInsert:
+                AddName("A");
+                break;
+            case ScenarioKind.ParentAddSelect:
+                if (!_names.Contains("Beta"))
+                {
+                    AddName("Beta");
+                    _activeIndex = 1;
+                }
+                break;
+            case ScenarioKind.AddClear:
+                if (!_names.Contains("A"))
+                {
+                    AddName("A");
+                    _activeIndex = -1;
+                }
+                else
+                {
+                    AddName("Z");
+                }
+                break;
+            case ScenarioKind.ChildInitAdd:
+            case ScenarioKind.ChildRemove:
+            case ScenarioKind.ChildAdd:
+                if (!_parentSelectionMade)
+                {
+                    _parentSelectionMade = true;
+                    _activeIndex = 1;
+                }
+                break;
+            case ScenarioKind.ReplaceSelect:
+            case ScenarioKind.ReplaceSelectAsync:
+                _names.Remove("B");
+                AddName("A");
+                _activeIndex = 2;
+                if (Scenario == ScenarioKind.ReplaceSelectAsync)
+                {
+                    StateHasChanged();
+                    await Task.Yield();
+                }
+                break;
+            case ScenarioKind.OneWayAddSelect:
+            case ScenarioKind.LogCallbackAddSelect:
+                AddName("Beta");
+                _activeIndex = 1;
+                break;
+            case ScenarioKind.DisabledLoad:
+                AddName("B");
+                AddName("A");
+                _disabledNames.Add("B");
+                break;
+            case ScenarioKind.ReplaceInitialSortDisabled:
+                _names.Remove("B");
+                _names.Remove("C");
+                AddName("X");
+                _activeIndex = 1;
+                break;
+            case ScenarioKind.WholeDisabledAdd:
+                AddName("D");
+                break;
+            case ScenarioKind.IgnoreDisabledAdd:
+                if (!_disabledSelectionMade)
+                {
+                    _disabledSelectionMade = true;
+                    _disabledNames.Add("B");
+                    if (Tabs is not null)
+                    {
+                        await Tabs.ActivatePanelAsync(0, ignoreDisabledState: true);
+                    }
+                }
+                else
+                {
+                    AddName("D");
+                }
+                break;
+            case ScenarioKind.RemoveFirstSelectLast:
+                _names.Remove("A");
+                _activeIndex = 2;
+                break;
+            case ScenarioKind.RemoveClear:
+                _names.Remove("B");
+                _activeIndex = -1;
+                break;
+            case ScenarioKind.AppendClear:
+                AddName("Z");
+                _activeIndex = -1;
+                break;
+            case ScenarioKind.EmptyLoadZero:
+                AddName("B");
+                AddName("A");
+                break;
+            case ScenarioKind.SelectedRemovalFallback:
+                if (!_parentSelectionMade)
+                {
+                    _parentSelectionMade = true;
+                    _activeIndex = 1;
+                }
+                else
+                {
+                    _names.Remove("B");
+                }
+                break;
+        }
+    }
+
+    private void OnIndexChanged(int index)
+    {
+        ReportedIndexes.Add(index);
+        if (_callbackOnlyLogs)
+        {
+            return;
+        }
+
+        _activeIndex = index;
+        if (Scenario == ScenarioKind.CallbackAdd)
+        {
+            AddName("A");
+        }
+    }
+
+    private void ChildInitialized()
+    {
+        if (Scenario == ScenarioKind.ChildInitAdd)
+        {
+            AddName("A");
+        }
+    }
+
+    private void ChildClicked()
+    {
+        if (Scenario == ScenarioKind.ChildRemove)
+        {
+            _names.Remove("B");
+        }
+        else if (Scenario == ScenarioKind.ChildAdd)
+        {
+            AddName("A");
+        }
+    }
+
+    private void AddName(string name)
+    {
+        if (!_names.Contains(name))
+        {
+            _names.Add(name);
+        }
+    }
+
+    private void ToggleWholeDisabled() => _wholeDisabled = !_wholeDisabled;
+}
