@@ -1558,8 +1558,8 @@ namespace MudBlazor
                 {
                     if (MultiSelection)
                     {
-                        var firstNonDisabled = Items.FirstOrDefault(x => !x.Disabled);
-                        await HighlightItemAsync(firstNonDisabled);
+                        var item = Items.FirstOrDefault(x => x.Selected && !x.Disabled) ?? Items.FirstOrDefault(x => !x.Disabled);
+                        await HighlightItemAsync(item);
                     }
                     else
                     {

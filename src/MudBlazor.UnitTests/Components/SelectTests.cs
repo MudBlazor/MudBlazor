@@ -1639,6 +1639,36 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// Opening a multi-select highlights the first enabled option that is selected, or the first enabled option when none is (#4435).
+        /// </summary>
+        [TestCase("Mocha,Latte", "Latte")]
+        [TestCase("Ristretto,Mocha", "Mocha")]
+        [TestCase("Ristretto", "Espresso")]
+        [TestCase("", "Espresso")]
+        public async Task MultiSelect_Open_HighlightsFirstSelectedOption(string selected, string expected)
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, selected.Split(',', StringSplitOptions.RemoveEmptyEntries))
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var value in new[] { "Ristretto", "Espresso", "Latte", "Mocha" })
+                    {
+                        builder.OpenComponent<MudSelectItem<string>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                        builder.AddComponentParameter(2, nameof(MudSelectItem<string>.Disabled), value == "Ristretto");
+                        builder.CloseComponent();
+                    }
+                }));
+
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-selected-item").Should().ContainSingle().Which.TextContent.Trim().Should().Be(expected));
+            select.Find("input").GetAttribute("aria-activedescendant").Should().Be(provider.Find("div.mud-selected-item").Id);
+        }
+
+        /// <summary>
         /// Opening the menu scrolls the initially selected option into view.
         /// </summary>
         [Test]
@@ -2942,9 +2972,13 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task Select_MultiSelect_ShouldKeepSelectionStateIndependentOfActiveDescendant()
         {
+            var keys = Context.AddKeyInterceptorService();
             var comp = Context.Render<MultiSelectTest6>();
+            var select = comp.FindComponent<MudSelect<string>>();
+            await OpenAsync(comp);
+            await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-selected-item").Should().ContainSingle());
 
-            await comp.Find("div.mud-input-control").MouseDownAsync();
+            await PressAsync(select, keys, "ArrowUp");
 
             await comp.WaitForAssertionAsync(() =>
             {
