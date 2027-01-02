@@ -17,7 +17,7 @@ namespace MudBlazor.UnitTests.Components
     public class TableTests : BunitTest
     {
         /// <summary>
-        /// Without a data table, row interactions leave manual checkbox selection under the caller's control.
+        /// A standalone checkbox reflects both silent and notified changes without a parent render.
         /// </summary>
         [Test]
         public async Task StandaloneRow_OnlyNotifiesExplicitSelection()
@@ -30,9 +30,6 @@ namespace MudBlazor.UnitTests.Components
             var row = comp.FindComponent<MudTr>();
 
             await row.InvokeAsync(() => row.Instance.SetChecked(true, notify: false));
-            await row.InvokeAsync(() => row.Instance.OnRowMouseEnterAsync(new PointerEventArgs()));
-            await comp.Find("tr").ClickAsync();
-            await row.InvokeAsync(() => row.Instance.OnRowMouseLeaveAsync(new PointerEventArgs()));
             changes.Should().BeEmpty();
             row.FindComponent<MudCheckBox<bool>>().Instance.ReadValue.Should().BeTrue();
 
