@@ -20,15 +20,18 @@ namespace MudBlazor.Docs.Shared
         {
             if (firstRender)
             {
-                var dark = await _mudThemeProvider.GetSystemDarkModeAsync();
+                if (!OperatingSystem.IsBrowser())
+                {
+                    var dark = await _mudThemeProvider.GetSystemDarkModeAsync();
 
-                LayoutService.UpdateDarkModeState(dark);
+                    LayoutService.UpdateDarkModeState(dark);
 
-                await LayoutService.ApplyUserPreferencesAsync();
+                    await LayoutService.ApplyUserPreferencesAsync();
+
+                    StateHasChanged();
+                }
 
                 await _mudThemeProvider.WatchSystemDarkModeAsync(LayoutService.OnSystemModeChangedAsync);
-
-                StateHasChanged();
             }
 
             await base.OnAfterRenderAsync(firstRender);

@@ -6,6 +6,8 @@
 @using MudBlazor.Docs.Models.Context
 
 @inject HttpClient HttpClient
+@inject PersistentComponentState PageState
+@implements IDisposable
 
 <DocsPage DisplayFooter="true">
     <DocsPageHeader Title="Community Extensions" SubTitle="Third-party components, utilities, and themes created by the community." MetaDescription="Browse third-party MudBlazor components, utilities, and themes created by the Blazor community, grouped by category with GitHub links." />
@@ -52,7 +54,8 @@
 </DocsPage>
 
 @code {
-    private IReadOnlyList<CommunityExtension> _jsonExtensions = [];
+    private CommunityExtension[] _jsonExtensions = [];
+    private PersistingComponentStateSubscription? _subscription;
     private readonly JsonSerializerOptions _jsonSerializerOptions = new()
     {
         TypeInfoResolver = JsonTypeInfoResolver.Combine(CommunityApiJsonSerializerContext.Default)
@@ -61,8 +64,25 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (PageState.TryTakeFromJson<CommunityExtension[]>(nameof(CommunityExtensions), out var persisted) && persisted is not null)
+        {
+            _jsonExtensions = persisted;
+            return;
+        }
+
         var content = await HttpClient.GetFromJsonAsync<IReadOnlyList<CommunityExtension>>(JsonFilePath, _jsonSerializerOptions);
-        _jsonExtensions = content.OrderBy(x => x.Name).ToArray();
-        StateHasChanged();
+        _jsonExtensions = (content ?? []).OrderBy(x => x.Name).ToArray();
+        if (!RendererInfo.IsInteractive && _jsonExtensions.Length > 0)
+        {
+            _subscription = PageState.RegisterOnPersisting(PersistExtensions);
+        }
     }
+
+    private Task PersistExtensions()
+    {
+        PageState.PersistAsJson(nameof(CommunityExtensions), _jsonExtensions);
+        return Task.CompletedTask;
+    }
+
+    public void Dispose() => _subscription?.Dispose();
 }

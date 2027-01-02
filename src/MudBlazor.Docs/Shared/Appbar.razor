@@ -3,7 +3,7 @@
 <MudHotkey Key="JsKey.KeyK" KeyModifiers="CtrlKeyModifiers" OnHotkeyPressed="HandleSearchHotkeyAsync" />
 
 <div class="d-flex align-center flex-grow-1 d-md-none">
-    <MudIconButton OnClick="DrawerToggleCallback" Icon="@Icons.Material.Rounded.Notes" Color="Color.Inherit" Edge="Edge.Start" aria-label="Toggle drawer" />
+    <MudIconButton Disabled="@(!RendererInfo.IsInteractive)" OnClick="DrawerToggleCallback" Icon="@Icons.Material.Rounded.Notes" Color="Color.Inherit" Edge="Edge.Start" aria-label="Toggle drawer" />
     <MudSpacer />
     <NavLink ActiveClass="d-flex align-center" href="/">
         <MudBlazorLogo Class="docs-mudblazor-logo" />
@@ -11,7 +11,7 @@
     </NavLink>
     <MudSpacer />
     <MudTooltip Text="Search (Ctrl+K)">
-        <MudIconButton Icon="@Icons.Material.Rounded.Search" Color="Color.Inherit" Edge="Edge.End" OnClick="@(() => OpenSearchDialog())" aria-label="Open search dialog" aria-keyshortcuts="Control+K" />
+        <MudIconButton Disabled="@(!RendererInfo.IsInteractive)" Icon="@Icons.Material.Rounded.Search" Color="Color.Inherit" Edge="Edge.End" OnClick="@(() => OpenSearchDialog())" aria-label="Open search dialog" aria-keyshortcuts="Control+K" />
     </MudTooltip>
 </div>
 <div class="d-none d-md-flex align-center flex-grow-1">
@@ -22,7 +22,7 @@
     <MudButton Href="/getting-started/installation" Color="Color.Inherit" Variant="Variant.Text" Class="@GetActiveClass(DocsBasePage.GettingStarted)">Get Started</MudButton>
     <MudButton Href="/docs/overview" Color="Color.Inherit" Variant="Variant.Text" Class="@GetActiveClass(DocsBasePage.Docs)">Docs</MudButton>
     <MudButton Href="/mud/project/team" Color="Color.Inherit" Variant="Variant.Text" Class="@GetActiveClass(DocsBasePage.DiscoverMore)">Learn More</MudButton>
-    <MudMenu Color="Color.Inherit" Variant="Variant.Text" Class="mx-1 px-3" PopoverClass="docs-layout-menu-shadow" ListClass="d-flex px-4 pb-2 docs-appbar-special-menu" LockScroll="true" Label="Projects" EndIcon="@Icons.Material.Filled.KeyboardArrowDown" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
+    <MudMenu Disabled="@(!RendererInfo.IsInteractive)" Color="Color.Inherit" Variant="Variant.Text" Class="mx-1 px-3" PopoverClass="docs-layout-menu-shadow" ListClass="d-flex px-4 pb-2 docs-appbar-special-menu" LockScroll="true" Label="Projects" EndIcon="@Icons.Material.Filled.KeyboardArrowDown" AnchorOrigin="Origin.BottomCenter" TransformOrigin="Origin.TopCenter">
         <MudList T="string">
             <MudListItem Href="/mud/introduction">
                 <div class="d-flex">
@@ -74,7 +74,8 @@
     @if (DisplaySearchBar)
     {
         <MudAutocomplete @ref="_searchBarAutocomplete" T="ApiLinkServiceEntry" Class="docs-search-bar mx-4"
-                         AutoFocus="false" OpenOnFocus="true" Placeholder="Search (Ctrl+K)" Variant="Variant.Outlined" MaxHeight="480"
+                         Disabled="@(!RendererInfo.IsInteractive)"
+                         AutoFocus="false" OpenOnFocus="true" Placeholder="@(RendererInfo.IsInteractive ? "Search (Ctrl+K)" : "Loading search...")" Variant="Variant.Outlined" MaxHeight="480"
                          SearchFunc="async (text, token) => await Search(text, token)" DebounceInterval="0"
                          ValueChanged="OnSearchResult" Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Filled.Search" AdornmentAriaLabel="Search adornment"
                          aria-keyshortcuts="Control+K">
@@ -87,7 +88,7 @@
     else
     {
         <MudTooltip Text="Search (Ctrl+K)">
-            <MudIconButton Icon="@Icons.Material.Rounded.Search" Color="Color.Inherit" OnClick="@(() => OpenSearchDialog())" aria-label="Open search dialog" aria-keyshortcuts="Control+K" />
+            <MudIconButton Disabled="@(!RendererInfo.IsInteractive)" Icon="@Icons.Material.Rounded.Search" Color="Color.Inherit" OnClick="@(() => OpenSearchDialog())" aria-label="Open search dialog" aria-keyshortcuts="Control+K" />
         </MudTooltip>
     }
     <AppbarButtons />

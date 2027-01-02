@@ -5,6 +5,7 @@
 using System.Net;
 using AwesomeAssertions;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -22,6 +23,26 @@ public sealed class ReleasesTests : BunitTest
     private const string ReleasesUrl = "https://api.github.com/repos/MudBlazor/MudBlazor/releases?per_page=10&page=";
     private const string LoadButton = ".docs-page-content button[aria-disabled]";
     private const string Focus = "mudBlazorDocs.focusRelease";
+
+    [TestCase(false, false)]
+    [TestCase(false, true)]
+    [TestCase(true, false)]
+    [TestCase(true, true)]
+    public void Pager_IsDisabledUntilInteractive(bool isInteractive, bool failed)
+    {
+        using var http = new MockHttpMessageHandler();
+        http.Expect(ReleasesUrl + "1").Respond(_ => new HttpResponseMessage(failed ? HttpStatusCode.Forbidden : HttpStatusCode.OK)
+        {
+            Headers = { { "Link", "<https://example.org/next>; rel=\"next\"" } },
+            Content = new StringContent("""[{"id":1,"tag_name":"v1"}]""")
+        });
+
+        var comp = RenderReleases(http, isInteractive);
+        comp.WaitForAssertion(() => comp.Find(LoadButton).TextContent.Trim().Should().Be(failed ? "Try again" : "Show more releases"));
+        var pager = comp.Find(LoadButton);
+        pager.HasAttribute("disabled").Should().Be(!isInteractive);
+        pager.GetAttribute("aria-disabled").Should().Be(isInteractive ? "false" : "true");
+    }
 
     [Test]
     public async Task ShowMore_PreservesCardsAndRetriesFailedPageWithoutDuplicates()
@@ -111,7 +132,7 @@ public sealed class ReleasesTests : BunitTest
         http.VerifyNoOutstandingExpectation();
     }
 
-    private IRenderedComponent<Releases> RenderReleases(MockHttpMessageHandler http)
+    private IRenderedComponent<Releases> RenderReleases(MockHttpMessageHandler http, bool isInteractive = true)
     {
         var menuService = new MenuService();
         Context.Services.AddSingleton<IMenuService>(menuService);
@@ -120,7 +141,9 @@ public sealed class ReleasesTests : BunitTest
         Context.Services.AddSingleton<IDocsNavigationService>(new Mock<IDocsNavigationService>().Object);
         Context.Services.AddSingleton<IDocsJsApiService, MockDocsJsApiService>();
         Context.Services.AddSingleton<IAdBlockDetectionService, MockAdBlockDetectionService>();
+        Context.AddBunitPersistentComponentState();
         Context.Services.AddSingleton(_ => new GitHubApiClient(http.ToHttpClient()));
+        Context.SetRendererInfo(new RendererInfo(isInteractive ? "WebAssembly" : "Static", isInteractive));
         return Context.Render<Releases>();
     }
 }

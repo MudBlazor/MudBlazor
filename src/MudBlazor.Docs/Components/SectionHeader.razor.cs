@@ -53,7 +53,13 @@ public partial class SectionHeader
             return;
         }
 
-        var parentTitle = DocsPage.GetParentTitle(Section) ?? string.Empty;
+        // Nested anchors need the parent title before the first render completes.
+        if (Section != null)
+        {
+            Section.HeaderTitle = Title;
+        }
+
+        var parentTitle = Section?.ParentSection?.HeaderTitle ?? string.Empty;
         if (string.IsNullOrEmpty(parentTitle) == false)
         {
             parentTitle += '-';

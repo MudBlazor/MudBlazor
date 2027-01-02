@@ -1,4 +1,22 @@
 
+@font-face {
+  font-family: 'Roboto Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Liberation Sans'), local('DejaVu Sans');
+  ascent-override: 93%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 100.5%;
+}
+
+@font-face {
+  font-family: 'Public Sans Fallback';
+  src: local('Arial'), local('Helvetica Neue'), local('Helvetica'), local('Liberation Sans'), local('DejaVu Sans');
+  ascent-override: 95%;
+  descent-override: 25%;
+  line-gap-override: 0%;
+  size-adjust: 102%;
+}
+
 .docs-line-height-normal {
   line-height: normal;
 }
@@ -171,4 +189,39 @@
 ol,
 ul {
   list-style: none;
+}
+
+.docs-boot-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: calc(var(--mud-zindex-appbar) + 3);
+  background-color: var(--mud-palette-primary-hover);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.docs-boot-progress-bar {
+  height: 100%;
+  width: max(var(--blazor-load-percentage, 0%), 12%);
+  background: linear-gradient(90deg, var(--mud-palette-primary) 0%, var(--mud-palette-primary-lighten) 50%, var(--mud-palette-primary) 100%);
+  background-size: 200% 100%;
+  transition: width 0.2s ease-out;
+  animation: docs-boot-shimmer 1.4s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes docs-boot-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }

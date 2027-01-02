@@ -1,19 +1,12 @@
-﻿using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.RazorPages;
+﻿using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.OutputCaching;
 
 namespace MudBlazor.Docs.WasmHost.Pages;
 
+[OutputCache(PolicyName = "Docs")]
 public class HostModel : PageModel
 {
-    public bool PreRender { get; set; }
-
-    public IActionResult OnGet()
+    public void OnGet()
     {
-        if (Request.Headers.ContainsKey("UsePrerender"))
-        {
-            PreRender = true;
-        }
-
-        return Page();
     }
 }

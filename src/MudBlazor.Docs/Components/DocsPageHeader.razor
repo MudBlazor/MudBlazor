@@ -1,6 +1,10 @@
 ﻿@*html head (for server prerendering)*@
 <PageTitle>@(GetTitle())</PageTitle>
 <HeadContent>
+    @if (NoIndex)
+    {
+        <meta name="robots" content="noindex" />
+    }
     <meta Name="keywords" Content="@GetKeywords()" />
     <meta Property="og:title" Content="@GetTitle()" />
     <meta Name="twitter:title" Content="@GetTitle()" />

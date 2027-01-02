@@ -106,6 +106,7 @@ namespace MudBlazor.Docs.Components
 
             if (firstRender)
             {
+                (RenderQueue as RenderQueueService)?.CompleteInitialHydration();
                 _renderAds = true;
                 StateHasChanged();
 
@@ -119,23 +120,6 @@ namespace MudBlazor.Docs.Components
                     StateHasChanged();
                 }
             }
-        }
-
-        public string GetParentTitle(DocsPageSection section)
-        {
-            if (section == null)
-            {
-                return string.Empty;
-            }
-
-            if (section.ParentSection == null || _sectionMapper.ContainsKey(section.ParentSection) == false)
-            {
-                return string.Empty;
-            }
-
-            var item = _sectionMapper[section.ParentSection];
-
-            return item.Title;
         }
 
         internal async Task AddSectionAsync(DocsSectionLink sectionLinkInfo, DocsPageSection section)

@@ -37,6 +37,7 @@
         {
             <div class="docs-content-api-table-toolbar-container">
                 <MudTextField T="string"
+                              Disabled="@(!RendererInfo.IsInteractive)"
                               Value="@Keyword"
                               ValueChanged="OnKeywordChangedAsync"
                               DebounceInterval="300"
@@ -49,6 +50,7 @@
                     {
                         @* There are protected members.  Show a "Show Protected" switch *@
                         <MudSwitch T="bool"
+                                   Disabled="@(!RendererInfo.IsInteractive)"
                                    Value="@ShowProtected"
                                    ValueChanged="OnShowProtectedChangedAsync"
                                    Size="Size.Small"
@@ -56,6 +58,7 @@
                     }
 
                     <MudToggleGroup Class="docs-content-api-grouping"
+                                    Disabled="@(!RendererInfo.IsInteractive)"
                                     T="ApiMemberGrouping"
                                     Value="Grouping"
                                     ValueChanged="OnGroupingChangedAsync"

@@ -32,29 +32,52 @@ namespace MudBlazor.Docs.Services
             };
         }
 
-        public async Task<GithubContributors[]> GetContributorsAsync()
+        // Keep the last successful response if GitHub temporarily throttles the docs host.
+        private volatile GithubContributors[] _lastContributors = [];
+
+        // Don't block the initial HTML response on GitHub. Hydration retries missing data.
+        private static CancellationTokenSource? PrerenderTimeout(bool interactive, CancellationToken cancellationToken = default)
+        {
+            if (interactive)
+            {
+                return null;
+            }
+
+            var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(3));
+            return cts;
+        }
+
+        public async Task<GithubContributors[]> GetContributorsAsync(bool interactive)
         {
             try
             {
-                var result = await _http.GetFromJsonAsync<GithubContributors[]>("repos/MudBlazor/MudBlazor/contributors?per_page=100", _jsonSerializerOptions);
-                return result ?? Array.Empty<GithubContributors>();
+                using var timeout = PrerenderTimeout(interactive);
+                var result = await _http.GetFromJsonAsync<GithubContributors[]>("repos/MudBlazor/MudBlazor/contributors?per_page=100", _jsonSerializerOptions, timeout?.Token ?? default);
+                if (result is { Length: > 0 })
+                {
+                    _lastContributors = result;
+                }
             }
             catch (Exception e)
             {
                 Console.WriteLine(e.Message);
-                return Array.Empty<GithubContributors>();
             }
+
+            return _lastContributors;
         }
 
-        internal async Task<(GitHubReleases[] Releases, bool HasMore)> GetReleasesAsync(int page, CancellationToken cancellationToken)
+        internal async Task<(GitHubReleases[] Releases, bool HasMore)> GetReleasesAsync(int page, CancellationToken cancellationToken, bool interactive = true)
         {
+            using var timeout = PrerenderTimeout(interactive, cancellationToken);
+            var token = timeout?.Token ?? cancellationToken;
             using var request = new HttpRequestMessage(HttpMethod.Get, $"repos/MudBlazor/MudBlazor/releases?per_page=10&page={page}");
             request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github.html+json"));
 
-            using var response = await _http.SendAsync(request, cancellationToken);
+            using var response = await _http.SendAsync(request, token);
             response.EnsureSuccessStatusCode();
 
-            var releases = await response.Content.ReadFromJsonAsync<GitHubReleases[]>(_jsonSerializerOptions, cancellationToken)
+            var releases = await response.Content.ReadFromJsonAsync<GitHubReleases[]>(_jsonSerializerOptions, token)
                 ?? throw new JsonException("Missing GitHub releases.");
             var hasMore = response.Headers.TryGetValues("Link", out var links)
                 && links.Any(link => link.Contains("rel=\"next\"", StringComparison.OrdinalIgnoreCase));

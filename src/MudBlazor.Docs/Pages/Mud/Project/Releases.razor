@@ -5,6 +5,7 @@
 
 @inject IJSRuntime JsRuntime
 @inject GitHubApiClient _gitHubApiClient
+@inject PersistentComponentState PageState
 
 <DocsPage DisplayFooter="true">
     <DocsPageHeader Title="Releases" SubTitle="Version history and changelogs." MetaDescription="Browse MudBlazor releases by version and date, with changes, bug fixes, and links to GitHub pull requests." />
@@ -97,7 +98,8 @@
                                Color="Color.Primary"
                                StartIcon="@Icons.Material.Rounded.ExpandMore"
                                OnClick="LoadPageAsync"
-                               aria-disabled="@(_loading ? "true" : "false")"
+                               Disabled="@(!RendererInfo.IsInteractive)"
+                               aria-disabled="@(!RendererInfo.IsInteractive || _loading ? "true" : "false")"
                                Class="docs-no-text-transform">
                         @(_loading ? "Loading releases…" : _failed ? "Try again" : "Show more releases")
                     </MudButton>
@@ -109,8 +111,11 @@
 
 @code {
 #nullable enable
+    private sealed record PersistedReleasesPage(GitHubReleases[] Releases, bool HasMore);
+
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<ReleaseCard> _cards = [];
+    private PersistingComponentStateSubscription? _subscription;
     private int _nextPage = 1;
     private bool _hasMore = true;
     private bool _loading;
@@ -119,7 +124,26 @@
     private bool _pagerFocused;
     private ReleaseCard? _focusTarget;
 
-    protected override Task OnInitializedAsync() => LoadPageAsync();
+    protected override Task OnInitializedAsync()
+    {
+        if (PageState.TryTakeFromJson<PersistedReleasesPage>(nameof(Releases), out var persisted)
+            && persisted is { Releases.Length: > 0 })
+        {
+            foreach (var release in persisted.Releases)
+            {
+                if (!release.Draft && !_cards.Exists(card => card.Release.Id == release.Id))
+                {
+                    _cards.Add(new ReleaseCard(release));
+                }
+            }
+
+            _hasMore = persisted.HasMore;
+            _nextPage = 2;
+            return Task.CompletedTask;
+        }
+
+        return LoadPageAsync();
+    }
 
     private async Task LoadPageAsync()
     {
@@ -131,7 +155,7 @@
         _loading = true;
         try
         {
-            var (releases, hasMore) = await _gitHubApiClient.GetReleasesAsync(_nextPage, _lifetime.Token);
+            var (releases, hasMore) = await _gitHubApiClient.GetReleasesAsync(_nextPage, _lifetime.Token, RendererInfo.IsInteractive);
             var firstNew = _cards.Count;
             foreach (var release in releases)
             {
@@ -150,6 +174,11 @@
             _failed = false;
             _hasMore = hasMore;
             _nextPage++;
+
+            if (!RendererInfo.IsInteractive && _nextPage == 2 && _cards.Count > 0)
+            {
+                _subscription ??= PageState.RegisterOnPersisting(PersistReleases);
+            }
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or OperationCanceledException)
         {
@@ -159,6 +188,12 @@
         {
             _loading = false;
         }
+    }
+
+    private Task PersistReleases()
+    {
+        PageState.PersistAsJson(nameof(Releases), new PersistedReleasesPage(_cards.Select(card => card.Release).ToArray(), _hasMore));
+        return Task.CompletedTask;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -185,6 +220,7 @@
 
     public void Dispose()
     {
+        _subscription?.Dispose();
         _lifetime.Cancel();
         _lifetime.Dispose();
     }

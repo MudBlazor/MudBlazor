@@ -155,7 +155,7 @@ class MudBlazorDocs {
 window.mudBlazorDocs = new MudBlazorDocs();
 
 // Updates the background colour of the loading screen.
-function setThemeForLoader(loadingScreen, observer) {
+function setThemeForLoader(loadingScreen) {
     let darkLightThemeValue;
     try {
         darkLightThemeValue = JSON.parse(window.mudBlazorDocs.getStorageItem('userPreferences') || '{}').DarkLightTheme;
@@ -170,29 +170,18 @@ function setThemeForLoader(loadingScreen, observer) {
         // Set background-color for light theme
         loadingScreen.style.backgroundColor = '#ffffff';
     }
-
-    observer.disconnect();
 }
 
-// Observes for DOM changes to detect the loading-screen element.
-const loadingScreenObserver = new MutationObserver((mutationsList, observer) => {
-    for (let mutation of mutationsList) {
-        if (mutation.type === 'childList') {
-            let loadingScreen = document.getElementById('loading-screen');
+const loadingScreen = document.getElementById('loading-screen');
+if (loadingScreen) {
+    setThemeForLoader(loadingScreen);
+}
 
-            if (loadingScreen) {
-                setThemeForLoader(loadingScreen, observer);
-                break;
-            }
-        }
-    }
-});
+// Standalone WebAssembly index.html mounts into #app; hosted prerendered pages supply component markers instead.
+function hasStandaloneDocsRoot() {
+    return document.getElementById('app') !== null;
+}
 
-// Start observing the document body for changes in the DOM.
-loadingScreenObserver.observe(document.body, { childList: true, subtree: true });
-
-// Return prerender status
-// For users we serve the wasm app without prerendering for bots we serve a prerendered wasm app
-function getPreRender() {
-    return document.documentElement.dataset.prerender;
+function hasScrolledDocsPage() {
+    return window.scrollY > 0;
 }

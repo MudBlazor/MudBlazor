@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MudBlazor.Docs.Services;
 using MudBlazor.Docs.Services.Notifications;
 using MudBlazor.Docs.Services.UserPreferences;
@@ -43,6 +44,7 @@ namespace MudBlazor.Docs.Extensions
             services.AddScoped<INotificationService, InMemoryNotificationService>();
             services.AddSingleton<IPeriodicTableService, PeriodicTableService>();
             services.AddSingleton<IRenderQueueService, RenderQueueService>();
+            services.TryAddScoped<IDocsNotFoundNotifier, NoOpDocsNotFoundNotifier>();
             services.AddScoped<LayoutService>();
             services.AddScoped<ICookieConsentService, CookieConsentService>();
             services.AddScoped<IGoogleAnalyticsService, GoogleAnalyticsService>();
