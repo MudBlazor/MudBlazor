@@ -124,7 +124,7 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.Items, items)
                 .Add(x => x.SelectedItem, "B"));
             await grid.SetParametersAndRenderAsync(p => p.Add(x => x.Items, new[] { "B", "C" }));
-            await grid.InvokeAsync(() => items.Clear());
+            await grid.InvokeAsync(() => items.Remove("B"));
 
             grid.Instance.Selection.Should().Equal("B");
             grid.Instance.FilteredItems.Should().Equal("B", "C");
