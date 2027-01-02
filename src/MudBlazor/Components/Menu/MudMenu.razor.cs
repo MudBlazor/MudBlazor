@@ -30,17 +30,23 @@ namespace MudBlazor
         private CancellationTokenSource? _leaveCts;
         private int _focusedIndex = -1;
         private bool _disposed;
+        private object? _pendingItemAction;
+        private List<string>? _pendingItemWrapperIds;
         private bool _keyInterceptorSubscribed;
         private MudButton? _buttonActivator;
         private MudMenuItem? _menuItemActivator;
         private MudIconButton? _iconButtonActivator;
         private ElementReference _menuWrapperRef;
+        private ElementReference _customActivatorRef;
         private readonly List<object> _menuItems = [];
         private readonly HashSet<object> _registeredItems = [];
         private readonly string _elementId = Identifier.Create("menu");
         private readonly string _listId = Identifier.Create("menu-list");
         private DateTimeOffset _lastKeyboardActivation = DateTimeOffset.MinValue;
         private readonly MenuContext _menuContext;
+
+        [Inject]
+        private IJSRuntime JsRuntime { get; set; } = null!;
 
         [Inject]
         private IKeyInterceptorService KeyInterceptorService { get; set; } = null!;
@@ -78,7 +84,11 @@ namespace MudBlazor
                 .AddClass(PopoverClass)
                 .AddClass("mud-popover-nested", ParentMenu is not null)
                 .AddClass("mud-popover-position-override", PositionAtCursor)
+                .AddClass("mud-menu-action-hidden", IsItemClickPending)
                 .Build();
+
+        private bool IsItemClickPending => _pendingItemAction is not null || ParentMenu?.IsItemClickPending == true;
+        private bool IsExpanded => _openState.Value && !IsItemClickPending;
 
         /// <summary>
         /// The CSS class for the list containing menu items.
@@ -572,23 +582,101 @@ namespace MudBlazor
         /// </remarks>
         public async Task CloseAllMenusAsync()
         {
-            // Traverse up the menu hierarchy to find the top-most parent.
-            var top = this;
-            while (true)
-            {
-                if (top.ParentMenu is null)
-                {
-                    break;
-                }
-
-                top = top.ParentMenu;
-            }
+            var top = GetRootMenu();
 
             // Close the top-most menu, which will cascade down to close all its children.
             await top.CloseMenuAsync();
 
             // Return focus to the menu
             await top.FocusActivatorAsync();
+        }
+
+        internal MudMenu GetRootMenu() => ParentMenu?.GetRootMenu() ?? this;
+
+        internal object? BeginItemClick()
+        {
+            if (_pendingItemAction is not null)
+                return null;
+
+            _pendingItemAction = new object();
+            return _pendingItemAction;
+        }
+
+        internal async ValueTask HideItemClickPopoversAsync(object action, bool fromKeyboard)
+        {
+            if (fromKeyboard)
+            {
+                // Moving focus during Enter can send the activator a synthetic click from the same key.
+                _lastKeyboardActivation = TimeProvider.GetUtcNow();
+                await FocusActivatorAsync();
+            }
+
+            if (_pendingItemAction != action || _disposed)
+                return;
+
+            RenderItemClickVisibility();
+            var wrapperIds = new List<string>();
+            CollectOpenMenuIds(wrapperIds);
+
+            _pendingItemWrapperIds = wrapperIds;
+            // Apply visibility before the callback can call window.print().
+            // In WebAssembly, synchronous interop keeps the pointer's browser activation.
+            await SetMenuActionHiddenAsync(wrapperIds, true);
+        }
+
+        private async ValueTask SetMenuActionHiddenAsync(List<string> wrapperIds, bool hidden)
+        {
+            try
+            {
+                if (JsRuntime is IJSInProcessRuntime inProcess)
+                    inProcess.InvokeVoid("mudPopover.setMenuActionHidden", wrapperIds, hidden);
+                else
+                    await JsRuntime.InvokeVoidAsync("mudPopover.setMenuActionHidden", wrapperIds, hidden);
+            }
+            catch (JSException)
+            {
+                // Rendering still updates the menu when the browser interop is unavailable.
+            }
+        }
+
+        private void CollectOpenMenuIds(List<string> ids)
+        {
+            if (!_openState.Value)
+                return;
+
+            ids.Add(_elementId);
+            foreach (var child in _subMenus)
+                child.CollectOpenMenuIds(ids);
+        }
+
+        internal async Task CompleteItemClickAsync(object action)
+        {
+            if (_pendingItemAction == action && !_disposed)
+                await CloseAllMenusAsync();
+        }
+
+        internal async Task EndItemClickAsync(object action)
+        {
+            if (_pendingItemAction != action)
+                return;
+
+            var wrapperIds = _pendingItemWrapperIds;
+            _pendingItemWrapperIds = null;
+            _pendingItemAction = null;
+            if (!_disposed && _openState.Value)
+                RenderItemClickVisibility();
+
+            if (wrapperIds is not null && !_disposed)
+                await SetMenuActionHiddenAsync(wrapperIds, false);
+        }
+
+        private void RenderItemClickVisibility()
+        {
+            CancelPendingActions();
+            foreach (var child in _subMenus.Where(menu => menu._openState.Value).ToArray())
+                child.RenderItemClickVisibility();
+
+            StateHasChanged();
         }
 
         /// <summary>
@@ -689,7 +777,7 @@ namespace MudBlazor
                 // Determine if the click matches the expected activation event.
                 // This indicates it's a synthetic click following Enter/Space
                 var timeSinceKeyboard = TimeProvider.GetUtcNow() - _lastKeyboardActivation;
-                if (timeSinceKeyboard.TotalMilliseconds < 50)
+                if (mouseEventArgs.Detail == 0 && timeSinceKeyboard.TotalMilliseconds < 50)
                 {
                     return Task.CompletedTask;
                 }
@@ -702,6 +790,12 @@ namespace MudBlazor
                 {
                     return Task.CompletedTask;
                 }
+            }
+
+            if (_pendingItemAction is { } action)
+            {
+                _focusedIndex = -1;
+                return EndItemClickAsync(action);
             }
 
             // Toggle the menu's state; close if open, open if closed.
@@ -747,7 +841,7 @@ namespace MudBlazor
             // Prevent conflicting actions.
             CancelPendingActions();
 
-            if (!IsHoverable(args))
+            if (IsItemClickPending || !IsHoverable(args))
             {
                 return;
             }
@@ -787,7 +881,7 @@ namespace MudBlazor
             CancelPendingActions();
 
             // Only close if the menu is transient (e.g. hover-activated) and is hoverable.
-            if (!_isTransient || !IsHoverable(args))
+            if (IsItemClickPending || !_isTransient || !IsHoverable(args))
             {
                 return;
             }
@@ -895,6 +989,9 @@ namespace MudBlazor
         /// </summary>
         private async Task HandleKeyDownAsync(KeyboardEventArgs e)
         {
+            if (IsItemClickPending)
+                return;
+
             if (e.Key == "ArrowDown" || e.Key == "ArrowUp" || e.Key == "ArrowRight" || e.Key == "ArrowLeft")
             {
                 await HandleNavigationKeyAsync(e);
@@ -1030,7 +1127,7 @@ namespace MudBlazor
                         }
                         else
                         {
-                            await menuItem.OnClickHandlerAsync(new MouseEventArgs());
+                            await menuItem.OnKeyboardActivationAsync();
                             _lastInteractionWasKeyboard = false;
                         }
                         break;
@@ -1088,7 +1185,7 @@ namespace MudBlazor
             if (_disposed)
                 return;
 
-            if (_openState.Value && _focusedIndex == -1)
+            if (IsExpanded && _focusedIndex == -1)
             {
                 // Focus the container first. This makes the menu "listen" for keys.
                 // The element can be detached between this render and the focus interop call
@@ -1206,6 +1303,10 @@ namespace MudBlazor
                     {
                         await _iconButtonActivator.FocusAsync();
                     }
+                    else if (_customActivatorRef.Context is not null)
+                    {
+                        await _customActivatorRef.FocusAsync();
+                    }
                 }
                 else
                 {
@@ -1235,6 +1336,10 @@ namespace MudBlazor
         /// <param name="e"></param>
         private Task TrackKeyboardInteraction(KeyboardEventArgs e)
         {
+            // Escape would unmount the hidden item before its action completes.
+            if (IsItemClickPending)
+                return Task.CompletedTask;
+
             switch (e.Key)
             {
                 // The activator sits outside the popover, so its keys never reach HandleKeyDownAsync.

@@ -158,6 +158,7 @@ exports[`window API surface is unchanged 1`] = `
     "scheduleUpdateAll": "function(0)",
     "scheduleUpdateByClassSelector": "function(1)",
     "scrollSubscriptions": "[object Map]",
+    "setMenuActionHidden": "function(2)",
     "startTracking": "function(1)",
     "startTrackingAll": "function(0)",
     "unregisterResizeElement": "function(2)",
