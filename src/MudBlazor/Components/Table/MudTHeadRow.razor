@@ -18,7 +18,7 @@
             }
             @if (Checkable)
             {
-                <MudCheckBox @bind-Value="Checked" ReadOnly="!SelectionChangeable" Disabled="!SelectionChangeable" Class="mud-table-cell-checkbox" AriaLabel="@Localizer[LanguageResource.MudTable_SelectAllRows]" />
+                <MudCheckBox @bind-Value="Checked" ReadOnly="!SelectionChangeable" Disabled="@(!SelectionChangeable || Context?.Table?.IsServerPageEmpty == true)" Class="mud-table-cell-checkbox" AriaLabel="@Localizer[LanguageResource.MudTable_SelectAllRows]" />
             }
         </MudTh>
     }
