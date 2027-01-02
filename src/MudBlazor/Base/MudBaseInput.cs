@@ -16,9 +16,14 @@ namespace MudBlazor
         /// Prevents validation from occurring more than once during a validation cycle.
         /// </summary>
         /// <remarks>
-        /// This field is set to <c>true</c> to prevent validation from occurring more than once during a validation cycle.  Each change in the <see cref="Value"/> will reset this field to <c>false</c>.
+        /// This field is set to <c>true</c> after validation runs and reset to <c>false</c> when an external <see cref="Value"/> change, a user edit, or a later render of the parent before the next blur occurs.
         /// </remarks>
-        private bool _validated;
+        private protected bool _validated;
+        // Counts in-flight SetValueAndUpdateTextAsync calls so an overlapping blur (for example during an async @bind-Value:after) does not validate before the commit finishes.
+        private int _pendingValueCommits;
+        // A commit makes the parent render once. Until the next blur, any later parent render can mean that something the validation depends on has changed.
+        private bool _committedSinceBlur;
+        private bool _commitRenderPending;
         protected bool _isFocused;
         protected bool _forceTextUpdate;
 
@@ -505,6 +510,7 @@ namespace MudBlazor
         protected internal virtual async Task OnBlurredAsync(FocusEventArgs obj)
         {
             _isFocused = false;
+            _committedSinceBlur = false;
 
             if (ReadOnly)
             {
@@ -516,16 +522,16 @@ namespace MudBlazor
 
             if (!OnlyValidateIfDirty || _isDirty)
             {
+                var wasTouched = Touched;
                 Touched = true;
-                if (_validated)
+                // Clearing a pre-filled Required field to empty leaves Touched false during the change validation, so blur must revalidate once Touched becomes true.
+                var needsRequiredValidation = !wasTouched && Required && !HasValue(ReadValue);
+                if (OnBlur.HasDelegate)
                 {
-                    await OnBlur.InvokeAsync(obj);
-                }
-                else if (OnBlur.HasDelegate)
-                {
+                    // OnBlur can change what the validation depends on, so always validate after it.
                     await BeginValidationAfterAsync(OnBlur.InvokeAsync(obj));
                 }
-                else
+                else if (_pendingValueCommits == 0 && (!_validated || needsRequiredValidation))
                 {
                     await ValidateValue();
                 }
@@ -558,34 +564,48 @@ namespace MudBlazor
             _isDirty = true;
             _validated = false;
             _conversionFallbackSent = ConversionError && ValueChanged.HasDelegate;
+            _pendingValueCommits++;
+            _committedSinceBlur = true;
+            _commitRenderPending = true;
 
-            // Use ParameterState to set Value instead of direct assignment
-            // This ensures proper parameter lifecycle management
-            await _valueState.SetValueAsync(value);
-
-            // If force is true but value hasn't changed, ParameterState won't fire the callback
-            // so we need to manually invoke it to maintain backward compatibility
-            if (force && !valueChanged)
+            try
             {
-                await ValueChanged.InvokeAsync(value);
+                // Use ParameterState to set Value instead of direct assignment
+                // This ensures proper parameter lifecycle management
+                await _valueState.SetValueAsync(value);
+
+                // If force is true but value hasn't changed, ParameterState won't fire the callback
+                // so we need to manually invoke it to maintain backward compatibility
+                if (force && !valueChanged)
+                {
+                    await ValueChanged.InvokeAsync(value);
+                }
+
+                if (updateText)
+                {
+                    await UpdateTextPropertyAsync(false);
+                }
+
+                // Only user interaction notifies the form; the validation below runs either way.
+                if (!_suppressInteractionEffects)
+                {
+                    FieldChanged(value);
+                }
+            }
+            finally
+            {
+                _pendingValueCommits--;
             }
 
-            if (updateText)
-            {
-                await UpdateTextPropertyAsync(false);
-            }
-
-            // Only user interaction notifies the form; the validation below runs either way.
-            if (!_suppressInteractionEffects)
-            {
-                FieldChanged(value);
-            }
             await BeginValidateAsync();
         }
 
         private async Task OnValueParameterChangedAsync(ParameterChangedEventArgs<T?> arg)
         {
-            _validated = false;
+            if (!arg.IsChildOriginatedChange)
+            {
+                _validated = false;
+            }
             var wasTouched = Touched;
             var hadConversionError = false;
             var isConversionFallbackReply = _conversionFallbackSent;
@@ -684,8 +704,10 @@ namespace MudBlazor
         {
             if (SubscribeToParentForm)
             {
+                var validation = base.ValidateValue();
+                // Set after the start: a Validation function that renders the parent, for example to show progress, is no reason to validate again.
                 _validated = true;
-                await base.ValidateValue();
+                await validation;
             }
         }
 
@@ -741,6 +763,14 @@ namespace MudBlazor
             var hasText = parameters.Contains<string>(nameof(Text));
             var hasValue = parameters.Contains<T>(nameof(Value));
             var currentValue = ReadValue;
+
+            if (_committedSinceBlur && !_commitRenderPending)
+            {
+                _validated = false;
+            }
+
+            _commitRenderPending = false;
+
             await base.SetParametersAsync(parameters);
 
             // Refresh Text from Value if Value is present but Text is not
@@ -766,6 +796,9 @@ namespace MudBlazor
         /// <inheritdoc />
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
+            // Any render of the parent caused by a commit is done by now.
+            _commitRenderPending = false;
+
             //Only focus automatically after the first render cycle!
             if (firstRender && AutoFocus)
             {
@@ -866,7 +899,11 @@ namespace MudBlazor
                 return;
             }
 
-            _validated = false;
+            // Keep the reset for unsuppressed updateValue:false calls (such as MudMask.UpdateAsync) while avoiding a reset on suppressed display-text formatting echoes.
+            if (updateValue || !_suppressInteractionEffects)
+            {
+                _validated = false;
+            }
 
             await _textState.SetValueAsync(text);
             if (updateValue)
