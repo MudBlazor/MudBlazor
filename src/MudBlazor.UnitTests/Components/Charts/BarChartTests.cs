@@ -42,6 +42,21 @@ namespace MudBlazor.UnitTests.Charts
         }
 
         [Test]
+        public async Task BarChartFallsBackToDefaultOptionsWhenChartOptionsBecomesNull()
+        {
+            var comp = Context.Render<Bar<double>>(parameters => parameters
+                .Add(p => p.ChartSeries, new List<ChartSeries<double>> { new() { Name = "Series 1", Data = new double[] { 10, 20 } } })
+                .Add(p => p.ChartLabels, new[] { "A", "B" })
+                .Add(p => p.ChartOptions, new BarChartOptions { BarWidthRatio = 0.5 }));
+
+            comp.Markup.Should().Contain("mud-chart");
+
+            Assert.DoesNotThrowAsync(async () => await comp.SetParametersAndRenderAsync(parameters => parameters
+                .Add(p => p.ChartOptions, (BarChartOptions)null)));
+            comp.Markup.Should().Contain("mud-chart");
+        }
+
+        [Test]
         public void BarChartEmptyData()
         {
             var comp = Context.Render<Bar<double>>();
