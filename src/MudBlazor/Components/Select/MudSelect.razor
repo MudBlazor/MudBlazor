@@ -76,7 +76,7 @@
                             var hasChildContent = _longestItem?.ChildContent is not null;
                             var hasStringValue = ToStringFunc is not null && !string.IsNullOrEmpty(value);
 
-                            var renderText = showDefault || !hasChildContent || MultiSelectionTextFunc is not null || hasStringValue;
+                            var renderText = showDefault || !hasChildContent || MultiSelectionTextFunc is not null || (MultiSelection && SelectedValuesTextFunc is not null) || hasStringValue;
                         }
 
                         @if (renderText)
@@ -84,7 +84,7 @@
                             var text = showDefault ? defaultValue! : value;
 
                             <MudText Typo="@Typo">
-                                @(MultiSelectionTextFunc?.Invoke([text]) ?? text)
+                                @GetLongestItemText(showDefault ? null : _longestItem, text)
                             </MudText>
                         }
                         else

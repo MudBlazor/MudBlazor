@@ -1316,6 +1316,68 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// SelectedValuesTextFunc receives the selected values themselves for the initial selection, a picked option and Select all, ahead of MultiSelectionTextFunc (#4493).
+        /// </summary>
+        [Test]
+        public async Task MultiSelect_SelectedValuesTextFunc_FormatsTextFromValues()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<TimeSpan>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectAll, true)
+                .Add(x => x.SelectedValues, [TimeSpan.FromMinutes(15)])
+                .Add(x => x.MultiSelectionTextFunc, _ => "unused")
+                .Add(x => x.SelectedValuesTextFunc, values => $"{values.Sum(x => x.TotalMinutes)} minutes")
+                .Add(x => x.ChildContent, builder =>
+                {
+                    foreach (var minutes in new[] { 15, 30, 60 })
+                    {
+                        builder.OpenComponent<MudSelectItem<TimeSpan>>(0);
+                        builder.AddComponentParameter(1, nameof(MudSelectItem<TimeSpan>.Value), TimeSpan.FromMinutes(minutes));
+                        builder.CloseComponent();
+                    }
+                }));
+            select.Find("input").GetAttribute("value").Should().Be("15 minutes");
+
+            // The first list item is "Select all".
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(4));
+            await provider.FindAll("div.mud-list-item")[2].ClickAsync();
+            select.Find("input").GetAttribute("value").Should().Be("45 minutes");
+
+            await provider.FindAll("div.mud-list-item")[0].ClickAsync();
+            select.Find("input").GetAttribute("value").Should().Be("105 minutes");
+        }
+
+        /// <summary>
+        /// A single select ignores SelectedValuesTextFunc (#4493).
+        /// </summary>
+        [Test]
+        public void Select_SelectedValuesTextFunc_IsIgnored()
+        {
+            var select = Context.Render<MudSelect<int>>(parameters => parameters
+                .Add(x => x.Value, 5)
+                .Add(x => x.SelectedValuesTextFunc, _ => "unused"));
+
+            select.Find("input").GetAttribute("value").Should().Be("5");
+        }
+
+        /// <summary>
+        /// FitContent measures the longest option by its SelectedValuesTextFunc text (#4493).
+        /// </summary>
+        [Test]
+        public void MultiSelect_FitContent_MeasuresSelectedValuesText()
+        {
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.FitContent, true)
+                .Add(x => x.SelectedValuesTextFunc, values => $"{values.Count} picked: {string.Join("/", values)}")
+                .AddChildContent<MudSelectItem<string>>(item => item.Add(x => x.Value, "Espresso")));
+
+            select.Find(".mud-select-filler").TextContent.Should().Contain("1 picked: Espresso");
+        }
+
+        /// <summary>
         /// The clear button appears once a value is picked, clears it, raises OnClearButtonClick and then hides again.
         /// </summary>
         [Test]
