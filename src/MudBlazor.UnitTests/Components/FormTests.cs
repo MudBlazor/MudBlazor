@@ -68,24 +68,29 @@ namespace MudBlazor.UnitTests.Components
         [CancelAfter(5000)]
         public async Task AsyncValidation_MultipleMessagesRespectTheLatestValue()
         {
+            var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             var pending = new TaskCompletionSource<IEnumerable<string>>(TaskCreationOptions.RunContinuationsAsynchronously);
-            Func<string, Task<IEnumerable<string>>> validate = value => value switch
+            Task<IEnumerable<string>> Validate(string value)
             {
-                "old" => pending.Task,
-                "invalid" => Task.FromResult<IEnumerable<string>>(["Too short", "", "Missing digit"]),
-                _ => Task.FromResult<IEnumerable<string>>([])
-            };
-            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Validation, validate));
+                if (value != "old")
+                    return Task.FromResult<IEnumerable<string>>(value == "invalid" ? ["Too short", "", "Missing digit"] : []);
+
+                started.TrySetResult();
+                return pending.Task;
+            }
+
+            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Validation, (Func<string, Task<IEnumerable<string>>>)Validate));
 
             await field.Find("input").ChangeAsync("invalid");
             field.Instance.ValidationErrors.Should().Equal("Too short", "Missing digit");
             field.Instance.GetState(x => x.ErrorText).Should().Be("Too short");
 
+            var token = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
             var old = field.Find("input").ChangeAsync("old");
-            await field.WaitForStateAsync(() => field.Instance.GetState(x => x.Value) == "old");
+            await started.Task.WaitAsync(token);
             await field.Find("input").ChangeAsync("corrected1");
             pending.SetResult(["Stale error"]);
-            await old.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+            await old.WaitAsync(token);
 
             field.Instance.ValidationErrors.Should().BeEmpty();
             field.Instance.GetState(x => x.Error).Should().BeFalse();

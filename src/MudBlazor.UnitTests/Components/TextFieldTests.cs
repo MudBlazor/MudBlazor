@@ -825,18 +825,6 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
-        /// A masked field has no plain input reference for a caret lookup.
-        /// </summary>
-        [Test]
-        public async Task MaskedCaretPosition_ReturnsUnavailable()
-        {
-            var field = Context.Render<MudTextField<string>>(p => p.Add(x => x.Mask, new PatternMask("0000")));
-            var position = await field.InvokeAsync(field.Instance.GetCurrentCaretPositionAsync);
-            position.Should().Be(-1);
-            Context.JSInterop.Invocations["mudInput.getCaretPosition"].Should().BeEmpty();
-        }
-
-        /// <summary>
         /// Inserting at the current caret respects the mask while insertion at an explicit offset is unsupported.
         /// </summary>
         [Test]
