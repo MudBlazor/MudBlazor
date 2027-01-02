@@ -1352,25 +1352,41 @@ namespace MudBlazor.UnitTests.Components
             tableComponent.Instance.SelectedItems?.Count.Should().Be(0);
         }
 
+        /// <summary>
+        /// Clicking the same body row twice toggles both the checkbox and the bound selection.
+        /// </summary>
         [Test]
-        public async Task TableMultiSelection_CheckboxAndRowClick()
+        public async Task TableMultiSelection_RowClickTogglesSelection()
         {
             var comp = Context.Render<TableMultiSelection_CheckboxAndRowClickTest>();
-            var checkboxes = comp.FindComponent<MudTable<int>>().FindAll("input").ToArray();
-            var table = comp.FindComponent<MudTable<int>>().Instance;
 
-            foreach (var cbx in checkboxes)
+            await comp.FindAll("tbody tr")[1].ClickAsync();
+            comp.FindAll("tbody tr input")[1].HasAttribute("checked").Should().BeTrue();
+            comp.FindComponent<MudTable<int>>().Instance.SelectedItems.Should().Equal(1);
+
+            await comp.FindAll("tbody tr")[1].ClickAsync();
+            comp.FindAll("tbody tr input")[1].HasAttribute("checked").Should().BeFalse();
+            comp.FindComponent<MudTable<int>>().Instance.SelectedItems.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Toggling row checkboxes adds and removes exactly their bound values.
+        /// </summary>
+        [Test]
+        public async Task TableMultiSelection_CheckboxesUpdateSelection()
+        {
+            var comp = Context.Render<TableMultiSelection_CheckboxAndRowClickTest>();
+            var table = comp.FindComponent<MudTable<int>>();
+            for (var i = 0; i < 3; i++)
             {
-                await cbx.ChangeAsync(true);
+                await comp.FindAll("tbody tr input")[i].ChangeAsync(true);
+                table.Instance.SelectedItems.Should().BeEquivalentTo(Enumerable.Range(0, i + 1));
             }
-
-            table.SelectedItems.Count.Should().Be(3);
-
-            foreach (var cbx in checkboxes)
+            for (var i = 0; i < 3; i++)
             {
-                await cbx.ChangeAsync(false);
+                await comp.FindAll("tbody tr input")[i].ChangeAsync(false);
+                table.Instance.SelectedItems.Should().BeEquivalentTo(Enumerable.Range(i + 1, 2 - i));
             }
-            table.SelectedItems.Count.Should().Be(0);
         }
 
         [Test]
@@ -1385,6 +1401,142 @@ namespace MudBlazor.UnitTests.Components
                 await row.ClickAsync();
             }
             table.SelectedItems.Count.Should().Be(0);
+        }
+
+        /// <summary>
+        /// Selecting an inner group under an expandable parent affects only that group's rows.
+        /// </summary>
+        [Test]
+        public async Task NestedGroups_SelectAndClearOneBrand()
+        {
+            var comp = Context.Render<TableGroupingTest>();
+            var table = comp.FindComponent<MudTable<TableGroupingTest.RacingCar>>();
+            var group = new TableGroupDefinition<TableGroupingTest.RacingCar>(car => car.Category)
+            {
+                GroupName = "Category",
+                Expandable = true,
+                InnerGroup = new TableGroupDefinition<TableGroupingTest.RacingCar>(car => car.Brand)
+                {
+                    GroupName = "Brand",
+                    GroupHeaderClass = "brand"
+                }
+            };
+            await table.SetParametersAndRenderAsync(p => p.Add(x => x.GroupBy, group));
+            var brand = table.FindComponents<MudTableGroupRow<TableGroupingTest.RacingCar>>()
+                .First(row => row.Instance.GroupDefinition == group.InnerGroup);
+            var cars = brand.Instance.Items.ToArray();
+            cars.Should().NotBeEmpty();
+            brand.Find("tr.brand").QuerySelectorAll("button.mud-table-row-expander").Should().BeEmpty();
+
+            await brand.InvokeAsync(() => brand.Instance.SetChecked(true, notify: true));
+            table.Instance.SelectedItems.Should().BeEquivalentTo(cars);
+            await brand.InvokeAsync(() => brand.Instance.SetChecked(false, notify: true));
+            table.Instance.SelectedItems.Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// Invalid page requests return no rows and do not disturb the next page of filtered results.
+        /// </summary>
+        [TestCase(-1, 2)]
+        [TestCase(0, 0)]
+        public void TablePaging_InvalidPageLeavesFilteredRowsIntact(int index, int size)
+        {
+            var table = Context.Render<TestableMudTable<int>>(p => p
+                .Add(x => x.Items, [1, 2, 3, 4, 5, 6])
+                .Add(x => x.Filter, value => value % 2 == 0));
+
+            table.Instance.Page(index, size).Should().BeEmpty();
+            table.Instance.Page(1, 2).Should().Equal(6);
+        }
+
+        /// <summary>
+        /// A standalone sort label places its child after the icon and cycles directions without a table context.
+        /// </summary>
+        [Test]
+        public async Task SortLabel_StandaloneTogglesDirection()
+        {
+            var directions = new List<SortDirection>();
+            var comp = Context.Render<MudTableSortLabel<string>>(p => p
+                .Add(x => x.AppendIcon, true)
+                .Add(x => x.SortDirectionChanged, directions.Add)
+                .AddChildContent("<span>Price</span>"));
+
+            comp.Find("button > svg + span").TextContent.Should().Be("Price");
+            await comp.Find("button").ClickAsync();
+            await comp.Find("button").ClickAsync();
+            await comp.Find("button").ClickAsync();
+            directions.Should().Equal(SortDirection.Ascending, SortDirection.Descending, SortDirection.Ascending);
+        }
+
+        /// <summary>
+        /// The footer checkbox tracks partial selection and can both select and clear all rows.
+        /// </summary>
+        [Test]
+        public async Task FooterCheckbox_SynchronizesWithRows()
+        {
+            var comp = Context.Render<MudTable<int>>(p => p
+                .Add(x => x.Items, [3, 5])
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.Columns, value => builder =>
+                {
+                    builder.OpenElement(0, "td");
+                    builder.AddContent(1, value);
+                    builder.CloseElement();
+                }));
+            var footer = comp.FindComponent<MudTFootRow>();
+            await comp.Find("tbody input").ChangeAsync(true);
+            footer.Instance.Checked.Should().BeNull();
+            comp.Instance.SelectedItems.Should().Equal(3);
+
+            await comp.Find("tfoot input").ChangeAsync(true);
+            comp.Instance.SelectedItems.Should().BeEquivalentTo([3, 5]);
+            footer.Instance.Checked.Should().BeTrue();
+
+            await footer.InvokeAsync(() => footer.Instance.SetChecked(false, notify: true));
+            comp.Instance.SelectedItems.Should().BeEmpty();
+            comp.FindComponents<MudTr>().Should().OnlyContain(row => row.Instance.Checked == false);
+        }
+
+        /// <summary>
+        /// A column template receives a usable placeholder for headers and footers before any rows arrive.
+        /// </summary>
+        [Test]
+        public async Task Columns_RenderBeforeAndAfterItemsArrive()
+        {
+            var comp = Context.Render<MudTable<List<string>>>(p => p
+                .Add(x => x.Columns, row => builder =>
+                {
+                    builder.OpenElement(0, "td");
+                    builder.AddContent(1, row.Count);
+                    builder.CloseElement();
+                }));
+            var item = new List<string> { "A", "B" };
+            comp.Instance.ContainsItem(item).Should().BeFalse();
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, Array.Empty<List<string>>()));
+            comp.Find("thead").TextContent.Trim().Should().Be("0");
+            comp.Find("tfoot").TextContent.Trim().Should().Be("0");
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.Items, [item]));
+
+            comp.Instance.ContainsItem(item).Should().BeTrue();
+            comp.Instance.ContainsItem(null).Should().BeFalse();
+            comp.Find("tbody").TextContent.Trim().Should().Be("2");
+        }
+
+        /// <summary>
+        /// Rebinding an equivalent item should not publish another selection change.
+        /// </summary>
+        [Test]
+        public async Task TableSelection_IgnoresEquivalentValues()
+        {
+            var changes = new List<string>();
+            var comp = Context.Render<MudTable<string>>(p => p
+                .Add(x => x.Comparer, StringComparer.OrdinalIgnoreCase)
+                .Add(x => x.SelectedItemChanged, changes.Add));
+
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItem, "Alpha"));
+            await comp.SetParametersAndRenderAsync(p => p.Add(x => x.SelectedItem, "ALPHA"));
+            changes.Should().Equal("Alpha");
+            comp.Instance.SelectedItem.Should().Be("Alpha");
         }
 
         [Test]
@@ -4952,6 +5104,7 @@ namespace MudBlazor.UnitTests.Components
         private sealed class TestableMudTable<T> : MudTable<T>
         {
             public bool IsRowChecked(T item) => IsCheckedRow(item);
+            public IEnumerable<T> Page(int index, int size) => GetItemsOfPage(index, size);
         }
 
         private sealed class CountingIntComparer : IEqualityComparer<int>
