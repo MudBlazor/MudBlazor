@@ -2,6 +2,7 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using MudBlazor.Extensions;
@@ -2672,6 +2673,78 @@ namespace MudBlazor.UnitTests.Components
 
             await comp.WaitForAssertionAsync(() => comp.FindAll("div.mud-input-slot[style*='display:inline']").Should().BeEmpty());
             comp.Find("input").GetAttribute("value").Should().Be("ITEM2");
+        }
+
+        /// <summary>
+        /// SelectedValueTemplate displays the selected value in the input, ahead of ToStringFunc and the option's content, and leaves the options alone (#2861).
+        /// </summary>
+        [Test]
+        public async Task Select_SelectedValueTemplate_DisplaysSelectedValueInInput()
+        {
+            var provider = Context.Render<MudPopoverProvider>();
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.ToStringFunc, value => value?.ToUpperInvariant())
+                .Add(x => x.SelectedValueTemplate, value => $"<b class=\"picked\">{value}</b>")
+                .Add(x => x.ChildContent, BuildCoffeeOptions));
+            select.FindAll(".picked").Should().BeEmpty("there is no value to display");
+
+            await select.InvokeAsync(() => select.Instance.OpenMenu());
+            await provider.WaitForAssertionAsync(() => provider.FindAll("div.mud-list-item").Should().HaveCount(2));
+            provider.FindAll("div.mud-list-item")[1].TextContent.Trim().Should().Be("Latte option");
+            await provider.FindAll("div.mud-list-item")[1].ClickAsync();
+
+            select.Find("div.mud-input-slot .picked").TextContent.Should().Be("Latte");
+            select.Find("div.mud-input-slot").TextContent.Trim().Should().Be("Latte");
+            select.Find("input").GetAttribute("type").Should().Be("hidden");
+
+            await select.InvokeAsync(() => select.Instance.ClearAsync());
+            select.FindAll(".picked").Should().BeEmpty();
+        }
+
+        /// <summary>
+        /// SelectedValueTemplate displays a value that is not among the options, unless Strict hides such values (#2861).
+        /// </summary>
+        [TestCase(false, 1)]
+        [TestCase(true, 0)]
+        public void Select_SelectedValueTemplate_RespectsStrict(bool strict, int expected)
+        {
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.Value, "Mocha")
+                .Add(x => x.Strict, strict)
+                .Add(x => x.SelectedValueTemplate, value => $"<b class=\"picked\">{value}</b>")
+                .Add(x => x.ChildContent, BuildCoffeeOptions));
+
+            select.FindAll(".picked").Should().HaveCount(expected);
+        }
+
+        /// <summary>
+        /// A multi-select ignores SelectedValueTemplate and keeps its delimited text (#2861).
+        /// </summary>
+        [Test]
+        public void MultiSelect_SelectedValueTemplate_IsIgnored()
+        {
+            var select = Context.Render<MudSelect<string>>(parameters => parameters
+                .Add(x => x.MultiSelection, true)
+                .Add(x => x.SelectedValues, ["Espresso", "Latte"])
+                .Add(x => x.SelectedValueTemplate, value => $"<b class=\"picked\">{value}</b>")
+                .Add(x => x.ChildContent, BuildCoffeeOptions));
+
+            select.FindAll(".picked").Should().BeEmpty();
+            select.Find("input").GetAttribute("value").Should().Be("Espresso, Latte");
+        }
+
+        /// <summary>
+        /// Builds two options whose content differs from their value.
+        /// </summary>
+        private static void BuildCoffeeOptions(RenderTreeBuilder builder)
+        {
+            foreach (var value in new[] { "Espresso", "Latte" })
+            {
+                builder.OpenComponent<MudSelectItem<string>>(0);
+                builder.AddComponentParameter(1, nameof(MudSelectItem<string>.Value), value);
+                builder.AddComponentParameter(2, nameof(MudSelectItem<string>.ChildContent), (RenderFragment)(content => content.AddContent(0, $"{value} option")));
+                builder.CloseComponent();
+            }
         }
 
         /// <summary>
