@@ -77,6 +77,31 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A late drop target belongs to the released drag, even when the same item is picked up again.
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task TouchEnd_LateTargetLeavesReplacementDragActive()
+        {
+            var lookup = Context.JSInterop.Setup<string>("mudDragAndDrop.getDropZoneIdentifierOnPosition", _ => true);
+            var comp = Context.Render<DropZoneDynamicItemTouchTest>();
+            var container = comp.FindComponent<MudDropContainer<string>>();
+            var touch = new TouchEventArgs { ChangedTouches = [new TouchPoint { ClientX = 12, ClientY = 8 }] };
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            var release = comp.Find("#custom-item").TouchEndAsync(touch);
+            lookup.Invocations.Should().ContainSingle();
+
+            await container.InvokeAsync(() => container.Instance.CancelTransaction());
+            await comp.Find("#custom-item").TouchStartAsync(touch);
+            lookup.SetResult("Zone");
+            await release.WaitAsync(NUnit.Framework.TestContext.CurrentContext.CancellationToken);
+
+            container.Instance.GetTransactionItem().Should().Be("Item A");
+            await comp.Find("#custom-item").TouchEndAsync(touch);
+            container.Instance.TransactionInProgress().Should().BeFalse();
+        }
+
+        /// <summary>
         /// A disabled item's release must not cancel the next drag in the same container.
         /// </summary>
         [Test]

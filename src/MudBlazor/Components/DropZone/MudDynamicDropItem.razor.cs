@@ -266,7 +266,7 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
                 _onTouchLastY);
 
         // Cancellation or a new drag can supersede this release during the browser lookup.
-        if (!_dragOperationIsInProgress || Container?.CurrentTransaction != transaction)
+        if (!_dragOperationIsInProgress || Container is not { } container || container.CurrentTransaction != transaction)
             return;
 
         if (Index == -1 || Disabled)
@@ -278,8 +278,8 @@ public partial class MudDynamicDropItem<T> : MudComponentBase where T : notnull
         var (_, isValidZone) = ItemCanBeDropped(dropZoneIdentifier);
         if (isValidZone)
         {
-            Container?.UpdateTransactionZone(dropZoneIdentifier);
-            var dropZone = Container?.GetDropZone(dropZoneIdentifier);
+            container.UpdateTransactionZone(dropZoneIdentifier);
+            var dropZone = container.GetDropZone(dropZoneIdentifier);
             if (dropZone is not null)
             {
                 await dropZone.HandleDrop();
