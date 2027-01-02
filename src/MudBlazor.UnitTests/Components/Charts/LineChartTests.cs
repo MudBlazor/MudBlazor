@@ -13,6 +13,47 @@ namespace MudBlazor.UnitTests.Charts
 {
     public class LineChartTests : BunitTest
     {
+        /// <summary>
+        /// Clamping prevents a spline between nonnegative samples from crossing the zero baseline.
+        /// </summary>
+        [Test]
+        public void Spline_ClampsOvershootBetweenZeroSamples()
+        {
+            double BelowZero(bool clamp)
+            {
+                var chart = Context.Render<MudChart<double>>(p => p
+                    .Add(x => x.ChartType, ChartType.Line)
+                    .Add(x => x.ChartSeries, [new() { Name = "Sales", Data = new double[] { 10, 0, 0, 10 } }])
+                    .Add(x => x.ChartOptions, new LineChartOptions
+                    {
+                        ClampToZero = clamp,
+                        InterpolationOption = InterpolationOption.NaturalSpline
+                    }));
+                var zero = double.Parse(GetZeroGridLineY(chart), CultureInfo.InvariantCulture);
+                var path = chart.Find("path.mud-chart-line").GetAttribute("d")!;
+                var coordinates = path.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                return coordinates.Chunk(3).Max(point => double.Parse(point[2], CultureInfo.InvariantCulture)) - zero;
+            }
+
+            BelowZero(false).Should().BePositive();
+            BelowZero(true).Should().BeApproximately(0, 0.001);
+        }
+
+        /// <summary>
+        /// Limiting tick count still displays both ends of a range that crosses zero.
+        /// </summary>
+        [Test]
+        public void LineChart_TickLimitKeepsBothExtremes()
+        {
+            var chart = Context.Render<MudChart<double>>(p => p
+                .Add(x => x.ChartType, ChartType.Line)
+                .Add(x => x.ChartSeries, [new() { Name = "Temperature", Data = new([-8, 8]) }])
+                .Add(x => x.ChartOptions, new LineChartOptions { YAxisTicks = 1, MaxNumYAxisTicks = 5 }));
+
+            chart.FindAll("g.mud-charts-yaxis text").Select(t => double.Parse(t.TextContent, CultureInfo.CurrentCulture))
+                .Should().Equal(-8, -4, 0, 4, 8);
+        }
+
         private readonly string[] _baseChartPalette =
         {
             "#2979FF", "#1DE9B6", "#FFC400", "#FF9100", "#651FFF", "#00E676", "#00B0FF", "#26A69A", "#FFCA28",

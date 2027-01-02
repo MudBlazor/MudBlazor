@@ -21,31 +21,43 @@ namespace MudBlazor.UnitTests.Charts
     [SuppressMessage("Performance", "SYSLIB1045:Convert to 'GeneratedRegexAttribute'.")]
     public class SankeyChartTests : BunitTest
     {
+        /// <summary>
+        /// Hiding the only series clears the graph, leaving its legend available to restore the edges.
+        /// </summary>
+        [Test]
+        public async Task Legend_RestoresHiddenFlows()
+        {
+            var comp = RenderSankey(FanEdges(), extra: p => p.Add(x => x.CanHideSeries, true));
+            comp.FindAll("svg.mud-chart-sankey > path").Should().HaveCount(3);
+
+            await comp.Find(".mud-chart-legend input").ChangeAsync(false);
+            comp.FindAll("svg.mud-chart-sankey > path").Should().BeEmpty();
+            comp.FindAll("svg.mud-chart-sankey > rect").Should().BeEmpty();
+
+            await comp.Find(".mud-chart-legend input").ChangeAsync(true);
+            comp.FindAll("svg.mud-chart-sankey > path").Should().HaveCount(3);
+            comp.FindAll("svg.mud-chart-sankey > rect").Should().HaveCount(4);
+        }
+
+        /// <summary>
+        /// Each flow links its source and destination colors through the configured palette.
+        /// </summary>
         [Test]
         public void ChartRendersCorrectly()
         {
-            var edges = GetEdges();
-            var sankey = RenderSankey(edges);
-            var markup = sankey.Markup;
+            var palette = new[] { "#123456", "#abcdef", "#789abc" };
+            var chart = RenderSankey([new("In", "Out", 10)], new SankeyChartOptions { ChartPalette = palette });
+            var nodes = chart.FindAll("svg.mud-chart-sankey > rect");
+            var colors = nodes.Select(node => node.GetAttribute("fill")).ToArray();
+            colors.Should().Equal(palette[0], palette[1]);
 
-            // Parent
-            sankey.Markup.Should().Contain("mud-chart");
-
-            // Edges
-            Regex.Matches(markup, "<linearGradient").Count.Should().Be(edges.Count);
-            Regex.Matches(markup, "<path").Count.Should().Be(edges.Count);
-            Regex.Matches(markup, "stop-color=\"#9E9E9E\"").Count.Should().Be(0); // Ensure the parent color palette is used
-            sankey.Markup.Should().Contain("<path d=\"M19.99,18 C167.5,18 167.5,12 315.01,12 L315.01,116.6667 C167.5,116.6667 167.5,122.6667 19.99,122.6667 Z\" fill=\"url(#gradient_");
-            sankey.Markup.Should().Contain(")\" opacity=\"0.5\" filter=\"\"");
-
-            // Nodes
-            Regex.Matches(markup, "<rect").Count.Should().Be(12);
-            Regex.Matches(markup, "fill=\"#9E9E9E\"").Count.Should().Be(0); // Ensure the parent color palette is used
-            sankey.Markup.Should().Contain("<rect x=\"315\" y=\"128.6667\" width=\"10\" height=\"104.6667\" fill=\"#FFC400\"");
-
-            // Tooltips
-            Regex.Matches(markup, "<g class=\"svg-tooltip\"").Count.Should().Be(6);
-            sankey.Markup.Should().Contain("<tspan x=\"310\" dy=\"-.3em\">Chihuahua (10)</tspan>");
+            var path = chart.Find("svg.mud-chart-sankey > path");
+            var gradient = chart.Find("defs [id^='gradient_']");
+            path.GetAttribute("fill").Should().Be($"url(#{gradient.Id})");
+            path.GetAttribute("d").Should().NotBeNullOrEmpty();
+            path.GetAttribute("opacity").Should().Be("0.5");
+            path.GetAttribute("filter").Should().BeNullOrEmpty();
+            gradient.QuerySelectorAll("stop").Select(stop => stop.GetAttribute("stop-color")).Should().Equal(colors);
         }
 
         [Test]
@@ -55,15 +67,30 @@ namespace MudBlazor.UnitTests.Charts
             sankey.Markup.Should().Contain("mud-chart");
         }
 
+        /// <summary>
+        /// Shared nodes are drawn once and their labels show the combined flow through each node.
+        /// </summary>
         [Test]
         public void ValidData()
         {
             var edges = GetEdges();
-            var sankey = RenderSankey(edges);
+            var chart = RenderSankey(edges);
+            var nodeNames = edges.SelectMany(e => new[] { e.Source, e.Target }).Distinct().ToList();
+            var nodes = chart.FindAll("svg.mud-chart-sankey > rect");
+            var paths = chart.FindAll("svg.mud-chart-sankey > path");
+            nodes.Should().HaveCount(nodeNames.Count);
+            paths.Should().HaveCount(edges.Count);
 
-            // 3 nodes and 2 edges
-            sankey.FindAll("svg > rect").Count.Should().Be(6);
-            sankey.FindAll("svg > path").Count.Should().Be(6);
+            // Flows overlap each node by 0.01 to avoid a visible seam.
+            paths.Select(path => path.GetAttribute("d")).Should().Contain(
+                "M19.99,18 C167.5,18 167.5,12 315.01,12 L315.01,116.6667 C167.5,116.6667 167.5,122.6667 19.99,122.6667 Z");
+            var middleNode = nodes.Single(node => node.GetAttribute("x") == "315" && node.GetAttribute("y") == "128.6667");
+            middleNode.GetAttribute("width").Should().Be("10");
+            middleNode.GetAttribute("height").Should().Be("104.6667");
+
+            chart.FindAll("defs [id^='gradient_']").Should().HaveCount(edges.Count);
+            chart.FindAll("g.svg-tooltip tspan").Select(t => t.TextContent).Should().BeEquivalentTo(
+                ["Dogs (30)", "Dachshund (10)", "Bernese (10)", "Chihuahua (10)", "Good boy (20)", "Pure evil (10)"]);
         }
 
         [Test]
