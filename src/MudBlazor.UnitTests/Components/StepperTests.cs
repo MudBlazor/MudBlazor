@@ -1068,6 +1068,76 @@ namespace MudBlazor.UnitTests.Components
             activePanel.GetAttribute("aria-labelledby").Should().Be(stepButtons[1].Id);
         }
 
+        [Test]
+        public void Stepper_Horizontal_ShouldUseTabRoles()
+        {
+            var stepper = Context.Render<MudStepper>(self =>
+            {
+                self.AddChildContent<MudStep>(step =>
+                {
+                    step.Add(x => x.Title, "A");
+                    step.Add(x => x.ChildContent, StepContent(text => text.AddMarkupContent(0, "step 1")));
+                });
+                self.AddChildContent<MudStep>(step =>
+                {
+                    step.Add(x => x.Title, "B");
+                    step.Add(x => x.ChildContent, StepContent(text => text.AddMarkupContent(0, "step 2")));
+                });
+            });
+
+            stepper.Find(".mud-stepper-nav").GetAttribute("role").Should().Be("tablist");
+            var stepButtons = stepper.FindAll(".mud-step");
+            stepButtons.Should().OnlyContain(x => x.GetAttribute("role") == "tab");
+            stepButtons[0].GetAttribute("aria-selected").Should().Be("true");
+            stepButtons[1].GetAttribute("aria-selected").Should().Be("false");
+            stepButtons.Should().OnlyContain(x => !x.HasAttribute("aria-current"));
+            stepper.FindAll("[role='tabpanel']").Should().ContainSingle();
+        }
+
+        [Test]
+        public async Task Stepper_Vertical_ShouldNotUseTablistRolesAroundPanels()
+        {
+            var stepper = Context.Render<MudStepper>(self =>
+            {
+                self.Add(x => x.Vertical, true);
+                self.Add(x => x.NonLinear, true);
+                self.AddChildContent<MudStep>(step =>
+                {
+                    step.Add(x => x.Title, "A");
+                    step.Add(x => x.ChildContent, StepContent(text => text.AddMarkupContent(0, "step 1")));
+                });
+                self.AddChildContent<MudStep>(step =>
+                {
+                    step.Add(x => x.Title, "B");
+                    step.Add(x => x.ChildContent, StepContent(text => text.AddMarkupContent(0, "step 2")));
+                });
+            });
+
+            // The nav contains the step panels and connectors, so it must not be a tablist (aria-required-children).
+            stepper.Find(".mud-stepper-nav").HasAttribute("role").Should().BeFalse();
+            stepper.FindAll("[role='tablist'], [role='tab'], [role='tabpanel']").Should().BeEmpty();
+
+            var stepButtons = stepper.FindAll(".mud-step");
+            stepButtons.Should().OnlyContain(x => !x.HasAttribute("role") && !x.HasAttribute("aria-selected"));
+            stepButtons[0].GetAttribute("aria-current").Should().Be("step");
+            stepButtons[1].HasAttribute("aria-current").Should().BeFalse();
+
+            var panels = stepper.FindAll("[role='group']");
+            panels.Should().HaveCount(2);
+            panels.Should().OnlyContain(x => !x.HasAttribute("tabindex"));
+            for (var i = 0; i < 2; i++)
+            {
+                stepButtons[i].GetAttribute("aria-controls").Should().Be(panels[i].Id);
+                panels[i].GetAttribute("aria-labelledby").Should().Be(stepButtons[i].Id);
+            }
+
+            await stepButtons[1].ClickAsync();
+
+            stepButtons = stepper.FindAll(".mud-step");
+            stepButtons[0].HasAttribute("aria-current").Should().BeFalse();
+            stepButtons[1].GetAttribute("aria-current").Should().Be("step");
+        }
+
         private static RenderFragment StepContent(Action<RenderTreeBuilder> content)
             => builder => content(builder);
 
