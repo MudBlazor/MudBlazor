@@ -371,6 +371,7 @@
                     When the rows scroll inside the grid, for instance with a <CodeInline>Height</CodeInline>, the scroll position stays where it was when another page is shown.
                     Set <CodeInline>ScrollToTopOnPageChange</CodeInline> to <CodeInline>true</CodeInline> to start each page from its first row.
                     The rows are also scrolled back when <CodeInline>RowsPerPage</CodeInline> changes.
+                    With <CodeInline>ServerData</CodeInline>, the grid waits for the new rows to load before scrolling, even if the first request fails.
                 </Description>
             </SectionHeader>
             <SectionContent DarkenBackground="true" Code="@nameof(DataGridScrollToTopExample)" Block="true" FullWidth="true">

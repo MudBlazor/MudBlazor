@@ -1705,6 +1705,40 @@ namespace MudBlazor.UnitTests.Components
         }
 
         /// <summary>
+        /// A failed page request leaves the previous rows in place. Only the successful retry should scroll.
+        /// </summary>
+        [Test]
+        public async Task DataGridScrollToTopOnPageChangeWaitsForSuccessfulRetry([Values] bool changePageSize)
+        {
+            var loads = 0;
+            var grid = Context.Render<MudDataGrid<int>>(p => p
+                .Add(x => x.ScrollToTopOnPageChange, true)
+                .Add(x => x.ServerData, (state, _) => ++loads == 2
+                    ? Task.FromException<GridData<int>>(new InvalidOperationException("Offline"))
+                    : Task.FromResult(new GridData<int> { Items = Enumerable.Range(state.Page * state.PageSize, state.PageSize), TotalItems = 100 })));
+
+            if (changePageSize)
+            {
+                Func<Task> resize = () => grid.InvokeAsync(() => grid.Instance.SetRowsPerPageAsync(25));
+                await resize.Should().ThrowAsync<InvalidOperationException>().WithMessage("Offline");
+            }
+            else
+            {
+                await grid.InvokeAsync(() => grid.Instance.NavigateTo(Page.Next));
+            }
+
+            loads.Should().Be(2);
+            grid.Instance.Loading.Should().BeFalse();
+            grid.Instance.ServerItems.Should().Equal(Enumerable.Range(0, 10));
+            ResetScrollTopCalls().Should().BeEmpty();
+
+            await grid.InvokeAsync(() => grid.Instance.ReloadServerData());
+
+            grid.Instance.ServerItems.Should().Equal(changePageSize ? Enumerable.Range(0, 25) : Enumerable.Range(10, 10));
+            ResetScrollTopCalls().Should().ContainSingle();
+        }
+
+        /// <summary>
         /// Without Items or ServerData the grid renders no container, so a page change makes no scroll call.
         /// </summary>
         [Test]
