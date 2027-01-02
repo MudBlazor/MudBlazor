@@ -949,6 +949,312 @@ namespace MudBlazor.UnitTests.Components
                 .Add(x => x.ItemRenderer, item => $"<span class=\"name\">{item}</span>")
                 .AddChildContent<MudDropZone<string>>(z => z.Add(x => x.Identifier, "zone").Add(x => x.AllowReorder, true)));
 
+        /// <summary>
+        /// Copying a dropped item preserves the original item's rank with or without a refresh (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_CopyOnDrop_KeepsOriginalOrder([Values] bool allowReorder, [Values] bool refresh)
+        {
+            var items = CreateOrderItems();
+            IRenderedComponent<MudDropContainer<OrderItem>> comp = null!;
+            comp = RenderOrderZones(items, allowReorder, drop =>
+            {
+                items.Add(new OrderItem($"{drop.Item!.Name} copy", drop.DropzoneIdentifier));
+                if (refresh)
+                {
+                    comp.Instance.Refresh();
+                }
+            });
+
+            await DropWithDeferredReset(comp, "source", "Bravo", "target", "Echo");
+
+            AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+            AssertZoneOrder(comp, "target", "Echo", "Foxtrot", "Bravo copy");
+        }
+
+        /// <summary>
+        /// Ignoring a cross-zone drop leaves the dragged item at its original rank (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_IgnoredDrop_KeepsOriginalOrder([Values] bool allowReorder)
+        {
+            MudItemDropInfo<OrderItem> dropped = null;
+            var comp = RenderOrderZones(CreateOrderItems(), allowReorder, drop => dropped = drop);
+
+            await DropWithDeferredReset(comp, "source", "Bravo", "target", "Echo");
+
+            dropped.Should().NotBeNull();
+            dropped!.Item!.Name.Should().Be("Bravo");
+            dropped!.DropzoneIdentifier.Should().Be("target");
+            AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+            AssertZoneOrder(comp, "target", "Echo", "Foxtrot");
+        }
+
+        /// <summary>
+        /// An unawaited save retains the source rank until departure and allows later drops to use the current visible order (#7312).
+        /// </summary>
+        [Test]
+        [CancelAfter(10000)]
+        public async Task DropZone_DelayedSave_KeepsOrderAndAcceptsReturningItem([Values] bool allowReorder)
+        {
+            var items = CreateOrderItems();
+            var saveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            var cancellationToken = NUnit.Framework.TestContext.CurrentContext.CancellationToken;
+            Task saveTask = null;
+            var comp = RenderOrderZones(items, allowReorder, drop =>
+            {
+                var item = drop.Item!;
+                if (item.Name == "Bravo" && drop.DropzoneIdentifier == "target")
+                {
+                    saveTask = SaveAsync(drop);
+                }
+                else
+                {
+                    item.Zone = drop.DropzoneIdentifier;
+                }
+            });
+
+            try
+            {
+                await DropWithDeferredReset(comp, "source", "Bravo", "target", "Echo");
+
+                comp.Instance.TransactionInProgress().Should().BeFalse();
+                saveTask.Should().NotBeNull();
+                saveTask!.IsCompleted.Should().BeFalse();
+                AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+                AssertZoneOrder(comp, "target", "Echo", "Foxtrot");
+            }
+            finally
+            {
+                saveGate.SetResult();
+                if (saveTask is not null)
+                {
+                    await saveTask;
+                }
+            }
+
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+            AssertZoneOrder(comp, "target", allowReorder ? ["Echo", "Bravo", "Foxtrot"] : ["Echo", "Foxtrot", "Bravo"]);
+
+            await DropWithDeferredReset(comp, "target", "Echo", "source", "Charlie");
+            AssertZoneOrder(comp, "source", allowReorder ? ["Alpha", "Charlie", "Echo", "Delta"] : ["Alpha", "Charlie", "Delta", "Echo"]);
+
+            await DropWithDeferredReset(comp, "target", "Bravo", "source", "Echo");
+            AssertZoneOrder(comp, "source", allowReorder ? ["Alpha", "Charlie", "Echo", "Bravo", "Delta"] : ["Alpha", "Charlie", "Delta", "Echo", "Bravo"]);
+            AssertZoneOrder(comp, "target", "Foxtrot");
+
+            async Task SaveAsync(MudItemDropInfo<OrderItem> drop)
+            {
+                await saveGate.Task.WaitAsync(cancellationToken);
+                drop.Item!.Zone = drop.DropzoneIdentifier;
+            }
+        }
+
+        /// <summary>
+        /// A pending departure that actually leaves loses its old rank even if it later returns programmatically (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_PendingDeparture_PrunesDepartedRank()
+        {
+            var items = CreateOrderItems();
+            var comp = RenderOrderZones(items, true, _ => { });
+            var departedItem = items.Single(item => item.Name == "Bravo");
+
+            await DropWithDeferredReset(comp, "source", "Bravo", "target", "Echo");
+            AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+
+            await comp.InvokeAsync(() => departedItem.Zone = "target");
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+
+            await comp.InvokeAsync(() => departedItem.Zone = "source");
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta", "Bravo");
+        }
+
+        /// <summary>
+        /// Temporarily filtering an item that stayed in its zone after a copied or ignored drop still preserves its rank (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_KeptItem_FilteredLater_KeepsOriginalOrder([Values] bool allowReorder, [Values] bool copyItem)
+        {
+            var items = CreateOrderItems();
+            var comp = RenderOrderZones(items, allowReorder, drop =>
+            {
+                if (copyItem)
+                {
+                    items.Add(new OrderItem($"{drop.Item!.Name} copy", drop.DropzoneIdentifier));
+                }
+            });
+            var keptItem = items.Single(item => item.Name == "Bravo");
+
+            await DropWithDeferredReset(comp, "source", "Bravo", "target", "Echo");
+            AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+
+            await comp.InvokeAsync(() => keptItem.Hidden = true);
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+
+            await comp.InvokeAsync(() => keptItem.Hidden = false);
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Bravo", "Charlie", "Delta");
+        }
+
+        /// <summary>
+        /// Inserting or reordering beside a filtered item uses visible neighbours and preserves the hidden item's relative rank (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_FilteredItem_KeepsRememberedOrder([Values] bool moveWithinZone)
+        {
+            var items = CreateOrderItems();
+            var comp = RenderOrderZones(items, true, drop => drop.Item!.Zone = drop.DropzoneIdentifier);
+            var hiddenItem = items.Single(item => item.Name == "Bravo");
+
+            await comp.InvokeAsync(() => hiddenItem.Hidden = true);
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+
+            if (moveWithinZone)
+            {
+                await DropWithDeferredReset(comp, "source", "Alpha", "source", "Charlie");
+                AssertZoneOrder(comp, "source", "Charlie", "Alpha", "Delta");
+            }
+            else
+            {
+                await DropWithDeferredReset(comp, "target", "Echo", "source", "Charlie");
+                AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Echo", "Delta");
+            }
+
+            await comp.InvokeAsync(() => hiddenItem.Hidden = false);
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", moveWithinZone ? ["Bravo", "Charlie", "Alpha", "Delta"] : ["Alpha", "Bravo", "Charlie", "Echo", "Delta"]);
+        }
+
+        /// <summary>
+        /// Moving an item out programmatically neither shifts the next incoming item's visible drop position nor forces the returning item into its old slot (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_ProgrammaticallyMovedItem_ReturnsAtNewRank()
+        {
+            var items = CreateOrderItems();
+            var comp = RenderOrderZones(items, true, drop => drop.Item!.Zone = drop.DropzoneIdentifier);
+            var movedItem = items.Single(item => item.Name == "Bravo");
+
+            await comp.InvokeAsync(() => movedItem.Zone = "target");
+            await RenderChangedOrderItems(comp);
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+            AssertZoneOrder(comp, "target", "Echo", "Foxtrot", "Bravo");
+
+            await DropWithDeferredReset(comp, "target", "Echo", "source", "Charlie");
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Echo", "Delta");
+
+            await DropWithDeferredReset(comp, "target", "Bravo", "source", "Echo");
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Echo", "Bravo", "Delta");
+            AssertZoneOrder(comp, "target", "Foxtrot");
+        }
+
+        /// <summary>
+        /// A reorderable receive-only zone accepts a drop without querying its item selector (#7312).
+        /// </summary>
+        [Test]
+        public async Task DropZone_OnlyZone_AcceptsDropWithoutSelectingItems()
+        {
+            var comp = RenderOrderZones(CreateOrderItems(), true, drop => drop.Item!.Zone = drop.DropzoneIdentifier, targetOnlyZone: true);
+
+            await DropWithDeferredReset(comp, "source", "Bravo", "target");
+
+            AssertZoneOrder(comp, "source", "Alpha", "Charlie", "Delta");
+            AssertZoneOrder(comp, "target");
+        }
+
+        /// <summary>
+        /// Creates items with stable identities and an initial order for both zones.
+        /// </summary>
+        private static List<OrderItem> CreateOrderItems() =>
+        [
+            new("Alpha", "source"),
+            new("Bravo", "source"),
+            new("Charlie", "source"),
+            new("Delta", "source"),
+            new("Echo", "target"),
+            new("Foxtrot", "target")
+        ];
+
+        /// <summary>
+        /// Renders two zones, with the source using a zone-specific selector and the target using the container selector.
+        /// </summary>
+        private IRenderedComponent<MudDropContainer<OrderItem>> RenderOrderZones(List<OrderItem> items, bool allowReorder, Action<MudItemDropInfo<OrderItem>> itemDropped, bool targetOnlyZone = false)
+            => Context.Render<MudDropContainer<OrderItem>>(p => p
+                .Add(x => x.Items, items)
+                .Add(x => x.ItemsSelector, (item, zone) => targetOnlyZone && zone == "target" ? throw new InvalidOperationException("The receive-only zone must not select items.") : item.Zone == zone)
+                .Add(x => x.ItemRenderer, item => builder => builder.AddContent(0, item.Name))
+                .Add(x => x.ItemDropped, itemDropped)
+                .AddChildContent<MudDropZone<OrderItem>>(z => z
+                    .Add(x => x.Identifier, "source")
+                    .Add(x => x.AllowReorder, allowReorder)
+                    .Add(x => x.ItemsSelector, item => item.Zone == "source" && !item.Hidden))
+                .AddChildContent<MudDropZone<OrderItem>>(z => z
+                    .Add(x => x.Identifier, "target")
+                    .Add(x => x.AllowReorder, allowReorder)
+                    .Add(x => x.OnlyZone, targetOnlyZone)));
+
+        /// <summary>
+        /// Simulates a parent render after changing items without clearing the zones' remembered order through Refresh.
+        /// </summary>
+        private static async Task RenderChangedOrderItems(IRenderedComponent<MudDropContainer<OrderItem>> comp)
+        {
+            foreach (var zone in comp.FindComponents<MudDropZone<OrderItem>>())
+            {
+                await zone.SetParametersAndRenderAsync(p => p.Add(x => x.AllowReorder, zone.Instance.AllowReorder));
+            }
+        }
+
+        /// <summary>
+        /// Completes a real drop after its first render while the browser's item reset is still pending.
+        /// </summary>
+        private async Task DropWithDeferredReset(IRenderedComponent<MudDropContainer<OrderItem>> comp, string source, string item, string destination, string afterItem = null)
+        {
+            var draggedItem = comp.FindAll($"[identifier='{source}'] .mud-drop-item-draggable").Single(x => x.TextContent == item);
+            // Match the dragged element so a completed reset from an earlier drop cannot satisfy this one.
+            var itemId = draggedItem.GetAttribute("id");
+            var resetItem = Context.JSInterop.SetupVoid("mudDragAndDrop.resetItem", invocation => Equals(invocation.Arguments[0], itemId));
+
+            await draggedItem.DragStartAsync(new DragEventArgs());
+            await comp.Find($"[identifier='{destination}']").DragEnterAsync(new DragEventArgs());
+            if (afterItem is not null)
+            {
+                await comp.FindAll($"[identifier='{destination}'] .mud-drop-item-draggable").Single(x => x.TextContent == afterItem).DragEnterAsync(new DragEventArgs());
+            }
+
+            var zone = comp.FindComponents<MudDropZone<OrderItem>>().Single(x => x.Instance.Identifier == destination);
+            var renderCount = zone.RenderCount;
+            var dropTask = comp.Find($"[identifier='{destination}']").DropAsync(new DragEventArgs());
+            try
+            {
+                zone.WaitForAssertion(() => zone.RenderCount.Should().BeGreaterThan(renderCount));
+                dropTask.IsCompleted.Should().BeFalse();
+            }
+            finally
+            {
+                await comp.InvokeAsync(resetItem.SetVoidResult);
+                await dropTask;
+            }
+        }
+
+        /// <summary>
+        /// Checks the visible draggable items in DOM order, excluding the reorder placeholder.
+        /// </summary>
+        private static void AssertZoneOrder(IRenderedComponent<MudDropContainer<OrderItem>> comp, string zone, params string[] expected)
+            => comp.FindAll($"[identifier='{zone}'] .mud-drop-item-draggable").Select(x => x.TextContent).Should().Equal(expected);
+
+        private sealed class OrderItem(string name, string zone)
+        {
+            public string Name { get; } = name;
+            public string Zone { get; set; } = zone;
+            public bool Hidden { get; set; }
+        }
+
         [Test]
         public async Task DropZone_OnlyZone()
         {
