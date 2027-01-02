@@ -20,6 +20,94 @@ namespace MudBlazor.UnitTests.Components
     public class DialogTests : BunitTest
     {
         /// <summary>
+        /// Releasing the secondary button restores focus to the same target as a blocked backdrop click.
+        /// </summary>
+        [Test]
+        public async Task BackdropMouseUp_RefocusesAfterSecondaryClick()
+        {
+            var provider = Context.Render<MudDialogProvider>(p => p
+                .Add(x => x.CloseOnEscapeKey, true)
+                .Add(x => x.BackdropClick, false));
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            var reference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("Review"));
+            const string Focus = "Blazor._internal.domWrapper.focus";
+            var count = Context.JSInterop.Invocations[Focus].Count;
+
+            await provider.Find(".mud-overlay").MouseUpAsync(new MouseEventArgs { Button = 0 });
+            Context.JSInterop.Invocations[Focus].Should().HaveCount(count);
+            await provider.Find(".mud-overlay").ClickAsync();
+            var target = Context.JSInterop.Invocations[Focus].Skip(count).Single().Arguments[0];
+
+            await provider.Find(".mud-overlay").MouseUpAsync(new MouseEventArgs { Button = 2 });
+            Context.JSInterop.Invocations[Focus].Skip(count + 1).Single().Arguments[0].Should().Be(target);
+            reference.Result.IsCompleted.Should().BeFalse();
+            await provider.InvokeAsync(() => reference.Close());
+        }
+
+        /// <summary>
+        /// A dialog inherits its provider's layout and dismissal rules unless it supplies its own.
+        /// </summary>
+        [Test]
+        public async Task ProviderDefaults_ApplyUntilOverridden()
+        {
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            var provider = Context.Render<MudDialogProvider>(p => p
+                .Add(x => x.NoHeader, false)
+                .Add(x => x.CloseButton, true)
+                .Add(x => x.BackdropClick, false)
+                .Add(x => x.CloseOnEscapeKey, true)
+                .Add(x => x.Position, DialogPosition.TopCenter)
+                .Add(x => x.MaxWidth, MaxWidth.Large));
+            var reference = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("Draft"));
+            var dialog = provider.FindComponent<DialogOkCancel>().Instance.MudDialog;
+
+            provider.Find(".mud-dialog-container").ClassList.Should().Contain("mud-dialog-topcenter");
+            provider.Find(".mud-dialog").ClassList.Should().Contain("mud-dialog-width-lg");
+            provider.FindAll(".mud-button-close").Should().ContainSingle();
+            await provider.Find(".mud-overlay").ClickAsync();
+            reference.Result.IsCompleted.Should().BeFalse();
+
+            await provider.InvokeAsync(() => dialog.SetTitleAsync("Review"));
+            dialog.Title.Should().Be("Review");
+            provider.Find(".mud-dialog-title").TextContent.Trim().Should().Be("Review");
+
+            await provider.InvokeAsync(() => dialog.SetOptionsAsync(new DialogOptions
+            {
+                NoHeader = true,
+                Position = DialogPosition.BottomCenter,
+                MaxWidth = MaxWidth.Small,
+                BackdropClick = true
+            }));
+            provider.Find(".mud-dialog-container").ClassList.Should().Contain("mud-dialog-bottomcenter");
+            provider.Find(".mud-dialog").ClassList.Should().Contain("mud-dialog-width-sm");
+            provider.Find("[role=dialog]").GetAttribute("aria-label").Should().Be("Review");
+            await provider.Find(".mud-overlay").ClickAsync();
+            reference.Result.IsCompleted.Should().BeTrue();
+            (await reference.Result).Canceled.Should().BeTrue();
+        }
+
+        /// <summary>
+        /// Cancelling from a stacked dialog dismisses both dialogs and completes both results.
+        /// </summary>
+        [Test]
+        public async Task CancelAll_CompletesEachOpenDialog()
+        {
+            var provider = Context.Render<MudDialogProvider>();
+            var service = Context.Services.GetRequiredService<IDialogService>();
+            var parent = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("Editor"));
+            var child = await provider.InvokeAsync(() => service.ShowAsync<DialogOkCancel>("Confirm"));
+
+            var dialogs = provider.FindComponents<DialogOkCancel>();
+            dialogs.Should().HaveCount(2);
+            await provider.InvokeAsync(dialogs[1].Instance.MudDialog.CancelAll);
+            provider.FindAll("[role=dialog]").Should().BeEmpty();
+            parent.Result.IsCompleted.Should().BeTrue();
+            child.Result.IsCompleted.Should().BeTrue();
+            (await parent.Result).Canceled.Should().BeTrue();
+            (await child.Result).Canceled.Should().BeTrue();
+        }
+
+        /// <summary>
         /// Testing lifecycle of dialogs in DialogProvider
         /// </summary>
         [Test]

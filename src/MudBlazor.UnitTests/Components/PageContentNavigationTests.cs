@@ -2,6 +2,7 @@
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
+using Moq;
 using MudBlazor.Interfaces;
 using MudBlazor.Resources;
 using NUnit.Framework;
@@ -11,6 +12,26 @@ namespace MudBlazor.UnitTests.Components
     [TestFixture]
     public class PageContentNavigationTests : BunitTest
     {
+        /// <summary>
+        /// Sections registered by name appear in the navigation and fragment links reach the scroll spy intact.
+        /// </summary>
+        [Test]
+        public async Task SectionUri_ForwardsFragmentToScrollSpy()
+        {
+            var spy = new Mock<IScrollSpy>();
+            var factory = new Mock<IScrollSpyFactory>();
+            factory.Setup(x => x.Create()).Returns(spy.Object);
+            Context.Services.AddSingleton(factory.Object);
+            var comp = Context.Render<MudPageContentNavigation>();
+            await comp.InvokeAsync(() => comp.Instance.AddSection("Overview", "overview", false));
+            await comp.InvokeAsync(() => comp.Instance.AddSection("Install", "install", true));
+            comp.FindAll(".mud-nav-link-text").Select(link => link.TextContent.Trim()).Should().Equal("Overview", "Install");
+
+            var uri = new Uri("https://example.test/guide#install");
+            await comp.InvokeAsync(() => comp.Instance.ScrollToSection(uri));
+            spy.Verify(x => x.ScrollToSection(It.Is<Uri>(value => value.AbsoluteUri == uri.AbsoluteUri)), Times.Once);
+        }
+
         [SetUp]
         public override void Setup()
         {
