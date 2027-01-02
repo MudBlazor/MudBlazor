@@ -222,7 +222,10 @@ namespace MudBlazor.UnitTests.Components
             filling.ClassList.Should().Contain("mud-slider-inner-container");
             filling.Children.Should().ContainSingle();
 
-            var tickMarks = filling.Children.First();
+            var layout = filling.Children.First();
+            layout.ClassList.Should().Contain("mud-slider-tickmarks-layout");
+
+            var tickMarks = layout.Children.First();
             tickMarks.ClassList.Should().Contain("mud-slider-tickmarks");
             tickMarks.Children.Should().HaveCount(5);
 
@@ -235,6 +238,36 @@ namespace MudBlazor.UnitTests.Components
             }
 
             container.Children.ElementAt(1).ClassList.Should().Contain("mud-slider-input");
+        }
+
+        [Test]
+        public void TickMarkLabels_RenderHiddenSizer()
+        {
+            var comp = Context.Render<MudSlider<int>>(x =>
+            {
+                x.Add(p => p.Step, 50);
+                x.Add(p => p.TickMarks, true);
+                x.Add(p => p.TickMarkLabels, new[] { "Off", "80 min", "Unlimited", "Not shown" });
+            });
+
+            var sizer = comp.Find(".mud-slider-tick-label-sizer");
+            sizer.GetAttribute("aria-hidden").Should().Be("true");
+            sizer.GetAttribute("style").Should().Be("--mud-slider-tick-gaps:2;");
+            sizer.TextContent.Trim().Should().BeEmpty();
+            sizer.QuerySelectorAll("span").Select(x => x.GetAttribute("data-label")).Should().Equal("Off", "80 min", "Unlimited");
+        }
+
+        [Test]
+        public void TickMarkLabels_SingleTick_NoSizer()
+        {
+            var comp = Context.Render<MudSlider<int>>(x =>
+            {
+                x.Add(p => p.Step, 200);
+                x.Add(p => p.TickMarks, true);
+                x.Add(p => p.TickMarkLabels, new[] { "Only one" });
+            });
+
+            comp.FindAll(".mud-slider-tick-label-sizer").Should().BeEmpty();
         }
 
         [Test]
@@ -267,7 +300,10 @@ namespace MudBlazor.UnitTests.Components
             filling.ClassList.Should().Contain("mud-slider-inner-container");
             filling.Children.Should().ContainSingle();
 
-            var tickMarks = filling.Children.First();
+            var layout = filling.Children.First();
+            layout.ClassList.Should().Contain("mud-slider-tickmarks-layout");
+
+            var tickMarks = layout.Children.First();
             tickMarks.ClassList.Should().Contain("mud-slider-tickmarks");
             tickMarks.Children.Should().HaveCount(5);
 

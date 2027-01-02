@@ -118,7 +118,7 @@
   }
 
   $slider-sizes: ("small": 2, "medium": 4, "large": 6);
-  $tickcount: 50;
+  $tickcount: 0.5;
   $margincount: 10;
   $thumbscale: 6;
 
@@ -134,7 +134,22 @@
       }
 
       .mud-slider-track-tick-label {
-        transform: translateX(-50%) translateY(#{$tickcount + "%"});
+        transform: translateX(-50%) translateY(calc(100% + #{$tickcount - 1}lh));
+        // One line high while every label fits, so translateY starts them all at the same height.
+        // Otherwise full height, so wrapped labels start below single-line ones and leave room for a long word.
+        max-height: max(1lh, (100% - #{$value * 1.5}px) * 999);
+      }
+
+      .mud-slider-tickmarks-layout {
+        height: #{$value}px;
+      }
+
+      .mud-slider-tick-label-sizer {
+        width: calc((100% - #{$value}px) / var(--mud-slider-tick-gaps));
+
+        > div, &::after {
+          height: #{$value}px;
+        }
       }
 
       .mud-slider-input {
@@ -151,7 +166,7 @@
       }
     }
 
-    $tickcount: $tickcount + 30;
+    $tickcount: $tickcount + 0.3;
     $margincount: $margincount + 2;
     $thumbscale: $thumbscale - 1;
   }
@@ -210,6 +225,44 @@
     flex-grow: 1;
   }
 
+  .mud-slider-tickmarks-layout {
+    display: grid;
+    grid-template: max-content / minmax(0, 1fr);
+    align-content: start;
+    flex-grow: 1;
+
+    > * {
+      grid-area: 1 / 1;
+    }
+  }
+
+  // As wide as the space between two ticks. A label copy that doesn't fit makes ::after wrap to a second line, which
+  // doubles the height. The ticks' containers stretch to that height and the labels read it through max-height.
+  .mud-slider-tick-label-sizer {
+    display: flex;
+    flex-wrap: wrap;
+    overflow: hidden;
+    visibility: hidden;
+
+    &::after {
+      content: "";
+    }
+
+    > div {
+      flex: none;
+      width: min-content;
+      overflow: hidden;
+    }
+
+    span {
+      display: block;
+
+      &::before {
+        content: attr(data-label);
+      }
+    }
+  }
+
   .mud-slider-track-tick {
     border-radius: 9999%;
     background-color: var(--mud-palette-primary);
@@ -219,5 +272,6 @@
     position: absolute;
     top: 0;
     left: 50%;
+    text-align: center;
   }
 }

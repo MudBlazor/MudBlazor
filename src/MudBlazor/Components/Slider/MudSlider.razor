@@ -18,17 +18,31 @@
         @if (TickMarks)
         {
             <div class="mud-slider-inner-container">
-                <div class="mud-slider-tickmarks">
-                    @for (int i = 0; i < _tickMarkCount; i++)
-                    {
-                        int current = i;
+                <div class="mud-slider-tickmarks-layout">
+                    <div class="mud-slider-tickmarks">
+                        @for (int i = 0; i < _tickMarkCount; i++)
+                        {
+                            int current = i;
 
-                        <div class="d-flex flex-column relative">
-                            <span class="mud-slider-track-tick" />
-                            @if (TickMarkLabels != null && current < TickMarkLabels.Length)
-                            {
-                                <MudText Class="mud-slider-track-tick-label" Typo="Typo.body2">@TickMarkLabels[current]</MudText>
-                            }
+                            <div class="d-flex flex-column relative">
+                                <span class="mud-slider-track-tick" />
+                                @if (TickMarkLabels != null && current < TickMarkLabels.Length)
+                                {
+                                    <MudText Class="mud-slider-track-tick-label" Typo="Typo.body2">@TickMarkLabels[current]</MudText>
+                                }
+                            </div>
+                        }
+                    </div>
+                    @if (TickMarkLabels is not null && _tickMarkCount > 1)
+                    {
+                        @* Hidden copies of the labels. Their layout tells the stylesheet whether every label fits between two ticks. *@
+                        <div class="mud-slider-tick-label-sizer mud-typography mud-typography-body2" style="@($"--mud-slider-tick-gaps:{_tickMarkCount - 1};")" aria-hidden="true">
+                            <div>
+                                @foreach (var label in TickMarkLabels.Take(_tickMarkCount))
+                                {
+                                    <span data-label="@label"></span>
+                                }
+                            </div>
                         </div>
                     }
                 </div>
