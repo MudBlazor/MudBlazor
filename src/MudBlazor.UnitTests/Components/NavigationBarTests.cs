@@ -38,6 +38,9 @@ namespace MudBlazor.UnitTests.Components
             bar.Instance.GetSelectedItemId().Should().Be("Inbox");
 
             await bar.SetParametersAndRenderAsync(p => p.AddChildContent<MudNavigationBarItem>(item => item.Add(x => x.Text, "Inbox")));
+            await bar.InvokeAsync(() => bar.Instance.NavigateAdjacentAsync(1));
+            bar.Instance.GetSelectedItemId().Should().Be("Inbox");
+
             await bar.InvokeAsync(() => bar.Instance.ActivateItemAsync(archive));
             await bar.InvokeAsync(() => bar.Instance.SelectItemAsync(archive));
             navigation.Uri.Should().Be(initialUri);
