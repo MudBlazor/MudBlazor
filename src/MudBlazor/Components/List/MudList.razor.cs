@@ -38,6 +38,9 @@ namespace MudBlazor
             registerScope.RegisterParameter<SelectionMode>(nameof(SelectionMode))
                 .WithParameter(() => SelectionMode)
                 .WithChangeHandler(UpdateSelection);
+            registerScope.RegisterParameter<Color>(nameof(Color))
+                .WithParameter(() => Color)
+                .WithChangeHandler(Update);
             registerScope.RegisterParameter<bool>(nameof(Dense))
                 .WithParameter(() => Dense)
                 .WithChangeHandler(Update);

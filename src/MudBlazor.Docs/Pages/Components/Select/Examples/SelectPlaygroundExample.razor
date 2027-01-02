@@ -9,6 +9,7 @@
                        Variant="variant"
                        Label="@variant.ToString()"
                        Margin="_margin"
+                       Color="_color"
                        Dense="_dense"
                        FitContent="_fitContent"
                        Disabled="_disabled"
@@ -34,6 +35,13 @@
             }
         </MudSelect>
 
+        <MudSelect @bind-Value="_color" Label="Color">
+            @foreach (var color in Enum.GetValues(typeof(Color)).Cast<Color>())
+            {
+                <MudSelectItem Value="color">@color</MudSelectItem>
+            }
+        </MudSelect>
+
         <MudSwitch @bind-Value="_dense" Label="Dense" Color="Color.Primary" />
         <MudSwitch @bind-Value="_readonly" Label="ReadOnly" Color="Color.Primary" />
         <MudSwitch @bind-Value="_disabled" Label="Disabled" Color="Color.Primary" />
@@ -49,6 +57,7 @@
 @code {
     private string _value;
     private Margin _margin;
+    private Color _color = Color.Primary;
     private bool _dense;
     private bool _disabled;
     private bool _readonly;
