@@ -1027,11 +1027,13 @@ namespace MudBlazor.UnitTests.Components
         [Test]
         public async Task ServerData_CurrentFailureClearsLoadingAndCanRetry([Values] bool useVirtualizeServerData)
         {
+            // Keep the virtualized result empty so the fallback runs before a virtualizer mounts.
+            string[] initialItems = useVirtualizeServerData ? [] : ["original"];
             var loads = 0;
             Task<GridData<string>> Load() => ++loads == 2
                 ? Task.FromException<GridData<string>>(new InvalidOperationException("Offline"))
                 : Task.FromResult(loads == 1
-                    ? new GridData<string> { Items = [], TotalItems = 0 }
+                    ? new GridData<string> { Items = initialItems, TotalItems = initialItems.Length }
                     : new GridData<string> { Items = ["updated"], TotalItems = 1 });
             var grid = Context.Render<MudDataGrid<string>>(p =>
             {
@@ -1045,7 +1047,7 @@ namespace MudBlazor.UnitTests.Components
             await reload.Should().ThrowAsync<InvalidOperationException>().WithMessage("Offline");
             grid.Instance.Loading.Should().BeFalse();
             grid.FindAll(".mud-table-loading-progress").Should().BeEmpty();
-            grid.Instance.ServerItems.Should().BeEmpty();
+            grid.Instance.ServerItems.Should().Equal(initialItems);
 
             await reload();
             grid.Instance.ServerItems.Should().Equal("updated");
